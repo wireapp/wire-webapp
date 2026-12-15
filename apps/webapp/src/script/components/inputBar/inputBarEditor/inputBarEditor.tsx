@@ -22,10 +22,10 @@ import {MutableRefObject, type FunctionComponent} from 'react';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {LexicalEditor} from 'lexical';
 
-import {RichTextEditor} from './richTextEditor';
+import {RichTextEditor} from './richTextEditor/richTextEditor';
 
 import {ContentMessage} from '../../../repositories/entity/message/contentMessage';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {DraftState} from '../common/draftState/draftState';
 import {MessageContent} from '../common/messageContent/messageContent';
 

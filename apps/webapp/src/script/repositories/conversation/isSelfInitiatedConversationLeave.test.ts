@@ -18,6 +18,7 @@
  */
 
 import {isSelfInitiatedConversationLeave} from './isSelfInitiatedConversationLeave';
+import {describe, expect, it} from 'vitest';
 
 describe('isSelfInitiatedConversationLeave', () => {
   it('returns true when the member-leave event sender is the self user', () => {

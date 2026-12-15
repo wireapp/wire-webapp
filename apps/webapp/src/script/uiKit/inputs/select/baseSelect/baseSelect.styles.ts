@@ -19,8 +19,8 @@
 
 import {CSSObject} from '@emotion/react';
 
-import {Theme} from '../../../identity';
-import {inputStyle} from '../../input';
+import type {Theme} from '../../../identity/theme/theme';
+import {inputStyle} from '../../input/input';
 
 export interface BaseSelectStylesParams {
   theme: Theme;

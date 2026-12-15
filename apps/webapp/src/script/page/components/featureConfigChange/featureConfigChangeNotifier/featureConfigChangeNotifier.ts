@@ -36,12 +36,12 @@ import type {
   PrimaryModalTranslatedComponent,
   PrimaryModalTranslatedTranslation,
   PrimaryModalTranslatedValue,
-} from '../../../../components/modals/primaryModal/primaryModalTypes';
+} from '../../../../components/modals/primaryModal/primaryModalTranslatedMessage';
 import {ButtonAction} from '../../../../components/modals/primaryModal/primaryModalTypes';
 import {Config} from '../../../../config';
 import {TeamState} from '../../../../repositories/team/teamState';
 import {useKoSubscribableChildren} from '../../../../util/componentUtil';
-import {type TranslationKey} from '../../../../util/localizerUtil';
+import type {TranslationKey} from '../../../../util/localizerUtil/translationTypes';
 import {getLogger} from '../../../../util/logger';
 import {formatDuration} from '../../../../util/timeUtil';
 import {WebAppEvents} from '../../../../webAppEvents';

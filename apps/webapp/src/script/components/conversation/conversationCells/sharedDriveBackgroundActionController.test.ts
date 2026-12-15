@@ -17,13 +17,14 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 
-import {createExecutingFireAndForgetInvokerForTest} from '../../../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {createBulkJobPollingPolicy} from './common/cellsBackgroundActionPolling/createBulkJobPollingPolicy';
 import {createSharedDriveBackgroundActionController} from './sharedDriveBackgroundActionController';
 import type {observeCellsBackgroundActionJobs} from './common/cellsBackgroundActionPolling/cellsBackgroundActionJobs';
-import type {SharedDriveMoveStatus} from './sharedDriveUploadStatusContext';
+import type {SharedDriveMoveStatus} from './sharedDriveMoveStatus';
 
 const status: SharedDriveMoveStatus = {
   id: 'move-1',
@@ -36,11 +37,11 @@ const status: SharedDriveMoveStatus = {
 
 describe('createSharedDriveBackgroundActionController', () => {
   it('keeps observing until the move completes and publishes the result', () => {
-    const publishStatus = jest.fn();
-    const onOutcome = jest.fn();
-    const cancel = jest.fn();
+    const publishStatus = vi.fn();
+    const onOutcome = vi.fn();
+    const cancel = vi.fn();
     let observed: Parameters<typeof observeCellsBackgroundActionJobs>[0] | undefined;
-    const observeJobs = jest.fn((options: Parameters<typeof observeCellsBackgroundActionJobs>[0]) => {
+    const observeJobs = vi.fn((options: Parameters<typeof observeCellsBackgroundActionJobs>[0]) => {
       observed = options;
       return cancel;
     });
@@ -53,7 +54,7 @@ describe('createSharedDriveBackgroundActionController', () => {
       status,
       jobUuids: ['job-1'],
       fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
-      cellsRepository: {getBackgroundMoveInfo: jest.fn()},
+      cellsRepository: {getBackgroundMoveInfo: vi.fn()},
       clock: createDeterministicClock({initialUnixEpochMicroseconds: 0n}),
       pollingPolicy: createBulkJobPollingPolicy(() => {
         return 0.5;
@@ -75,26 +76,26 @@ describe('createSharedDriveBackgroundActionController', () => {
   });
 
   it('does not republish the originating view’s review callback, which stops working once that view is gone', () => {
-    const publishStatus = jest.fn();
+    const publishStatus = vi.fn();
     let observed: Parameters<typeof observeCellsBackgroundActionJobs>[0] | undefined;
     const controller = createSharedDriveBackgroundActionController(publishStatus, options => {
       observed = options;
-      return jest.fn();
+      return vi.fn();
     });
-    controller.register({...status, onReview: jest.fn(), isReviewing: true});
+    controller.register({...status, onReview: vi.fn(), isReviewing: true});
     controller.setJobUuids(status.id, ['job-1']);
 
     controller.start({
       actionName: 'restore',
-      status: {...status, action: 'restore', onReview: jest.fn(), isReviewing: true},
+      status: {...status, action: 'restore', onReview: vi.fn(), isReviewing: true},
       jobUuids: ['job-1'],
       fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
-      cellsRepository: {getBackgroundActionInfo: jest.fn()},
+      cellsRepository: {getBackgroundActionInfo: vi.fn()},
       clock: createDeterministicClock({initialUnixEpochMicroseconds: 0n}),
       pollingPolicy: createBulkJobPollingPolicy(() => {
         return 0.5;
       }),
-      onOutcome: jest.fn(),
+      onOutcome: vi.fn(),
     });
     observed?.onStatusSnapshot?.([]);
     observed?.onOutcome('mixed-terminal');
@@ -105,8 +106,8 @@ describe('createSharedDriveBackgroundActionController', () => {
   });
 
   it('cancels in-flight polling when the app status provider is disposed', () => {
-    const cancel = jest.fn();
-    const controller = createSharedDriveBackgroundActionController(jest.fn(), () => {
+    const cancel = vi.fn();
+    const controller = createSharedDriveBackgroundActionController(vi.fn(), () => {
       return cancel;
     });
     controller.register(status);
@@ -117,12 +118,12 @@ describe('createSharedDriveBackgroundActionController', () => {
       status,
       jobUuids: ['job-1'],
       fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
-      cellsRepository: {getBackgroundMoveInfo: jest.fn()},
+      cellsRepository: {getBackgroundMoveInfo: vi.fn()},
       clock: createDeterministicClock({initialUnixEpochMicroseconds: 0n}),
       pollingPolicy: createBulkJobPollingPolicy(() => {
         return 0.5;
       }),
-      onOutcome: jest.fn(),
+      onOutcome: vi.fn(),
     });
     controller.stopAll();
 
@@ -130,11 +131,11 @@ describe('createSharedDriveBackgroundActionController', () => {
   });
 
   it('observes a move-to-bin job through the delete endpoint', () => {
-    const publishStatus = jest.fn();
+    const publishStatus = vi.fn();
     let observed: Parameters<typeof observeCellsBackgroundActionJobs>[0] | undefined;
     const controller = createSharedDriveBackgroundActionController(publishStatus, options => {
       observed = options;
-      return jest.fn();
+      return vi.fn();
     });
     const moveToBinStatus = {...status, id: 'move-to-bin'};
     controller.register(moveToBinStatus);
@@ -145,12 +146,12 @@ describe('createSharedDriveBackgroundActionController', () => {
       status: moveToBinStatus,
       jobUuids: ['delete-job'],
       fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
-      cellsRepository: {getBackgroundActionInfo: jest.fn()},
+      cellsRepository: {getBackgroundActionInfo: vi.fn()},
       clock: createDeterministicClock({initialUnixEpochMicroseconds: 0n}),
       pollingPolicy: createBulkJobPollingPolicy(() => {
         return 0.5;
       }),
-      onOutcome: jest.fn(),
+      onOutcome: vi.fn(),
     });
 
     expect(observed?.actionName).toBe('delete');

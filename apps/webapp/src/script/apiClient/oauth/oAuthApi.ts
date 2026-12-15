@@ -23,7 +23,7 @@ import {OAuthApplication} from './oAuthApplication';
 import {OAuthBody} from './oAuthBody';
 import {OAuthClient} from './oAuthClient';
 
-import {HttpClient} from '../http';
+import {HttpClient} from '../http/httpClient';
 
 export class OAuthAPI {
   constructor(private readonly client: HttpClient) {}

@@ -17,6 +17,8 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
+
 import {FEATURE_STATUS, FeatureList} from '../../apiClient/team/feature/featureList.types';
 import type {AxiosResponse} from 'axios';
 
@@ -31,9 +33,9 @@ describe('TeamService feature responses', () => {
       using apiClient = new APIClient({fireAndForgetInvoker: createFireAndForgetInvokerForTest()});
       const teamService = new TeamService(apiClient);
       const featureResponse: FeatureList = {fileSharing: {status}};
-      const sendJSON = jest
-        .spyOn(apiClient.transport.http, 'sendJSON')
-        .mockResolvedValue({data: featureResponse} as AxiosResponse<FeatureList>);
+      const sendJSON = vi.spyOn(apiClient.transport.http, 'sendJSON').mockResolvedValue({
+        data: featureResponse,
+      } as AxiosResponse<FeatureList>);
 
       const actualFeatures = await teamService.getAllTeamFeatures();
 
@@ -47,7 +49,7 @@ describe('TeamService feature responses', () => {
     using apiClient = new APIClient({fireAndForgetInvoker: createFireAndForgetInvokerForTest()});
     const teamService = new TeamService(apiClient);
     const error = new Error('Feature endpoint unavailable');
-    jest.spyOn(apiClient.transport.http, 'sendJSON').mockRejectedValue(error);
+    vi.spyOn(apiClient.transport.http, 'sendJSON').mockRejectedValue(error);
 
     await expect(teamService.getAllTeamFeatures()).rejects.toBe(error);
   });

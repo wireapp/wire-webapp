@@ -30,7 +30,7 @@ import {
   triggerTextStyles,
 } from './accordionItem.styles';
 
-import {ChevronDownIcon} from '../../../dataDisplay/icon';
+import {ChevronDownIcon} from '../../../dataDisplay/icon/chevronDownIcon';
 
 interface AccordionItemProps {
   title: string;

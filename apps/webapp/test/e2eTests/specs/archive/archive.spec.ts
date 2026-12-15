@@ -21,7 +21,8 @@ import {User} from '../../data/user';
 import {PageManager} from '../../pageManager';
 import {connectWithUser, createGroup} from '../../utils/userActions';
 
-import {expect, test, withLogin} from '../../test.fixtures';
+import {expect} from '@playwright/test';
+import {test, withLogin} from '../../test.fixtures';
 import {Locator} from 'playwright/test';
 
 test.describe('Archive', () => {

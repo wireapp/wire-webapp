@@ -19,9 +19,14 @@
 
 import {isTruthy} from '@sindresorhus/is';
 
+import type {Logger} from '../../../logger/logger';
 import {QuoteEntity} from '../../../message/quoteEntity';
-import {getLogger, Logger} from '../../../util/logger';
-import {DeleteEvent, MessageAddEvent, MultipartMessageAddEvent} from '../../conversation/eventBuilder';
+import {getLogger} from '../../../util/logger';
+import type {
+  DeleteEvent,
+  MessageAddEvent,
+  MultipartMessageAddEvent,
+} from '../../conversation/eventBuilder/eventBuilder';
 import type {EventRecord} from '../../storage/record/eventRecord';
 import {ClientEvent} from '../client';
 import {EventMiddleware, IncomingEvent} from '../eventProcessor';

@@ -16,6 +16,7 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
+import {describe, expect, it, type Mock, vi} from 'vitest';
 import {$convertToMarkdownString} from '@lexical/markdown';
 import {LexicalComposer} from '@lexical/react/LexicalComposer';
 import {useLexicalComposerContext} from '@lexical/react/LexicalComposerContext';
@@ -25,7 +26,7 @@ import {useEffect, type FunctionComponent} from 'react';
 
 import {render} from '@testing-library/react';
 
-import {User} from '../../../../../../repositories/entity/user';
+import {User} from '../../../../../../repositories/entity/user/user';
 import {translateForTest} from '../../../../../../util/test/translateForTest';
 import {unwrap} from '../../../../../../util/test/resultTestSupport';
 
@@ -54,7 +55,7 @@ type PasteEventOptions = {
 
 type PasteEventFixture = {
   readonly event: ClipboardEvent;
-  readonly preventDefault: jest.Mock<void, []>;
+  readonly preventDefault: Mock<(...mockArguments: []) => void>;
 };
 
 const EditorCapturePlugin: FunctionComponent<EditorCapturePluginProps> = props => {
@@ -73,8 +74,8 @@ function throwEditorError(error: unknown): never {
 }
 
 function renderPastePlugin(renderPastePluginOptions: RenderPastePluginOptions): Result<PastePluginTestFixture, Error> {
-  const getMentionCandidates = jest
-    .fn<User[], []>()
+  const getMentionCandidates = vi
+    .fn<(...mockArguments: []) => User[]>()
     .mockReturnValue(renderPastePluginOptions.mentionCandidates.slice());
   let capturedEditor: Maybe<LexicalEditor> = Maybe.nothing();
 
@@ -97,7 +98,7 @@ function renderPastePlugin(renderPastePluginOptions: RenderPastePluginOptions): 
 }
 
 function createPasteEvent(pasteEventOptions: PasteEventOptions): PasteEventFixture {
-  const preventDefault = jest.fn<void, []>();
+  const preventDefault = vi.fn<(...mockArguments: []) => void>();
   const clipboardData = {
     getData(format: string): string {
       return format === 'text/html' ? pasteEventOptions.htmlContent : pasteEventOptions.plainText;

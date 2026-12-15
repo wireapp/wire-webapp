@@ -19,7 +19,8 @@
 
 import {User} from '../../data/user';
 import {PageManager} from '../../pageManager';
-import {test, expect, withLogin} from '../../test.fixtures';
+import {expect} from '@playwright/test';
+import {test, withLogin} from '../../test.fixtures';
 import {getAudioFilePath, getTextFilePath, shareAssetHelper} from '../../utils/asset.util';
 import {getImageFilePath} from '../../utils/sendImage.util';
 import {connectWithUser, createGroup} from '../../utils/userActions';

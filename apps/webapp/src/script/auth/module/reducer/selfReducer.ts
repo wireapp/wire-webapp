@@ -19,7 +19,9 @@
 
 import type {Self} from '../../../apiClient/self/self';
 import {UserType} from '../../../apiClient/user/user';
-import {AppActions, AUTH_ACTION, SELF_ACTION} from '../action/creator/';
+import {AppActions} from '../action/creator/';
+import {AUTH_ACTION} from '../action/creator/authActionCreator';
+import {SELF_ACTION} from '../action/creator/selfActionCreator';
 
 export interface SelfState {
   consents: {[key: number]: number};

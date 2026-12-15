@@ -17,6 +17,7 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
 import {ReadableStream} from 'node:stream/web';
 
 import {
@@ -90,7 +91,7 @@ describe('resolveBulkDownloadSelection', () => {
 describe('createBulkDownloadOperation', () => {
   it('rejects concurrent starts and reports transferred bytes without claiming a save', async () => {
     let finishDownload: ((stream: globalThis.ReadableStream<Uint8Array>) => void) | undefined;
-    const download = jest.fn(() => {
+    const download = vi.fn(() => {
       return new Promise<globalThis.ReadableStream<Uint8Array>>(resolve => {
         finishDownload = resolve;
       });
@@ -129,7 +130,7 @@ describe('createBulkDownloadOperation', () => {
 
   it('exposes stream failures without retrying automatically', async () => {
     const failure = new Error('connection lost while reading');
-    const download = jest.fn().mockResolvedValue(
+    const download = vi.fn().mockResolvedValue(
       createStream({
         start(controller) {
           controller.error(failure);
@@ -149,7 +150,7 @@ describe('createBulkDownloadOperation', () => {
 
   it('exposes failures and allows a deliberate later attempt without retrying automatically', async () => {
     const failure = new Error('connection lost');
-    const download = jest.fn().mockRejectedValueOnce(failure).mockResolvedValue(createStream());
+    const download = vi.fn().mockRejectedValueOnce(failure).mockResolvedValue(createStream());
     const operation = createBulkDownloadOperation(download);
     const request = {selection: eligibleSelection(['workspace/file.txt']), archiveParentPath: 'workspace'};
 
@@ -171,7 +172,7 @@ describe('createBulkDownloadOperation', () => {
         });
       },
     });
-    const download = jest.fn().mockResolvedValueOnce(source).mockResolvedValue(createStream());
+    const download = vi.fn().mockResolvedValueOnce(source).mockResolvedValue(createStream());
     const operation = createBulkDownloadOperation(download);
     const request = {selection: eligibleSelection(['workspace/file.txt']), archiveParentPath: 'workspace'};
     const {stream} = await operation.start(request);
@@ -212,7 +213,7 @@ describe('createBulkDownloadOperation', () => {
         });
       },
     });
-    const download = jest.fn().mockResolvedValueOnce(source).mockResolvedValue(createStream());
+    const download = vi.fn().mockResolvedValueOnce(source).mockResolvedValue(createStream());
     const operation = createBulkDownloadOperation(download);
     const states: string[] = [];
     operation.subscribe(({kind}) => {
@@ -250,7 +251,7 @@ describe('createBulkDownloadOperation', () => {
         return Promise.reject(failure);
       },
     });
-    const download = jest.fn().mockResolvedValueOnce(source).mockResolvedValue(createStream());
+    const download = vi.fn().mockResolvedValueOnce(source).mockResolvedValue(createStream());
     const operation = createBulkDownloadOperation(download);
     const request = {selection: eligibleSelection(['workspace/file.txt']), archiveParentPath: 'workspace'};
     const {stream} = await operation.start(request);

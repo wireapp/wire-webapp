@@ -19,11 +19,17 @@
 
 import {AxiosRequestConfig, AxiosResponse} from 'axios';
 
-import {HttpClient, TraceState} from '../http/';
-import {CONVERSATION_PROTOCOL} from '../team';
-import {UserUpdate} from '../user/';
+import type {ChangePassword} from './changePassword';
+import type {Consent} from './consent';
+import type {ConsentResults} from './consentResults';
+import type {Delete} from './delete';
+import type {Name} from './name';
+import type {Self} from './self';
 
-import {ChangePassword, Consent, ConsentResults, Delete, Name, Self} from './';
+import {HttpClient} from '../http/httpClient';
+import type {TraceState} from '../http/traceState';
+import {CONVERSATION_PROTOCOL} from '../team/feature/featureList.types';
+import type {UserUpdate} from '../user/userUpdate';
 
 export class SelfAPI {
   constructor(private readonly client: HttpClient) {}

@@ -17,13 +17,13 @@
  *
  */
 
-import {Locator} from '@playwright/test';
+import {expect, Locator} from '@playwright/test';
 import {Buffer} from 'node:buffer';
 
 import {AudioFileName, getAudioFilePath, getTextFilePath, readLocalFile, TextFileName} from '../../utils/asset.util';
 import {PageManager} from '../../pageManager';
 
-import {test, expect, withLogin} from '../../test.fixtures';
+import {test, withLogin} from '../../test.fixtures';
 import {connectWithUser, createGroup, sendConnectionRequest} from '../../utils/userActions';
 import {waitForDriveConversationReady} from '../../utils/driveReadiness';
 

@@ -17,6 +17,7 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import ko from 'knockout';
 import {DefaultConversationRoleName} from '../apiClient/conversation/conversationRole';
 import {FEATURE_KEY, FEATURE_STATUS, type FeatureList} from '../apiClient/team/feature/featureList.types';
@@ -27,7 +28,7 @@ import {CellsRepository} from '../repositories/cells/cellsRepository';
 import {ConnectionRepository} from '../repositories/connection/connectionRepository';
 import {ConversationRepository} from '../repositories/conversation/conversationRepository';
 import {MessageRepository} from '../repositories/conversation/messageRepository';
-import {User} from '../repositories/entity/user';
+import {User} from '../repositories/entity/user/user';
 import {IntegrationRepository} from '../repositories/integration/integrationRepository';
 import {SelfRepository} from '../repositories/self/selfRepository';
 import {TeamState} from '../repositories/team/teamState';
@@ -37,7 +38,7 @@ import {
   createExecutingFireAndForgetInvokerForTest,
   expectFireAndForgetInvokerErrorsForTest,
 } from '../commons/util/testUtils';
-import type {Translate} from '../util/localizerUtil';
+import type {Translate} from '../util/localizerUtil/translationTypes';
 import {translateForTest} from '../util/test/translateForTest';
 import {createUuid} from '../util/uuid';
 
@@ -49,14 +50,14 @@ import {UserType} from '../apiClient/user/user';
 
 type ActionsViewModelTestFixture = {
   readonly vm: ActionsViewModel;
-  readonly setMemberConversationRole: jest.Mock;
-  readonly leaveConversationMock: jest.Mock;
+  readonly setMemberConversationRole: Mock;
+  readonly leaveConversationMock: Mock;
 };
 type BuildActionsViewModelOptions = {
   selfUser?: User;
   teamFeatures?: FeatureList;
-  setMemberConversationRole?: jest.Mock;
-  leaveConversationMock?: jest.Mock;
+  setMemberConversationRole?: Mock;
+  leaveConversationMock?: Mock;
   translate: Translate;
 };
 
@@ -80,8 +81,8 @@ function buildActionsViewModel(options: BuildActionsViewModelOptions): ActionsVi
   const {
     selfUser = new User('self-id', 'example.com', translateForTest),
     teamFeatures,
-    setMemberConversationRole = jest.fn().mockResolvedValue(undefined),
-    leaveConversationMock = jest.fn().mockResolvedValue(undefined),
+    setMemberConversationRole = vi.fn().mockResolvedValue(undefined),
+    leaveConversationMock = vi.fn().mockResolvedValue(undefined),
     translate,
   } = options;
   const mockUserState = {self: ko.observable(selfUser)} as unknown as UserState;
@@ -89,11 +90,11 @@ function buildActionsViewModel(options: BuildActionsViewModelOptions): ActionsVi
 
   const conversationRepository = {
     leaveConversation: leaveConversationMock,
-    clearConversation: jest.fn().mockResolvedValue(undefined),
+    clearConversation: vi.fn().mockResolvedValue(undefined),
     conversationRoleRepository: {setMemberConversationRole},
   } as unknown as ConversationRepository;
   const connectionRepository = {
-    blockUser: jest.fn().mockResolvedValue(undefined),
+    blockUser: vi.fn().mockResolvedValue(undefined),
   } as unknown as ConnectionRepository;
 
   const vm = new ActionsViewModel(
@@ -113,7 +114,7 @@ function buildActionsViewModel(options: BuildActionsViewModelOptions): ActionsVi
 }
 
 async function completePrimaryModalActionForTest(): Promise<void> {
-  const modalOptions = (PrimaryModal.show as jest.Mock).mock.lastCall?.[1];
+  const modalOptions = (PrimaryModal.show as Mock).mock.lastCall?.[1];
   const primaryAction = modalOptions?.primaryAction?.action;
   if (primaryAction === undefined) {
     throw new Error('Expected the primary modal action to be available');
@@ -125,22 +126,22 @@ async function completePrimaryModalActionForTest(): Promise<void> {
 // ─── tests ───────────────────────────────────────────────────────────────────
 
 describe('ActionsViewModel.leaveConversation', () => {
-  let mockShow: jest.Mock;
+  let mockShow: Mock;
 
   beforeEach(() => {
-    mockShow = jest.fn();
-    jest.spyOn(useLeaveGroupAdminModalStore, 'getState').mockReturnValue({show: mockShow} as any);
-    jest.spyOn(PrimaryModal, 'show').mockReturnValue(undefined);
+    mockShow = vi.fn();
+    vi.spyOn(useLeaveGroupAdminModalStore, 'getState').mockReturnValue({show: mockShow} as any);
+    vi.spyOn(PrimaryModal, 'show').mockReturnValue(undefined);
   });
 
   afterEach(() => {
-    return jest.restoreAllMocks();
+    return vi.restoreAllMocks();
   });
 
   it('uses the injected translate function for modal copy', async () => {
     const selfUser = new User('self-id', 'example.com', translateForTest);
     const userToBlock = makeEligibleUser('blocked-user');
-    const translate = jest.fn((translationKey: Parameters<Translate>[0]) => {
+    const translate = vi.fn((translationKey: Parameters<Translate>[0]) => {
       return `translated:${translationKey}`;
     }) as Translate;
 
@@ -300,10 +301,10 @@ describe('ActionsViewModel.leaveConversation', () => {
       conversation.roles({[selfUser.id]: DefaultConversationRoleName.WIRE_ADMIN});
 
       const callOrder: string[] = [];
-      const setMemberConversationRole = jest.fn().mockImplementation(async () => {
+      const setMemberConversationRole = vi.fn().mockImplementation(async () => {
         return callOrder.push('setRole');
       });
-      const leaveConversationMock = jest.fn().mockImplementation(async () => {
+      const leaveConversationMock = vi.fn().mockImplementation(async () => {
         return callOrder.push('leave');
       });
 
@@ -334,8 +335,8 @@ describe('ActionsViewModel.leaveConversation', () => {
       const conversation = generateConversation({users: [newAdmin]});
       conversation.roles({[selfUser.id]: DefaultConversationRoleName.WIRE_ADMIN});
 
-      const setMemberConversationRole = jest.fn().mockRejectedValue(new Error('Role assignment failed'));
-      const leaveConversationMock = jest.fn().mockResolvedValue(undefined);
+      const setMemberConversationRole = vi.fn().mockRejectedValue(new Error('Role assignment failed'));
+      const leaveConversationMock = vi.fn().mockResolvedValue(undefined);
 
       const {vm} = buildActionsViewModel({
         selfUser,

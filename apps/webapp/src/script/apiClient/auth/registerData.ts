@@ -18,7 +18,7 @@
  */
 
 import {TeamData} from '../team/team/teamData';
-import {User} from '../user/';
+import type {User} from '../user/user';
 
 export type RegisterData = Pick<User, 'accent_id' | 'assets' | 'email' | 'name'> & {
   /** Email activation code */

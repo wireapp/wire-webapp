@@ -24,57 +24,55 @@ import 'core-js/actual/symbol/dispose';
 import {EventEmitter} from 'events';
 
 import {AccountAPI} from './account/accountApi';
-import {AssetAPI} from './asset/';
-import {
-  AccessTokenData,
-  AccessTokenStore,
-  AuthAPI,
-  Context,
-  Cookie,
-  InvalidTokenError,
-  LoginData,
-  MissingCookieError,
-  RegisterData,
-} from './auth/';
+import {AssetAPI} from './asset/assetApi';
+import type {AccessTokenData} from './auth/accessTokenData';
+import {AccessTokenStore} from './auth/accessTokenStore';
+import {AuthAPI} from './auth/authApi';
+import {InvalidTokenError, MissingCookieError} from './auth/authenticationError';
+import type {Context} from './auth/context';
+import {Cookie} from './auth/cookie';
 import {CookieStore} from './auth/cookieStore';
+import type {LoginData} from './auth/loginData';
 import {parseAccessToken} from './auth/parseAccessToken';
+import type {RegisterData} from './auth/registerData';
 import {BroadcastAPI} from './broadcast/broadcastApi';
 import {CellsAPI} from './cells/cellsApi';
-import {ClientAPI, ClientType} from './client/';
+import {ClientAPI} from './client/clientApi';
+import {ClientType} from './client/clientType';
 import {Config, MINIMUM_API_VERSION} from './config';
-import {ConnectionAPI} from './connection/';
-import {ConversationAPI} from './conversation/';
+import {ConnectionAPI} from './connection/connectionApi';
+import {ConversationAPI} from './conversation/conversationApi/conversationApi';
 import {Backend} from './env/backend';
 import {GenericAPI} from './generic/genericApi';
 import {GiphyAPI} from './giphy/giphyApi';
-import {HttpClient} from './http/';
+import {HttpClient} from './http/httpClient';
 import {MeetingsAPI} from './meetings/meetingsApi';
-import {NotificationAPI} from './notification/';
+import {NotificationAPI} from './notification/notificationApi/notificationApi';
 import {OAuthAPI} from './oauth/oAuthApi';
 import type {ApiClientPlatform} from './platform';
-import {SelfAPI} from './self/';
-import {ServiceProviderAPI} from './serviceProvider';
-import {ServicesAPI} from './services';
-import {OnConnect, ReconnectingWebsocketWallClock, WebSocketClient} from './tcp/';
-import {
-  FeatureAPI,
-  IdentityProviderAPI,
-  LegalHoldAPI,
-  MemberAPI,
-  PaymentAPI,
-  BillingAPI,
-  ServiceAPI,
-  TeamAPI,
-  TeamConversationAPI,
-  TeamInvitationAPI,
-} from './team/';
+import {SelfAPI} from './self/selfApi';
+import {ServiceProviderAPI} from './serviceProvider/serviceProviderApi';
+import {ServicesAPI} from './services/servicesApi';
+import type {ReconnectingWebsocketWallClock} from './tcp/reconnectingWebsocket';
+import {type OnConnect, WebSocketClient} from './tcp/webSocketClient';
+import {BillingAPI} from './team/billing/billingApi';
+import {TeamConversationAPI} from './team/conversation/teamConversationApi';
+import {FeatureAPI} from './team/feature/featureApi';
+import {IdentityProviderAPI} from './team/identityprovider/identityProviderApi';
+import {TeamInvitationAPI} from './team/invitation/teamInvitationApi';
+import {LegalHoldAPI} from './team/legalhold/legalHoldApi';
+import {MemberAPI} from './team/member/memberApi';
+import {PaymentAPI} from './team/payment/paymentApi';
 import {ScimAPI} from './team/scim/scimApi';
-import {TeamSearchAPI} from './team/search';
-import {SSOAPI} from './team/sso';
-import {UserAPI} from './user/';
-import {UserGroupAPI} from './userGroups/';
+import {TeamSearchAPI} from './team/search/teamSearchApi';
+import {ServiceAPI} from './team/service/serviceApi';
+import {SSOAPI} from './team/sso/ssoApi';
+import {TeamAPI} from './team/team/teamApi';
+import {UserAPI} from './user/userApi';
+import {UserGroupAPI} from './userGroups/userGroupApi';
 
-import {getLogger, type Logger} from '../logger/getLogger';
+import {getLogger} from '../logger/getLogger';
+import type {Logger} from '../logger/logger';
 
 const minimumMlsBackendVersion = 5;
 const minimumGuestLinkPasswordBackendVersion = 4;

@@ -25,16 +25,16 @@ import {
   conversationsSidebarStyles,
 } from './conversationSidebar.styles';
 
-import {FadingScrollbar} from '../../../../../components/fadingScrollbar';
+import {FadingScrollbar} from '../../../../../components/fadingScrollbar/fadingScrollbar';
 import {ConversationRepository} from '../../../../../repositories/conversation/conversationRepository';
 import {ConversationState} from '../../../../../repositories/conversation/conversationState';
 import {Conversation} from '../../../../../repositories/entity/conversation';
-import {User} from '../../../../../repositories/entity/user';
+import {User} from '../../../../../repositories/entity/user/user';
 import {ChevronIcon} from '../../../../../uiKit/dataDisplay/icon/chevronIcon';
 import {IconButton} from '../../../../../uiKit/inputs/iconButton/iconButton';
 import {ContentState} from '../../../../useAppState';
-import {UserDetails} from '../../../userDetails';
-import {ConversationTabs} from '../conversationTabs';
+import {UserDetails} from '../../../userDetails/userDetails';
+import {ConversationTabs} from '../conversationTabs/conversationTabs';
 import {SidebarTabs} from '../useSidebarStore';
 
 type ConversationSidebarProps = {

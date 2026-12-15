@@ -17,7 +17,9 @@
  *
  */
 
-import {renderHook, act} from '@testing-library/react';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+
+import {cleanup, renderHook, act} from '@testing-library/react';
 
 import {formatLocale, formatTimeShort} from '../util/timeUtil';
 
@@ -31,10 +33,17 @@ const relativeTimestampFormatter = createRelativeTimestampFormatter({
 
 describe('useRelativeTimestamp', () => {
   beforeEach(() => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
+    vi.setSystemTime(0);
   });
-  it('updates the timestamp as time passes on', async () => {
-    jest.setSystemTime(0);
+
+  afterEach(() => {
+    cleanup();
+    vi.clearAllTimers();
+    vi.useRealTimers();
+  });
+
+  it('updates the timestamp as time passes on', () => {
     const timestamp = Date.now();
     const {result} = renderHook(() => {
       return useRelativeTimestamp(timestamp, false, relativeTimestampFormatter);
@@ -42,12 +51,12 @@ describe('useRelativeTimestamp', () => {
     expect(result.current).toBe('conversationJustNow');
 
     act(() => {
-      jest.advanceTimersByTime(5 * 60 * 1001);
+      vi.advanceTimersByTime(5 * 60 * 1001);
     });
     expect(result.current).toBe('5 minutes ago');
 
     act(() => {
-      jest.advanceTimersByTime(2 * 60 * 60 * 1001);
+      vi.advanceTimersByTime(2 * 60 * 60 * 1001);
     });
     expect(result.current).toEqual(formatTimeShort(timestamp));
   });
@@ -57,8 +66,8 @@ describe('useRelativeTimestamp', () => {
     [5 * 24 * 60 * 60 * 1001, formatLocale(0, 'EEEE p')],
     [10 * 24 * 60 * 60 * 1001, 'Thursday, Jan 1, 12:00 AM'],
     [366 * 24 * 60 * 60 * 1001, 'Thursday, Jan 1 1970, 12:00 AM'],
-  ])('computes the right time according to the given timestamp', async (currentTime, expected) => {
-    jest.setSystemTime(currentTime);
+  ])('computes the right time according to the given timestamp', (currentTime, expected) => {
+    vi.setSystemTime(currentTime);
     const {result} = renderHook(() => {
       return useRelativeTimestamp(0, true, relativeTimestampFormatter);
     });

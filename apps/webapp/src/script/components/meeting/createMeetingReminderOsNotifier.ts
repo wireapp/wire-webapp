@@ -29,7 +29,7 @@ import type {
   SystemNotificationHandle,
   SystemNotificationPermission,
 } from '../../notification/systemNotificationTypes';
-import type {Translate} from '../../util/localizerUtil';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
 
 type MeetingReminderOsNotifierLogger = {
   info: (message: string, context?: unknown) => void;

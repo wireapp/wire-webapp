@@ -22,7 +22,11 @@ import {isUndefined} from '@sindresorhus/is';
 import type {Maybe, Result} from 'true-myth';
 import {result} from 'true-myth';
 
-import {type ScheduleMeetingFormErrors, ScheduleMeetingMode, scheduleMeetingModes} from './scheduleMeetingTypes';
+import {
+  type ScheduleMeetingFormErrors,
+  ScheduleMeetingMode,
+  scheduleMeetingModes,
+} from './scheduleMeetingValidationTypes';
 
 import {getMeetingPasswordErrors} from '../shared/validation/meetingPasswordValidation';
 import {getMeetingTitleError} from '../shared/validation/meetingTitleValidation';

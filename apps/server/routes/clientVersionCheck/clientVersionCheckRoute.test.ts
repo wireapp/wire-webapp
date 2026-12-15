@@ -7,6 +7,7 @@ import {generateConfig as generateClientConfig} from '../../configuration/client
 import {type Env} from '../../configuration/env';
 
 import {createClientVersionCheckRoute} from './clientVersionCheckRoute';
+import {describe, expect, it} from 'vitest';
 
 const clientAssetVersionHeaderName = 'Wire-Client-Version';
 

@@ -19,8 +19,9 @@
 
 import {ConversationLabelRepository} from '../../../src/script/repositories/conversation/conversationLabelRepository';
 import {Conversation} from '../../../src/script/repositories/entity/conversation';
-import {translate} from '../../../src/script/util/localizerUtil';
+import {translate} from '../../../src/script/util/localizerUtil/translate';
 import {createUuid} from '../../../src/script/util/uuid';
+import {describe, expect, it} from 'vitest';
 
 describe('ConversationLabelRepository', () => {
   const createConversation = isGroup => {

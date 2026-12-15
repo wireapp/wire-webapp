@@ -40,8 +40,8 @@ import {
 } from './videoBackgroundPerformancePanel.styles';
 
 import {useApplicationContext} from '../../../../page/rootProvider';
-import {QualityMode} from '../../../../repositories/media/backgroundEffects';
 import {CapabilityInfo} from '../../../../repositories/media/backgroundEffects/backgroundEffectsWorkerTypes';
+import type {QualityMode} from '../../../../repositories/media/backgroundEffects/quality/definitions';
 import type {BackgroundEffectsHandler} from '../../../../repositories/media/backgroundEffectsHandler';
 import {RenderMetrics, useBackgroundEffectsStore} from '../../../../repositories/media/useBackgroundEffectsStore';
 import {CloseIcon} from '../../../../uiKit/dataDisplay/icon/closeIcon';

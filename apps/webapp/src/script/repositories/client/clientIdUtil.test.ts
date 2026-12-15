@@ -18,6 +18,7 @@
  */
 
 import {constructClientId, parseClientId} from './clientIdUtil';
+import {describe, expect, it} from 'vitest';
 
 describe('ClientIdUtil', () => {
   it.each([

@@ -17,8 +17,10 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+
 import {render} from '@testing-library/react';
-import {noop} from 'noop-esm';
+import {asyncNoop, noop} from 'noop-esm';
 
 import {
   createRootContextValueForTest,
@@ -36,36 +38,52 @@ const rootProviderWrapper = createRootProviderWrapperForTest(
 );
 
 describe('InputLevel', () => {
-  let originalAudioContext: any;
-  beforeAll(() => {
-    originalAudioContext = window.AudioContext;
-    window.AudioContext = jest.fn().mockImplementation(() => {
-      return {
-        close: () => {
-          return Promise.resolve();
-        },
-        createAnalyser: () => {
-          return {
-            frequencyBinCount: 100,
-            getByteFrequencyData: (arr: Uint8Array) => {
-              arr.fill(128);
-            },
-          } as AnalyserNode;
-        },
-        createMediaStreamSource: () => {
-          return {connect: noop, disconnect: noop};
-        },
-      };
+  let originalAudioContextDescriptor: PropertyDescriptor | undefined;
+
+  function createAudioContextForTest(): AudioContext {
+    return {
+      close: asyncNoop,
+      createAnalyser: () => {
+        return {
+          frequencyBinCount: 100,
+          getByteFrequencyData: (audioLevels: Uint8Array) => {
+            audioLevels.fill(128);
+          },
+        } as AnalyserNode;
+      },
+      createMediaStreamSource: () => {
+        return {connect: noop, disconnect: noop} as unknown as MediaStreamAudioSourceNode;
+      },
+    } as unknown as AudioContext;
+  }
+
+  beforeEach(() => {
+    originalAudioContextDescriptor = Object.getOwnPropertyDescriptor(window, 'AudioContext');
+    Object.defineProperty(window, 'AudioContext', {
+      configurable: true,
+      writable: true,
+      value: createAudioContextForTest,
     });
 
-    jest.spyOn(global, 'setInterval').mockImplementation((callback: () => void) => {
-      callback();
-      return 0 as any;
+    vi.spyOn(globalThis, 'setInterval').mockImplementation((callback: TimerHandler) => {
+      if (typeof callback === 'function') {
+        callback();
+      }
+
+      return 0 as unknown as ReturnType<typeof setInterval>;
     });
   });
 
-  afterAll(() => {
-    window.AudioContext = originalAudioContext;
+  afterEach(() => {
+    vi.restoreAllMocks();
+
+    if (originalAudioContextDescriptor === undefined) {
+      Reflect.deleteProperty(window, 'AudioContext');
+
+      return;
+    }
+
+    Object.defineProperty(window, 'AudioContext', originalAudioContextDescriptor);
   });
 
   it('represents the audio input volume in an audiometer with active audio bullets', () => {

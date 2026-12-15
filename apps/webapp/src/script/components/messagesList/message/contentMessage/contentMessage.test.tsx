@@ -18,6 +18,7 @@
  */
 
 import {render, waitFor} from '@testing-library/react';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import ko from 'knockout';
 
 import {Conversation} from '../../../../repositories/entity/conversation';
@@ -27,7 +28,7 @@ import {AssetRemoteData} from '../../../../repositories/assets/assetRemoteData';
 import {AssetTransferState} from '../../../../repositories/assets/assetTransferState';
 import {LinkPreview} from '../../../../repositories/entity/message/linkPreview';
 import {Text} from '../../../../repositories/entity/message/text';
-import {User} from '../../../../repositories/entity/user';
+import {User} from '../../../../repositories/entity/user/user';
 import {QuoteEntity} from '../../../../message/quoteEntity';
 import {
   createRootContextValueForTest,
@@ -44,6 +45,8 @@ const rootProviderWrapper = createRootProviderWrapperForTest(
 );
 
 describe('message', () => {
+  afterEach(vi.restoreAllMocks);
+
   let defaultParams: ContentMessageProps;
   const textValue = 'hello';
 
@@ -51,33 +54,33 @@ describe('message', () => {
     const message = new ContentMessage(undefined, translateForTest);
     message.user(new User(createUuid(), '', translateForTest));
     const textAsset = new Text('', textValue);
-    spyOn(textAsset, 'render').and.returnValue(`<span>${textValue}</span>`);
+    vi.spyOn(textAsset, 'render').mockReturnValue(`<span>${textValue}</span>`);
     message.assets.push(textAsset);
 
     defaultParams = {
       contextMenu: {entries: ko.observable([])},
       conversation: new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest),
-      findMessage: jest.fn(),
+      findMessage: vi.fn(),
       isFocused: true,
       isLastDeliveredMessage: false,
       hideHeader: false,
       message,
-      onClickAvatar: jest.fn(),
-      onClickButton: jest.fn(),
-      onClickCancelRequest: jest.fn(),
-      onClickImage: jest.fn(),
-      onClickInvitePeople: jest.fn(),
-      onClickMessage: jest.fn(),
-      onClickParticipants: jest.fn(),
-      onClickReaction: jest.fn(),
-      onClickReactionDetails: jest.fn(),
-      onClickDetails: jest.fn(),
-      onClickTimestamp: jest.fn(),
-      onRetry: jest.fn(),
+      onClickAvatar: vi.fn(),
+      onClickButton: vi.fn(),
+      onClickCancelRequest: vi.fn(),
+      onClickImage: vi.fn(),
+      onClickInvitePeople: vi.fn(),
+      onClickMessage: vi.fn(),
+      onClickParticipants: vi.fn(),
+      onClickReaction: vi.fn(),
+      onClickReactionDetails: vi.fn(),
+      onClickDetails: vi.fn(),
+      onClickTimestamp: vi.fn(),
+      onRetry: vi.fn(),
       selfId: {domain: '', id: createUuid()},
       isMsgElementsFocusable: true,
       isFileShareRestricted: false,
-      loadUsersByIdsFromDb: jest.fn().mockResolvedValue([]),
+      loadUsersByIdsFromDb: vi.fn().mockResolvedValue([]),
     };
   });
 
@@ -141,7 +144,7 @@ describe('message', () => {
     const quotedMessage = new ContentMessage(createUuid(), translateForTest);
     const quoteText = 'I am a quote';
     const quoteAsset = new Text('', textValue);
-    spyOn(quoteAsset, 'render').and.returnValue(`<span>${quoteText}</span>`);
+    vi.spyOn(quoteAsset, 'render').mockReturnValue(`<span>${quoteText}</span>`);
     quotedMessage.assets.push(quoteAsset);
     const findMessage = (): Promise<ContentMessage> => {
       return Promise.resolve(quotedMessage);

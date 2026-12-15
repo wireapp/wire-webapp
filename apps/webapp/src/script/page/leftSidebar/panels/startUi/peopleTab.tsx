@@ -28,11 +28,11 @@ import {TopPeople} from './components/topPeople';
 
 import {BackendErrorLabel} from '../../../../apiClient/http/backendErrorLabel';
 import * as Icon from '../../../../components/icon';
-import {UserList, UserlistMode} from '../../../../components/userList';
+import {UserList, UserlistMode} from '../../../../components/userList/userList';
 import {getManageTeamUrl} from '../../../../externalRoute';
 import {ConversationRepository} from '../../../../repositories/conversation/conversationRepository';
 import {ConversationState} from '../../../../repositories/conversation/conversationState';
-import {User} from '../../../../repositories/entity/user';
+import {User} from '../../../../repositories/entity/user/user';
 import {SearchRepository} from '../../../../repositories/search/searchRepository';
 import {TeamRepository} from '../../../../repositories/team/teamRepository';
 import {TeamState} from '../../../../repositories/team/teamState';

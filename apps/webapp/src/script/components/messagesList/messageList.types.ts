@@ -19,7 +19,7 @@
 
 import React from 'react';
 
-import {MessageActions} from './message';
+import type {MessageActions} from './message/message';
 
 import {AssetRepository} from '../../repositories/assets/assetRepository';
 import {ConversationRepository} from '../../repositories/conversation/conversationRepository';
@@ -29,7 +29,7 @@ import {ContentMessage} from '../../repositories/entity/message/contentMessage';
 import {DecryptErrorMessage} from '../../repositories/entity/message/decryptErrorMessage';
 import {MemberMessage} from '../../repositories/entity/message/memberMessage';
 import {Message as MessageEntity} from '../../repositories/entity/message/message';
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import {ServiceEntity} from '../../repositories/integration/serviceEntity';
 import type {UserRepository} from '../../repositories/user/userRepository';
 

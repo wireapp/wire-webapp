@@ -20,7 +20,7 @@
 import type {Maybe} from 'true-myth';
 
 import type {QualifiedId} from '../../../../apiClient/user/qualifiedId';
-import type {User} from '../../../../repositories/entity/user';
+import type {User} from '../../../../repositories/entity/user/user';
 import type {ScheduleMeetingRecurrenceOption} from '../../scheduleMeetingModal/scheduleMeetingTypes';
 
 export type MeetNowMeetingCommand = {
@@ -30,6 +30,7 @@ export type MeetNowMeetingCommand = {
 };
 
 export type ScheduleMeetingCommand = {
+  invitedEmails: string[];
   title: string;
   start: Date;
   end: Date;
@@ -39,6 +40,8 @@ export type ScheduleMeetingCommand = {
 };
 
 export type UpdateMeetingCommand = {
+  invitedEmails: string[];
+  originalInvitedEmails: string[];
   meetingId: QualifiedId;
   title: string;
   start: Date;

@@ -12,4 +12,6 @@ Application-local directories such as `apps/*/bin/` are governed separately and 
 
 Standalone Node.js tools and configurations use `.mjs` or `.mts` extensions while the root package remains CommonJS. The i18next-scanner configuration stays `i18next-scanner.config.cjs` because the installed scanner loads it with `require()` and then mutates the configuration object.
 
-The root Jest configuration and Express server remain CommonJS during this step. `apps/webapp/jest.config.ts` uses `createRequire()` to read the shared root Jest configuration, and `apps/server/server.ts` uses it to synchronously load the development Rspack configuration while the server migration is deferred.
+The Express server remains CommonJS. `apps/server/server.ts` uses `createRequire()` to synchronously load the development Rspack configuration.
+
+The manual **Generate test reports** workflow saves execution logs for each Vitest project. The **Unit tests** CI job runs `just test-ci` to enforce coverage thresholds and upload the unified report.

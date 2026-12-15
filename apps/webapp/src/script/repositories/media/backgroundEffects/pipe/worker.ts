@@ -22,8 +22,7 @@ import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {WorkerProcessVideoTrackOptions} from './options';
 import {runSegmenter, updateSegmenterOptions} from './segmenter';
 
-import {Metrics} from '..';
-import {Mode} from '../backgroundEffectsWorkerTypes';
+import {Mode, type Metrics} from '../backgroundEffectsWorkerTypes';
 import {getSafeLogger} from '../helper/logger';
 import {PerformanceSample} from '../helper/samples';
 

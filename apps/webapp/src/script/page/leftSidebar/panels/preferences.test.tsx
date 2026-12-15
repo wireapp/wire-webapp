@@ -19,9 +19,9 @@
 
 import {render} from '@testing-library/react';
 
-import {Runtime} from '../../../commons/util/runtime';
+import {describe, expect, it, vi} from 'vitest';
 
-import {troubleshooterFeatureToggleName} from '../../../featureToggles/startupFeatureToggleNames';
+import {Runtime} from '../../../commons/util/runtime';
 import {translateForTest} from '../../../util/test/translateForTest';
 import {
   createRootContextValueForTest,
@@ -32,32 +32,32 @@ import {Preferences} from './preferences';
 
 describe('Preferences', () => {
   const defaultParams = {
-    teamRepository: {getTeam: jest.fn()},
-    preferenceNotificationRepository: {getNotifications: jest.fn()},
-    onPreferenceItemClick: jest.fn(),
+    teamRepository: {getTeam: vi.fn()},
+    preferenceNotificationRepository: {getNotifications: vi.fn()},
+    onPreferenceItemClick: vi.fn(),
   };
   const rootProviderWrapper = createRootProviderWrapperForTest(
     createRootContextValueForTest({translate: translateForTest}),
   );
 
   it('renders the right preferences items', () => {
-    jest.spyOn(Runtime, 'isDesktopApp').mockReturnValue(false);
-    jest.spyOn(Runtime, 'isSupportingLegacyCalling').mockReturnValue(false);
+    vi.spyOn(Runtime, 'isDesktopApp').mockReturnValue(false);
+    vi.spyOn(Runtime, 'isSupportingLegacyCalling').mockReturnValue(false);
     const {getByText, queryByText} = render(<Preferences {...defaultParams} />, {wrapper: rootProviderWrapper});
     expect(getByText('preferencesAccount')).not.toBeNull();
     expect(getByText('preferencesDevices')).not.toBeNull();
     expect(getByText('preferencesOptions')).not.toBeNull();
-    expect(queryByText('preferencesTroubleshooting')).toBeNull();
+    expect(getByText('preferencesTroubleshooting')).toBeInTheDocument();
     expect(queryByText('preferencesAbout')).not.toBeNull();
     expect(queryByText('preferencesAV')).toBeNull();
   });
 
-  it('shows troubleshooting when enabled in the developer menu', () => {
+  it('shows troubleshooting without enabling any feature toggles', () => {
     const wrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({
         translate: translateForTest,
-        isFeatureToggleEnabled: featureName => {
-          return featureName === troubleshooterFeatureToggleName;
+        isFeatureToggleEnabled: () => {
+          return false;
         },
       }),
     );
@@ -67,16 +67,16 @@ describe('Preferences', () => {
   });
 
   it('renders the a/v section in a desktop app', () => {
-    jest.spyOn(Runtime, 'isDesktopApp').mockReturnValue(true);
-    jest.spyOn(Runtime, 'isSupportingLegacyCalling').mockReturnValue(true);
+    vi.spyOn(Runtime, 'isDesktopApp').mockReturnValue(true);
+    vi.spyOn(Runtime, 'isSupportingLegacyCalling').mockReturnValue(true);
     const {queryByText} = render(<Preferences {...defaultParams} />, {wrapper: rootProviderWrapper});
     expect(queryByText('preferencesAV')).not.toBeNull();
     expect(queryByText('preferencesAbout')).not.toBeNull();
   });
 
   it('renders the about section in a web app', () => {
-    jest.spyOn(Runtime, 'isDesktopApp').mockReturnValue(false);
-    jest.spyOn(Runtime, 'isSupportingLegacyCalling').mockReturnValue(false);
+    vi.spyOn(Runtime, 'isDesktopApp').mockReturnValue(false);
+    vi.spyOn(Runtime, 'isSupportingLegacyCalling').mockReturnValue(false);
     const {queryByText} = render(<Preferences {...defaultParams} />, {wrapper: rootProviderWrapper});
     expect(queryByText('preferencesAV')).toBeNull();
     expect(queryByText('preferencesAbout')).not.toBeNull();

@@ -22,7 +22,6 @@ import axios from 'axios';
 import copy from 'copy';
 import fsExtra from 'fs-extra';
 import JSZip from 'jszip';
-import {rimraf} from 'rimraf';
 import type File from 'vinyl';
 
 import {exec} from 'node:child_process';
@@ -109,5 +108,4 @@ export async function extractAsync(zipFile: string, destination: string): Promis
 export const isFile = (path: string): boolean => {
   return /\w\.\w+$/.test(path);
 };
-export const rimrafAsync = rimraf;
 export const execAsync = promisify(exec);

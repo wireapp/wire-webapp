@@ -20,6 +20,7 @@
 import React from 'react';
 
 import {render, type RenderResult} from '@testing-library/react';
+import {vi} from 'vitest';
 import {CONVERSATION_TYPE} from '../../../apiClient/conversation/conversation';
 import {QualifiedUserClients} from '../../../apiClient/conversation/qualifiedUserClients';
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
@@ -63,16 +64,16 @@ import uk from '../../../../i18n/uk-UA.json';
 import {CallingRepository} from '../../../repositories/calling/callingRepository';
 import {Participant} from '../../../repositories/calling/participant';
 import {Conversation} from '../../../repositories/entity/conversation';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {BackgroundEffectsController} from '../../../repositories/media/backgroundEffects/backgroundEffectsController';
 import {BackgroundEffectsHandler} from '../../../repositories/media/backgroundEffectsHandler';
 import {MediaDevicesHandler} from '../../../repositories/media/mediaDevicesHandler';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
-import {setStrings, translate} from '../../../util/localizerUtil';
+import {setStrings, translate} from '../../../util/localizerUtil/translate';
 import {translateForTest} from '../../../util/test/translateForTest';
 import {createUuid} from '../../../util/uuid';
 
@@ -238,14 +239,14 @@ const mediaDevices = {
 export const buildMediaDevicesHandler = (): MediaDevicesHandler => {
   return {
     currentAvailableDeviceId: mediaDevices,
-    setOnMediaDevicesRefreshHandler: jest.fn(),
+    setOnMediaDevicesRefreshHandler: vi.fn(),
   } as unknown as MediaDevicesHandler;
 };
 
 export const buildCallingRepository = (): CallingRepository => {
   const controller: BackgroundEffectsController = {
-    getQuality: jest.fn(),
-    getCapabilityInfo: jest.fn(),
+    getQuality: vi.fn(),
+    getCapabilityInfo: vi.fn(),
   } as unknown as BackgroundEffectsController;
   const backgroundEffectsHandler = new BackgroundEffectsHandler(
     controller,
@@ -256,6 +257,6 @@ export const buildCallingRepository = (): CallingRepository => {
     getBackgroundEffectsHandler: () => {
       return backgroundEffectsHandler;
     },
-    isSuperhighQualityTierAllowed: jest.fn(),
+    isSuperhighQualityTierAllowed: vi.fn(),
   } as unknown as CallingRepository;
 };

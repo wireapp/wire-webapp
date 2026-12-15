@@ -30,6 +30,7 @@ import {
   startupFeatureToggleNames,
   startupFeatureToggleRegistry,
 } from './startupFeatureToggleNames';
+import {describe, expect, it} from 'vitest';
 
 describe('selectPreviewDefaultEnabledStartupFeatureToggleNames', () => {
   it('enables Drive bulk download by default', () => {
@@ -81,7 +82,9 @@ describe('selectPreviewDefaultEnabledStartupFeatureToggleNames', () => {
     const expectedDefaultNames = selectPreviewDefaultEnabledStartupFeatureToggleNames(startupFeatureToggleRegistry);
 
     expect(previewDefaultEnabledStartupFeatureToggleNames).toEqual(expectedDefaultNames);
-    expect(startupFeatureToggleNames).toEqual(expect.arrayContaining(previewDefaultEnabledStartupFeatureToggleNames));
+    expect(startupFeatureToggleNames).toEqual(
+      expect.arrayContaining([...previewDefaultEnabledStartupFeatureToggleNames]),
+    );
   });
 
   it('keeps Drive bulk restore disabled by default in preview builds', () => {

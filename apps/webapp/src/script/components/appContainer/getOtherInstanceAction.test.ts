@@ -26,6 +26,7 @@ import {createUseSingleInstance} from '../../hooks/useSingleInstance';
 import {StringKeyValueStorage} from '../../storage/stringKeyValueStorageTypes';
 
 import {getOtherInstanceAction} from './getOtherInstanceAction';
+import {describe, expect, it} from 'vitest';
 
 type InMemoryStorage = StringKeyValueStorage & {clear: () => void};
 

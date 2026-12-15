@@ -17,7 +17,7 @@
  *
  */
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 import {execFileSync} from 'node:child_process';
 import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -25,6 +25,7 @@ import path from 'node:path';
 
 import {isArray, isPlainObject, isString} from '@sindresorhus/is';
 import {load} from 'js-yaml';
+import {describe, expect, it} from 'vitest';
 
 function findWorkflowStep(steps: readonly unknown[], expectedStepId: string): Record<string, unknown> | undefined {
   for (const workflowStep of steps) {
@@ -53,37 +54,37 @@ describe('maintenance distribution workflow boundaries', () => {
   it('supports artifact-only distribution and validates optional customer metadata before publishing', () => {
     const releaseWorkflowPath = path.join(process.cwd(), '.github/workflows/release-maintenance-webapp.yml');
     const releaseWorkflowDocument = load(readFileSync(releaseWorkflowPath, 'utf8'));
-    assert(isPlainObject(releaseWorkflowDocument));
-    assert(isPlainObject(releaseWorkflowDocument.on));
-    assert(isPlainObject(releaseWorkflowDocument.on.workflow_dispatch));
-    assert(isPlainObject(releaseWorkflowDocument.on.workflow_dispatch.inputs));
-    assert(isPlainObject(releaseWorkflowDocument.on.workflow_dispatch.inputs.wire_builds_branch));
+    nodeAssert(isPlainObject(releaseWorkflowDocument));
+    nodeAssert(isPlainObject(releaseWorkflowDocument.on));
+    nodeAssert(isPlainObject(releaseWorkflowDocument.on.workflow_dispatch));
+    nodeAssert(isPlainObject(releaseWorkflowDocument.on.workflow_dispatch.inputs));
+    nodeAssert(isPlainObject(releaseWorkflowDocument.on.workflow_dispatch.inputs.wire_builds_branch));
     expect(releaseWorkflowDocument.on.workflow_dispatch.inputs.wire_builds_branch.required).toBe(false);
 
-    assert(isPlainObject(releaseWorkflowDocument.jobs));
+    nodeAssert(isPlainObject(releaseWorkflowDocument.jobs));
     const validationJob = releaseWorkflowDocument.jobs.validate_request;
-    assert(isPlainObject(validationJob));
-    assert(isArray(validationJob.steps));
+    nodeAssert(isPlainObject(validationJob));
+    nodeAssert(isArray(validationJob.steps));
     const wireBuildsCheckout = findWorkflowStep(validationJob.steps, 'checkout_wire_builds_for_validation');
     const wireBuildsMetadataValidation = findWorkflowStep(validationJob.steps, 'validate_wire_builds_metadata');
-    assert(wireBuildsCheckout !== undefined);
-    assert(wireBuildsMetadataValidation !== undefined);
+    nodeAssert(wireBuildsCheckout !== undefined);
+    nodeAssert(wireBuildsMetadataValidation !== undefined);
     expect(wireBuildsCheckout.if).toBe("${{ inputs.wire_builds_branch != '' }}");
     expect(wireBuildsMetadataValidation.if).toBe("${{ inputs.wire_builds_branch != '' }}");
 
     const publisherWorkflowPath = path.join(process.cwd(), '.github/workflows/publish-maintenance-distribution.yml');
     const publisherWorkflowDocument = load(readFileSync(publisherWorkflowPath, 'utf8'));
-    assert(isPlainObject(publisherWorkflowDocument));
-    assert(isPlainObject(publisherWorkflowDocument.on));
-    assert(isPlainObject(publisherWorkflowDocument.on.workflow_call));
-    assert(isPlainObject(publisherWorkflowDocument.on.workflow_call.inputs));
-    assert(isPlainObject(publisherWorkflowDocument.on.workflow_call.inputs.wire_builds_branch));
+    nodeAssert(isPlainObject(publisherWorkflowDocument));
+    nodeAssert(isPlainObject(publisherWorkflowDocument.on));
+    nodeAssert(isPlainObject(publisherWorkflowDocument.on.workflow_call));
+    nodeAssert(isPlainObject(publisherWorkflowDocument.on.workflow_call.inputs));
+    nodeAssert(isPlainObject(publisherWorkflowDocument.on.workflow_call.inputs.wire_builds_branch));
     expect(publisherWorkflowDocument.on.workflow_call.inputs.wire_builds_branch.required).toBe(false);
 
-    assert(isPlainObject(publisherWorkflowDocument.jobs));
+    nodeAssert(isPlainObject(publisherWorkflowDocument.jobs));
     const publicationJob = publisherWorkflowDocument.jobs.publish_distribution;
-    assert(isPlainObject(publicationJob));
-    assert(isArray(publicationJob.steps));
+    nodeAssert(isPlainObject(publicationJob));
+    nodeAssert(isArray(publicationJob.steps));
     const publicationSteps = publicationJob.steps;
     const validateWireBuildsBranch = findWorkflowStep(publicationSteps, 'validate_wire_builds_branch');
     const checkoutWireBuilds = findWorkflowStep(publicationSteps, 'checkout_wire_builds');
@@ -91,12 +92,12 @@ describe('maintenance distribution workflow boundaries', () => {
     const publishDocker = findWorkflowStep(publicationSteps, 'publish_docker');
     const updateWireBuilds = findWorkflowStep(publicationSteps, 'update_wire_builds');
     const distributionSummary = findWorkflowStep(publicationSteps, 'distribution_summary');
-    assert(validateWireBuildsBranch !== undefined);
-    assert(checkoutWireBuilds !== undefined);
-    assert(validateWireBuildsMetadata !== undefined);
-    assert(publishDocker !== undefined);
-    assert(updateWireBuilds !== undefined);
-    assert(distributionSummary !== undefined);
+    nodeAssert(validateWireBuildsBranch !== undefined);
+    nodeAssert(checkoutWireBuilds !== undefined);
+    nodeAssert(validateWireBuildsMetadata !== undefined);
+    nodeAssert(publishDocker !== undefined);
+    nodeAssert(updateWireBuilds !== undefined);
+    nodeAssert(distributionSummary !== undefined);
     expect(validateWireBuildsBranch.if).toBe("${{ inputs.wire_builds_branch != '' }}");
     expect(checkoutWireBuilds.if).toBe("${{ inputs.wire_builds_branch != '' }}");
     expect(validateWireBuildsMetadata.if).toBe("${{ inputs.wire_builds_branch != '' }}");
@@ -113,16 +114,16 @@ describe('maintenance distribution workflow boundaries', () => {
 
     const repairWorkflowPath = path.join(process.cwd(), '.github/workflows/repair-maintenance-distribution.yml');
     const repairWorkflowDocument = load(readFileSync(repairWorkflowPath, 'utf8'));
-    assert(isPlainObject(repairWorkflowDocument));
-    assert(isPlainObject(repairWorkflowDocument.on));
-    assert(isPlainObject(repairWorkflowDocument.on.workflow_dispatch));
-    assert(isPlainObject(repairWorkflowDocument.on.workflow_dispatch.inputs));
-    assert(isPlainObject(repairWorkflowDocument.on.workflow_dispatch.inputs.wire_builds_branch));
+    nodeAssert(isPlainObject(repairWorkflowDocument));
+    nodeAssert(isPlainObject(repairWorkflowDocument.on));
+    nodeAssert(isPlainObject(repairWorkflowDocument.on.workflow_dispatch));
+    nodeAssert(isPlainObject(repairWorkflowDocument.on.workflow_dispatch.inputs));
+    nodeAssert(isPlainObject(repairWorkflowDocument.on.workflow_dispatch.inputs.wire_builds_branch));
     expect(repairWorkflowDocument.on.workflow_dispatch.inputs.wire_builds_branch.required).toBe(false);
-    assert(isPlainObject(repairWorkflowDocument.jobs));
+    nodeAssert(isPlainObject(repairWorkflowDocument.jobs));
     const recoveryPublisher = repairWorkflowDocument.jobs.publish_distribution;
-    assert(isPlainObject(recoveryPublisher));
-    assert(isPlainObject(recoveryPublisher.with));
+    nodeAssert(isPlainObject(recoveryPublisher));
+    nodeAssert(isPlainObject(recoveryPublisher.with));
     expect(recoveryPublisher.with.wire_builds_branch).toBe('${{ needs.validate_recovery.outputs.wire_builds_branch }}');
   });
 
@@ -130,16 +131,16 @@ describe('maintenance distribution workflow boundaries', () => {
     const workflowFilePath = path.join(process.cwd(), '.github/workflows/release-maintenance-webapp.yml');
     const workflowDocument = load(readFileSync(workflowFilePath, 'utf8'));
 
-    assert(isPlainObject(workflowDocument));
-    assert(isPlainObject(workflowDocument.jobs));
+    nodeAssert(isPlainObject(workflowDocument));
+    nodeAssert(isPlainObject(workflowDocument.jobs));
 
     const maintenanceJobs = workflowDocument.jobs;
     const tagCreationJob = maintenanceJobs.create_maintenance_tag;
     const publicationJob = maintenanceJobs.publish_distribution;
-    assert(isPlainObject(tagCreationJob));
-    assert(isPlainObject(publicationJob));
-    assert(isArray(tagCreationJob.needs));
-    assert(isArray(publicationJob.needs));
+    nodeAssert(isPlainObject(tagCreationJob));
+    nodeAssert(isPlainObject(publicationJob));
+    nodeAssert(isArray(tagCreationJob.needs));
+    nodeAssert(isArray(publicationJob.needs));
 
     expect(tagCreationJob.needs).toContain('validate_maintenance');
     expect(publicationJob.needs).toContain('validate_maintenance');
@@ -151,17 +152,17 @@ describe('maintenance distribution workflow boundaries', () => {
     const workflowFilePath = path.join(process.cwd(), '.github/workflows/release-maintenance-webapp.yml');
     const workflowDocument = load(readFileSync(workflowFilePath, 'utf8'));
 
-    assert(isPlainObject(workflowDocument));
-    assert(isPlainObject(workflowDocument.jobs));
+    nodeAssert(isPlainObject(workflowDocument));
+    nodeAssert(isPlainObject(workflowDocument.jobs));
     const maintenanceJobs = workflowDocument.jobs;
     const buildJob = maintenanceJobs.build_maintenance_artifact;
-    assert(isPlainObject(buildJob));
-    assert(isArray(buildJob.steps));
+    nodeAssert(isPlainObject(buildJob));
+    nodeAssert(isArray(buildJob.steps));
 
     const sourceScriptCheck = findWorkflowStep(buildJob.steps, 'check_source_build_script');
     const maintenanceBuildStep = findWorkflowStep(buildJob.steps, 'build_application');
-    assert(sourceScriptCheck !== undefined);
-    assert(maintenanceBuildStep !== undefined);
+    nodeAssert(sourceScriptCheck !== undefined);
+    nodeAssert(maintenanceBuildStep !== undefined);
     const sourceScriptCheckIndex = buildJob.steps.indexOf(sourceScriptCheck);
     const maintenanceBuildStepIndex = buildJob.steps.indexOf(maintenanceBuildStep);
 
@@ -171,7 +172,7 @@ describe('maintenance distribution workflow boundaries', () => {
     expect(sourceScriptCheck.run).toContain('Backport the source-era build script with the reviewed maintenance fix.');
     expect(maintenanceBuildStep['working-directory']).toBe('maintenance-source');
     expect(maintenanceBuildStep.run).toBe('./tools/maintenance/build.sh');
-    assert(isPlainObject(maintenanceBuildStep.env));
+    nodeAssert(isPlainObject(maintenanceBuildStep.env));
     expect(maintenanceBuildStep.env.WIRE_WEBAPP_BUILD_VERSION).toBe(
       '${{ needs.select_maintenance_tag.outputs.candidate_tag }}',
     );
@@ -184,11 +185,11 @@ describe('maintenance distribution workflow boundaries', () => {
     const workflowDocument = load(
       readFileSync(path.join(process.cwd(), '.github/workflows/release-maintenance-webapp.yml'), 'utf8'),
     );
-    assert(isPlainObject(workflowDocument));
-    assert(isPlainObject(workflowDocument.jobs));
+    nodeAssert(isPlainObject(workflowDocument));
+    nodeAssert(isPlainObject(workflowDocument.jobs));
     const buildJob = workflowDocument.jobs.build_maintenance_artifact;
-    assert(isPlainObject(buildJob));
-    assert(isArray(buildJob.steps));
+    nodeAssert(isPlainObject(buildJob));
+    nodeAssert(isArray(buildJob.steps));
 
     const sourceRuntimeSetup = findWorkflowStepByName(buildJob.steps, 'Setup maintenance source Node.js');
     const sourceBuild = findWorkflowStep(buildJob.steps, 'build_application');
@@ -198,13 +199,13 @@ describe('maintenance distribution workflow boundaries', () => {
       'Install current workflow tooling dependencies',
     );
     const artifactValidation = findWorkflowStep(buildJob.steps, 'validate_artifact_metadata');
-    assert(sourceRuntimeSetup !== undefined);
-    assert(sourceBuild !== undefined);
-    assert(workflowRuntimeSetup !== undefined);
-    assert(workflowDependencies !== undefined);
-    assert(artifactValidation !== undefined);
-    assert(isPlainObject(sourceRuntimeSetup.with));
-    assert(isPlainObject(workflowRuntimeSetup.with));
+    nodeAssert(sourceRuntimeSetup !== undefined);
+    nodeAssert(sourceBuild !== undefined);
+    nodeAssert(workflowRuntimeSetup !== undefined);
+    nodeAssert(workflowDependencies !== undefined);
+    nodeAssert(artifactValidation !== undefined);
+    nodeAssert(isPlainObject(sourceRuntimeSetup.with));
+    nodeAssert(isPlainObject(workflowRuntimeSetup.with));
 
     expect(sourceRuntimeSetup.with['node-version-file']).toBe('maintenance-source/.nvmrc');
     expect(workflowRuntimeSetup.with['node-version-file']).toBe('workflow-source/.nvmrc');
@@ -224,31 +225,31 @@ describe('maintenance distribution workflow boundaries', () => {
     const releaseWorkflow = load(
       readFileSync(path.join(process.cwd(), '.github/workflows/release-webapp.yml'), 'utf8'),
     );
-    assert(isPlainObject(precommitWorkflow));
-    assert(isPlainObject(precommitWorkflow.on));
-    assert(isPlainObject(precommitWorkflow.on.workflow_call));
-    assert(isPlainObject(precommitWorkflow.on.workflow_call.inputs));
-    assert(isPlainObject(precommitWorkflow.jobs));
+    nodeAssert(isPlainObject(precommitWorkflow));
+    nodeAssert(isPlainObject(precommitWorkflow.on));
+    nodeAssert(isPlainObject(precommitWorkflow.on.workflow_call));
+    nodeAssert(isPlainObject(precommitWorkflow.on.workflow_call.inputs));
+    nodeAssert(isPlainObject(precommitWorkflow.jobs));
     const e2eWorkflowCall = precommitWorkflow.jobs.e2e_tests;
-    assert(isPlainObject(e2eWorkflowCall));
-    assert(isPlainObject(e2eWorkflowCall.with));
+    nodeAssert(isPlainObject(e2eWorkflowCall));
+    nodeAssert(isPlainObject(e2eWorkflowCall.with));
     expect(precommitWorkflow.on.workflow_call.inputs).toHaveProperty('sourceCompatibilityIdentity');
     expect(e2eWorkflowCall.with.sourceCompatibilityIdentity).toBe('${{ inputs.sourceCompatibilityIdentity }}');
 
-    assert(isPlainObject(maintenanceWorkflow));
-    assert(isPlainObject(maintenanceWorkflow.jobs));
+    nodeAssert(isPlainObject(maintenanceWorkflow));
+    nodeAssert(isPlainObject(maintenanceWorkflow.jobs));
     const maintenanceValidation = maintenanceWorkflow.jobs.validate_maintenance;
-    assert(isPlainObject(maintenanceValidation));
-    assert(isPlainObject(maintenanceValidation.with));
+    nodeAssert(isPlainObject(maintenanceValidation));
+    nodeAssert(isPlainObject(maintenanceValidation.with));
     expect(maintenanceValidation.with.sourceCompatibilityIdentity).toBe(
       '${{ needs.prepare_maintenance_branch.outputs.source_production_tag }}',
     );
 
-    assert(isPlainObject(releaseWorkflow));
-    assert(isPlainObject(releaseWorkflow.jobs));
+    nodeAssert(isPlainObject(releaseWorkflow));
+    nodeAssert(isPlainObject(releaseWorkflow.jobs));
     const releaseE2E = releaseWorkflow.jobs.run_e2e;
-    assert(isPlainObject(releaseE2E));
-    assert(isPlainObject(releaseE2E.with));
+    nodeAssert(isPlainObject(releaseE2E));
+    nodeAssert(isPlainObject(releaseE2E.with));
     expect(releaseE2E.with.sourceCompatibilityIdentity).toBe('${{ needs.build_artifact.outputs.release_branch }}');
   });
 
@@ -267,16 +268,16 @@ describe('maintenance distribution workflow boundaries', () => {
     const workflowDocument = load(
       readFileSync(path.join(process.cwd(), '.github/workflows/release-maintenance-webapp.yml'), 'utf8'),
     );
-    assert(isPlainObject(workflowDocument));
-    assert(isPlainObject(workflowDocument.jobs));
+    nodeAssert(isPlainObject(workflowDocument));
+    nodeAssert(isPlainObject(workflowDocument.jobs));
     const buildJob = workflowDocument.jobs.build_maintenance_artifact;
-    assert(isPlainObject(buildJob));
-    assert(isArray(buildJob.steps));
+    nodeAssert(isPlainObject(buildJob));
+    nodeAssert(isArray(buildJob.steps));
     const contextAssemblyStep = findWorkflowStep(buildJob.steps, 'artifact_metadata');
-    assert(contextAssemblyStep !== undefined);
-    assert(isString(contextAssemblyStep.run));
+    nodeAssert(contextAssemblyStep !== undefined);
+    nodeAssert(isString(contextAssemblyStep.run));
     const checksumStepOffset = contextAssemblyStep.run.indexOf('\nartifact_checksum=');
-    assert(checksumStepOffset > 0);
+    nodeAssert(checksumStepOffset > 0);
 
     const fixtureDirectory = mkdtempSync(path.join(tmpdir(), 'maintenance-context-'));
     try {
@@ -335,11 +336,11 @@ describe('maintenance distribution workflow boundaries', () => {
     const recoveryWorkflowFilePath = path.join(process.cwd(), '.github/workflows/repair-maintenance-distribution.yml');
     const workflowDocument = load(readFileSync(recoveryWorkflowFilePath, 'utf8'));
 
-    assert(isPlainObject(workflowDocument));
-    assert(isPlainObject(workflowDocument.jobs));
+    nodeAssert(isPlainObject(workflowDocument));
+    nodeAssert(isPlainObject(workflowDocument.jobs));
     const recoveryJobs = workflowDocument.jobs;
     const publicationJob = recoveryJobs.publish_distribution;
-    assert(isPlainObject(publicationJob));
+    nodeAssert(isPlainObject(publicationJob));
     expect(publicationJob.uses).toBe('./.github/workflows/publish-maintenance-distribution.yml');
   });
 
@@ -350,12 +351,12 @@ describe('maintenance distribution workflow boundaries', () => {
     );
     const workflowDocument = load(readFileSync(publisherWorkflowFilePath, 'utf8'));
 
-    assert(isPlainObject(workflowDocument));
-    assert(isPlainObject(workflowDocument.jobs));
+    nodeAssert(isPlainObject(workflowDocument));
+    nodeAssert(isPlainObject(workflowDocument.jobs));
     const publisherJobs = workflowDocument.jobs;
     const publicationJob = publisherJobs.publish_distribution;
-    assert(isPlainObject(publicationJob));
-    assert(isPlainObject(publicationJob.concurrency));
+    nodeAssert(isPlainObject(publicationJob));
+    nodeAssert(isPlainObject(publicationJob.concurrency));
 
     expect(publicationJob.concurrency.group).toBe('publish-webapp-distribution');
     expect(publicationJob.concurrency['cancel-in-progress']).toBe(false);
@@ -368,16 +369,16 @@ describe('maintenance distribution workflow boundaries', () => {
     );
     const workflowDocument = load(readFileSync(publisherWorkflowFilePath, 'utf8'));
 
-    assert(isPlainObject(workflowDocument));
-    assert(isPlainObject(workflowDocument.jobs));
+    nodeAssert(isPlainObject(workflowDocument));
+    nodeAssert(isPlainObject(workflowDocument.jobs));
     const publisherJobs = workflowDocument.jobs;
     const publicationJob = publisherJobs.publish_distribution;
-    assert(isPlainObject(publicationJob));
-    assert(isArray(publicationJob.steps));
+    nodeAssert(isPlainObject(publicationJob));
+    nodeAssert(isArray(publicationJob.steps));
 
     const publicationSteps = publicationJob.steps;
     const stepIds = publicationSteps.map((workflowStep: unknown) => {
-      assert(isPlainObject(workflowStep));
+      nodeAssert(isPlainObject(workflowStep));
 
       return workflowStep.id;
     });
@@ -392,8 +393,8 @@ describe('maintenance distribution workflow boundaries', () => {
     expect(identityValidationIndex).toBeLessThan(wireBuildsUpdateIndex);
 
     const dockerPublicationStep = findWorkflowStep(publicationSteps, 'publish_docker');
-    assert(dockerPublicationStep !== undefined);
-    assert(isPlainObject(dockerPublicationStep.env));
+    nodeAssert(dockerPublicationStep !== undefined);
+    nodeAssert(isPlainObject(dockerPublicationStep.env));
 
     expect(dockerPublicationStep.env.PRODUCTION_TAG).toBe('${{ inputs.maintenance_tag }}');
     expect(dockerPublicationStep.env.WIRE_WEBAPP_RELEASE_COMMIT_SHA).toBe(
@@ -402,8 +403,8 @@ describe('maintenance distribution workflow boundaries', () => {
     expect(dockerPublicationStep['working-directory']).toBe('${{ runner.temp }}');
 
     const distributionSummaryStep = findWorkflowStep(publicationSteps, 'distribution_summary');
-    assert(distributionSummaryStep !== undefined);
-    assert(isPlainObject(distributionSummaryStep.env));
+    nodeAssert(distributionSummaryStep !== undefined);
+    nodeAssert(isPlainObject(distributionSummaryStep.env));
     expect(distributionSummaryStep.env.MAINTENANCE_COMMIT_SHA).toBe(
       '${{ steps.validate_identity.outputs.maintenance_tag_commit_sha }}',
     );
@@ -415,8 +416,8 @@ describe('maintenance distribution workflow boundaries', () => {
     const workflowFilePath = path.join(process.cwd(), '.github/workflows/release-maintenance-webapp.yml');
     const workflowDocument = load(readFileSync(workflowFilePath, 'utf8'));
 
-    assert(isPlainObject(workflowDocument));
-    assert(isPlainObject(workflowDocument.jobs));
+    nodeAssert(isPlainObject(workflowDocument));
+    nodeAssert(isPlainObject(workflowDocument.jobs));
 
     const maintenanceJobs = workflowDocument.jobs;
     expect(maintenanceJobs).not.toHaveProperty('deploy_to_beta');

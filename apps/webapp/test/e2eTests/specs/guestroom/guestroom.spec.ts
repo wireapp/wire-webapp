@@ -1,7 +1,8 @@
 import {Page} from 'playwright/test';
 import {getUser, User} from '../../data/user';
 import {PageManager} from '../../pageManager';
-import {test, expect, withLogin, Team, LOGIN_TIMEOUT, withGuestUser} from '../../test.fixtures';
+import {expect} from '@playwright/test';
+import {test, withLogin, Team, LOGIN_TIMEOUT, withGuestUser} from '../../test.fixtures';
 import {createGroup, sendConnectionRequest} from '../../utils/userActions';
 
 /**

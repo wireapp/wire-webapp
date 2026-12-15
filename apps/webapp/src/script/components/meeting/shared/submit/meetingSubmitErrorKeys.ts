@@ -17,9 +17,12 @@
  *
  */
 
-import type {TranslationKey} from '../../../../util/localizerUtil';
+import type {TranslationKey} from '../../../../util/localizerUtil/translationTypes';
 import type {MeetingSubmitErrors} from '../../meetingSubmitErrors';
-import {type ScheduleMeetingMode, scheduleMeetingModes} from '../../scheduleMeetingModal/scheduleMeetingTypes';
+import {
+  type ScheduleMeetingMode,
+  scheduleMeetingModes,
+} from '../../scheduleMeetingModal/scheduleMeetingValidationTypes';
 
 export type MeetingSubmitErrorTranslationKeys = {
   titleKey: TranslationKey;
@@ -56,10 +59,12 @@ export const MEET_NOW_ERROR_TRANSLATION_KEYS = {
   createFailed: meetNowCreateFailureKeys,
   conversationSetupFailed: persistedSetupFailureKeys.conversationSetupFailed,
   updateFailed: meetNowCreateFailureKeys,
+  emailRemovedButUpdateFailed: meetNowCreateFailureKeys,
   editMeetingIdMissing: meetNowCreateFailureKeys,
   originalMeetingTimesMissing: meetNowCreateFailureKeys,
   addParticipantsFailed: persistedSetupFailureKeys.addParticipantsFailed,
   removeParticipantsFailed: meetNowCreateFailureKeys,
+  emailInvitationsFailed: meetNowCreateFailureKeys,
   conversationRenameFailed: conversationRenameFailedKeys,
   deleteFailed: meetNowCreateFailureKeys,
   deleteSucceededButLocalCleanupFailed: meetNowCreateFailureKeys,
@@ -100,6 +105,10 @@ export const getScheduleMeetingSubmitErrorTranslationKeys = (
       titleKey: updateFailureTitleKey,
       messageKey: 'meetings.scheduleModal.error.updateFailed',
     },
+    emailRemovedButUpdateFailed: {
+      titleKey: updateFailureTitleKey,
+      messageKey: 'meetings.scheduleModal.error.emailRemovedButUpdateFailed',
+    },
     editMeetingIdMissing: {
       titleKey: updateFailureTitleKey,
       messageKey: 'meetings.scheduleModal.error.editMeetingIdMissing',
@@ -115,6 +124,10 @@ export const getScheduleMeetingSubmitErrorTranslationKeys = (
     removeParticipantsFailed: {
       titleKey: updateFailureTitleKey,
       messageKey: 'meetings.scheduleModal.error.removeParticipantsFailed',
+    },
+    emailInvitationsFailed: {
+      titleKey: updateFailureTitleKey,
+      messageKey: 'meetings.scheduleModal.error.emailInvitationsFailed',
     },
     conversationRenameFailed: conversationRenameFailedKeys,
     deleteFailed: {

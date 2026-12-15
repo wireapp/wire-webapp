@@ -25,7 +25,7 @@ import {renderWithCoreCryptoSupport} from './renderWithCoreCryptoSupport';
 
 import {Config} from '../config';
 import {setAppLocale} from '../localization/localizer';
-import {translate} from '../util/localizerUtil';
+import {translate} from '../util/localizerUtil/translate';
 
 type ShowCoreCryptoUpgradeOptions = {
   readonly containerId: string;

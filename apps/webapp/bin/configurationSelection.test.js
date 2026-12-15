@@ -17,6 +17,7 @@
  */
 
 import {selectConfiguration} from './configurationSelection.mjs';
+import {describe, expect, it} from 'vitest';
 
 describe('selectConfiguration', () => {
   it('selects the legacy master dependency key for production', () => {

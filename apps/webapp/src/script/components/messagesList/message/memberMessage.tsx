@@ -33,7 +33,7 @@ import {
   groupCreationHeaderSenderNameMarkerStart,
   MemberMessage as MemberMessageEntity,
 } from '../../../repositories/entity/message/memberMessage';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {CollectionIcon} from '../../../uiKit/dataDisplay/icon/collectionIcon';
 import {Button, ButtonVariant} from '../../../uiKit/inputs/button/button';
 import {Link, LinkVariant} from '../../../uiKit/typography/link/link';

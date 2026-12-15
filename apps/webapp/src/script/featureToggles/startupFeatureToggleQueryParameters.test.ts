@@ -23,6 +23,7 @@ import {
 } from './startupFeatureToggleNames';
 import {startupFeatureToggleQueryParameterName} from './startupFeatureToggles';
 import {updateLocationSearchForStartupFeatureToggle} from './startupFeatureToggleQueryParameters';
+import {describe, expect, it} from 'vitest';
 
 describe('updateLocationSearchForStartupFeatureToggle', () => {
   it('adds a feature toggle to an existing query string and preserves unrelated parameters', () => {

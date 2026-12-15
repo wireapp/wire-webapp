@@ -17,9 +17,11 @@
  *
  */
 
-import {fireEvent, render, waitFor} from '@testing-library/react';
+import {act, fireEvent, render} from '@testing-library/react';
 
-import {User} from '../../repositories/entity/user';
+import {describe, expect, it, vi} from 'vitest';
+
+import {User} from '../../repositories/entity/user/user';
 import {ServiceEntity} from '../../repositories/integration/serviceEntity';
 import {container} from 'tsyringe';
 import {AssetRemoteData} from '../../repositories/assets/assetRemoteData';
@@ -27,10 +29,10 @@ import {AssetRepository} from '../../repositories/assets/assetRepository';
 import {viewportObserver} from '../../util/dom/viewportObserver';
 import {
   createRootContextValueForTest,
-  createExecutingFireAndForgetInvokerForTest,
   createFireAndForgetInvokerForTest,
   createRootProviderWrapperForTest,
 } from '../../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 
 import {Avatar} from './avatar';
 import {translateForTest} from '../../util/test/translateForTest';
@@ -47,7 +49,7 @@ describe('Avatar', () => {
 
     const props = {
       fireAndForgetInvoker,
-      onAvatarClick: jest.fn(),
+      onAvatarClick: vi.fn(),
       participant,
     };
 
@@ -107,24 +109,31 @@ describe('Avatar', () => {
   it('uses the explicitly passed invoker for user avatar image work', async () => {
     const rootContextInvoker = createFireAndForgetInvokerForTest();
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
-    const fireAndForgetInvokerSpy = jest.spyOn(fireAndForgetInvoker, 'fireAndForget');
+    const fireAndForgetInvokerSpy = vi.spyOn(fireAndForgetInvoker, 'fireAndForget');
     const wrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({fireAndForgetInvoker: rootContextInvoker, translate: translateForTest}),
     );
     const originalTrackElement = viewportObserver.trackElement;
     const assetRepository = container.resolve(AssetRepository);
-    const getObjectUrl = jest.spyOn(assetRepository, 'getObjectUrl').mockResolvedValue('blob:user-avatar');
+    const avatarObjectUrl = Promise.withResolvers<string>();
+    const getObjectUrl = vi.spyOn(assetRepository, 'getObjectUrl').mockReturnValue(avatarObjectUrl.promise);
     const participant = new User('id', '', translateForTest);
     participant.name('Anton Bertha');
-    const pictureResource = {downloadProgress: 0} as AssetRemoteData;
-    participant.previewPictureResource(pictureResource);
+    const pictureResource = {downloadProgress: 100} as AssetRemoteData;
+    vi.useFakeTimers();
+    try {
+      participant.previewPictureResource(pictureResource);
+      vi.runOnlyPendingTimers();
+    } finally {
+      vi.useRealTimers();
+    }
 
     viewportObserver.trackElement = (_element, onVisibilityChange) => {
       onVisibilityChange(true, true);
     };
 
     try {
-      render(
+      const {container, unmount} = render(
         <Avatar
           participant={participant}
           fireAndForgetInvoker={fireAndForgetInvoker}
@@ -132,15 +141,18 @@ describe('Avatar', () => {
         />,
         {wrapper},
       );
-
-      await waitFor(() => {
-        expect(getObjectUrl).toHaveBeenCalledWith(pictureResource);
+      expect(getObjectUrl).toHaveBeenCalledWith(pictureResource);
+      await act(async () => {
+        avatarObjectUrl.resolve('blob:user-avatar');
+        await fireAndForgetInvoker.waitUntilAllSettled();
       });
-      await fireAndForgetInvoker.waitUntilAllSettled();
 
+      expect(container.querySelector('img')).toHaveAttribute('src', 'blob:user-avatar');
       expect(fireAndForgetInvokerSpy).toHaveBeenCalledTimes(1);
       expect(rootContextInvoker.fireAndForget).not.toHaveBeenCalled();
+      unmount();
     } finally {
+      avatarObjectUrl.resolve('blob:user-avatar');
       viewportObserver.trackElement = originalTrackElement;
       getObjectUrl.mockRestore();
     }

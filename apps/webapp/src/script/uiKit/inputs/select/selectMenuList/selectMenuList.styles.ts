@@ -19,7 +19,7 @@
 
 import {CSSObject} from '@emotion/react';
 
-import {Theme} from '../../../identity';
+import type {Theme} from '../../../identity/theme/theme';
 
 export const headingContainerStyles = (theme: Theme): CSSObject => {
   return {

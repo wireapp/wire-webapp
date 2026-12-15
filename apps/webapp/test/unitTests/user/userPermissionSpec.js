@@ -24,6 +24,7 @@ import {
   hasAccessToFeature,
   generatePermissionHelpers,
 } from '../../../src/script/repositories/user/userPermission';
+import {describe, expect, it} from 'vitest';
 
 const partnerPermissionBitmask = 0b10000000001;
 const memberPermissionBitmask = 0b11000110011;

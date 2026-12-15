@@ -19,7 +19,7 @@
 
 import {useCallback, useEffect} from 'react';
 
-import type {Translate} from '../../../../util/localizerUtil';
+import type {Translate} from '../../../../util/localizerUtil/translationTypes';
 import {formatLocale} from '../../../../util/timeUtil';
 import {getFileExtension, sanitizeFilename} from '../../../../util/util';
 import {checkFileSharingPermission} from '../../../conversation/utils/checkFileSharingPermission';

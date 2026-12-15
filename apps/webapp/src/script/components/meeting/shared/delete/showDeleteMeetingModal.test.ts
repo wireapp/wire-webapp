@@ -18,6 +18,7 @@
  */
 
 import {getDeleteMeetingModalMessageKey} from './showDeleteMeetingModal';
+import {describe, expect, it} from 'vitest';
 
 describe('getDeleteMeetingModalMessageKey', () => {
   it('warns that all occurrences are deleted for a recurring delete for everyone', () => {

@@ -22,11 +22,11 @@ import React, {type FunctionComponent} from 'react';
 import {CSSObject} from '@emotion/react';
 import cx from 'classnames';
 
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import {useKoSubscribableChildren} from '../../util/componentUtil';
 import {KEY} from '../../util/keyboardUtil';
 import {selfIndicator} from '../participantItemContent/participantItem.styles';
-import {UserName} from '../userName';
+import {UserName} from '../userName/userName';
 
 interface UserInfoProps {
   user: User;

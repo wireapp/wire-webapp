@@ -21,9 +21,9 @@ import type {FunctionComponent} from 'react';
 
 import {CSSObject} from '@emotion/react';
 
-import {COLOR} from '../../identity';
-import {Theme} from '../../identity/theme';
-import {TextProps, filterTextProps, textStyle} from '../text';
+import {COLOR} from '../../identity/colors/colors';
+import type {Theme} from '../../identity/theme/theme';
+import {type TextProps, filterTextProps, textStyle} from '../text/text';
 
 export type TitleProps<T = HTMLDivElement> = TextProps<T>;
 

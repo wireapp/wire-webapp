@@ -19,8 +19,7 @@
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import type {DeterministicClock} from '@enormora/clock/deterministic-clock';
-import {fn, spyOn} from '@vitest/spy';
-import type {Mock} from '@vitest/spy';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 
 import {SUBCONVERSATION_ID} from '../../../../apiClient/conversation/subconversation';
 import {QualifiedId} from '../../../../apiClient/user/qualifiedId';
@@ -45,7 +44,7 @@ function qid(id = 'conv-1'): QualifiedId {
 }
 
 function makeMapperReturning(error: DomainMlsError): MlsErrorMapper {
-  return {map: fn<MlsErrorMapper['map']>().mockReturnValue(error)};
+  return {map: vi.fn<MlsErrorMapper['map']>().mockReturnValue(error)};
 }
 
 describe('MlsRecoveryOrchestrator', () => {
@@ -57,11 +56,11 @@ describe('MlsRecoveryOrchestrator', () => {
     readonly wipeMLSConversation: Mock<OrchestratorDeps['wipeMLSConversation']>;
   } {
     return {
-      joinViaExternalCommit: fn<OrchestratorDeps['joinViaExternalCommit']>().mockResolvedValue(undefined),
-      resetAndReestablish: fn<OrchestratorDeps['resetAndReestablish']>().mockResolvedValue(undefined),
-      recoverFromEpochMismatch: fn<OrchestratorDeps['recoverFromEpochMismatch']>().mockResolvedValue(undefined),
-      addMissingUsers: fn<OrchestratorDeps['addMissingUsers']>(),
-      wipeMLSConversation: fn<OrchestratorDeps['wipeMLSConversation']>().mockResolvedValue(undefined),
+      joinViaExternalCommit: vi.fn<OrchestratorDeps['joinViaExternalCommit']>().mockResolvedValue(undefined),
+      resetAndReestablish: vi.fn<OrchestratorDeps['resetAndReestablish']>().mockResolvedValue(undefined),
+      recoverFromEpochMismatch: vi.fn<OrchestratorDeps['recoverFromEpochMismatch']>().mockResolvedValue(undefined),
+      addMissingUsers: vi.fn<OrchestratorDeps['addMissingUsers']>(),
+      wipeMLSConversation: vi.fn<OrchestratorDeps['wipeMLSConversation']>().mockResolvedValue(undefined),
     };
   }
 
@@ -87,7 +86,7 @@ describe('MlsRecoveryOrchestrator', () => {
       {maxRetries: 0, delayMs: 10, backoffFactor: 2},
     ])('uses the configured retry count and delays: %o', async backoff => {
       const clock = createRecoveryClockForTest();
-      const setTimeoutSpy = spyOn(clock, 'setTimeout');
+      const setTimeoutSpy = vi.spyOn(clock, 'setTimeout');
       const deps = {...baseDeps(), clock};
       // Any mapped error can opt in; this test deliberately uses a different error type.
       const mapper = makeMapperReturning({type: MlsError_Tags.Other});
@@ -98,7 +97,7 @@ describe('MlsRecoveryOrchestrator', () => {
         },
       };
       const orchestrator = new MlsRecoveryOrchestratorImpl(mapper, policies, deps);
-      const callback = fn<() => Promise<string>>().mockRejectedValue(new Error('operation failed'));
+      const callback = vi.fn<() => Promise<string>>().mockRejectedValue(new Error('operation failed'));
       deps.joinViaExternalCommit.mockImplementation(async () => {
         expect(callback).toHaveBeenCalledTimes(backoff.maxRetries + 1);
         callback.mockResolvedValue('recovered');
@@ -143,7 +142,7 @@ describe('MlsRecoveryOrchestrator', () => {
       const clock = createRecoveryClockForTest();
       const deps = {...baseDeps(), clock};
       const orchestrator = new MlsRecoveryOrchestratorImpl(createDefaultMlsErrorMapper(), minimalDefaultPolicies, deps);
-      const callback = fn<() => Promise<string>>().mockRejectedValue(error);
+      const callback = vi.fn<() => Promise<string>>().mockRejectedValue(error);
       deps.joinViaExternalCommit.mockImplementation(async () => {
         expect(callback).toHaveBeenCalledTimes(4);
         callback.mockResolvedValue('sent');
@@ -168,7 +167,7 @@ describe('MlsRecoveryOrchestrator', () => {
       const clock = createRecoveryClockForTest();
       const deps = {...baseDeps(), clock};
       const orchestrator = new MlsRecoveryOrchestratorImpl(createDefaultMlsErrorMapper(), minimalDefaultPolicies, deps);
-      const callback = fn<() => Promise<string>>().mockResolvedValue('sent');
+      const callback = vi.fn<() => Promise<string>>().mockResolvedValue('sent');
       for (let attempt = 0; attempt < retryCount; attempt++) {
         callback.mockRejectedValueOnce(error);
       }
@@ -187,7 +186,7 @@ describe('MlsRecoveryOrchestrator', () => {
       const clock = createRecoveryClockForTest();
       const deps = {...baseDeps(), clock};
       const orchestrator = new MlsRecoveryOrchestratorImpl(createDefaultMlsErrorMapper(), minimalDefaultPolicies, deps);
-      const callback = fn<() => Promise<void>>().mockResolvedValue(undefined);
+      const callback = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
       const result = orchestrator.execute({
         context: {...context, operationName: OperationName.keyMaterialUpdate},
         seedError: error,
@@ -204,10 +203,10 @@ describe('MlsRecoveryOrchestrator', () => {
 
     it('honors disabled retries', async () => {
       const clock = createRecoveryClockForTest();
-      const setTimeoutSpy = spyOn(clock, 'setTimeout');
+      const setTimeoutSpy = vi.spyOn(clock, 'setTimeout');
       const deps = {...baseDeps(), clock};
       const orchestrator = new MlsRecoveryOrchestratorImpl(createDefaultMlsErrorMapper(), minimalDefaultPolicies, deps);
-      const callback = fn<() => Promise<never>>().mockRejectedValue(error);
+      const callback = vi.fn<() => Promise<never>>().mockRejectedValue(error);
       await expect(orchestrator.execute({context, callBack: callback, retry: false})).rejects.toBe(error);
 
       expect(callback).toHaveBeenCalledTimes(1);
@@ -219,7 +218,7 @@ describe('MlsRecoveryOrchestrator', () => {
       const clock = createRecoveryClockForTest();
       const deps = {...baseDeps(), clock};
       const orchestrator = new MlsRecoveryOrchestratorImpl(createDefaultMlsErrorMapper(), minimalDefaultPolicies, deps);
-      const callback = fn<() => Promise<never>>().mockRejectedValue(error);
+      const callback = vi.fn<() => Promise<never>>().mockRejectedValue(error);
       const result = expect(orchestrator.execute({context, callBack: callback})).rejects.toBe(error);
       await flushRecoveryMicrotasks();
       await advanceRecoveryClock(clock, 1_000);
@@ -237,7 +236,7 @@ describe('MlsRecoveryOrchestrator', () => {
       const rejoinError = new Error('rejoin failed');
       deps.joinViaExternalCommit.mockRejectedValue(rejoinError);
       const orchestrator = new MlsRecoveryOrchestratorImpl(createDefaultMlsErrorMapper(), minimalDefaultPolicies, deps);
-      const callback = fn<() => Promise<never>>().mockRejectedValue(error);
+      const callback = vi.fn<() => Promise<never>>().mockRejectedValue(error);
       const result = expect(orchestrator.execute({context, callBack: callback})).rejects.toBe(rejoinError);
       await flushRecoveryMicrotasks();
       await advanceRecoveryClock(clock, 1_000);
@@ -253,7 +252,7 @@ describe('MlsRecoveryOrchestrator', () => {
       const deps = {...baseDeps(), clock};
       const otherError = new Error('unrecoverable');
       const orchestrator = new MlsRecoveryOrchestratorImpl(createDefaultMlsErrorMapper(), minimalDefaultPolicies, deps);
-      const callback = fn<() => Promise<never>>().mockRejectedValueOnce(error).mockRejectedValue(otherError);
+      const callback = vi.fn<() => Promise<never>>().mockRejectedValueOnce(error).mockRejectedValue(otherError);
       const result = expect(orchestrator.execute({context, callBack: callback})).rejects.toBe(otherError);
       await flushRecoveryMicrotasks();
       await advanceRecoveryClock(clock, 1_000);
@@ -267,7 +266,7 @@ describe('MlsRecoveryOrchestrator', () => {
       const clock = createRecoveryClockForTest();
       const deps = {...baseDeps(), clock};
       const orchestrator = new MlsRecoveryOrchestratorImpl(createDefaultMlsErrorMapper(), minimalDefaultPolicies, deps);
-      const callback = fn<() => Promise<never>>().mockRejectedValue(error);
+      const callback = vi.fn<() => Promise<never>>().mockRejectedValue(error);
       const result = orchestrator.execute({
         context: {...context, operationName: OperationName.joinExternalCommit},
         callBack: callback,
@@ -288,7 +287,7 @@ describe('MlsRecoveryOrchestrator', () => {
     const mapper = makeMapperReturning({type: 'Unknown'} as any);
     const orch = new MlsRecoveryOrchestratorImpl(mapper, minimalDefaultPolicies, deps);
 
-    const cb = fn<() => Promise<string>>().mockResolvedValue('ok');
+    const cb = vi.fn<() => Promise<string>>().mockResolvedValue('ok');
     const res = await orch.execute({
       context: {operationName: OperationName.send, qualifiedConversationId: qid()},
       callBack: cb,
@@ -322,7 +321,7 @@ describe('MlsRecoveryOrchestrator', () => {
     dependencies.joinViaExternalCommit.mockRejectedValue(recoveryError);
     const mapper = makeMapperReturning({type: 'OrphanWelcome'} as DomainMlsError);
     const logger = getLogger('recovery-error-test');
-    logger.warn = fn<typeof logger.warn>();
+    logger.warn = vi.fn<typeof logger.warn>();
     const orchestrator = new MlsRecoveryOrchestratorImpl(
       mapper,
       minimalDefaultPolicies,
@@ -334,7 +333,7 @@ describe('MlsRecoveryOrchestrator', () => {
     await expect(
       orchestrator.execute({
         context: {operationName: OperationName.handleWelcome, qualifiedConversationId: qid()},
-        callBack: fn<() => Promise<never>>().mockRejectedValue(new Error('operation failed')),
+        callBack: vi.fn<() => Promise<never>>().mockRejectedValue(new Error('operation failed')),
       }),
     ).rejects.toBe(recoveryError);
 
@@ -348,7 +347,7 @@ describe('MlsRecoveryOrchestrator', () => {
     const mapper = makeMapperReturning({type: 'WrongEpoch'} as DomainMlsError);
     const orch = new MlsRecoveryOrchestratorImpl(mapper, minimalDefaultPolicies, deps);
 
-    const cb = fn<() => Promise<string>>().mockRejectedValueOnce(new Error('boom')).mockResolvedValueOnce('ok');
+    const cb = vi.fn<() => Promise<string>>().mockRejectedValueOnce(new Error('boom')).mockResolvedValueOnce('ok');
     const res = await orch.execute({
       context: {
         operationName: OperationName.send,
@@ -372,7 +371,7 @@ describe('MlsRecoveryOrchestrator', () => {
     const mapper = makeMapperReturning({type: 'OrphanWelcome'} as DomainMlsError);
     const orch = new MlsRecoveryOrchestratorImpl(mapper, minimalDefaultPolicies, deps);
 
-    const cb = fn<() => Promise<never>>().mockRejectedValue(new Error('orphan'));
+    const cb = vi.fn<() => Promise<never>>().mockRejectedValue(new Error('orphan'));
     const res = await orch.execute({
       context: {operationName: OperationName.handleWelcome, qualifiedConversationId: qid()},
       callBack: cb,
@@ -388,7 +387,7 @@ describe('MlsRecoveryOrchestrator', () => {
     const mapper = makeMapperReturning({type: 'ConversationAlreadyExists'} as DomainMlsError);
     const orch = new MlsRecoveryOrchestratorImpl(mapper, minimalDefaultPolicies, deps);
 
-    const cb = fn<() => Promise<never>>().mockRejectedValue(new Error('exists'));
+    const cb = vi.fn<() => Promise<never>>().mockRejectedValue(new Error('exists'));
     const res = await orch.execute({
       context: {operationName: OperationName.establishGroup, qualifiedConversationId: qid()},
       callBack: cb,
@@ -404,7 +403,7 @@ describe('MlsRecoveryOrchestrator', () => {
     const mapper = makeMapperReturning({type: 'ConversationAlreadyExists'} as DomainMlsError);
     const orch = new MlsRecoveryOrchestratorImpl(mapper, minimalDefaultPolicies, deps);
 
-    const cb = fn<() => Promise<void>>().mockRejectedValueOnce('exists').mockResolvedValueOnce(undefined);
+    const cb = vi.fn<() => Promise<void>>().mockRejectedValueOnce('exists').mockResolvedValueOnce(undefined);
 
     await orch.execute({
       context: {
@@ -428,7 +427,7 @@ describe('MlsRecoveryOrchestrator', () => {
     } as DomainMlsError);
     const orch = new MlsRecoveryOrchestratorImpl(mapper, minimalDefaultPolicies, deps);
 
-    const cb = fn<() => Promise<void>>().mockRejectedValueOnce('exists').mockResolvedValueOnce(undefined);
+    const cb = vi.fn<() => Promise<void>>().mockRejectedValueOnce('exists').mockResolvedValueOnce(undefined);
 
     await orch.execute({
       context: {operationName: OperationName.handleWelcome, qualifiedConversationId: qid()},
@@ -450,7 +449,7 @@ describe('MlsRecoveryOrchestrator', () => {
     };
     const orch = new MlsRecoveryOrchestratorImpl(mapper, policies, deps);
 
-    const cb = fn<() => Promise<never>>().mockRejectedValueOnce('oops');
+    const cb = vi.fn<() => Promise<never>>().mockRejectedValueOnce('oops');
 
     await expect(
       orch.execute({
@@ -472,7 +471,7 @@ describe('MlsRecoveryOrchestrator', () => {
     };
     const orch = new MlsRecoveryOrchestratorImpl(mapper, policies, deps);
 
-    const cb = fn<() => Promise<string>>().mockRejectedValueOnce('oops').mockResolvedValueOnce('ok');
+    const cb = vi.fn<() => Promise<string>>().mockRejectedValueOnce('oops').mockResolvedValueOnce('ok');
     const res = await orch.execute({
       context: {operationName: OperationName.send, qualifiedConversationId: qid(), groupId: 'gid'},
       callBack: cb,
@@ -489,7 +488,10 @@ describe('MlsRecoveryOrchestrator', () => {
     const mapper = makeMapperReturning({type: 'GroupOutOfSync', context: {missingUsers: missing}} as DomainMlsError);
     const orch = new MlsRecoveryOrchestratorImpl(mapper, minimalDefaultPolicies, deps);
 
-    const cb = fn<() => Promise<string>>().mockRejectedValueOnce(new Error('out-of-sync')).mockResolvedValueOnce('ok');
+    const cb = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValueOnce(new Error('out-of-sync'))
+      .mockResolvedValueOnce('ok');
     const res = await orch.execute({
       context: {operationName: OperationName.establishGroup, qualifiedConversationId: qid(), groupId: 'gid'},
       callBack: cb,
@@ -508,7 +510,7 @@ describe('MlsRecoveryOrchestrator', () => {
     };
     const orch = new MlsRecoveryOrchestratorImpl(mapper, policies, deps);
 
-    const cb = fn<() => Promise<never>>().mockRejectedValue(new Error('problem'));
+    const cb = vi.fn<() => Promise<never>>().mockRejectedValue(new Error('problem'));
     await expect(
       orch.execute({
         context: {operationName: OperationName.handleWelcome, qualifiedConversationId: qid()},
@@ -568,7 +570,7 @@ describe('MlsRecoveryOrchestrator', () => {
     } as any;
     const orch = new MlsRecoveryOrchestratorImpl(mapper, policies, deps);
 
-    const cb = fn<() => Promise<string>>().mockRejectedValueOnce(new Error('boom')).mockResolvedValueOnce('ok');
+    const cb = vi.fn<() => Promise<string>>().mockRejectedValueOnce(new Error('boom')).mockResolvedValueOnce('ok');
     const runPromise = orch.execute({
       context: {
         operationName: OperationName.send,
@@ -603,7 +605,8 @@ describe('MlsRecoveryOrchestrator', () => {
     const orch = new MlsRecoveryOrchestratorImpl(mapper, minimalDefaultPolicies, deps);
 
     // addUsers path
-    const cbAdd = fn<() => Promise<string>>()
+    const cbAdd = vi
+      .fn<() => Promise<string>>()
       .mockRejectedValueOnce(new Error('broken'))
       .mockResolvedValueOnce('ok-add');
     const resAdd = await orch.execute({
@@ -615,7 +618,8 @@ describe('MlsRecoveryOrchestrator', () => {
     expect(resAdd).toBe('ok-add');
 
     // removeUsers path
-    const cbRemove = fn<() => Promise<string>>()
+    const cbRemove = vi
+      .fn<() => Promise<string>>()
       .mockRejectedValueOnce(new Error('broken'))
       .mockResolvedValueOnce('ok-remove');
     const resRemove = await orch.execute({
@@ -632,7 +636,8 @@ describe('MlsRecoveryOrchestrator', () => {
     const mapper = makeMapperReturning({type: 'GroupNotEstablished'} as DomainMlsError);
     const orch = new MlsRecoveryOrchestratorImpl(mapper, minimalDefaultPolicies, deps);
 
-    const cb = fn<() => Promise<string>>()
+    const cb = vi
+      .fn<() => Promise<string>>()
       .mockRejectedValueOnce(new Error('broken'))
       .mockResolvedValueOnce('ok-establish');
     const res = await orch.execute({
@@ -652,7 +657,7 @@ describe('MlsRecoveryOrchestrator', () => {
       const orch = new MlsRecoveryOrchestratorImpl(mapper, minimalDefaultPolicies, deps);
 
       const seedError = new Error('reported out of band');
-      const cb = fn<() => Promise<string>>().mockResolvedValue('ok');
+      const cb = vi.fn<() => Promise<string>>().mockResolvedValue('ok');
 
       await orch.execute({
         context: {operationName: OperationName.keyMaterialUpdate, qualifiedConversationId: qid()},
@@ -671,7 +676,7 @@ describe('MlsRecoveryOrchestrator', () => {
       const mapper = makeMapperReturning({type: 'WrongEpoch'} as DomainMlsError);
       const orch = new MlsRecoveryOrchestratorImpl(mapper, minimalDefaultPolicies, deps);
 
-      const cb = fn<() => Promise<string>>().mockResolvedValue('ok');
+      const cb = vi.fn<() => Promise<string>>().mockResolvedValue('ok');
 
       await orch.execute({
         context: {operationName: OperationName.keyMaterialUpdate, qualifiedConversationId: qid()},

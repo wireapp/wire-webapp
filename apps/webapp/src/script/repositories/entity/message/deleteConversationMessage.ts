@@ -23,7 +23,7 @@ import {SystemMessage} from './systemMessage';
 
 import {TEAM_EVENT} from '../../../apiClient/event/teamEvent';
 import {SystemMessageType} from '../../../message/systemMessageType';
-import {type Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 import type {Conversation} from '../conversation';
 
 export class DeleteConversationMessage extends SystemMessage {

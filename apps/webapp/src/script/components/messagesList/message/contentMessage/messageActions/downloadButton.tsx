@@ -19,7 +19,7 @@
 
 import {ReactNode, type FunctionComponent} from 'react';
 
-import type {Translate} from '../../../../../util/localizerUtil';
+import type {Translate} from '../../../../../util/localizerUtil/translationTypes';
 
 interface DownloadButtonProps {
   translate: Translate;

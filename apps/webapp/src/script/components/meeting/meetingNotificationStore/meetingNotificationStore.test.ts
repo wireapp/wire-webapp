@@ -18,6 +18,7 @@
  */
 
 import {MeetingNotificationKind, useMeetingNotificationStore} from './meetingNotificationStore';
+import {beforeEach, describe, expect, it} from 'vitest';
 
 const qualifiedId = {id: 'meeting-id', domain: 'example.com'};
 const qualifiedConversationId = {id: 'conversation-id', domain: 'example.com'};

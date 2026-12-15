@@ -24,9 +24,9 @@ import {ServiceEntity} from '../../../../repositories/integration/serviceEntity'
 import {TabIndex} from '../../../../uiKit/utils/enums';
 import {useKoSubscribableChildren} from '../../../../util/componentUtil';
 import {handleKeyDown, KEY} from '../../../../util/keyboardUtil';
-import {Avatar, AVATAR_SIZE} from '../../../avatar';
-import {ParticipantItemContent} from '../../../participantItemContent';
+import {Avatar, AVATAR_SIZE} from '../../../avatar/avatar';
 import {listItem, listWrapper} from '../../../participantItemContent/participantItem.styles';
+import {ParticipantItemContent} from '../../../participantItemContent/participantItemContent';
 
 interface ServiceListItemProps {
   service: ServiceEntity;

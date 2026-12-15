@@ -20,7 +20,7 @@
 import {render} from '@testing-library/react';
 
 import {Conversation} from '../../repositories/entity/conversation';
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import {translateForTest} from '../../util/test/translateForTest';
 import {
   createRootContextValueForTest,
@@ -30,6 +30,7 @@ import {createUuid} from '../../util/uuid';
 
 import {ConversationClassifiedBar} from './classifiedBar';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
+import {describe, expect, it} from 'vitest';
 
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),

@@ -21,6 +21,7 @@ import {spawnSync} from 'node:child_process';
 import {mkdtempSync, mkdirSync, realpathSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
+import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 
 const configurationGeneratorPath = resolve(__dirname, 'server.config.ts');
 

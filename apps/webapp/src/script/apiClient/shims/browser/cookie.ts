@@ -19,7 +19,7 @@
 
 import {AxiosRequestConfig, AxiosResponse} from 'axios';
 
-import {HttpClient} from '../../http/';
+import {HttpClient} from '../../http/httpClient';
 
 export function retrieveCookie<ResponseBody>(response: AxiosResponse<ResponseBody>): Promise<ResponseBody> {
   return Promise.resolve(response.data);

@@ -22,7 +22,7 @@ import {isNonEmptyString, isUndefined} from '@sindresorhus/is';
 import {matchQualifiedIds} from './qualifiedId';
 
 import type {QualifiedId} from '../apiClient/user/qualifiedId';
-import {ReactionMap, UserReactionMap} from '../repositories/storage';
+import type {ReactionMap, UserReactionMap} from '../repositories/storage/record/eventRecord';
 
 function isReactionMap(reactions: UserReactionMap | ReactionMap): reactions is ReactionMap {
   return Array.isArray(reactions);

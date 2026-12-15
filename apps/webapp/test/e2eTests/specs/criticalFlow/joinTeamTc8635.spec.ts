@@ -20,7 +20,8 @@
 import {PageManager} from '../../pageManager';
 import {connectWithUser, createGroup} from '../../utils/userActions';
 
-import {test, expect, withLogin} from '../../test.fixtures';
+import {expect} from '@playwright/test';
+import {test, withLogin} from '../../test.fixtures';
 
 test(
   'New person joins team and sets up device',

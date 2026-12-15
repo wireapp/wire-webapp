@@ -21,7 +21,8 @@ import {Asset, GenericMessage} from '@wireapp/protocol-messaging';
 
 import {buildClearedMessage, buildFileDataMessage} from './messageBuilder';
 
-import {FileAssetContent} from '../content';
+import type {FileAssetContent} from '../content/assetContent';
+import {describe, expect, it} from 'vitest';
 
 describe('buildClearedMessage', () => {
   it('includes the qualified target in the encoded sync message', () => {

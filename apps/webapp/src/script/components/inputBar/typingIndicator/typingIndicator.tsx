@@ -31,7 +31,7 @@ import {
 import {useTypingIndicatorState} from './useTypingIndicatorState/useTypingIndicatorState';
 
 import {useApplicationContext} from '../../../page/rootProvider';
-import {Avatar, AVATAR_SIZE} from '../../avatar';
+import {Avatar, AVATAR_SIZE} from '../../avatar/avatar';
 import * as Icon from '../../icon';
 
 const MAX_VISIBLE_TYPING_USERS = 3;

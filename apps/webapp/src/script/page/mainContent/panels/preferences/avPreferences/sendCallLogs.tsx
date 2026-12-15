@@ -30,7 +30,8 @@ import {
   reportStyles,
 } from './sendCallLogs.styles';
 
-import {PrimaryModal, removeCurrentModal} from '../../../../../components/modals/primaryModal';
+import {PrimaryModal} from '../../../../../components/modals/primaryModal';
+import {removeCurrentModal} from '../../../../../components/modals/primaryModal/primaryModalState';
 import {Config} from '../../../../../config';
 import type {CallingRepository} from '../../../../../repositories/calling/callingRepository';
 import {

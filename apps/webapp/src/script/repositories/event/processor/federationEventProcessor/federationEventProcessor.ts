@@ -30,9 +30,9 @@ import {FEDERATION_EVENT} from '../../../../apiClient/event/federationEvent';
 import {ServerTimeHandler} from '../../../../time/serverTimeHandler';
 import {ConversationState} from '../../../conversation/conversationState';
 import {ConversationStatus} from '../../../conversation/conversationStatus';
-import {EventBuilder} from '../../../conversation/eventBuilder';
+import {EventBuilder} from '../../../conversation/eventBuilder/eventBuilder';
 import {Conversation} from '../../../entity/conversation';
-import {User} from '../../../entity/user';
+import {User} from '../../../entity/user/user';
 import {EventProcessor, IncomingEvent} from '../../eventProcessor';
 import {EventRepository} from '../../eventRepository';
 

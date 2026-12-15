@@ -17,6 +17,7 @@
  *
  */
 
+import {describe, expect, it, type Mock, vi} from 'vitest';
 import {Result} from 'true-myth';
 
 import {deleteAccountBrowserLogs} from './deleteAccountBrowserLogs';
@@ -31,14 +32,14 @@ const secondFilename = `log-1700000000000-${'b'.repeat(36)}-2-${accountIdentifie
 function createDirectory(entries: readonly Pick<FileSystemHandle, 'name' | 'kind'>[]): {
   readonly root: LogDirectory;
   readonly remainingEntries: Map<string, Pick<FileSystemHandle, 'name' | 'kind'>>;
-  readonly removeEntry: jest.Mock<Promise<void>, [string]>;
+  readonly removeEntry: Mock<(...mockArguments: [string]) => Promise<void>>;
 } {
   const remainingEntries = new Map(
     entries.map(entry => {
       return [entry.name, entry];
     }),
   );
-  const removeEntry = jest.fn(async (name: string): Promise<void> => {
+  const removeEntry = vi.fn(async (name: string): Promise<void> => {
     remainingEntries.delete(name);
   });
   const directory: LogDirectory = logDirectoryFactory.build({
@@ -101,7 +102,7 @@ describe('account browser log deletion', () => {
   it.each(['', 'raw-account-id', 'A'.repeat(64), 'a'.repeat(63)])(
     'rejects invalid identity without accessing storage: %s',
     async invalidIdentifier => {
-      const getDirectory = jest.fn();
+      const getDirectory = vi.fn();
       expect(await deleteAccountBrowserLogs({getDirectory, accountIdentifier: invalidIdentifier})).toEqual(
         Result.err('invalid-account'),
       );
@@ -111,7 +112,7 @@ describe('account browser log deletion', () => {
 
   it('treats a missing directory as success without creating it', async () => {
     const {root} = createDirectory([]);
-    const getDirectoryHandle = jest.fn(async (): Promise<never> => {
+    const getDirectoryHandle = vi.fn(async (): Promise<never> => {
       throw {name: 'NotFoundError'};
     });
     expect(
@@ -148,7 +149,7 @@ describe('account browser log deletion', () => {
   });
 
   it('reports unavailable storage and failed enumeration', async () => {
-    const getDirectory = jest.fn(async (): Promise<never> => {
+    const getDirectory = vi.fn(async (): Promise<never> => {
       throw new Error('Storage denied');
     });
     expect(await deleteAccountBrowserLogs({getDirectory, accountIdentifier})).toEqual(

@@ -25,7 +25,7 @@ import {MessageIcon, IconInfo, Link as LinkStyles} from './e2eiVerificationMessa
 
 import type {QualifiedId} from '../../../../apiClient/user/qualifiedId';
 import {Config} from '../../../../config';
-import {E2EIHandler} from '../../../../e2eIdentity';
+import {E2EIHandler} from '../../../../e2eIdentity/e2eIdentityEnrollment';
 import {E2EIVerificationMessageType} from '../../../../message/e2eiVerificationMessageType';
 import {useApplicationContext} from '../../../../page/rootProvider';
 import {Conversation} from '../../../../repositories/entity/conversation';

@@ -19,8 +19,10 @@
 
 import {assertNotNullOrUndefined} from '@sindresorhus/is';
 import {Dexie, type Transaction} from 'dexie';
+import {IDBFactory, IDBKeyRange} from 'fake-indexeddb';
 
 import {StorageSchemata} from './storageSchemata';
+import {describe, expect, it} from 'vitest';
 
 type StorageSchema = (typeof StorageSchemata.SCHEMATA)[number];
 
@@ -38,23 +40,21 @@ describe('historical storage schema version six', () => {
     const databaseName = 'schema-six-record-id-backfill-test';
     const versionFiveSchema = getStorageSchemaForVersion(5);
     const versionSixSchema = getStorageSchemaForVersion(6);
-    const oldDatabase = new Dexie(databaseName);
-    const upgradedDatabase = new Dexie(databaseName);
+    const indexedDBFactory = new IDBFactory();
+    const oldDatabase = new Dexie(databaseName, {indexedDB: indexedDBFactory, IDBKeyRange});
+    const upgradedDatabase = new Dexie(databaseName, {indexedDB: indexedDBFactory, IDBKeyRange});
     const conversationPrimaryKey = 'conversation-primary-key';
     const sessionPrimaryKey = 'session-primary-key';
     const preKeyPrimaryKey = 'pre-key-primary-key';
 
-    oldDatabase.version(versionFiveSchema.version).stores(versionFiveSchema.schema);
-
     try {
+      oldDatabase.version(versionFiveSchema.version).stores(versionFiveSchema.schema);
       await oldDatabase.open();
-      await Promise.all([
-        oldDatabase
-          .table(StorageSchemata.OBJECT_STORE.CONVERSATIONS)
-          .put({last_event_timestamp: 123}, conversationPrimaryKey),
-        oldDatabase.table(StorageSchemata.OBJECT_STORE.SESSIONS).put({serialised: 'session'}, sessionPrimaryKey),
-        oldDatabase.table(StorageSchemata.OBJECT_STORE.PRE_KEYS).put({serialised: 'pre-key'}, preKeyPrimaryKey),
-      ]);
+      await oldDatabase
+        .table(StorageSchemata.OBJECT_STORE.CONVERSATIONS)
+        .put({last_event_timestamp: 123}, conversationPrimaryKey);
+      await oldDatabase.table(StorageSchemata.OBJECT_STORE.SESSIONS).put({serialised: 'session'}, sessionPrimaryKey);
+      await oldDatabase.table(StorageSchemata.OBJECT_STORE.PRE_KEYS).put({serialised: 'pre-key'}, preKeyPrimaryKey);
       oldDatabase.close();
 
       const upgrade = versionSixSchema.upgrade;
@@ -69,11 +69,11 @@ describe('historical storage schema version six', () => {
 
       await upgradedDatabase.open();
 
-      const [conversation, session, preKey] = await Promise.all([
-        upgradedDatabase.table(StorageSchemata.OBJECT_STORE.CONVERSATIONS).get(conversationPrimaryKey),
-        upgradedDatabase.table(StorageSchemata.OBJECT_STORE.SESSIONS).get(sessionPrimaryKey),
-        upgradedDatabase.table(StorageSchemata.OBJECT_STORE.PRE_KEYS).get(preKeyPrimaryKey),
-      ]);
+      const conversation = await upgradedDatabase
+        .table(StorageSchemata.OBJECT_STORE.CONVERSATIONS)
+        .get(conversationPrimaryKey);
+      const session = await upgradedDatabase.table(StorageSchemata.OBJECT_STORE.SESSIONS).get(sessionPrimaryKey);
+      const preKey = await upgradedDatabase.table(StorageSchemata.OBJECT_STORE.PRE_KEYS).get(preKeyPrimaryKey);
 
       expect(conversation).toEqual({id: conversationPrimaryKey, last_event_timestamp: 123});
       expect(session).toEqual({id: sessionPrimaryKey, serialised: 'session'});
@@ -116,8 +116,9 @@ describe('historical storage schema version eleven', () => {
     const databaseName = 'schema-eleven-local-client-rekey-test';
     const versionTenSchema = getStorageSchemaForVersion(10);
     const versionElevenSchema = getStorageSchemaForVersion(11);
-    const oldDatabase = new Dexie(databaseName);
-    const upgradedDatabase = new Dexie(databaseName);
+    const indexedDBFactory = new IDBFactory();
+    const oldDatabase = new Dexie(databaseName, {indexedDB: indexedDBFactory, IDBKeyRange});
+    const upgradedDatabase = new Dexie(databaseName, {indexedDB: indexedDBFactory, IDBKeyRange});
     const legacyLocalClientKey = 'legacy-local-client-key';
     const otherClientKey = 'other-client-key';
     const localClient = {
@@ -133,14 +134,11 @@ describe('historical storage schema version eleven', () => {
       meta: {is_verified: true, primary_key: otherClientKey},
     };
 
-    oldDatabase.version(versionTenSchema.version).stores(versionTenSchema.schema);
-
     try {
+      oldDatabase.version(versionTenSchema.version).stores(versionTenSchema.schema);
       await oldDatabase.open();
-      await Promise.all([
-        oldDatabase.table(StorageSchemata.OBJECT_STORE.CLIENTS).put(localClient, legacyLocalClientKey),
-        oldDatabase.table(StorageSchemata.OBJECT_STORE.CLIENTS).put(otherClient, otherClientKey),
-      ]);
+      await oldDatabase.table(StorageSchemata.OBJECT_STORE.CLIENTS).put(localClient, legacyLocalClientKey);
+      await oldDatabase.table(StorageSchemata.OBJECT_STORE.CLIENTS).put(otherClient, otherClientKey);
       oldDatabase.close();
 
       const upgrade = versionElevenSchema.upgrade;
@@ -156,11 +154,9 @@ describe('historical storage schema version eleven', () => {
       await upgradedDatabase.open();
 
       const clients = upgradedDatabase.table(StorageSchemata.OBJECT_STORE.CLIENTS);
-      const [rekeyedLocalClient, oldLocalClient, retainedOtherClient] = await Promise.all([
-        clients.get('local_identity'),
-        clients.get(legacyLocalClientKey),
-        clients.get(otherClientKey),
-      ]);
+      const rekeyedLocalClient = await clients.get('local_identity');
+      const oldLocalClient = await clients.get(legacyLocalClientKey);
+      const retainedOtherClient = await clients.get(otherClientKey);
 
       expect(rekeyedLocalClient).toEqual(localClient);
       expect(oldLocalClient).toBeUndefined();
@@ -207,8 +203,12 @@ describe('historical storage schema version eleven', () => {
     } as unknown as Transaction;
 
     const upgradeCompletion = upgrade(transaction);
-    expect(writeOrder).toEqual(['delete:legacy-local-client-key', 'put:local_identity']);
-    deleteCompletion.resolve();
+    try {
+      expect(writeOrder).toEqual(['delete:legacy-local-client-key', 'put:local_identity']);
+    } finally {
+      deleteCompletion.resolve();
+      await Promise.allSettled([upgradeCompletion]);
+    }
     await expect(upgradeCompletion).rejects.toBe(writeError);
   });
 
@@ -216,8 +216,9 @@ describe('historical storage schema version eleven', () => {
     const databaseName = 'schema-eleven-local-client-cursor-order-test';
     const versionTenSchema = getStorageSchemaForVersion(10);
     const versionElevenSchema = getStorageSchemaForVersion(11);
-    const oldDatabase = new Dexie(databaseName);
-    const upgradedDatabase = new Dexie(databaseName);
+    const indexedDBFactory = new IDBFactory();
+    const oldDatabase = new Dexie(databaseName, {indexedDB: indexedDBFactory, IDBKeyRange});
+    const upgradedDatabase = new Dexie(databaseName, {indexedDB: indexedDBFactory, IDBKeyRange});
     const legacyLocalClient = {
       class: 'permanent',
       id: 'earlier-legacy-client',
@@ -231,14 +232,11 @@ describe('historical storage schema version eleven', () => {
       meta: {is_verified: true, primary_key: 'local_identity'},
     };
 
-    oldDatabase.version(versionTenSchema.version).stores(versionTenSchema.schema);
-
     try {
+      oldDatabase.version(versionTenSchema.version).stores(versionTenSchema.schema);
       await oldDatabase.open();
-      await Promise.all([
-        oldDatabase.table(StorageSchemata.OBJECT_STORE.CLIENTS).put(legacyLocalClient, 'a-legacy'),
-        oldDatabase.table(StorageSchemata.OBJECT_STORE.CLIENTS).put(existingReservedClient, 'local_identity'),
-      ]);
+      await oldDatabase.table(StorageSchemata.OBJECT_STORE.CLIENTS).put(legacyLocalClient, 'a-legacy');
+      await oldDatabase.table(StorageSchemata.OBJECT_STORE.CLIENTS).put(existingReservedClient, 'local_identity');
       oldDatabase.close();
 
       const upgrade = versionElevenSchema.upgrade;
@@ -254,10 +252,8 @@ describe('historical storage schema version eleven', () => {
       await upgradedDatabase.open();
 
       const clients = upgradedDatabase.table(StorageSchemata.OBJECT_STORE.CLIENTS);
-      const [rekeyedLocalClient, deletedLegacyClient] = await Promise.all([
-        clients.get('local_identity'),
-        clients.get('a-legacy'),
-      ]);
+      const rekeyedLocalClient = await clients.get('local_identity');
+      const deletedLegacyClient = await clients.get('a-legacy');
 
       expect(rekeyedLocalClient).toEqual(legacyLocalClient);
       expect(deletedLegacyClient).toBeUndefined();
@@ -269,13 +265,30 @@ describe('historical storage schema version eleven', () => {
 });
 
 describe('historical storage schema version seven', () => {
-  it.each([null, false, 0, NaN, '', undefined, {}, {content: 'mapped-content'}])(
-    'preserves upgrade output for legacy mapped value %p',
-    async mapped => {
-      const databaseName = 'schema-seven-truthiness-test';
-      const storeName = StorageSchemata.OBJECT_STORE.CONVERSATION_EVENTS;
-      const historicalSchema = ', conversation, time, type';
-      const oldDatabase = new Dexie(databaseName);
+  it.each<[string, unknown]>([
+    ['null', null],
+    ['false', false],
+    ['0', 0],
+    ['NaN', NaN],
+    ['""', ''],
+    ['undefined', undefined],
+    ['{}', {}],
+    ['{"content": "mapped-content"}', {content: 'mapped-content'}],
+  ])('preserves upgrade output for legacy mapped value %s', async (_mappedValueLabel, mapped) => {
+    const databaseName = 'schema-seven-truthiness-test';
+    const storeName = StorageSchemata.OBJECT_STORE.CONVERSATION_EVENTS;
+    const historicalSchema = ', conversation, time, type';
+    const indexedDBFactory = new IDBFactory();
+    const oldDatabase = new Dexie(databaseName, {indexedDB: indexedDBFactory, IDBKeyRange});
+    const upgradedDatabase = new Dexie(databaseName, {indexedDB: indexedDBFactory, IDBKeyRange});
+    try {
+      const migration = StorageSchemata.SCHEMATA.filter(schema => {
+        return schema.version === 7;
+      }).at(0);
+      assertNotNullOrUndefined(migration);
+      const upgrade = migration.upgrade;
+      assertNotNullOrUndefined(upgrade);
+
       oldDatabase.version(6).stores({[storeName]: historicalSchema});
       await oldDatabase.open();
       await oldDatabase.table(storeName).put(
@@ -292,13 +305,6 @@ describe('historical storage schema version seven', () => {
       );
       oldDatabase.close();
 
-      const upgradedDatabase = new Dexie(databaseName);
-      const migration = StorageSchemata.SCHEMATA.filter(schema => {
-        return schema.version === 7;
-      }).at(0);
-      assertNotNullOrUndefined(migration);
-      const upgrade = migration.upgrade;
-      assertNotNullOrUndefined(upgrade);
       upgradedDatabase.version(6).stores({[storeName]: historicalSchema});
       upgradedDatabase
         .version(7)
@@ -306,18 +312,104 @@ describe('historical storage schema version seven', () => {
         .upgrade(transaction => {
           return upgrade(transaction);
         });
+      await upgradedDatabase.open();
+      const actualRecord = await upgradedDatabase.table(storeName).get('event-key');
+
+      expect(actualRecord).toEqual({
+        conversation: 'conversation-id',
+        time: '2026-09-30T10:00:00.000Z',
+        type: 'conversation.message-add',
+        retained: 'original-content',
+      });
+    } finally {
+      oldDatabase.close();
+      await upgradedDatabase.delete();
+    }
+  });
+});
+
+describe('storage schema version twenty-two', () => {
+  it.each(['database upgrade', 'backup import'] as const)(
+    'deletes stored migration notices during %s and preserves actionable warnings and conversation state',
+    async mode => {
+      const indexedDBFactory = new IDBFactory();
+      const databaseName = `schema-twenty-two-${mode}`;
+      const oldDatabase = new Dexie(databaseName, {indexedDB: indexedDBFactory, IDBKeyRange});
+      const upgradedDatabase = new Dexie(databaseName, {indexedDB: indexedDBFactory, IDBKeyRange});
+      const migration = getStorageSchemaForVersion(22);
+      const upgrade = migration.upgrade;
+      assertNotNullOrUndefined(upgrade);
+      const removedEvents = [
+        {id: 'mixed', type: 'conversation.protocol-update', data: {protocol: 'mixed'}},
+        {id: 'mls', type: 'conversation.protocol-update', data: {protocol: 'mls'}},
+        {id: 'one-to-one', type: 'conversation.one2one-migrated-to-mls'},
+      ];
+      const retainedEvents = [
+        {id: 'message', type: 'conversation.message-add', data: {content: 'Hello'}},
+        {id: 'missed-migration', type: 'conversation.joined-after-mls-migration'},
+        {id: 'ongoing-call', type: 'conversation.mls-migration-ongoing-call'},
+        {id: 'recovery', type: 'conversation.mls-conversation-recovered'},
+      ];
+      const conversation = {id: 'conversation-id', last_event_timestamp: 123, archived_state: true};
+      const stores = [StorageSchemata.OBJECT_STORE.EVENTS, StorageSchemata.OBJECT_STORE.CONVERSATION_EVENTS];
 
       try {
-        await upgradedDatabase.open();
-        const actualRecord = await upgradedDatabase.table(storeName).get('event-key');
+        for (const {version, schema} of StorageSchemata.SCHEMATA.filter(schema => {
+          return schema.version <= 21;
+        })) {
+          oldDatabase.version(version).stores(schema);
+          upgradedDatabase.version(version).stores(schema);
+        }
+        await oldDatabase.open();
+        for (const store of stores) {
+          for (const event of [...retainedEvents, ...removedEvents]) {
+            const record = {...event, conversation: conversation.id, time: '2026-11-01T10:00:00.000Z'};
+            if (store === StorageSchemata.OBJECT_STORE.EVENTS) {
+              await oldDatabase.table(store).add(record);
+            } else {
+              await oldDatabase.table(store).put(record, event.id);
+            }
+          }
+        }
+        await oldDatabase.table(StorageSchemata.OBJECT_STORE.CONVERSATIONS).put(conversation, conversation.id);
+        oldDatabase.close();
 
-        expect(actualRecord).toEqual({
-          conversation: 'conversation-id',
-          time: '2026-09-30T10:00:00.000Z',
-          type: 'conversation.message-add',
-          retained: 'original-content',
-        });
+        if (mode === 'database upgrade') {
+          upgradedDatabase.version(22).stores(migration.schema).upgrade(upgrade);
+        }
+        await upgradedDatabase.open();
+        if (mode === 'backup import') {
+          await upgradedDatabase.transaction('rw', upgradedDatabase.tables, upgrade);
+        }
+        // Re-running the cleanup after a backup import is safe.
+        await upgradedDatabase.transaction('rw', upgradedDatabase.tables, upgrade);
+
+        for (const store of stores) {
+          const events = await upgradedDatabase.table(store).toArray();
+          expect(
+            events
+              .map(event => {
+                return event.id;
+              })
+              .toSorted(),
+          ).toEqual(
+            retainedEvents
+              .map(event => {
+                return event.id;
+              })
+              .toSorted(),
+          );
+          expect(
+            events.find(event => {
+              return event.id === 'message';
+            })?.data,
+          ).toEqual({content: 'Hello'});
+        }
+        expect(await upgradedDatabase.table(StorageSchemata.OBJECT_STORE.CONVERSATIONS).get(conversation.id)).toEqual(
+          conversation,
+        );
       } finally {
+        oldDatabase.close();
         await upgradedDatabase.delete();
       }
     },

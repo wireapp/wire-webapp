@@ -8,7 +8,7 @@
  * (at your option) any later version.
  */
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 
 import {Task} from 'true-myth';
 
@@ -22,6 +22,7 @@ import type {
   WebAppReleasePreparation,
 } from '../releaseMetadata/webappReleaseReservation.ts';
 import {validateWebAppVersion} from '../releaseMetadata/webappVersion.ts';
+import {describe, expect, it} from 'vitest';
 
 const dispatchCommitSha = 'a'.repeat(40);
 const stableBaseCommitSha = 'b'.repeat(40);
@@ -29,8 +30,8 @@ const stableBaseCommitSha = 'b'.repeat(40);
 function createPreparation(operation: 'start' | 'continue'): WebAppReleasePreparation {
   const versionResult = validateWebAppVersion('1.1.0');
   const stableBaseVersionResult = validateWebAppVersion('1.0.0');
-  assert(versionResult.isOk);
-  assert(stableBaseVersionResult.isOk);
+  nodeAssert(versionResult.isOk);
+  nodeAssert(stableBaseVersionResult.isOk);
 
   return {
     operation,

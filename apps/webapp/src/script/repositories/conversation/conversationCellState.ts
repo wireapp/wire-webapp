@@ -23,7 +23,7 @@ import {ConversationStatusIcon} from './conversationStatusIcon';
 
 import {ConversationError} from '../../error/conversationError';
 import {E2EIVerificationMessageType} from '../../message/e2eiVerificationMessageType';
-import {type Translate} from '../../util/localizerUtil';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
 import {getRenderedTextContent} from '../../util/messageRenderer';
 import {matchQualifiedIds} from '../../util/qualifiedId';
 import {AssetTransferState} from '../assets/assetTransferState';

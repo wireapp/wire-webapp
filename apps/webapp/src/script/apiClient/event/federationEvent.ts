@@ -17,7 +17,8 @@
  *
  */
 
-import {FederationDeleteData, FederationConnectionRemovedData} from '../federation/data';
+import type {FederationConnectionRemovedData} from '../federation/data/federationConnectionRemovedData';
+import type {FederationDeleteData} from '../federation/data/federationDeleteData';
 
 export enum FEDERATION_EVENT {
   FEDERATION_DELETE = 'federation.delete',

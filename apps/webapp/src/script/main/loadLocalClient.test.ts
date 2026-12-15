@@ -17,6 +17,9 @@
  *
  */
 
+import '../../../test/runnerFixtures/loadLocalClient.mocks';
+
+import {describe, expect, it, vi} from 'vitest';
 import {AxiosError} from 'axios';
 import {Dexie} from 'dexie';
 import {Maybe, result, task} from 'true-myth';
@@ -27,15 +30,12 @@ import type {MetaClient} from '../core/client/clientService';
 import {LowDiskSpaceError} from '../core/storage/engine/error/lowDiskSpaceError';
 import {BASE_ERROR_TYPE} from '../error/baseError';
 import {CLIENT_ERROR_TYPE, ClientError} from '../error/clientError';
-import type {Logger} from '../util/logger';
+import type {Logger} from '../logger/logger';
 
 import {loadLocalClient} from './loadLocalClient';
 
-// The webapp's global Axios mock omits error constructors and classification.
-jest.unmock('axios');
-
 function createLogger(): Logger {
-  return {error: jest.fn()} as unknown as Logger;
+  return {error: vi.fn()} as unknown as Logger;
 }
 
 describe('loadLocalClient', () => {

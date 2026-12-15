@@ -17,6 +17,8 @@
  *
  */
 
+import '@testing-library/jest-dom/vitest';
+
 import {render, screen, type RenderResult} from '@testing-library/react';
 
 import {StyledApp} from '../../../../../uiKit/layout/styledApp/styledApp';
@@ -31,6 +33,7 @@ import {translateForTest} from '../../../../../util/test/translateForTest';
 import {FileDropzoneOverlay} from './fileDropzoneOverlay';
 
 import {CellsDriveOffboardingProvider} from '../../../conversationCells/common/cellsSelfUserDriveRole/cellsDriveOffboardingContext';
+import {describe, expect, it} from 'vitest';
 
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),

@@ -46,7 +46,8 @@ import {
   CELLS_ACTION,
   useCellsActionPermissions,
 } from '../../common/cellsSelfUserDriveRole/cellsSelfUserDriveRoleContext';
-import {useSharedDriveUploadStatus, type SharedDriveMoveStatus} from '../../sharedDriveUploadStatusContext';
+import type {SharedDriveMoveStatus} from '../../sharedDriveMoveStatus';
+import {useSharedDriveUploadStatus} from '../../sharedDriveUploadStatusContext';
 import {useBulkActionStatusReporter} from '../../useBulkActionStatusReporter';
 
 const BACKGROUND_DELETE_STATUS_POLL_INTERVAL_MS = 1000;

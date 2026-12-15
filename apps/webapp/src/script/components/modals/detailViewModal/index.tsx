@@ -36,14 +36,14 @@ import {MessageRepository} from '../../../repositories/conversation/messageRepos
 import {Conversation} from '../../../repositories/entity/conversation';
 import {ContentMessage} from '../../../repositories/entity/message/contentMessage';
 import {MediumImage} from '../../../repositories/entity/message/mediumImage';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {handleKeyDown, KEY} from '../../../util/keyboardUtil';
-import type {Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 import {renderElement} from '../../../util/renderElement';
 import {preventFocusOutside} from '../../../util/util';
 import {waitFor} from '../../../util/waitFor';
 import {WebAppEvents} from '../../../webAppEvents';
-import {ZoomableImage} from '../../zoomableImage';
+import {ZoomableImage} from '../../zoomableImage/zoomableImage';
 
 const detailModalScrollDelayInMilliseconds = 150;
 
@@ -56,6 +56,8 @@ interface DetailViewModalProps {
   onClose?: () => void;
   selfUser: User;
   translate: Translate;
+  /** Passed in: the modal is rendered outside the root context */
+  isOutboxEnabled: boolean;
 }
 
 export const DetailViewModal: FunctionComponent<DetailViewModalProps> = ({
@@ -67,6 +69,7 @@ export const DetailViewModal: FunctionComponent<DetailViewModalProps> = ({
   onClose,
   selfUser,
   translate,
+  isOutboxEnabled,
 }: DetailViewModalProps) => {
   const currentMessageEntityId = useRef<string>(currentMessageEntity.id);
 
@@ -308,6 +311,7 @@ export const DetailViewModal: FunctionComponent<DetailViewModalProps> = ({
             onDownloadClick={onDownloadClick}
             selfId={selfUser.qualifiedId}
             translate={translate}
+            isOutboxEnabled={isOutboxEnabled}
           />
         </div>
       )}

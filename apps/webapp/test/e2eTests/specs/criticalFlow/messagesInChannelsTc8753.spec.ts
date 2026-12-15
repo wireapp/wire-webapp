@@ -21,7 +21,8 @@ import {PageManager} from '../../pageManager';
 import {getVideoFilePath, getAudioFilePath, getTextFilePath, isAssetDownloaded} from '../../utils/asset.util';
 import {getImageFilePath, getLocalQRCodeValue} from '../../utils/sendImage.util';
 
-import {test, expect, withLogin} from '../../test.fixtures';
+import {expect} from '@playwright/test';
+import {test, withLogin} from '../../test.fixtures';
 
 const channelName = 'Critical Channel';
 const messageText = 'Hello, this is a test message!';

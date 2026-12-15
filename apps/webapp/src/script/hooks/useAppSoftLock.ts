@@ -19,7 +19,7 @@
 
 import {useCallback, useEffect, useState} from 'react';
 
-import {E2EIHandler, E2EIDeviceStatus} from '../e2eIdentity';
+import {E2EIHandler, type E2EIDeviceStatus} from '../e2eIdentity/e2eIdentityEnrollment';
 import {CallingRepository} from '../repositories/calling/callingRepository';
 import {NotificationRepository} from '../repositories/notification/notificationRepository';
 

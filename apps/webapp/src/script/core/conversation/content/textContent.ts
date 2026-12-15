@@ -17,7 +17,9 @@
  *
  */
 
-import {LegalHoldStatus, LinkPreviewUploadedContent, MentionContent, QuoteContent} from '.';
+import {LegalHoldStatus, IMention as MentionContent, IQuote as QuoteContent} from '@wireapp/protocol-messaging';
+
+import {LinkPreviewUploadedContent} from './linkPreviewContent';
 
 export interface TextContent {
   expectsReadConfirmation?: boolean;

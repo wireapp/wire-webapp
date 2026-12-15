@@ -21,7 +21,7 @@ import type {FunctionComponent} from 'react';
 
 import {isEmptyArray, isNonEmptyArray, isUndefined} from '@sindresorhus/is';
 
-import {UploadAssetItem} from './components/uploadAssetItem';
+import {UploadAssetItem} from './components/uploadAssetItem/uploadAssetItem';
 import {uploadAssetsContainer} from './uploadAssets.styles';
 
 import {AssetRepository} from '../../../repositories/assets/assetRepository';

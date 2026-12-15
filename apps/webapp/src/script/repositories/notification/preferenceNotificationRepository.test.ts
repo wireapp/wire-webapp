@@ -17,6 +17,8 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+
 import {USER_EVENT} from '../../apiClient/event/userEvent';
 import {amplify} from 'amplify';
 import ko from 'knockout';
@@ -24,7 +26,7 @@ import ko from 'knockout';
 import {WebAppEvents} from '../../webAppEvents';
 
 import {ClientEntity} from '../client/clientEntity';
-import {User} from '../entity/user';
+import {User} from '../entity/user/user';
 import {PropertiesRepository} from '../properties/propertiesRepository';
 import {createUuid} from '../../util/uuid';
 
@@ -32,15 +34,21 @@ import {Notification, PreferenceNotificationRepository} from './preferenceNotifi
 import {translateForTest} from '../../util/test/translateForTest';
 
 describe('PreferenceNotificationRepository', () => {
+  afterEach(vi.restoreAllMocks);
+
   const user = new User(createUuid(), '', translateForTest);
   const userObservable = ko.observable(user);
 
   beforeEach(() => {
-    spyOn(amplify, 'store').and.stub();
+    vi.spyOn(amplify, 'store').mockImplementation(() => {
+      return undefined;
+    });
   });
 
   it('subscribes to preference change events', () => {
-    spyOn(amplify, 'subscribe').and.stub();
+    vi.spyOn(amplify, 'subscribe').mockImplementation(() => {
+      return undefined;
+    });
 
     const preferenceNotificationRepository = new PreferenceNotificationRepository(userObservable);
 
@@ -127,7 +135,7 @@ describe('PreferenceNotificationRepository', () => {
       {data: false, type: 'device-changed'},
     ];
 
-    (amplify.store as any).calls.reset();
+    (amplify.store as any).mockClear();
     notifications.forEach((notification, index) => {
       preferenceNotificationRepository.notifications.push(notification);
 
@@ -140,7 +148,7 @@ describe('PreferenceNotificationRepository', () => {
       {data: true, type: 'type-1'},
       {data: false, type: 'type-2'},
     ];
-    (amplify.store as any).and.returnValue(JSON.stringify(storedNotifications));
+    (amplify.store as any).mockReturnValue(JSON.stringify(storedNotifications));
     const preferenceNotificationRepository = new PreferenceNotificationRepository(userObservable);
 
     expect(preferenceNotificationRepository.notifications().length).toBe(storedNotifications.length);
@@ -159,7 +167,7 @@ describe('PreferenceNotificationRepository', () => {
       },
     ];
 
-    (amplify.store as any).and.returnValue(JSON.stringify(storedNotifications));
+    (amplify.store as any).mockReturnValue(JSON.stringify(storedNotifications));
     const preferenceNotificationRepository = new PreferenceNotificationRepository(userObservable);
 
     const notifications = preferenceNotificationRepository.getNotifications();

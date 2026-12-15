@@ -21,7 +21,7 @@ import {isNonEmptyArray} from '@sindresorhus/is';
 import {RestNode} from 'cells-sdk-ts';
 
 import {QualifiedId} from '../../../../apiClient/user/qualifiedId';
-import type {User} from '../../../../repositories/entity/user';
+import type {User} from '../../../../repositories/entity/user/user';
 import {UserRepository} from '../../../../repositories/user/userRepository';
 import {getUserQualifiedIdFromNode} from '../../../cells/common/getUserQualifiedIdFromNode/getUserQualifiedIdFromNode';
 

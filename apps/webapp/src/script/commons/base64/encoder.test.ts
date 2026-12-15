@@ -1,4 +1,4 @@
-/** @jest-environment node */
+/** @vitest-environment node */
 
 /*
  * Wire
@@ -30,6 +30,7 @@ import {
 import {Converter} from './converter';
 import {Decoder} from './decoder';
 import {Encoder} from './encoder';
+import {describe, expect, it} from 'vitest';
 
 describe('toBase64', () => {
   it('encodes arrays', () => {

@@ -32,7 +32,7 @@ import {InputBarControls} from './inputBarControls/inputBarControls';
 import {InputBarEditor} from './inputBarEditor/inputBarEditor';
 import {PastedFileControls} from './pastedFileControls/pastedFileControls';
 import {ReplyBar} from './replyBar/replyBar';
-import {TypingIndicator} from './typingIndicator';
+import {TypingIndicator} from './typingIndicator/typingIndicator';
 import {useEmojiPicker} from './useEmojiPicker/useEmojiPicker';
 import {useFileHandling} from './useFileHandling/useFileHandling';
 import {useFormatToolbar} from './useFormatToolbar/useFormatToolbar';
@@ -42,7 +42,10 @@ import {usePing} from './usePing/usePing';
 import {useTypingIndicator} from './useTypingIndicator/useTypingIndicator';
 
 import {Config} from '../../config';
-import {disableMessagePreprocessingFeatureToggleName} from '../../featureToggles/startupFeatureToggleNames';
+import {
+  disableMessagePreprocessingFeatureToggleName,
+  pendingOfflineMessagesFeatureToggleName,
+} from '../../featureToggles/startupFeatureToggleNames';
 import {useUserPropertyValue} from '../../hooks/useUserProperty';
 import {useApplicationContext} from '../../page/rootProvider';
 import {CellsRepository} from '../../repositories/cells/cellsRepository';
@@ -50,19 +53,20 @@ import {ConnectionEntity} from '../../repositories/connection/connectionEntity';
 import {ConversationRepository} from '../../repositories/conversation/conversationRepository';
 import {MessageRepository} from '../../repositories/conversation/messageRepository';
 import {Conversation} from '../../repositories/entity/conversation';
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import {EventRepository} from '../../repositories/event/eventRepository';
 import {PropertiesRepository} from '../../repositories/properties/propertiesRepository';
 import {PROPERTIES_TYPE} from '../../repositories/properties/propertiesType';
 import {SearchRepository} from '../../repositories/search/searchRepository';
-import {StorageRepository} from '../../repositories/storage';
+import {StorageRepository} from '../../repositories/storage/storageRepository';
 import {TeamState} from '../../repositories/team/teamState';
 import {EventName} from '../../repositories/tracking/eventName';
 import {CONVERSATION_TYPING_INDICATOR_MODE} from '../../repositories/user/typingIndicatorMode';
 import {useKoSubscribableChildren} from '../../util/componentUtil';
 import {TIME_IN_MILLIS} from '../../util/timeUtil';
+import {useNoInternetState} from '../../viewModel/warningsContainer/noInternetState';
 import {WebAppEvents} from '../../webAppEvents';
-import {Avatar, AVATAR_SIZE} from '../avatar';
+import {Avatar, AVATAR_SIZE} from '../avatar/avatar';
 import {ConversationClassifiedBar} from '../classifiedBar/classifiedBar';
 import {isConversationFileUploadAllowed} from '../conversation/conversationFileDropzone/isConversationFileUploadAllowed/isConversationFileUploadAllowed';
 import {useFileUploadState} from '../conversation/useFilesUploadState/useFilesUploadState';
@@ -150,6 +154,10 @@ function InputBarContent({
   isIncomingRequest,
 }: InputBarContentProps): ReactElement {
   const {fireAndForgetInvoker, isFeatureToggleEnabled, translate} = useApplicationContext();
+  const hasNoInternet = useNoInternetState(state => {
+    return state.hasNoInternet;
+  });
+  const isOffline = isFeatureToggleEnabled(pendingOfflineMessagesFeatureToggleName) && hasNoInternet;
   const {
     classifiedDomains,
     isSelfDeletingMessagesEnabled,
@@ -209,6 +217,8 @@ function InputBarContent({
   const hasLocalEphemeralTimer =
     isSelfDeletingMessagesEnabled && isNumber(localMessageTimer) && localMessageTimer !== 0 && !hasGlobalMessageTimer;
   const isTypingRef = useRef(false);
+  const isOfflineRef = useRef(isOffline);
+  isOfflineRef.current = isOffline;
 
   const shouldReplaceEmoji = useUserPropertyValue<boolean>(() => {
     return propertiesRepository.getPreference(PROPERTIES_TYPE.EMOJI.REPLACE_INLINE);
@@ -230,6 +240,10 @@ function InputBarContent({
     onTypingChange: useCallback(
       isTyping => {
         isTypingRef.current = isTyping;
+        // A typing request must not be sent (and retried later) for text written while offline
+        if (isOfflineRef.current) {
+          return;
+        }
         if (isTyping) {
           fireAndForgetInvoker.fireAndForget(async (): Promise<void> => {
             await conversationRepository.sendTypingStart(conversation);
@@ -370,12 +384,19 @@ function InputBarContent({
                   onEscape={cancelSending}
                   onArrowUp={() => {
                     if (messageContent.text.length === 0) {
-                      editMessage(conversation.getLastEditableMessage());
+                      const lastEditableMessage = conversation.getLastEditableMessage();
+                      if (lastEditableMessage !== undefined && !lastEditableMessage.isChangeRefused(isOffline)) {
+                        editMessage(lastEditableMessage);
+                      }
                     }
                   }}
                   onShiftTab={onShiftTab}
                   onBlur={() => {
-                    return isTypingRef.current && conversationRepository.sendTypingStop(conversation);
+                    if (isTypingRef.current && !isOfflineRef.current) {
+                      fireAndForgetInvoker.fireAndForget(async (): Promise<void> => {
+                        await conversationRepository.sendTypingStop(conversation);
+                      });
+                    }
                   }}
                   onUpdate={setMessageContent}
                   onSend={handleSendMessage}

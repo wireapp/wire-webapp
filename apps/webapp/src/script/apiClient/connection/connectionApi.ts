@@ -19,11 +19,15 @@
 
 import {AxiosRequestConfig} from 'axios';
 
+import type {Connection} from './connection';
 import {ConnectionLegalholdMissingConsentError} from './connectionError';
+import type {ConnectionUpdate} from './connectionUpdate';
+import type {UserConnectionList} from './userConnectionList';
 
-import {Connection, ConnectionUpdate, UserConnectionList} from '../connection/';
-import {BackendError, BackendErrorLabel, HttpClient} from '../http/';
-import {QualifiedId} from '../user';
+import {BackendError} from '../http/backendError';
+import {BackendErrorLabel} from '../http/backendErrorLabel';
+import {HttpClient} from '../http/httpClient';
+import type {QualifiedId} from '../user/qualifiedId';
 
 export class ConnectionAPI {
   constructor(private readonly client: HttpClient) {}

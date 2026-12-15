@@ -24,6 +24,7 @@ import {
   getSelfUserDriveRole,
   shouldRestrictCellsViewerActions,
 } from './cellsSelfUserDriveRoleContext';
+import {describe, expect, it} from 'vitest';
 
 describe('getSelfUserDriveRole', () => {
   it('returns editor when conversation and self user are in the same team', () => {

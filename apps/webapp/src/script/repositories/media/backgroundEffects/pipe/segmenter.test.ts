@@ -17,6 +17,10 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, type Mock, type MockedFunction, vi} from 'vitest';
+
+import '../../../../../../test/runnerFixtures/segmenter.mocks';
+
 import {isUndefined} from '@sindresorhus/is';
 import type {WorkerProcessVideoTrackOptions} from './options';
 import {defaultWorkerOpts} from './options';
@@ -26,89 +30,7 @@ import {getSafeLogger} from '../helper/logger';
 import {
   createExecutingFireAndForgetInvokerForTest,
   expectFireAndForgetInvokerErrorsForTest,
-} from '../../../../page/testSupport/rootContextTestSupport';
-
-jest.mock('@enormora/clock/clock', () => {
-  return {
-    createClock: jest.fn(() => {
-      return {
-        setTimeout: jest.fn((callback: () => void) => {
-          callback();
-          return 1;
-        }),
-        clearTimeout: jest.fn(),
-        setInterval: jest.fn(),
-        clearInterval: jest.fn(),
-        currentUnixEpochMilliseconds: 0,
-        currentDate: new Date(0),
-      };
-    }),
-  };
-});
-
-jest.mock('./renderer', () => {
-  return {
-    WebGLRenderer: jest.fn().mockImplementation(() => {
-      return {
-        renderWithNewMasks: jest.fn(),
-        renderWithPreviousMask: jest.fn(),
-        renderPassthrough: jest.fn(),
-        close: jest.fn(),
-      };
-    }),
-  };
-});
-
-jest.mock('@mediapipe/tasks-vision', () => {
-  return {
-    FilesetResolver: {
-      forVisionTasks: jest.fn().mockResolvedValue({}),
-    },
-    ImageSegmenter: {
-      createFromOptions: jest.fn().mockResolvedValue({
-        close: jest.fn(),
-        setOptions: jest.fn(),
-        segmentForVideo: jest.fn(),
-      }),
-    },
-  };
-});
-
-jest.mock('./filter', () => {
-  return {
-    VideoFilter: jest.fn().mockImplementation(() => {
-      return {
-        render: jest.fn(),
-        destroy: jest.fn(),
-      };
-    }),
-  };
-});
-
-jest.mock('../helper/logger', () => {
-  return {
-    getSafeLogger: jest.fn(() => {
-      return {
-        log: jest.fn(),
-        info: jest.fn(),
-        warn: jest.fn(),
-        error: jest.fn(),
-      };
-    }),
-  };
-});
-
-jest.mock('../helper/metrics', () => {
-  return {
-    createMetricsWindow: jest.fn(() => {
-      return {};
-    }),
-    pushMetricsSample: jest.fn(),
-    buildMetrics: jest.fn(() => {
-      return {};
-    }),
-  };
-});
+} from '../../../../commons/util/testUtils';
 
 async function writeVideoFrameToSink(writerSink: UnderlyingSink<VideoFrame>, frame: VideoFrame): Promise<void> {
   if (isUndefined(writerSink.write)) {
@@ -119,14 +41,36 @@ async function writeVideoFrameToSink(writerSink: UnderlyingSink<VideoFrame>, fra
 }
 
 describe('segmenter tests', () => {
+  type OffscreenCanvasForTest = Pick<OffscreenCanvas, 'addEventListener' | 'removeEventListener' | 'width' | 'height'>;
+  type WritableVideoStreamForTest = {
+    readonly sink: UnderlyingSink<VideoFrame>;
+    readonly strategy?: QueuingStrategy<VideoFrame>;
+  };
+  const constructorDescriptors = new Map(
+    (['OffscreenCanvas', 'WritableStream', 'CountQueuingStrategy'] as const).map(constructorName => {
+      return [constructorName, Object.getOwnPropertyDescriptor(globalThis, constructorName)] as const;
+    }),
+  );
+
+  afterEach(() => {
+    for (const [constructorName, descriptor] of constructorDescriptors) {
+      if (descriptor === undefined) {
+        Reflect.deleteProperty(globalThis, constructorName);
+      } else {
+        Object.defineProperty(globalThis, constructorName, descriptor);
+      }
+    }
+  });
+
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
+    (ImageSegmenter.createFromOptions as Mock).mockReset();
 
     Object.assign(globalThis, {
-      OffscreenCanvas: jest.fn().mockImplementation(() => {
+      OffscreenCanvas: vi.fn(function createOffscreenCanvas(): OffscreenCanvasForTest {
         return {
-          addEventListener: jest.fn(),
-          removeEventListener: jest.fn(),
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
           width: 1,
           height: 1,
         };
@@ -134,13 +78,18 @@ describe('segmenter tests', () => {
     });
 
     Object.assign(globalThis, {
-      WritableStream: jest.fn().mockImplementation((sink, strategy) => {
+      WritableStream: vi.fn(function createWritableStream(
+        sink: UnderlyingSink<VideoFrame>,
+        strategy: QueuingStrategy<VideoFrame>,
+      ): WritableVideoStreamForTest {
         return {
           sink,
           strategy,
         };
       }),
-      CountQueuingStrategy: jest.fn().mockImplementation(options => {
+      CountQueuingStrategy: vi.fn(function createCountQueuingStrategy(
+        options: QueuingStrategyInit,
+      ): QueuingStrategyInit {
         return options;
       }),
     });
@@ -171,26 +120,26 @@ describe('segmenter tests', () => {
   describe('updateSegmenterOptions', () => {
     it('updates options during runtime and updates the segmenter model', async () => {
       const firstSegmenter = {
-        close: jest.fn(),
-        setOptions: jest.fn(),
-        segmentForVideo: jest.fn(),
+        close: vi.fn(),
+        setOptions: vi.fn(),
+        segmentForVideo: vi.fn(),
       };
 
-      (ImageSegmenter.createFromOptions as jest.Mock).mockResolvedValueOnce(firstSegmenter);
+      (ImageSegmenter.createFromOptions as Mock).mockResolvedValueOnce(firstSegmenter);
 
       const {promise: writerSinkPromise, resolve: resolveWriterSink} =
         Promise.withResolvers<UnderlyingSink<VideoFrame>>();
 
       const readable = {
-        pipeTo: jest.fn(writer => {
+        pipeTo: vi.fn(writer => {
           resolveWriterSink(writer.sink);
           return Promise.resolve();
         }),
       } as unknown as ReadableStream;
 
       const canvas = {
-        addEventListener: jest.fn(),
-        removeEventListener: jest.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
       } as unknown as OffscreenCanvas;
 
       const baseOptions: Partial<WorkerProcessVideoTrackOptions> = {
@@ -206,8 +155,8 @@ describe('segmenter tests', () => {
         readable,
         workerOptions: {...defaultWorkerOpts, ...baseOptions},
         fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
-        onMetrics: jest.fn(),
-        onPerformanceSample: jest.fn(),
+        onMetrics: vi.fn(),
+        onPerformanceSample: vi.fn(),
       });
 
       updateSegmenterOptions({
@@ -222,7 +171,7 @@ describe('segmenter tests', () => {
         displayWidth: 640,
         displayHeight: 480,
         timestamp: 1,
-        close: jest.fn(),
+        close: vi.fn(),
       } as unknown as VideoFrame;
 
       const writerSink = await writerSinkPromise;
@@ -239,11 +188,11 @@ describe('segmenter tests', () => {
   it('keeps stream failure details in console text and structured attributes', async () => {
     const error = new Error('Video stream interrupted');
     const readable = {
-      pipeTo: jest.fn().mockRejectedValue(error),
+      pipeTo: vi.fn().mockRejectedValue(error),
     } as unknown as ReadableStream;
     const canvas = {
-      addEventListener: jest.fn(),
-      removeEventListener: jest.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
     } as unknown as OffscreenCanvas;
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
@@ -257,11 +206,11 @@ describe('segmenter tests', () => {
         wasmBinaryPath: '/mock/vision_wasm_internal.wasm',
       },
       fireAndForgetInvoker,
-      onMetrics: jest.fn(),
-      onPerformanceSample: jest.fn(),
+      onMetrics: vi.fn(),
+      onPerformanceSample: vi.fn(),
     });
 
-    const loggerCreation = (getSafeLogger as jest.MockedFunction<typeof getSafeLogger>).mock.results[0];
+    const loggerCreation = (getSafeLogger as MockedFunction<typeof getSafeLogger>).mock.results[0];
     if (loggerCreation?.type !== 'return') {
       throw new Error('The segmenter logger was not created');
     }
@@ -278,14 +227,14 @@ describe('segmenter tests', () => {
       const listeners = new Map<string, EventListener>();
 
       const canvas = {
-        addEventListener: jest.fn((eventName: string, listener: EventListener) => {
+        addEventListener: vi.fn((eventName: string, listener: EventListener) => {
           listeners.set(eventName, listener);
         }),
-        removeEventListener: jest.fn(),
+        removeEventListener: vi.fn(),
       } as unknown as OffscreenCanvas;
 
       const readable = {
-        pipeTo: jest.fn().mockResolvedValue(undefined),
+        pipeTo: vi.fn().mockResolvedValue(undefined),
       } as unknown as ReadableStream;
       const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
@@ -301,17 +250,17 @@ describe('segmenter tests', () => {
           wasmBinaryPath: '/mock/vision_wasm_internal.wasm',
         },
         fireAndForgetInvoker,
-        onMetrics: jest.fn(),
-        onPerformanceSample: jest.fn(),
+        onMetrics: vi.fn(),
+        onPerformanceSample: vi.fn(),
       });
 
       const {WebGLRenderer} = await import('./renderer');
       const {createClock} = await import('@enormora/clock/clock');
 
-      const firstRenderer = (WebGLRenderer as unknown as jest.Mock).mock.results[0].value;
+      const firstRenderer = (WebGLRenderer as unknown as Mock).mock.results[0].value;
 
       const lostEvent = {
-        preventDefault: jest.fn(),
+        preventDefault: vi.fn(),
       } as unknown as Event;
 
       listeners.get('webglcontextlost')?.(lostEvent);
@@ -324,12 +273,12 @@ describe('segmenter tests', () => {
       expect(createClock).toHaveBeenCalled();
       expect(WebGLRenderer).toHaveBeenCalledTimes(2);
 
-      const secondRenderer = (WebGLRenderer as unknown as jest.Mock).mock.results[1].value;
+      const secondRenderer = (WebGLRenderer as unknown as Mock).mock.results[1].value;
       expect(secondRenderer).toBeDefined();
 
       listeners.get('webglcontextlost')?.(lostEvent);
       const rendererError = new Error('Renderer could not be recreated');
-      (WebGLRenderer as unknown as jest.Mock).mockImplementationOnce(() => {
+      (WebGLRenderer as unknown as Mock).mockImplementationOnce(function failToCreateRenderer(): never {
         throw rendererError;
       });
       listeners.get('webglcontextrestored')?.({} as Event);
@@ -340,23 +289,27 @@ describe('segmenter tests', () => {
 
   describe('runSegmenter restart queue', () => {
     beforeEach(() => {
-      jest.clearAllMocks();
+      vi.clearAllMocks();
 
       Object.assign(globalThis, {
-        OffscreenCanvas: jest.fn().mockImplementation(() => {
+        OffscreenCanvas: vi.fn(function createOffscreenCanvas(): OffscreenCanvasForTest {
           return {
-            addEventListener: jest.fn(),
-            removeEventListener: jest.fn(),
+            addEventListener: vi.fn(),
+            removeEventListener: vi.fn(),
             width: 1,
             height: 1,
           };
         }),
-        WritableStream: jest.fn().mockImplementation(sink => {
+        WritableStream: vi.fn(function createWritableStream(
+          sink: UnderlyingSink<VideoFrame>,
+        ): WritableVideoStreamForTest {
           return {
             sink,
           };
         }),
-        CountQueuingStrategy: jest.fn().mockImplementation(options => {
+        CountQueuingStrategy: vi.fn(function createCountQueuingStrategy(
+          options: QueuingStrategyInit,
+        ): QueuingStrategyInit {
           return options;
         }),
       });
@@ -366,42 +319,46 @@ describe('segmenter tests', () => {
       const listeners = new Map<string, EventListener>();
 
       const firstSegmenter = {
-        close: jest.fn(),
-        setOptions: jest.fn(),
-        segmentForVideo: jest.fn(),
+        close: vi.fn(),
+        setOptions: vi.fn(),
+        segmentForVideo: vi.fn(),
       };
 
       const secondSegmenter = {
-        close: jest.fn(),
-        setOptions: jest.fn(),
-        segmentForVideo: jest.fn(),
+        close: vi.fn(),
+        setOptions: vi.fn(),
+        segmentForVideo: vi.fn(),
       };
 
       const thirdSegmenter = {
-        close: jest.fn(),
-        setOptions: jest.fn(),
-        segmentForVideo: jest.fn(),
+        close: vi.fn(),
+        setOptions: vi.fn(),
+        segmentForVideo: vi.fn(),
       };
 
       const {promise: secondSegmenterPromise, resolve: resolveSecondSegmenter} =
         Promise.withResolvers<typeof secondSegmenter>();
+      const {promise: secondSegmenterStarted, resolve: signalSecondSegmenterStarted} = Promise.withResolvers<void>();
+      const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
-      (ImageSegmenter.createFromOptions as jest.Mock)
+      (ImageSegmenter.createFromOptions as Mock)
         .mockResolvedValueOnce(firstSegmenter)
         .mockImplementationOnce(() => {
+          signalSecondSegmenterStarted();
+
           return secondSegmenterPromise;
         })
         .mockResolvedValueOnce(thirdSegmenter);
 
       const canvas = {
-        addEventListener: jest.fn((eventName: string, listener: EventListener) => {
+        addEventListener: vi.fn((eventName: string, listener: EventListener) => {
           listeners.set(eventName, listener);
         }),
-        removeEventListener: jest.fn(),
+        removeEventListener: vi.fn(),
       } as unknown as OffscreenCanvas;
 
       const readable = {
-        pipeTo: jest.fn().mockResolvedValue(undefined),
+        pipeTo: vi.fn().mockResolvedValue(undefined),
       } as unknown as ReadableStream;
 
       await runSegmenter({
@@ -415,13 +372,13 @@ describe('segmenter tests', () => {
           wasmLoaderPath: '/mock/vision_wasm_internal.js',
           wasmBinaryPath: '/mock/vision_wasm_internal.wasm',
         },
-        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
-        onMetrics: jest.fn(),
-        onPerformanceSample: jest.fn(),
+        fireAndForgetInvoker,
+        onMetrics: vi.fn(),
+        onPerformanceSample: vi.fn(),
       });
 
       const lostEvent = {
-        preventDefault: jest.fn(),
+        preventDefault: vi.fn(),
       } as unknown as Event;
 
       listeners.get('webglcontextlost')?.(lostEvent);
@@ -430,37 +387,29 @@ describe('segmenter tests', () => {
 
       expect(ImageSegmenter.createFromOptions).toHaveBeenCalledTimes(1);
 
-      listeners.get('webglcontextrestored')?.({} as Event);
+      try {
+        listeners.get('webglcontextrestored')?.({} as Event);
+        await secondSegmenterStarted;
+        expect(ImageSegmenter.createFromOptions).toHaveBeenCalledTimes(2);
 
-      await Promise.resolve();
+        listeners.get('webglcontextlost')?.(lostEvent);
+        listeners.get('webglcontextrestored')?.({} as Event);
+        await Promise.resolve();
+        expect(ImageSegmenter.createFromOptions).toHaveBeenCalledTimes(2);
 
-      expect(ImageSegmenter.createFromOptions).toHaveBeenCalledTimes(2);
+        listeners.get('webglcontextlost')?.(lostEvent);
+        listeners.get('webglcontextrestored')?.({} as Event);
+        await Promise.resolve();
+        expect(ImageSegmenter.createFromOptions).toHaveBeenCalledTimes(2);
 
-      listeners.get('webglcontextlost')?.(lostEvent);
-      listeners.get('webglcontextrestored')?.({} as Event);
+        resolveSecondSegmenter(secondSegmenter);
+        expect(ImageSegmenter.createFromOptions).toHaveBeenCalledTimes(2);
+      } finally {
+        resolveSecondSegmenter(secondSegmenter);
+        await fireAndForgetInvoker.waitUntilAllSettled();
+      }
 
-      await Promise.resolve();
-
-      // First queued restart starts now.
-      expect(ImageSegmenter.createFromOptions).toHaveBeenCalledTimes(2);
-
-      // Second restart must stay queued while the first restart is pending.
-      listeners.get('webglcontextlost')?.(lostEvent);
-      listeners.get('webglcontextrestored')?.({} as Event);
-
-      await Promise.resolve();
-
-      expect(ImageSegmenter.createFromOptions).toHaveBeenCalledTimes(2);
-
-      // Finish first queued restart.
-      resolveSecondSegmenter(secondSegmenter);
-
-      await Promise.resolve();
-      await Promise.resolve();
-
-      // No additional restart should have started synchronously.
-      expect(ImageSegmenter.createFromOptions).toHaveBeenCalledTimes(2);
-
+      expect(ImageSegmenter.createFromOptions).toHaveBeenCalledTimes(4);
       expect(firstSegmenter.close).toHaveBeenCalled();
     });
   });
@@ -468,26 +417,26 @@ describe('segmenter tests', () => {
   describe('runSegmenter rendering', () => {
     it('renders the original frame when background effects are disabled', async () => {
       const segmenter = {
-        close: jest.fn(),
-        setOptions: jest.fn(),
-        segmentForVideo: jest.fn(),
+        close: vi.fn(),
+        setOptions: vi.fn(),
+        segmentForVideo: vi.fn(),
       };
 
-      (ImageSegmenter.createFromOptions as jest.Mock).mockResolvedValueOnce(segmenter);
+      (ImageSegmenter.createFromOptions as Mock).mockResolvedValueOnce(segmenter);
 
       const {promise: writerSinkPromise, resolve: resolveWriterSink} =
         Promise.withResolvers<UnderlyingSink<VideoFrame>>();
 
       const readable = {
-        pipeTo: jest.fn(writer => {
+        pipeTo: vi.fn(writer => {
           resolveWriterSink(writer.sink);
           return Promise.resolve();
         }),
       } as unknown as ReadableStream;
 
       const canvas = {
-        addEventListener: jest.fn(),
-        removeEventListener: jest.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
       } as unknown as OffscreenCanvas;
 
       await runSegmenter({
@@ -502,8 +451,8 @@ describe('segmenter tests', () => {
           wasmBinaryPath: '/mock/vision_wasm_internal.wasm',
         },
         fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
-        onMetrics: jest.fn(),
-        onPerformanceSample: jest.fn(),
+        onMetrics: vi.fn(),
+        onPerformanceSample: vi.fn(),
       });
 
       const frame = {
@@ -512,7 +461,7 @@ describe('segmenter tests', () => {
         displayWidth: 640,
         displayHeight: 480,
         timestamp: 1,
-        close: jest.fn(),
+        close: vi.fn(),
       } as unknown as VideoFrame;
 
       const writerSink = await writerSinkPromise;
@@ -520,7 +469,7 @@ describe('segmenter tests', () => {
 
       const {WebGLRenderer} = await import('./renderer');
 
-      const renderer = (WebGLRenderer as unknown as jest.Mock).mock.results[0].value;
+      const renderer = (WebGLRenderer as unknown as Mock).mock.results[0].value;
 
       expect(renderer.renderPassthrough).toHaveBeenCalledWith(frame);
       expect(renderer.renderWithNewMasks).not.toHaveBeenCalled();
@@ -534,23 +483,23 @@ describe('segmenter tests', () => {
       const confidenceTexture = {} as WebGLTexture;
 
       const categoryMask = {
-        getAsWebGLTexture: jest.fn(() => {
+        getAsWebGLTexture: vi.fn(() => {
           return categoryTexture;
         }),
-        close: jest.fn(),
+        close: vi.fn(),
       };
 
       const confidenceMask = {
-        getAsWebGLTexture: jest.fn(() => {
+        getAsWebGLTexture: vi.fn(() => {
           return confidenceTexture;
         }),
-        close: jest.fn(),
+        close: vi.fn(),
       };
 
       const segmenter = {
-        close: jest.fn(),
-        setOptions: jest.fn(),
-        segmentForVideo: jest.fn(
+        close: vi.fn(),
+        setOptions: vi.fn(),
+        segmentForVideo: vi.fn(
           (
             _source: VideoFrame,
             _timestamp: number,
@@ -564,21 +513,21 @@ describe('segmenter tests', () => {
         ),
       };
 
-      (ImageSegmenter.createFromOptions as jest.Mock).mockResolvedValueOnce(segmenter);
+      (ImageSegmenter.createFromOptions as Mock).mockResolvedValueOnce(segmenter);
 
       const {promise: writerSinkPromise, resolve: resolveWriterSink} =
         Promise.withResolvers<UnderlyingSink<VideoFrame>>();
 
       const readable = {
-        pipeTo: jest.fn(writer => {
+        pipeTo: vi.fn(writer => {
           resolveWriterSink(writer.sink);
           return Promise.resolve();
         }),
       } as unknown as ReadableStream;
 
       const canvas = {
-        addEventListener: jest.fn(),
-        removeEventListener: jest.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
       } as unknown as OffscreenCanvas;
 
       const options: Partial<WorkerProcessVideoTrackOptions> = {
@@ -595,8 +544,8 @@ describe('segmenter tests', () => {
         readable,
         workerOptions: {...defaultWorkerOpts, ...options},
         fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
-        onMetrics: jest.fn(),
-        onPerformanceSample: jest.fn(),
+        onMetrics: vi.fn(),
+        onPerformanceSample: vi.fn(),
       });
 
       const frame = {
@@ -605,7 +554,7 @@ describe('segmenter tests', () => {
         displayWidth: 640,
         displayHeight: 480,
         timestamp: 1,
-        close: jest.fn(),
+        close: vi.fn(),
       } as unknown as VideoFrame;
 
       const writerSink = await writerSinkPromise;
@@ -613,7 +562,7 @@ describe('segmenter tests', () => {
 
       const {WebGLRenderer} = await import('./renderer');
 
-      const renderer = (WebGLRenderer as unknown as jest.Mock).mock.results[0].value;
+      const renderer = (WebGLRenderer as unknown as Mock).mock.results[0].value;
 
       expect(segmenter.segmentForVideo).toHaveBeenCalledWith(frame, 1000, expect.any(Function));
 
@@ -640,15 +589,15 @@ describe('segmenter tests', () => {
       'uses the expected segmentation interval when enhanced performance is $enhancePerformance',
       async ({enhancePerformance, expectedSegmentCalls, expectedPreviousMaskCalls}) => {
         const mask = {
-          getAsWebGLTexture: jest.fn(() => {
+          getAsWebGLTexture: vi.fn(() => {
             return {} as WebGLTexture;
           }),
-          close: jest.fn(),
+          close: vi.fn(),
         };
         const segmenter = {
-          close: jest.fn(),
-          setOptions: jest.fn(),
-          segmentForVideo: jest.fn(
+          close: vi.fn(),
+          setOptions: vi.fn(),
+          segmentForVideo: vi.fn(
             (
               _source: VideoFrame,
               _timestamp: number,
@@ -659,19 +608,19 @@ describe('segmenter tests', () => {
           ),
         };
 
-        (ImageSegmenter.createFromOptions as jest.Mock).mockResolvedValueOnce(segmenter);
+        (ImageSegmenter.createFromOptions as Mock).mockResolvedValueOnce(segmenter);
 
         const {promise: writerSinkPromise, resolve: resolveWriterSink} =
           Promise.withResolvers<UnderlyingSink<VideoFrame>>();
         const readable = {
-          pipeTo: jest.fn((writer: {sink: UnderlyingSink<VideoFrame>}) => {
+          pipeTo: vi.fn((writer: {sink: UnderlyingSink<VideoFrame>}) => {
             resolveWriterSink(writer.sink);
             return Promise.resolve();
           }),
         } as unknown as ReadableStream;
         const canvas = {
-          addEventListener: jest.fn(),
-          removeEventListener: jest.fn(),
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
         } as unknown as OffscreenCanvas;
 
         const options: WorkerProcessVideoTrackOptions = {
@@ -689,8 +638,8 @@ describe('segmenter tests', () => {
           readable,
           workerOptions: options,
           fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
-          onMetrics: jest.fn(),
-          onPerformanceSample: jest.fn(),
+          onMetrics: vi.fn(),
+          onPerformanceSample: vi.fn(),
         });
 
         const createFrame = (timestamp: number): VideoFrame => {
@@ -700,7 +649,7 @@ describe('segmenter tests', () => {
             displayWidth: 640,
             displayHeight: 480,
             timestamp,
-            close: jest.fn(),
+            close: vi.fn(),
           } as unknown as VideoFrame;
         };
 
@@ -709,7 +658,7 @@ describe('segmenter tests', () => {
         await writeVideoFrameToSink(writerSink, createFrame(2));
 
         const {WebGLRenderer} = await import('./renderer');
-        const renderer = (WebGLRenderer as unknown as jest.Mock).mock.results[0].value;
+        const renderer = (WebGLRenderer as unknown as Mock).mock.results[0].value;
 
         expect(segmenter.segmentForVideo).toHaveBeenCalledTimes(expectedSegmentCalls);
         expect(renderer.renderWithPreviousMask).toHaveBeenCalledTimes(expectedPreviousMaskCalls);
@@ -718,9 +667,9 @@ describe('segmenter tests', () => {
 
     it('falls back to passthrough when the first segmentation result has no masks', async () => {
       const segmenter = {
-        close: jest.fn(),
-        setOptions: jest.fn(),
-        segmentForVideo: jest.fn(
+        close: vi.fn(),
+        setOptions: vi.fn(),
+        segmentForVideo: vi.fn(
           (
             _source: VideoFrame,
             _timestamp: number,
@@ -734,21 +683,21 @@ describe('segmenter tests', () => {
         ),
       };
 
-      (ImageSegmenter.createFromOptions as jest.Mock).mockResolvedValueOnce(segmenter);
+      (ImageSegmenter.createFromOptions as Mock).mockResolvedValueOnce(segmenter);
 
       const {promise: writerSinkPromise, resolve: resolveWriterSink} =
         Promise.withResolvers<UnderlyingSink<VideoFrame>>();
 
       const readable = {
-        pipeTo: jest.fn(writer => {
+        pipeTo: vi.fn(writer => {
           resolveWriterSink(writer.sink);
           return Promise.resolve();
         }),
       } as unknown as ReadableStream;
 
       const canvas = {
-        addEventListener: jest.fn(),
-        removeEventListener: jest.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
       } as unknown as OffscreenCanvas;
 
       await runSegmenter({
@@ -764,8 +713,8 @@ describe('segmenter tests', () => {
           wasmBinaryPath: '/mock/vision_wasm_internal.wasm',
         },
         fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
-        onMetrics: jest.fn(),
-        onPerformanceSample: jest.fn(),
+        onMetrics: vi.fn(),
+        onPerformanceSample: vi.fn(),
       });
 
       const frame = {
@@ -774,7 +723,7 @@ describe('segmenter tests', () => {
         displayWidth: 640,
         displayHeight: 480,
         timestamp: 1,
-        close: jest.fn(),
+        close: vi.fn(),
       } as unknown as VideoFrame;
 
       const writerSink = await writerSinkPromise;
@@ -782,7 +731,7 @@ describe('segmenter tests', () => {
 
       const {WebGLRenderer} = await import('./renderer');
 
-      const renderer = (WebGLRenderer as unknown as jest.Mock).mock.results[0].value;
+      const renderer = (WebGLRenderer as unknown as Mock).mock.results[0].value;
 
       expect(renderer.renderPassthrough).toHaveBeenCalledWith(frame);
       expect(renderer.renderWithNewMasks).not.toHaveBeenCalled();

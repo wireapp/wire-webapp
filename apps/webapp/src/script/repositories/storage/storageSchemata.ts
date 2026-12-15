@@ -20,7 +20,7 @@
 import {isTruthy} from '@sindresorhus/is';
 import type {Dexie, Transaction} from 'dexie';
 
-import {ConversationRecord} from './record';
+import type {ConversationRecord} from './record/conversationRecord';
 
 import {categoryFromEvent} from '../../message/messageCategorization';
 import {base64ToArray} from '../../util/util';
@@ -40,6 +40,7 @@ type StorageObjectStore = {
   readonly GROUP_IDS: 'group_ids';
   readonly KEYS: 'keys';
   readonly LAST_KEY_MATERIAL_UPDATE_DATES: 'last_key_material_update_dates';
+  readonly OUTBOX: 'outbox';
   readonly PENDING_PROPOSALS: 'pending_proposals';
   readonly PRE_KEYS: 'prekeys';
   readonly SESSIONS: 'sessions';
@@ -57,6 +58,7 @@ export class StorageSchemata {
       GROUP_IDS: 'group_ids',
       KEYS: 'keys',
       LAST_KEY_MATERIAL_UPDATE_DATES: 'last_key_material_update_dates',
+      OUTBOX: 'outbox',
       PENDING_PROPOSALS: 'pending_proposals',
       PRE_KEYS: 'prekeys',
       SESSIONS: 'sessions',
@@ -484,6 +486,23 @@ export class StorageSchemata {
         // This version enables DB encryption at rest
         schema: {},
         version: 21,
+      },
+      {
+        schema: {},
+        upgrade: async (transaction: Transaction): Promise<void> => {
+          // Keep the historical event names here so backup imports also remove these notices.
+          const removedTypes = ['conversation.protocol-update', 'conversation.one2one-migrated-to-mls'];
+          for (const store of [StorageSchemata.OBJECT_STORE.EVENTS, StorageSchemata.OBJECT_STORE.CONVERSATION_EVENTS]) {
+            await transaction.table(store).where('type').anyOf(removedTypes).delete();
+          }
+        },
+        version: 22,
+      },
+      {
+        schema: {
+          [StorageSchemata.OBJECT_STORE.OUTBOX]: '++primary_key, id, [id+seq]',
+        },
+        version: 23,
       },
     ];
   }

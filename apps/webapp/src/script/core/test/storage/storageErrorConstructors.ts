@@ -17,7 +17,9 @@
  *
  */
 
-import type {RecordAlreadyExistsError, RecordNotFoundError, RecordTypeError} from '../../storage/engine/error';
+import type {RecordAlreadyExistsError} from '../../storage/engine/error/recordAlreadyExistsError';
+import type {RecordNotFoundError} from '../../storage/engine/error/recordNotFoundError';
+import type {RecordTypeError} from '../../storage/engine/error/recordTypeError';
 
 export type StorageErrorConstructors = {
   readonly RecordAlreadyExistsError: typeof RecordAlreadyExistsError;

@@ -20,14 +20,20 @@
 import {render} from '@testing-library/react';
 import ko from 'knockout';
 
-import {QualifiedUserId} from '@wireapp/protocol-messaging';
+import type {QualifiedUserId} from '@wireapp/protocol-messaging';
 
-import {VerificationMessage as VerificationMessageEntity} from '../../../repositories/entity/message/verificationMessage';
-import {User} from '../../../repositories/entity/user';
-import {withTheme} from '../../../auth/util/test/testUtil';
+import type {VerificationMessage as VerificationMessageEntity} from '../../../repositories/entity/message/verificationMessage';
+import type {User} from '../../../repositories/entity/user/user';
 import {VerificationMessageType} from '../../../message/verificationMessageType';
+import {RootProvider} from '../../../page/rootProvider';
+import {createRootContextValueForTest} from '../../../page/testSupport/rootContextTestSupport';
+import {THEME_ID} from '../../../uiKit/identity/theme/theme';
+import {StyledApp} from '../../../uiKit/layout/styledApp/styledApp';
+import {translate} from '../../../util/localizerUtil/translate';
+import {registerTestIdAttributeForEachTest} from '../../../util/test/registerTestIdAttributeForEachTest';
 
 import {VerificationMessage} from './verificationMessage';
+import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 
 const createVerificationMessage = (
   partialVerificationMessage: Partial<VerificationMessageEntity>,
@@ -47,13 +53,21 @@ const createVerificationMessage = (
 };
 
 describe('VerificationMessage', () => {
+  registerTestIdAttributeForEachTest({beforeEach, afterEach, testIdAttribute: 'data-uie-name'});
+
   describe('with verified message', () => {
     it('shows verified icon when message is verified', async () => {
       const message = createVerificationMessage({
         VerificationMessageType: ko.observable<VerificationMessageType>(VerificationMessageType.VERIFIED),
       });
 
-      const {queryByTestId, getByTestId} = render(withTheme(<VerificationMessage message={message} />));
+      const {queryByTestId, getByTestId} = render(
+        <StyledApp themeId={THEME_ID.DEFAULT}>
+          <RootProvider value={createRootContextValueForTest({translate})}>
+            <VerificationMessage message={message} />
+          </RootProvider>
+        </StyledApp>,
+      );
 
       const elementMessageVerification = getByTestId('element-message-verification');
       expect(elementMessageVerification.getAttribute('data-uie-value')).toEqual(VerificationMessageType.VERIFIED);
@@ -63,7 +77,13 @@ describe('VerificationMessage', () => {
     it('shows unverified icon when message is not verified', async () => {
       const message = createVerificationMessage({});
 
-      const {queryByTestId} = render(withTheme(<VerificationMessage message={message} />));
+      const {queryByTestId} = render(
+        <StyledApp themeId={THEME_ID.DEFAULT}>
+          <RootProvider value={createRootContextValueForTest({translate})}>
+            <VerificationMessage message={message} />
+          </RootProvider>
+        </StyledApp>,
+      );
 
       expect(queryByTestId('element-message-verification')).not.toBeNull();
       expect(queryByTestId('user-device-not-verified')).not.toBeNull();
@@ -76,7 +96,13 @@ describe('VerificationMessage', () => {
         VerificationMessageType: ko.observable<VerificationMessageType>(VerificationMessageType.UNVERIFIED),
       });
 
-      const {queryByTestId, getByTestId} = render(withTheme(<VerificationMessage message={message} />));
+      const {queryByTestId, getByTestId} = render(
+        <StyledApp themeId={THEME_ID.DEFAULT}>
+          <RootProvider value={createRootContextValueForTest({translate})}>
+            <VerificationMessage message={message} />
+          </RootProvider>
+        </StyledApp>,
+      );
 
       const elementMessageVerification = getByTestId('element-message-verification');
       expect(elementMessageVerification.getAttribute('data-uie-value')).toEqual(VerificationMessageType.UNVERIFIED);
@@ -92,7 +118,13 @@ describe('VerificationMessage', () => {
         VerificationMessageType: ko.observable<VerificationMessageType>(VerificationMessageType.NEW_DEVICE),
       });
 
-      const {queryByTestId, getByTestId} = render(withTheme(<VerificationMessage message={message} />));
+      const {queryByTestId, getByTestId} = render(
+        <StyledApp themeId={THEME_ID.DEFAULT}>
+          <RootProvider value={createRootContextValueForTest({translate})}>
+            <VerificationMessage message={message} />
+          </RootProvider>
+        </StyledApp>,
+      );
 
       const elementMessageVerification = getByTestId('element-message-verification');
       expect(elementMessageVerification.getAttribute('data-uie-value')).toEqual(VerificationMessageType.NEW_DEVICE);
@@ -108,7 +140,13 @@ describe('VerificationMessage', () => {
         VerificationMessageType: ko.observable<VerificationMessageType>(VerificationMessageType.NEW_MEMBER),
       });
 
-      const {queryByTestId, getByTestId} = render(withTheme(<VerificationMessage message={message} />));
+      const {queryByTestId, getByTestId} = render(
+        <StyledApp themeId={THEME_ID.DEFAULT}>
+          <RootProvider value={createRootContextValueForTest({translate})}>
+            <VerificationMessage message={message} />
+          </RootProvider>
+        </StyledApp>,
+      );
 
       const elementMessageVerification = getByTestId('element-message-verification');
       expect(elementMessageVerification.getAttribute('data-uie-value')).toEqual(VerificationMessageType.NEW_MEMBER);

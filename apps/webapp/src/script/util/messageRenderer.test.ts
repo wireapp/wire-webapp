@@ -20,6 +20,7 @@
 import {renderMessage, getRenderedTextContent} from './messageRenderer';
 
 import {MentionEntity} from '../message/mentionEntity';
+import {describe, expect, it} from 'vitest';
 
 function escapeLink(link: string): string {
   return link.replace(/&/g, '&amp;');

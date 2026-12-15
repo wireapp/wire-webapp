@@ -21,19 +21,20 @@ import {useEffect, useMemo, useState, type FunctionComponent} from 'react';
 
 import {isNonEmptyString, isNullOrUndefined} from '@sindresorhus/is';
 
-import {DeviceDetails} from './components/deviceDetails';
-import {DeviceList} from './components/deviceList';
-import {NoDevicesFound} from './components/noDevicesFound';
-import {SelfFingerprint} from './components/selfFingerprint';
+import {DeviceDetails} from './components/deviceDetails/deviceDetails';
+import {DeviceList} from './components/deviceList/deviceList';
+import {NoDevicesFound} from './components/noDevicesFound/noDevicesFound';
+import {SelfFingerprint} from './components/selfFingerprint/selfFingerprint';
 import {FIND_MODE, UserDevicesState} from './userDevices.types';
 
 import {ClientClassification} from '../../apiClient/client/clientClassification';
 import {useUserIdentity} from '../../hooks/useDeviceIdentities';
 import {useApplicationContext} from '../../page/rootProvider';
-import {ClientRepository, ClientEntity} from '../../repositories/client';
+import {ClientEntity} from '../../repositories/client/clientEntity';
+import {ClientRepository} from '../../repositories/client/clientRepository';
 import {MessageRepository} from '../../repositories/conversation/messageRepository';
 import {CryptographyRepository} from '../../repositories/cryptography/cryptographyRepository';
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import {partition} from '../../util/arrayUtil';
 import {getLogger} from '../../util/logger';
 import {capitalizeFirstChar} from '../../util/stringUtil';

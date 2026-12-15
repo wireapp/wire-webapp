@@ -24,8 +24,8 @@ import {Asset as ProtobufAsset} from '@wireapp/protocol-messaging';
 import {EventValidationError} from './eventValidationError';
 
 import {AssetTransferState} from '../../../../assets/assetTransferState';
-import {AssetAddEvent} from '../../../../conversation/eventBuilder';
-import {StoredEvent} from '../../../../storage';
+import type {AssetAddEvent} from '../../../../conversation/eventBuilder/eventBuilder';
+import type {StoredEvent} from '../../../../storage/record/eventRecord';
 import {CONVERSATION, ClientEvent} from '../../../client';
 import {DBOperation, EventHandler, HandledEvents} from '../types';
 

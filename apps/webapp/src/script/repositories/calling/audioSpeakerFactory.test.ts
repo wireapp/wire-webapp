@@ -1,37 +1,50 @@
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
+
+import {AudioSpeakerFactory} from './audioSpeakerFactory';
+
+type AudioSpeakerFactoryTestState = {
+  baseElement: HTMLElement | null;
+};
+
 describe('AudioSpeakerFactory', () => {
   let mockBaseElement: HTMLElement;
   let mockStream: MediaStream;
-  let playMock: jest.Mock;
-  let AudioSpeakerFactory: any;
+  let playMock: Mock<() => Promise<void>>;
+  let originalAudioDescriptor: PropertyDescriptor | undefined;
 
   beforeEach(() => {
-    jest.resetModules();
+    (AudioSpeakerFactory as unknown as AudioSpeakerFactoryTestState).baseElement = null;
 
     mockBaseElement = document.createElement('div');
     mockBaseElement.id = 'calling-audio-speaker-elements';
     document.body.appendChild(mockBaseElement);
 
     mockStream = {} as MediaStream;
-
-    playMock = jest.fn().mockResolvedValue(undefined);
-
-    (global as any).Audio = jest.fn(() => {
-      const audio = document.createElement('audio');
-
-      Object.defineProperty(audio, 'play', {
-        value: playMock,
-        writable: true,
-      });
-
-      return audio;
+    playMock = vi.fn(() => {
+      return Promise.resolve();
     });
+    originalAudioDescriptor = Object.getOwnPropertyDescriptor(window, 'Audio');
+    Object.defineProperty(window, 'Audio', {
+      configurable: true,
+      value: vi.fn<typeof Audio>(function constructAudioSpeaker(): HTMLAudioElement {
+        const audioElement = document.createElement('audio');
+        Object.defineProperty(audioElement, 'play', {value: playMock, writable: true});
 
-    AudioSpeakerFactory = require('./audioSpeakerFactory').AudioSpeakerFactory;
+        return audioElement;
+      } as unknown as typeof Audio),
+      writable: true,
+    });
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
+    if (originalAudioDescriptor === undefined) {
+      Reflect.deleteProperty(window, 'Audio');
+    } else {
+      Object.defineProperty(window, 'Audio', originalAudioDescriptor);
+    }
+    (AudioSpeakerFactory as unknown as AudioSpeakerFactoryTestState).baseElement = null;
     document.body.innerHTML = '';
-    jest.clearAllMocks();
   });
 
   it('creates new audio element and appends it to base element', () => {
@@ -45,8 +58,7 @@ describe('AudioSpeakerFactory', () => {
 
   it('throws error if base element does not exist', () => {
     document.body.innerHTML = '';
-    jest.resetModules();
-    AudioSpeakerFactory = require('./audioSpeakerFactory').AudioSpeakerFactory;
+    (AudioSpeakerFactory as unknown as AudioSpeakerFactoryTestState).baseElement = null;
 
     expect(() => {
       return AudioSpeakerFactory.createNewCallingAudioSpeaker(mockStream);

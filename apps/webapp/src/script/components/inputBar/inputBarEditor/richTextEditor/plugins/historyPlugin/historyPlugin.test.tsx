@@ -16,6 +16,8 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
+import {describe, expect, it, vi} from 'vitest';
+
 import {LexicalComposer} from '@lexical/react/LexicalComposer';
 import {useLexicalComposerContext} from '@lexical/react/LexicalComposerContext';
 import {
@@ -30,7 +32,7 @@ import {
 import {Maybe, toolbelt, type Result} from 'true-myth';
 import {useEffect, type FunctionComponent} from 'react';
 
-import {act, render} from '@testing-library/react';
+import {act, cleanup, render} from '@testing-library/react';
 
 import {unwrap} from '../../../../../../util/test/resultTestSupport';
 
@@ -66,13 +68,14 @@ function throwEditorError(error: unknown): never {
 
 function withFakeTimers(testFunction: HistoryTestFunction): HistoryTestFunction {
   return function (): void {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
 
     try {
       testFunction();
     } finally {
-      jest.runOnlyPendingTimers();
-      jest.useRealTimers();
+      cleanup();
+      vi.clearAllTimers();
+      vi.useRealTimers();
     }
   };
 }
@@ -151,7 +154,7 @@ function getEmojiNodeCount(editor: LexicalEditor): number {
 
 function advancePastHistoryMergeWindow(): void {
   act(() => {
-    jest.advanceTimersByTime(301);
+    vi.advanceTimersByTime(301);
   });
 }
 
@@ -191,9 +194,13 @@ describe('HistoryPlugin', () => {
     withFakeTimers(() => {
       const fixture = unwrap(renderHistoryPlugin());
       setEditorText(fixture.editor, 'first');
-      jest.advanceTimersByTime(100);
+      act(() => {
+        vi.advanceTimersByTime(100);
+      });
       setEditorText(fixture.editor, 'second');
-      jest.advanceTimersByTime(100);
+      act(() => {
+        vi.advanceTimersByTime(100);
+      });
       setEditorText(fixture.editor, 'third');
       advancePastHistoryMergeWindow();
 

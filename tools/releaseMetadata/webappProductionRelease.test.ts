@@ -17,9 +17,10 @@
  *
  */
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 
 import {parseWebAppProductionRelease, resolveWebappBuildVersion} from './webappProductionRelease.ts';
+import {describe, expect, it} from 'vitest';
 
 describe('WebApp Production release tags', () => {
   it.each([
@@ -29,7 +30,7 @@ describe('WebApp Production release tags', () => {
   ])('parses stable WebApp Production tag %s as version %s', (tagName, version) => {
     const actualProductionReleaseResult = parseWebAppProductionRelease(tagName);
 
-    assert(actualProductionReleaseResult.isOk);
+    nodeAssert(actualProductionReleaseResult.isOk);
     expect(actualProductionReleaseResult.value).toEqual({
       kind: 'semver',
       tagName,
@@ -41,7 +42,7 @@ describe('WebApp Production release tags', () => {
   it('parses the bootstrap legacy Production tag without changing its build version', () => {
     const actualProductionReleaseResult = parseWebAppProductionRelease('2026-10-06.1-production');
 
-    assert(actualProductionReleaseResult.isOk);
+    nodeAssert(actualProductionReleaseResult.isOk);
     expect(actualProductionReleaseResult.value).toEqual({
       kind: 'legacy',
       tagName: '2026-10-06.1-production',
@@ -68,14 +69,14 @@ describe('WebApp Production build version resolution', () => {
   it('resolves a stable SemVer Production tag to its WebApp version', () => {
     const actualBuildVersionResult = resolveWebappBuildVersion('v1.1.0', 'a'.repeat(40), 'production');
 
-    assert(actualBuildVersionResult.isOk);
+    nodeAssert(actualBuildVersionResult.isOk);
     expect(actualBuildVersionResult.value).toBe('1.1.0');
   });
 
   it('rejects a Beta tag as a Production build reference', () => {
     const actualBuildVersionResult = resolveWebappBuildVersion('v1.1.0-beta.1', 'a'.repeat(40), 'production');
 
-    assert(actualBuildVersionResult.isErr);
+    nodeAssert(actualBuildVersionResult.isErr);
     expect(actualBuildVersionResult.error.message).toContain('Invalid production tag name');
   });
 
@@ -83,7 +84,7 @@ describe('WebApp Production build version resolution', () => {
     const historicalBuildVersion = '2026-10-06-production.1';
     const actualBuildVersionResult = resolveWebappBuildVersion(historicalBuildVersion, 'a'.repeat(40), 'production');
 
-    assert(actualBuildVersionResult.isOk);
+    nodeAssert(actualBuildVersionResult.isOk);
     expect(actualBuildVersionResult.value).toBe(historicalBuildVersion);
   });
 });

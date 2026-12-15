@@ -35,7 +35,7 @@ import {
   IncompatibleBackupFormatError,
   InvalidPassword,
 } from '../../repositories/backup/error';
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import {Button, ButtonVariant} from '../../uiKit/inputs/button/button';
 import {checkBackupEncryption} from '../../util/backupUtil';
 import {getLogger} from '../../util/logger';

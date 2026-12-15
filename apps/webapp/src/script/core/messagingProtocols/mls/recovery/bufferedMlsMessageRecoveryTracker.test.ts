@@ -18,6 +18,7 @@
  */
 
 import {BufferedMlsMessageRecoveryTracker} from './bufferedMlsMessageRecoveryTracker';
+import {describe, expect, it} from 'vitest';
 
 const MINUTE = 60_000;
 const START = Date.parse('2026-01-01T12:00:00.000Z');

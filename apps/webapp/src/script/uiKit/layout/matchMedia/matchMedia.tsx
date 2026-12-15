@@ -22,7 +22,7 @@ import * as React from 'react';
 
 import {arrayIncludes, objectValues} from 'ts-extras';
 
-import {QUERY, QueryKeys} from '../../utils';
+import {QUERY, QueryKeys} from '../../utils/mediaQueries';
 
 type Query = string | QueryKeys;
 

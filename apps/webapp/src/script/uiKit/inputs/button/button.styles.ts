@@ -22,9 +22,11 @@ import {isNonEmptyString, isUndefined} from '@sindresorhus/is';
 
 import {ButtonProps, ButtonVariant} from './button';
 
-import {COLOR, COLOR_V2, Theme} from '../../identity';
-import {defaultTransition} from '../../identity/motions';
-import {textStyle} from '../../typography';
+import {COLOR} from '../../identity/colors/colors';
+import {COLOR_V2} from '../../identity/colorsV2/colorsV2';
+import {defaultTransition} from '../../identity/motions/motions';
+import type {Theme} from '../../identity/theme/theme';
+import {textStyle} from '../../typography/text/text';
 
 const getButtonTheme = (theme: Theme): NonNullable<Theme['Button']> => {
   if (isUndefined(theme.Button)) {

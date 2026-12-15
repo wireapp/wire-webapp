@@ -17,11 +17,13 @@
  *
  */
 
+import {beforeEach, describe, expect, it, vi} from 'vitest';
+
 import {PropertiesRepository} from '../../../src/script/repositories/properties/propertiesRepository';
 import {PropertiesService} from '../../../src/script/repositories/properties/propertiesService';
 import {SelfService} from '../../../src/script/repositories/self/selfService';
 import {PrimaryModal} from '../../../src/script/components/modals/primaryModal';
-import {translate} from '../../../src/script/util/localizerUtil';
+import {translate} from '../../../src/script/util/localizerUtil/translate';
 
 describe('PropertiesRepository', () => {
   let propertiesRepository = undefined;
@@ -59,11 +61,11 @@ describe('PropertiesRepository', () => {
     it('uses the injected translate function for modal copy', () => {
       const propertiesService = new PropertiesService();
       const selfService = new SelfService();
-      const translate = jest.fn(translationKey => `translated:${translationKey}`);
+      const translate = vi.fn(translationKey => `translated:${translationKey}`);
 
       propertiesRepository = new PropertiesRepository(propertiesService, selfService, translate);
 
-      const showModal = jest.spyOn(PrimaryModal, 'show').mockReturnValue(undefined);
+      const showModal = vi.spyOn(PrimaryModal, 'show').mockReturnValue(undefined);
 
       propertiesRepository.checkTelemetrySharingPermission();
 

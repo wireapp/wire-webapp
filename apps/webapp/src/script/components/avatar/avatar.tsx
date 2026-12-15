@@ -26,13 +26,13 @@ import {
 
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 
-import {PlaceholderAvatar} from './placeholderAvatar';
+import {PlaceholderAvatar} from './placeholderAvatar/placeholderAvatar';
 import {ServiceAvatar} from './serviceAvatar';
 import {TemporaryGuestAvatar} from './temporaryGuestAvatar';
-import {UserAvatar} from './userAvatar';
+import {UserAvatar} from './userAvatar/userAvatar';
 
 import {isAppOrServiceEntity} from '../../guards/service';
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import {ServiceEntity} from '../../repositories/integration/serviceEntity';
 import {useKoSubscribableChildren} from '../../util/componentUtil';
 import {handleKeyDown, isKeyboardEvent, KEY} from '../../util/keyboardUtil';

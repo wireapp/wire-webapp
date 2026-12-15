@@ -39,7 +39,7 @@ import {
 
 import type {ConversationRepository} from '../../../repositories/conversation/conversationRepository';
 import type {Conversation} from '../../../repositories/entity/conversation';
-import type {User} from '../../../repositories/entity/user';
+import type {User} from '../../../repositories/entity/user/user';
 import {matchQualifiedIds} from '../../../util/qualifiedId';
 
 interface UseMeetingParticipantsPickerOptions {

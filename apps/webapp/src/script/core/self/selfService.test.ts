@@ -17,7 +17,7 @@
  *
  */
 
-import {spyOn} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {nodePlatform} from '../../apiClient/shims/node/platform';
 
@@ -57,7 +57,7 @@ describe('SelfService', () => {
 
       const supportedProtocols = [CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS];
 
-      spyOn(apiClient.api.self, 'putSupportedProtocols').mockResolvedValue(undefined);
+      vi.spyOn(apiClient.api.self, 'putSupportedProtocols').mockResolvedValue(undefined);
 
       await selfService.putSupportedProtocols(supportedProtocols);
 
@@ -69,7 +69,7 @@ describe('SelfService', () => {
 
       const supportedProtocols = undefined as any;
 
-      spyOn(apiClient.api.self, 'putSupportedProtocols').mockResolvedValue(undefined);
+      vi.spyOn(apiClient.api.self, 'putSupportedProtocols').mockResolvedValue(undefined);
 
       await expect(() => {
         return selfService.putSupportedProtocols(supportedProtocols);
@@ -81,7 +81,7 @@ describe('SelfService', () => {
 
       const supportedProtocols: CONVERSATION_PROTOCOL[] = [];
 
-      spyOn(apiClient.api.self, 'putSupportedProtocols').mockResolvedValue(undefined);
+      vi.spyOn(apiClient.api.self, 'putSupportedProtocols').mockResolvedValue(undefined);
 
       await expect(() => {
         return selfService.putSupportedProtocols(supportedProtocols);

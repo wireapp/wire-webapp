@@ -22,9 +22,9 @@ import * as React from 'react';
 import {CSSObject} from '@emotion/react';
 import type {Property} from 'csstype';
 
-import {COLOR} from '../../identity';
-import {Theme} from '../../identity/theme';
-import {TextProps} from '../../typography';
+import {COLOR} from '../../identity/colors/colors';
+import type {Theme} from '../../identity/theme/theme';
+import type {TextProps} from '../../typography/text/text';
 import {filterProps} from '../../utils/util';
 
 export interface TextAreaProps<T = HTMLTextAreaElement> extends TextProps<T> {

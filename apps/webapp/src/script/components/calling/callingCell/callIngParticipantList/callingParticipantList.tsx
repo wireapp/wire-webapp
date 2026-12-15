@@ -17,9 +17,10 @@
  *
  */
 
-import React, {type FunctionComponent} from 'react';
+import React, {useId, type FunctionComponent, type ReactNode} from 'react';
 
 import cx from 'classnames';
+import {noop} from 'noop-esm';
 
 import {
   headerStyles,
@@ -34,14 +35,17 @@ import {Participant} from '../../../../repositories/calling/participant';
 import {Conversation} from '../../../../repositories/entity/conversation';
 import {ContextMenuEntry, showContextMenu} from '../../../../ui/contextMenu';
 import {Tooltip} from '../../../../uiKit/dataDisplay/tooltip/tooltip';
+import {useKoSubscribableChildren} from '../../../../util/componentUtil';
 import {sortUsersByPriority} from '../../../../util/stringUtil';
-import {FadingScrollbar} from '../../../fadingScrollbar';
+import {FadingScrollbar} from '../../../fadingScrollbar/fadingScrollbar';
 import * as Icon from '../../../icon';
-import {CallParticipantsListItem} from '../../callParticipantsListItem';
+import {CallParticipantsListItem} from '../../callParticipantsListItem/callParticipantsListItem';
+import {NetworkStatsSignal} from '../../networkStatsSignal';
+import {ParticipantNetworkStats} from '../../participantNetworkStats';
 
 interface CallingParticipantListProps {
-  callingRepository: Pick<CallingRepository, 'supportsScreenSharing' | 'sendModeratorMute'>;
-  conversation: Conversation;
+  callingRepository: Pick<CallingRepository, 'sendModeratorMute'>;
+  conversation: Pick<Conversation, 'qualifiedId'>;
   isModerator?: boolean;
   isSelfVerified?: boolean;
   participants: Participant[];
@@ -61,7 +65,6 @@ export const CallingParticipantList: FunctionComponent<CallingParticipantListPro
   onClose,
 }: CallingParticipantListProps) => {
   const {translate} = useApplicationContext();
-
   const getParticipantContext = (event: React.MouseEvent<HTMLDivElement>, participant: Participant): void => {
     event.preventDefault();
 
@@ -166,5 +169,51 @@ export const CallingParticipantList: FunctionComponent<CallingParticipantListPro
         </ul>
       </FadingScrollbar>
     </div>
+  );
+};
+
+export const ParticipantStatsRow = ({
+  participant,
+  expanded,
+  onToggle,
+  isSelfVerified,
+}: {
+  participant: Participant;
+  isSelfVerified?: boolean;
+  expanded: boolean;
+  onToggle: () => void;
+}): ReactNode => {
+  const {networkStats, networkStatsHistory, sharesScreen} = useKoSubscribableChildren(participant, [
+    'networkStats',
+    'networkStatsHistory',
+    'sharesScreen',
+  ]);
+  const {name} = useKoSubscribableChildren(participant.user, ['name']);
+  const id = useId();
+  return (
+    <>
+      <CallParticipantsListItem
+        callParticipant={participant}
+        showContextMenu={false}
+        onContextMenu={noop}
+        isSelfVerified={isSelfVerified}
+        onToggle={onToggle}
+        expanded={expanded}
+        controlsId={id}
+        nameAccessory={<NetworkStatsSignal sample={networkStats} history={networkStatsHistory} />}
+      />
+      <div id={id} hidden={!expanded}>
+        {expanded && (
+          <ParticipantNetworkStats
+            name={name}
+            isSelf={false}
+            sample={networkStats}
+            history={networkStatsHistory}
+            isScreensharing={sharesScreen}
+            sections="media"
+          />
+        )}
+      </div>
+    </>
   );
 };

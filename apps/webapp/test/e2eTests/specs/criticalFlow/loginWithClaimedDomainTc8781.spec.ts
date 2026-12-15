@@ -19,7 +19,8 @@
 
 import {PageManager} from '../../pageManager';
 
-import {test, expect, LOGIN_TIMEOUT} from '../../test.fixtures';
+import {expect} from '@playwright/test';
+import {test, LOGIN_TIMEOUT} from '../../test.fixtures';
 import {getUser} from '../../data/user';
 
 test('SSO login with claimed domain', {tag: ['@TC-8781', '@regression']}, async ({context, createPage}) => {

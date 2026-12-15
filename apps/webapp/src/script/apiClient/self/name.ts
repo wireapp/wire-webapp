@@ -17,6 +17,6 @@
  *
  */
 
-import {User} from '../user';
+import type {User} from '../user/user';
 
 export type Name = Pick<User, 'name'>;

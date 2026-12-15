@@ -18,7 +18,8 @@
  */
 
 import {isLegalHoldCancellation} from '../error/isLegalHoldCancellation';
-import {getLogger, Logger} from '../util/logger';
+import type {Logger} from '../logger/logger';
+import {getLogger} from '../util/logger';
 
 export class WindowHandler {
   logger: Logger;

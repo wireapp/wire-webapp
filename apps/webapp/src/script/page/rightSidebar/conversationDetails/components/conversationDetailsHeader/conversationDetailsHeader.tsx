@@ -21,11 +21,11 @@ import {ChangeEvent, FC, KeyboardEvent, useEffect, useRef, useState} from 'react
 
 import {isNan, isNonEmptyString, isNullOrUndefined} from '@sindresorhus/is';
 
-import {ConversationVerificationBadges} from '../../../../../components/badge';
+import {ConversationVerificationBadges} from '../../../../../components/badge/components/verificationBadges/verificationBadges';
 import * as Icon from '../../../../../components/icon';
 import {ConversationRepository} from '../../../../../repositories/conversation/conversationRepository';
 import {Conversation} from '../../../../../repositories/entity/conversation';
-import {User} from '../../../../../repositories/entity/user';
+import {User} from '../../../../../repositories/entity/user/user';
 import {ServiceEntity} from '../../../../../repositories/integration/serviceEntity';
 import {useKoSubscribableChildren} from '../../../../../util/componentUtil';
 import {isEnterKey} from '../../../../../util/keyboardUtil';

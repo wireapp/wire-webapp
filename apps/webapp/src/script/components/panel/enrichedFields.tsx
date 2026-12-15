@@ -20,17 +20,17 @@
 import {useEffect, useId, useState, type FunctionComponent} from 'react';
 
 import {isNonEmptyString} from '@sindresorhus/is';
+import {noop} from 'noop-esm';
 import {container} from 'tsyringe';
 
 import {Availability} from '@wireapp/protocol-messaging';
 
 import type {RichInfoField} from '../../apiClient/user/richInfo';
 import {RootContextValue, useApplicationContext} from '../../page/rootProvider';
-import type {User} from '../../repositories/entity/user';
+import type {User} from '../../repositories/entity/user/user';
 import {RichProfileRepository} from '../../repositories/user/richProfileRepository';
 import {availabilityStatus, availabilityTranslationKeys} from '../../util/availabilityStatus';
 import {useKoSubscribableChildren} from '../../util/componentUtil';
-import {noop} from '../../util/util';
 
 interface EnrichedFieldsProps {
   onFieldsLoaded?: (richFields: RichInfoField[]) => void;

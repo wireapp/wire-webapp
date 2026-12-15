@@ -25,6 +25,7 @@ import {Message} from '../../../repositories/entity/message/message';
 import {translateForTest} from '../../../util/test/translateForTest';
 
 import {useConversationReadBoundary} from './useConversationReadBoundary';
+import {describe, expect, it} from 'vitest';
 
 describe('useConversationReadBoundary', () => {
   it('uses the next conversation boundary when switching without remounting', () => {

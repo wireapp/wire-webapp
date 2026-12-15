@@ -20,6 +20,7 @@
 import {Maybe} from 'true-myth';
 
 import {getEmptyBinStatusKind} from './getEmptyBinStatusKind';
+import {describe, expect, it} from 'vitest';
 
 describe('getEmptyBinStatusKind', () => {
   it('has no popup status while idle', () => {

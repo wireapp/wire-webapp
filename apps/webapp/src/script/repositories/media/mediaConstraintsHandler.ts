@@ -26,7 +26,8 @@ import {parseSerializedAgcPreference} from './agcPreferenceStorage';
 import {mediaDevicesStore} from './useMediaDevicesStore';
 import {VIDEO_QUALITY_MODE} from './videoQualityMode';
 
-import {getLogger, Logger} from '../../util/logger';
+import type {Logger} from '../../logger/logger';
+import {getLogger} from '../../util/logger';
 import {UserState} from '../user/userState';
 
 interface Config {

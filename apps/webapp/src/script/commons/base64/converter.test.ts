@@ -1,4 +1,4 @@
-/** @jest-environment node */
+/** @vitest-environment node */
 
 /*
  * Wire
@@ -29,6 +29,7 @@ import {
 } from './test/testValues';
 
 import {Converter} from './converter';
+import {describe, expect, it} from 'vitest';
 
 describe('arrayBufferViewToStringUTF8', () => {
   it('handles UTF-8 conversions', () => {

@@ -17,7 +17,9 @@
  *
  */
 
-import {QuoteContent, TextContent} from '.';
+import {IQuote as QuoteContent} from '@wireapp/protocol-messaging';
+
+import type {TextContent} from './textContent';
 
 export interface EditedTextContent extends TextContent {
   originalMessageId: string;

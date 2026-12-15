@@ -19,13 +19,14 @@
 
 import {FC} from 'react';
 
-import {FadingScrollbar} from '../../../components/fadingScrollbar';
-import {UserDevices, UserDevicesState} from '../../../components/userDevices';
-import {useUserDevicesHistory} from '../../../hooks/useUserDevicesHistory';
-import type {User} from '../../../repositories/entity/user';
+import {FadingScrollbar} from '../../../components/fadingScrollbar/fadingScrollbar';
+import {UserDevices} from '../../../components/userDevices/userDevices';
+import {UserDevicesState} from '../../../components/userDevices/userDevices.types';
+import {useUserDevicesHistory} from '../../../hooks/useUserDevicesHistory/useUserDevicesHistory';
+import type {User} from '../../../repositories/entity/user/user';
 import {ViewModelRepositories} from '../../../viewModel/mainViewModel';
 import {useApplicationContext} from '../../rootProvider';
-import {PanelHeader} from '../panelHeader';
+import {PanelHeader} from '../panelHeader/panelHeader';
 
 interface ParticipantDevicesProps {
   onClose: () => void;

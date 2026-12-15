@@ -17,6 +17,7 @@
  *
  */
 
+import {afterEach, describe, expect, it, vi} from 'vitest';
 import type {ReactElement} from 'react';
 
 import {act, render, screen, waitFor, type RenderResult} from '@testing-library/react';
@@ -31,12 +32,12 @@ import {THEME_ID} from '../../../../uiKit/identity/theme/theme';
 import en from '../../../../../i18n/en-US.json';
 
 import type {CellsRepository} from '../../../../repositories/cells/cellsRepository';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../../page/testSupport/rootContextTestSupport';
-import {setStrings, translate} from '../../../../util/localizerUtil';
+import {setStrings, translate} from '../../../../util/localizerUtil/translate';
 import {translateForTest} from '../../../../util/test/translateForTest';
 
 import {CellsHeader} from './cellsHeader';
@@ -52,26 +53,26 @@ const filter = {
   id: 'sharedViaLink' as const,
   label: 'Public links',
   isActive: false,
-  onToggle: jest.fn(),
+  onToggle: vi.fn(),
 };
 
 const defaultProperties = {
-  onRefresh: jest.fn(),
-  onRefreshAfterEmptyBinOutcome: jest.fn().mockResolvedValue(true),
-  onEmptyBinSubmitted: jest.fn(),
-  onEmptyBinInProgressChange: jest.fn(),
+  onRefresh: vi.fn(),
+  onRefreshAfterEmptyBinOutcome: vi.fn().mockResolvedValue(true),
+  onEmptyBinSubmitted: vi.fn(),
+  onEmptyBinInProgressChange: vi.fn(),
   getCurrentCellsPath: getCellsFilesPath,
   conversationName: 'Project Alpha',
   conversationQualifiedId: {id: 'conversation-id', domain: 'wire.com'},
   cellsRepository: {} as CellsRepository,
   isSearchViewOpen: true,
   isInRecycleBin: false,
-  onOpenSearchView: jest.fn(),
+  onOpenSearchView: vi.fn(),
   searchValue: '',
-  onSearchChange: jest.fn(),
-  onSearchClear: jest.fn(),
-  onUploadFiles: jest.fn(),
-  onUploadFolder: jest.fn(),
+  onSearchChange: vi.fn(),
+  onSearchClear: vi.fn(),
+  onUploadFiles: vi.fn(),
+  onUploadFolder: vi.fn(),
   isUploadFilesEnabled: false,
   filters: [filter],
   showViewerPermission: false,
@@ -152,7 +153,7 @@ describe('CellsHeader', () => {
   });
 
   it('provides a selection overlay anchor without a startup feature opt-in and keeps breadcrumbs clickable', () => {
-    const onSelectionBarAnchorChange = jest.fn();
+    const onSelectionBarAnchorChange = vi.fn();
     const {container} = renderCellsHeader({isSearchViewOpen: false, onSelectionBarAnchorChange});
 
     const anchor = onSelectionBarAnchorChange.mock.calls.find(([element]) => {
@@ -205,11 +206,11 @@ describe('CellsHeader', () => {
 
   it('reports a failed Empty Bin refresh instead of treating it as successful', async () => {
     const cellsRepository = {
-      lookupNodeByPath: jest.fn().mockResolvedValue({Type: TreeNodeType.Collection, Uuid: 'bin-root'}),
-      deleteNodes: jest.fn().mockResolvedValue({Status: 'Performed', BackgroundActions: []}),
+      lookupNodeByPath: vi.fn().mockResolvedValue({Type: TreeNodeType.Collection, Uuid: 'bin-root'}),
+      deleteNodes: vi.fn().mockResolvedValue({Status: 'Performed', BackgroundActions: []}),
     } as unknown as CellsRepository;
-    const onRefresh = jest.fn();
-    const onRefreshAfterEmptyBinOutcome = jest.fn().mockResolvedValue(false);
+    const onRefresh = vi.fn();
+    const onRefreshAfterEmptyBinOutcome = vi.fn().mockResolvedValue(false);
     renderCellsHeader({
       cellsRepository,
       getCurrentCellsPath: () => {
@@ -236,20 +237,20 @@ describe('CellsHeader', () => {
     const getCurrentCellsPath = (): string => {
       return currentPath;
     };
-    const getBackgroundActionInfo = jest
+    const getBackgroundActionInfo = vi
       .fn()
       .mockResolvedValueOnce({Status: JobsTaskStatus.Running})
       .mockResolvedValueOnce({Status: JobsTaskStatus.Finished});
     const cellsRepository = {
-      lookupNodeByPath: jest.fn().mockResolvedValue({Type: TreeNodeType.Collection, Uuid: 'bin-root'}),
-      deleteNodes: jest.fn().mockResolvedValue({
+      lookupNodeByPath: vi.fn().mockResolvedValue({Type: TreeNodeType.Collection, Uuid: 'bin-root'}),
+      deleteNodes: vi.fn().mockResolvedValue({
         Status: 'Background',
         BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job'}],
       }),
       getBackgroundActionInfo,
     } as unknown as CellsRepository;
-    const onEmptyBinSubmitted = jest.fn();
-    const onRefreshAfterEmptyBinOutcome = jest.fn().mockResolvedValue(true);
+    const onEmptyBinSubmitted = vi.fn();
+    const onRefreshAfterEmptyBinOutcome = vi.fn().mockResolvedValue(true);
     const properties = {
       ...defaultProperties,
       cellsRepository,
@@ -364,7 +365,7 @@ describe('CellsHeader', () => {
   });
 
   it('opens the file picker from the new-item menu', async () => {
-    const onUploadFiles = jest.fn();
+    const onUploadFiles = vi.fn();
     renderCellsHeader({isSearchViewOpen: false, onUploadFiles, isUploadFilesEnabled: true});
 
     await userEvent.click(screen.getByRole('button', {name: cellsNewItemButtonLabel}));
@@ -374,7 +375,7 @@ describe('CellsHeader', () => {
   });
 
   it('opens the folder picker from the new-item menu', async () => {
-    const onUploadFolder = jest.fn();
+    const onUploadFolder = vi.fn();
     renderCellsHeader({isSearchViewOpen: false, onUploadFolder, isUploadFilesEnabled: true});
 
     await userEvent.click(screen.getByRole('button', {name: cellsNewItemButtonLabel}));

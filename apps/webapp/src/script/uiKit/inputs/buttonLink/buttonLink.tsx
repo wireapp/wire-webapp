@@ -21,12 +21,12 @@ import type {FunctionComponent} from 'react';
 
 import {CSSObject} from '@emotion/react';
 
-import {Loading} from '../../dataDisplay';
-import {COLOR} from '../../identity';
-import {Theme} from '../../identity/theme';
-import {filterTextProps} from '../../typography';
+import {Loading} from '../../dataDisplay/loading/loading';
+import {COLOR} from '../../identity/colors/colors';
+import type {Theme} from '../../identity/theme/theme';
+import {filterTextProps} from '../../typography/text/text';
 import {filterProps} from '../../utils/util';
-import {ButtonProps} from '../button';
+import type {ButtonProps} from '../button/button';
 import {buttonStyle} from '../button/button.styles';
 
 export const buttonLinkStyle: (theme: Theme, props: ButtonProps<HTMLAnchorElement>) => CSSObject = (theme, props) => {

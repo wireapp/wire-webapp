@@ -47,19 +47,25 @@ import {
 import {MEETING_EVENT} from '../../apiClient/event/meetingEvent';
 import {USER_EVENT} from '../../apiClient/event/userEvent';
 import {Runtime} from '../../commons/util/runtime';
-import {Account, ConnectionState, ProcessedEventPayload, type WebSocketConnectionContext} from '../../core';
-import {NotificationSource, HandledEventPayload} from '../../core/notification';
+import {Account, type WebSocketConnectionContext} from '../../core/account';
+import {ConnectionState} from '../../core/connectionState/connectionState';
+import type {
+  HandledEventPayload as ProcessedEventPayload,
+  HandledEventPayload,
+} from '../../core/notification/notificationService';
+import {NotificationSource} from '../../core/notification/notificationSource.types';
 import {sequentialQueueOptions} from '../../core/queue/sequentialQueueOptions';
 import {CryptographyError} from '../../error/cryptographyError';
 import {EventError} from '../../error/eventError';
 import {getSafeNotificationErrorDetails} from '../../logger/getSafeNotificationErrorDetails';
+import type {LogAttributes, Logger} from '../../logger/logger';
 import type {ServerTimeHandler} from '../../time/serverTimeHandler';
-import {getLogger, type LogAttributes, Logger} from '../../util/logger';
+import {getLogger} from '../../util/logger';
 import {TIME_IN_MILLIS} from '../../util/timeUtil';
 import {isAxiosError} from '../../util/typePredicateUtil';
 import {Warnings} from '../../viewModel/warningsContainer';
 import {WebAppEvents} from '../../webAppEvents';
-import {ClientConversationEvent, EventBuilder} from '../conversation/eventBuilder';
+import {type ClientConversationEvent, EventBuilder} from '../conversation/eventBuilder/eventBuilder';
 import {CryptographyMapper} from '../cryptography/cryptographyMapper';
 import {EventName} from '../tracking/eventName';
 import {UserState} from '../user/userState';

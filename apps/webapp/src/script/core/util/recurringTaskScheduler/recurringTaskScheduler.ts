@@ -21,9 +21,9 @@ import {createClock} from '@enormora/clock/clock';
 import type {Clock} from '@enormora/clock/clock';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 
-import {TimeUtil} from '../../../commons/util';
-import {LowPrecisionTaskScheduler} from '../lowPrecisionTaskScheduler';
-import {TaskScheduler} from '../taskScheduler';
+import {TimeInMillis} from '../../../commons/util/timeUtil';
+import {LowPrecisionTaskScheduler} from '../lowPrecisionTaskScheduler/lowPrecisionTaskScheduler';
+import {TaskScheduler} from '../taskScheduler/taskScheduler';
 
 const windowFocusMinimumIntervalInMinutes = 15;
 const maximumRecurringIntervalInDays = 20;
@@ -59,7 +59,7 @@ function createDefaultDependencies(): RecurringTaskSchedulerDependencies {
   };
 }
 
-const WINDOW_FOCUS_MIN_INTERVAL_MS = windowFocusMinimumIntervalInMinutes * TimeUtil.TimeInMillis.MINUTE;
+const WINDOW_FOCUS_MIN_INTERVAL_MS = windowFocusMinimumIntervalInMinutes * TimeInMillis.MINUTE;
 
 export class RecurringTaskScheduler {
   private readonly focusListeners = new Map<string, () => void>();
@@ -122,10 +122,10 @@ export class RecurringTaskScheduler {
       task: executeTask,
     };
 
-    if (every > TimeUtil.TimeInMillis.DAY * maximumRecurringIntervalInDays) {
+    if (every > TimeInMillis.DAY * maximumRecurringIntervalInDays) {
       // If the firing date is in more that 20 days, we could switch to a lowPrecision scheduler that will avoid hitting the limit of setTimeout
       // (see https://developer.mozilla.org/en-US/docs/Web/API/setTimeout#maximum_delay_value)
-      this.lowPrecisionTaskScheduler.addTask({...taskConfig, intervalDelay: TimeUtil.TimeInMillis.MINUTE});
+      this.lowPrecisionTaskScheduler.addTask({...taskConfig, intervalDelay: TimeInMillis.MINUTE});
     } else {
       this.taskScheduler.addTask(taskConfig);
     }
@@ -158,7 +158,7 @@ export class RecurringTaskScheduler {
     this.executingTaskKeys.delete(taskKey);
     await this.storage.delete(taskKey);
     this.taskScheduler.cancelTask(taskKey);
-    this.lowPrecisionTaskScheduler.cancelTask({intervalDelay: TimeUtil.TimeInMillis.MINUTE, key: taskKey});
+    this.lowPrecisionTaskScheduler.cancelTask({intervalDelay: TimeInMillis.MINUTE, key: taskKey});
   };
 
   public readonly hasTask = async (taskKey: string): Promise<boolean> => {

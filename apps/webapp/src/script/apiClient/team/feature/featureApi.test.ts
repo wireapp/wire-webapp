@@ -17,16 +17,16 @@
  *
  */
 
-import {fn} from '@vitest/spy';
-import type {Mock} from '@vitest/spy';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {Maybe} from 'true-myth';
 
 import {createConsoleOutput, type LogOutput} from '../../../logger/logOutput';
-import {configureLogging, type Logger} from '../../../logger/getLogger';
+import {configureLogging} from '../../../logger/getLogger';
+import type {Logger} from '../../../logger/logger';
 
-import {HttpClient} from '../../http';
+import {HttpClient} from '../../http/httpClient';
 import {FeatureAPI, isBackendError} from './featureApi';
 import {FEATURE_STATUS} from './featureList.types';
 
@@ -36,7 +36,7 @@ type FeatureConsoleOutput = Record<keyof Logger, FeatureConsoleSpy>;
 function withFeatureLoggingTest(testBody: (output: FeatureConsoleOutput) => Promise<void>): () => Promise<void> {
   async function runFeatureLoggingTest(): Promise<void> {
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const output = {debug: fn(), info: fn(), warn: fn(), error: fn()};
+    const output = {debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn()};
 
     try {
       configureLogging(
@@ -81,7 +81,7 @@ describe('FeatureAPI.getAllFeatures()', () => {
         nextFeature: {status: 'enabled'},
       };
       const httpClient = {
-        sendJSON: fn().mockResolvedValue({data: invalidResponse}),
+        sendJSON: vi.fn().mockResolvedValue({data: invalidResponse}),
       } as unknown as HttpClient;
 
       const featureApi = new FeatureAPI(httpClient);

@@ -22,7 +22,7 @@ import {ReactNode, useEffect, type FunctionComponent} from 'react';
 import {largeModalStyles} from './primaryModalShell.styles';
 
 import {Runtime} from '../../../../commons/util/runtime';
-import {ModalComponent} from '../../modalComponent';
+import {ModalComponent} from '../../modalComponent/modalComponent';
 import {ModalSize} from '../primaryModalTypes';
 
 interface PrimaryModalShellProps {

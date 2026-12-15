@@ -19,6 +19,7 @@
 
 import {formatBuildArtifactMetadataOutputs} from './buildArtifactMetadataOutput';
 import type {BuildMetadata} from '../../apps/server/configuration/buildMetadata.ts';
+import {describe, expect, it} from 'vitest';
 
 const mainBuildMetadata: BuildMetadata = {
   version: 'main-bdb93c9',

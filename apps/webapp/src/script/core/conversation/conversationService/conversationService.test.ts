@@ -20,11 +20,16 @@
 import {nodePlatform} from '../../../apiClient/shims/node/platform';
 
 import {createDeterministicClock, type DeterministicClock} from '@enormora/clock/deterministic-clock';
-import {clearAllMocks, fn, spyOn, type Mock} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {ClientClassification} from '../../../apiClient/client/clientClassification';
 import {ClientType} from '../../../apiClient/client/clientType';
-import {Conversation, MLSConversation} from '../../../apiClient/conversation/conversation';
+import {
+  Conversation,
+  CONVERSATION_CELLS_STATE,
+  CONVERSATION_TYPE,
+  MLSConversation,
+} from '../../../apiClient/conversation/conversation';
 import {MLSStaleMessageError, MLSGroupOutOfSyncError} from '../../../apiClient/conversation/conversationError';
 import {Subconversation, SUBCONVERSATION_ID} from '../../../apiClient/conversation/subconversation';
 import {
@@ -39,20 +44,22 @@ import {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 import {noop} from 'noop-esm';
 import {Result, task} from 'true-myth';
+import {deleteDB as deleteIndexedDb, openDB as openIndexedDb} from 'idb';
 
 import {APIClient} from '../../../apiClient/apiClient';
 import {CoreCryptoError, MlsError, MlsError_Tags} from '@wireapp/core-crypto';
 import {GenericMessage} from '@wireapp/protocol-messaging';
 
-import {AddUsersFailure, AddUsersFailureReasons, ConversationService, MessageSendingState} from '..';
-import {MLSService} from '../../messagingProtocols/mls';
+import {type AddUsersFailure, AddUsersFailureReasons} from './conversationService.types';
+import {ConversationService} from './conversationService';
+import {MessageSendingState} from '../message/message.types';
 import {
   serializeAbortReason,
   UPLOAD_COMMIT_BUNDLE_ABORT_REASONS,
 } from '../../messagingProtocols/mls/mlsService/coreCryptoMlsError';
-import {MLSServiceEvents} from '../../messagingProtocols/mls/mlsService/mlsService';
-import {MlsBufferedMessageRecoveryRequiredError} from '../../messagingProtocols/mls/recovery';
-import {ProteusService} from '../../messagingProtocols/proteus';
+import {MLSServiceEvents, MLSService} from '../../messagingProtocols/mls/mlsService/mlsService';
+import {MlsBufferedMessageRecoveryRequiredError} from '../../messagingProtocols/mls/recovery/mlsBufferedMessageRecoveryRequiredError';
+import {ProteusService} from '../../messagingProtocols/proteus/proteusService/proteusService';
 import {CoreDatabase, deleteDB, openDB} from '../../storage/coreDb';
 import * as PayloadHelper from '../../test/payloadHelper';
 import * as MessageBuilder from '../message/messageBuilder';
@@ -114,7 +121,7 @@ const createMLSWelcomeMessageEventMock = (conversationId: QualifiedId): Conversa
   };
 };
 
-const mockedProteusSendMessage = fn<ProteusService['sendMessage']>();
+const mockedProteusSendMessage = vi.fn<ProteusService['sendMessage']>();
 
 const mockedProteusService = {
   encryptGenericMessage: () => {
@@ -161,14 +168,14 @@ describe('ConversationService', () => {
       fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
     });
     apiClients.push(client);
-    spyOn(client.api.conversation, 'postMlsMessage').mockReturnValue(
+    vi.spyOn(client.api.conversation, 'postMlsMessage').mockReturnValue(
       Promise.resolve({
         events: [],
         time: new Date().toISOString(),
       }),
     );
 
-    spyOn(client.api.user, 'postListClients').mockReturnValue(
+    vi.spyOn(client.api.user, 'postListClients').mockReturnValue(
       Promise.resolve({
         qualified_user_map: {
           'test-domain': {
@@ -182,7 +189,7 @@ describe('ConversationService', () => {
       }),
     );
 
-    spyOn(client.api.user, 'getUserSupportedProtocols').mockReturnValue(
+    vi.spyOn(client.api.user, 'getUserSupportedProtocols').mockReturnValue(
       Promise.resolve([CONVERSATION_PROTOCOL.MLS, CONVERSATION_PROTOCOL.PROTEUS]),
     );
 
@@ -193,7 +200,7 @@ describe('ConversationService', () => {
     };
 
     const mockedMLSService = {
-      on: fn(),
+      on: vi.fn(),
       encryptMessage: noop,
       commitPendingProposals: () => {
         return Promise.resolve();
@@ -201,23 +208,23 @@ describe('ConversationService', () => {
       getEpoch: () => {
         return Promise.resolve();
       },
-      getSafeEpoch: fn(),
-      joinByExternalCommit: fn(),
-      registerConversation: fn(),
-      register1to1Conversation: fn(),
-      wipeConversation: fn(),
-      handleMLSMessageAddEvent: fn(),
-      clearBufferedMessageRecoveryTracking: fn(),
-      conversationExists: fn(),
-      isConversationEstablished: fn(),
-      tryEstablishingMLSGroup: fn(),
-      getClientIdsInGroup: fn(),
-      getKeyPackagesPayload: fn(),
-      addUsersToExistingConversation: fn(),
-      updateKeyingMaterialForConversation: fn(),
-      removeClientsFromConversation: fn(),
-      resetKeyMaterialRenewal: fn(),
-      handleMLSWelcomeMessageEvent: fn(),
+      getSafeEpoch: vi.fn(),
+      joinByExternalCommit: vi.fn(),
+      registerConversation: vi.fn(),
+      register1to1Conversation: vi.fn(),
+      wipeConversation: vi.fn(),
+      handleMLSMessageAddEvent: vi.fn(),
+      clearBufferedMessageRecoveryTracking: vi.fn(),
+      conversationExists: vi.fn(),
+      isConversationEstablished: vi.fn(),
+      tryEstablishingMLSGroup: vi.fn(),
+      getClientIdsInGroup: vi.fn(),
+      getKeyPackagesPayload: vi.fn(),
+      addUsersToExistingConversation: vi.fn(),
+      updateKeyingMaterialForConversation: vi.fn(),
+      removeClientsFromConversation: vi.fn(),
+      resetKeyMaterialRenewal: vi.fn(),
+      handleMLSWelcomeMessageEvent: vi.fn(),
     } as unknown as MLSService;
 
     const mockedDb = coreDatabase ?? (await openDB('core-test-db'));
@@ -225,12 +232,12 @@ describe('ConversationService', () => {
       openedCoreDatabases.push(mockedDb);
     }
 
-    const groupIdFromConversationId = fn(async () => {
+    const groupIdFromConversationId = vi.fn(async () => {
       return 'groupId';
     });
 
     const mockedSubconversationService = {
-      joinConferenceSubconversation: fn(),
+      joinConferenceSubconversation: vi.fn(),
     } as unknown as SubconversationService;
 
     const conversationService = new ConversationService(
@@ -247,8 +254,8 @@ describe('ConversationService', () => {
       recoveryClock,
     );
 
-    spyOn(conversationService, 'joinByExternalCommit');
-    spyOn(conversationService, 'emit');
+    vi.spyOn(conversationService, 'joinByExternalCommit');
+    vi.spyOn(conversationService, 'emit');
 
     return [
       conversationService,
@@ -310,15 +317,15 @@ describe('ConversationService', () => {
       );
 
       // First removal attempt fails with stale, second succeeds
-      spyOn(mlsService, 'removeClientsFromConversation')
+      vi.spyOn(mlsService, 'removeClientsFromConversation')
         .mockRejectedValueOnce(staleMessageError)
         .mockResolvedValueOnce(undefined as any);
 
       const remoteEpoch = 6;
       const localEpoch = 5n;
-      spyOn(mlsService, 'getSafeEpoch').mockReturnValue(task.fromResult(Result.ok(localEpoch)));
+      vi.spyOn(mlsService, 'getSafeEpoch').mockReturnValue(task.fromResult(Result.ok(localEpoch)));
 
-      spyOn(apiClient.api.conversation, 'getConversation').mockResolvedValue({
+      vi.spyOn(apiClient.api.conversation, 'getConversation').mockResolvedValue({
         qualified_id: mockConversationId,
         protocol: CONVERSATION_PROTOCOL.MLS,
         epoch: remoteEpoch,
@@ -346,14 +353,14 @@ describe('ConversationService', () => {
         serializeAbortReason({message: UPLOAD_COMMIT_BUNDLE_ABORT_REASONS.MLS_STALE_MESSAGE}),
       );
 
-      spyOn(mlsService, 'joinByExternalCommit')
+      vi.spyOn(mlsService, 'joinByExternalCommit')
         .mockRejectedValueOnce(staleMessageError)
         .mockResolvedValueOnce(undefined as any);
 
       const remoteEpoch = 10;
       const localEpoch = 9n;
-      spyOn(mlsService, 'getSafeEpoch').mockReturnValue(task.fromResult(Result.ok(localEpoch)));
-      spyOn(apiClient.api.conversation, 'getConversation').mockResolvedValueOnce({
+      vi.spyOn(mlsService, 'getSafeEpoch').mockReturnValue(task.fromResult(Result.ok(localEpoch)));
+      vi.spyOn(apiClient.api.conversation, 'getConversation').mockResolvedValueOnce({
         qualified_id: conversationId,
         protocol: CONVERSATION_PROTOCOL.MLS,
         epoch: remoteEpoch,
@@ -409,16 +416,16 @@ describe('ConversationService', () => {
       const staleMessageError = new MLSStaleMessageError('', BackendErrorLabel.MLS_STALE_MESSAGE, HTTP_STATUS.CONFLICT);
 
       // First attempt to upload commit bundle fails with stale-message, second attempt succeeds
-      spyOn(mlsService, 'commitPendingProposals')
+      vi.spyOn(mlsService, 'commitPendingProposals')
         .mockRejectedValueOnce(staleMessageError)
         .mockResolvedValueOnce(undefined as unknown as void);
 
       const remoteEpoch = 5;
       const localEpoch = 4n;
 
-      spyOn(mlsService, 'getSafeEpoch').mockReturnValue(task.fromResult(Result.ok(localEpoch)));
+      vi.spyOn(mlsService, 'getSafeEpoch').mockReturnValue(task.fromResult(Result.ok(localEpoch)));
 
-      spyOn(apiClient.api.conversation, 'getConversation').mockResolvedValueOnce({
+      vi.spyOn(apiClient.api.conversation, 'getConversation').mockResolvedValueOnce({
         qualified_id: mockConversationId,
         protocol: CONVERSATION_PROTOCOL.MLS,
         epoch: remoteEpoch,
@@ -453,14 +460,14 @@ describe('ConversationService', () => {
 
       const staleMessageError = new MLSStaleMessageError('', BackendErrorLabel.MLS_STALE_MESSAGE, HTTP_STATUS.CONFLICT);
 
-      spyOn(apiClient.api.conversation, 'postMlsMessage').mockRejectedValueOnce(staleMessageError);
+      vi.spyOn(apiClient.api.conversation, 'postMlsMessage').mockRejectedValueOnce(staleMessageError);
 
       const remoteEpoch = 5;
       const localEpoch = 4n;
 
-      spyOn(mlsService, 'getSafeEpoch').mockReturnValue(task.fromResult(Result.ok(localEpoch)));
+      vi.spyOn(mlsService, 'getSafeEpoch').mockReturnValue(task.fromResult(Result.ok(localEpoch)));
 
-      spyOn(apiClient.api.conversation, 'getConversation').mockResolvedValueOnce({
+      vi.spyOn(apiClient.api.conversation, 'getConversation').mockResolvedValueOnce({
         qualified_id: mockConversationId,
         protocol: CONVERSATION_PROTOCOL.MLS,
         epoch: remoteEpoch,
@@ -500,12 +507,11 @@ describe('ConversationService', () => {
       );
 
       // First send fails with out-of-sync, second succeeds via default mock
-      spyOn(apiClient.api.conversation, 'postMlsMessage').mockRejectedValueOnce(outOfSyncError);
+      vi.spyOn(apiClient.api.conversation, 'postMlsMessage').mockRejectedValueOnce(outOfSyncError);
 
-      const addUsersSpy = spyOn(
-        conversationService as any,
-        'performAddUsersToMLSConversationAPI',
-      ).mockResolvedValueOnce({conversation: {members: {others: []}}} as any);
+      const addUsersSpy = vi
+        .spyOn(conversationService as any, 'performAddUsersToMLSConversationAPI')
+        .mockResolvedValueOnce({conversation: {members: {others: []}}} as any);
 
       await conversationService.send({
         protocol: CONVERSATION_PROTOCOL.MLS,
@@ -525,7 +531,7 @@ describe('ConversationService', () => {
 
   describe('handleConversationsEpochMismatch', () => {
     beforeEach(() => {
-      clearAllMocks();
+      vi.clearAllMocks();
     });
 
     const createConversation = (epoch: number, conversationId?: string): Conversation => {
@@ -546,9 +552,9 @@ describe('ConversationService', () => {
       const mlsConversation2 = createConversation(remoteEpoch, 'conversation2');
 
       const mockedDBResponse: Conversation[] = [mlsConversation1, mlsConversation2];
-      spyOn(apiClient.api.conversation, 'getConversationList').mockResolvedValueOnce({found: mockedDBResponse});
+      vi.spyOn(apiClient.api.conversation, 'getConversationList').mockResolvedValueOnce({found: mockedDBResponse});
 
-      spyOn(mlsService, 'getSafeEpoch').mockReturnValue(task.fromResult(Result.err("Couldn't find conversation")));
+      vi.spyOn(mlsService, 'getSafeEpoch').mockReturnValue(task.fromResult(Result.err("Couldn't find conversation")));
 
       await conversationService.handleConversationsEpochMismatch();
       expect(conversationService.joinByExternalCommit).toHaveBeenCalledWith(mlsConversation1.qualified_id);
@@ -562,9 +568,9 @@ describe('ConversationService', () => {
       const mlsConversation2 = createConversation(1, 'conversation2');
 
       const mockedDBResponse: Conversation[] = [mlsConversation1, mlsConversation2];
-      spyOn(apiClient.api.conversation, 'getConversationList').mockResolvedValueOnce({found: mockedDBResponse});
+      vi.spyOn(apiClient.api.conversation, 'getConversationList').mockResolvedValueOnce({found: mockedDBResponse});
 
-      spyOn(mlsService, 'getSafeEpoch').mockReturnValue(task.fromResult(Result.ok(2n)));
+      vi.spyOn(mlsService, 'getSafeEpoch').mockReturnValue(task.fromResult(Result.ok(2n)));
 
       await conversationService.handleConversationsEpochMismatch();
       expect(conversationService.joinByExternalCommit).toHaveBeenCalledWith(mlsConversation1.qualified_id);
@@ -577,9 +583,9 @@ describe('ConversationService', () => {
       const mlsConversation = createConversation(1);
 
       const mockedDBResponse: Conversation[] = [mlsConversation];
-      spyOn(apiClient.api.conversation, 'getConversationList').mockResolvedValueOnce({found: mockedDBResponse});
+      vi.spyOn(apiClient.api.conversation, 'getConversationList').mockResolvedValueOnce({found: mockedDBResponse});
 
-      spyOn(mlsService, 'getSafeEpoch').mockReturnValue(task.fromResult(Result.ok(1n)));
+      vi.spyOn(mlsService, 'getSafeEpoch').mockReturnValue(task.fromResult(Result.ok(1n)));
 
       await conversationService.handleConversationsEpochMismatch();
       expect(conversationService.joinByExternalCommit).not.toHaveBeenCalled();
@@ -598,13 +604,13 @@ describe('ConversationService', () => {
 
       const remoteEpoch = 1;
 
-      spyOn(apiClient.api.conversation, 'getMLS1to1Conversation').mockResolvedValueOnce({
+      vi.spyOn(apiClient.api.conversation, 'getMLS1to1Conversation').mockResolvedValueOnce({
         qualified_id: mockConversationId,
         protocol: CONVERSATION_PROTOCOL.MLS,
         epoch: remoteEpoch,
         group_id: mockGroupId,
       } as unknown as MLSConversation);
-      spyOn(mlsService, 'isConversationEstablished').mockResolvedValueOnce(true);
+      vi.spyOn(mlsService, 'isConversationEstablished').mockResolvedValueOnce(true);
 
       await conversationService.establishMLS1to1Conversation(mockGroupId, selfUser, otherUserId);
 
@@ -625,7 +631,7 @@ describe('ConversationService', () => {
       const remoteEpoch = 1;
       const updatedEpoch = 2;
 
-      spyOn(apiClient.api.conversation, 'getMLS1to1Conversation').mockResolvedValueOnce({
+      vi.spyOn(apiClient.api.conversation, 'getMLS1to1Conversation').mockResolvedValueOnce({
         qualified_id: mockConversationId,
         protocol: CONVERSATION_PROTOCOL.MLS,
         epoch: remoteEpoch,
@@ -633,15 +639,15 @@ describe('ConversationService', () => {
       } as unknown as MLSConversation);
 
       // The 2nd request we make after joining the conversation with external commit
-      spyOn(apiClient.api.conversation, 'getMLS1to1Conversation').mockResolvedValueOnce({
+      vi.spyOn(apiClient.api.conversation, 'getMLS1to1Conversation').mockResolvedValueOnce({
         qualified_id: mockConversationId,
         protocol: CONVERSATION_PROTOCOL.MLS,
         epoch: updatedEpoch,
         group_id: mockGroupId,
       } as unknown as MLSConversation);
 
-      spyOn(mlsService, 'isConversationEstablished').mockResolvedValueOnce(false);
-      spyOn(mlsService, 'joinByExternalCommit');
+      vi.spyOn(mlsService, 'isConversationEstablished').mockResolvedValueOnce(false);
+      vi.spyOn(mlsService, 'joinByExternalCommit');
 
       const establishedConversation = await conversationService.establishMLS1to1Conversation(
         mockGroupId,
@@ -666,7 +672,7 @@ describe('ConversationService', () => {
       const remoteEpoch = 0;
       const updatedEpoch = 1;
 
-      spyOn(apiClient.api.conversation, 'getMLS1to1Conversation').mockResolvedValueOnce({
+      vi.spyOn(apiClient.api.conversation, 'getMLS1to1Conversation').mockResolvedValueOnce({
         qualified_id: mockConversationId,
         protocol: CONVERSATION_PROTOCOL.MLS,
         epoch: remoteEpoch,
@@ -674,14 +680,14 @@ describe('ConversationService', () => {
       } as unknown as MLSConversation);
 
       // The 2nd request we make after successfully registering a group
-      spyOn(apiClient.api.conversation, 'getMLS1to1Conversation').mockResolvedValueOnce({
+      vi.spyOn(apiClient.api.conversation, 'getMLS1to1Conversation').mockResolvedValueOnce({
         qualified_id: mockConversationId,
         protocol: CONVERSATION_PROTOCOL.MLS,
         epoch: updatedEpoch,
         group_id: mockGroupId,
       } as unknown as MLSConversation);
 
-      spyOn(mlsService, 'wipeConversation');
+      vi.spyOn(mlsService, 'wipeConversation');
 
       const establishedConversation = await conversationService.establishMLS1to1Conversation(
         mockGroupId,
@@ -708,7 +714,7 @@ describe('ConversationService', () => {
       const remoteEpoch = 0;
       const updatedEpoch = 1;
 
-      spyOn(apiClient.api.conversation, 'getMLS1to1Conversation').mockResolvedValueOnce({
+      vi.spyOn(apiClient.api.conversation, 'getMLS1to1Conversation').mockResolvedValueOnce({
         qualified_id: mockConversationId,
         protocol: CONVERSATION_PROTOCOL.MLS,
         epoch: remoteEpoch,
@@ -716,7 +722,7 @@ describe('ConversationService', () => {
       } as unknown as MLSConversation);
 
       // The 2nd request we make when retrying to register the conversation
-      spyOn(apiClient.api.conversation, 'getMLS1to1Conversation').mockResolvedValueOnce({
+      vi.spyOn(apiClient.api.conversation, 'getMLS1to1Conversation').mockResolvedValueOnce({
         qualified_id: mockConversationId,
         protocol: CONVERSATION_PROTOCOL.MLS,
         epoch: remoteEpoch,
@@ -724,15 +730,15 @@ describe('ConversationService', () => {
       } as unknown as MLSConversation);
 
       // The 3rd request we make after successfully registering a group
-      spyOn(apiClient.api.conversation, 'getMLS1to1Conversation').mockResolvedValueOnce({
+      vi.spyOn(apiClient.api.conversation, 'getMLS1to1Conversation').mockResolvedValueOnce({
         qualified_id: mockConversationId,
         protocol: CONVERSATION_PROTOCOL.MLS,
         epoch: updatedEpoch,
         group_id: mockGroupId,
       } as unknown as MLSConversation);
 
-      spyOn(mlsService, 'register1to1Conversation').mockRejectedValueOnce(undefined);
-      spyOn(mlsService, 'wipeConversation');
+      vi.spyOn(mlsService, 'register1to1Conversation').mockRejectedValueOnce(undefined);
+      vi.spyOn(mlsService, 'wipeConversation');
 
       const establishedConversation = await conversationService.establishMLS1to1Conversation(
         mockGroupId,
@@ -759,21 +765,21 @@ describe('ConversationService', () => {
       const remoteEpoch = 0;
       const updatedEpoch = 1;
 
-      spyOn(apiClient.api.conversation, 'getMLS1to1Conversation').mockResolvedValueOnce({
+      vi.spyOn(apiClient.api.conversation, 'getMLS1to1Conversation').mockResolvedValueOnce({
         qualified_id: mockConversationId,
         protocol: CONVERSATION_PROTOCOL.MLS,
         epoch: remoteEpoch,
         group_id: mockGroupId,
       } as unknown as MLSConversation);
 
-      spyOn(apiClient.api.conversation, 'getMLS1to1Conversation').mockResolvedValueOnce({
+      vi.spyOn(apiClient.api.conversation, 'getMLS1to1Conversation').mockResolvedValueOnce({
         qualified_id: mockConversationId,
         protocol: CONVERSATION_PROTOCOL.MLS,
         epoch: updatedEpoch,
         group_id: mockGroupId,
       } as unknown as MLSConversation);
 
-      spyOn(mlsService, 'wipeConversation');
+      vi.spyOn(mlsService, 'wipeConversation');
 
       const establishedConversation = await conversationService.establishMLS1to1Conversation(
         mockGroupId,
@@ -803,10 +809,10 @@ describe('ConversationService', () => {
           serializeAbortReason({message: UPLOAD_COMMIT_BUNDLE_ABORT_REASONS.MLS_COMMIT_MISSING_REFERENCES}),
         );
         let localGroupExists = false;
-        spyOn(mlsService, 'conversationExists').mockImplementation(async () => {
+        vi.spyOn(mlsService, 'conversationExists').mockImplementation(async () => {
           return localGroupExists;
         });
-        const register = spyOn(mlsService, 'registerConversation').mockImplementation(async () => {
+        const register = vi.spyOn(mlsService, 'registerConversation').mockImplementation(async () => {
           if (localGroupExists) {
             throw CoreCryptoError.Mls.new({
               mlsError: MlsError.ConversationAlreadyExists.new({conversationId: new Uint8Array([1])}),
@@ -816,21 +822,21 @@ describe('ConversationService', () => {
           throw missingReferences;
         });
         const groupInfo = new Uint8Array([2]);
-        spyOn(apiClient.api.conversation, 'getGroupInfo').mockResolvedValue(groupInfo);
-        const rejoin = spyOn(mlsService, 'joinByExternalCommit').mockImplementation(async getGroupInfo => {
+        vi.spyOn(apiClient.api.conversation, 'getGroupInfo').mockResolvedValue(groupInfo);
+        const rejoin = vi.spyOn(mlsService, 'joinByExternalCommit').mockImplementation(async getGroupInfo => {
           expect(register).toHaveBeenCalledTimes(4);
           expect(await getGroupInfo()).toBe(groupInfo);
           localGroupExists = true;
         });
         const existingClients = ['self-user:self-client@staging.zinfra.io'];
-        spyOn(mlsService, 'getClientIdsInGroup').mockResolvedValue(existingClients);
+        vi.spyOn(mlsService, 'getClientIdsInGroup').mockResolvedValue(existingClients);
         const keyPackages = hasMissingClients ? [new Uint8Array([3])] : [];
         const failedToAdd: AddUsersFailure[] = [
           {reason: AddUsersFailureReasons.KEY_PACKAGE_CLAIM_FAILED, users: [otherUser]},
         ];
-        spyOn(mlsService, 'getKeyPackagesPayload').mockResolvedValue({keyPackages, failures: failedToAdd});
+        vi.spyOn(mlsService, 'getKeyPackagesPayload').mockResolvedValue({keyPackages, failures: failedToAdd});
         let membershipUpdated = false;
-        spyOn(mlsService, 'addUsersToExistingConversation').mockImplementation(async () => {
+        vi.spyOn(mlsService, 'addUsersToExistingConversation').mockImplementation(async () => {
           expect(localGroupExists).toBe(true);
           membershipUpdated = true;
         });
@@ -841,7 +847,7 @@ describe('ConversationService', () => {
           epoch: 1,
         } as Conversation;
         const updatedConversation = {...joinedConversation, epoch: 2};
-        spyOn(apiClient.api.conversation, 'getConversation').mockImplementation(async () => {
+        vi.spyOn(apiClient.api.conversation, 'getConversation').mockImplementation(async () => {
           return membershipUpdated ? updatedConversation : joinedConversation;
         });
 
@@ -913,16 +919,16 @@ describe('ConversationService', () => {
       const [conversationService, {apiClient}] = await buildConversationService();
 
       const conversationId = {id: PayloadHelper.getUUID(), domain: 'staging.zinfra.io'};
-      spyOn(apiClient, 'domain', 'get').mockReturnValue('staging.zinfra.io');
+      vi.spyOn(apiClient, 'domain', 'get').mockReturnValue('staging.zinfra.io');
 
-      spyOn(apiClient.api.conversation, 'getConversation').mockResolvedValueOnce({
+      vi.spyOn(apiClient.api.conversation, 'getConversation').mockResolvedValueOnce({
         qualified_id: {id: conversationId.id, domain: 'local.wire.com'},
         protocol: CONVERSATION_PROTOCOL.MLS,
         epoch: 1,
         group_id: 'group-domain-mismatch-reset',
       } as unknown as Conversation);
 
-      const resetSpy = spyOn(apiClient.api.conversation, 'resetMLSConversation');
+      const resetSpy = vi.spyOn(apiClient.api.conversation, 'resetMLSConversation');
 
       await expect((conversationService as any).resetMLSConversation(conversationId)).rejects.toThrow(
         'does not match conversation domain',
@@ -934,7 +940,7 @@ describe('ConversationService', () => {
 
   describe('handleEvent', () => {
     it('passes through meeting events without a conversation id', async () => {
-      const getFromDatabase = fn();
+      const getFromDatabase = vi.fn();
       const coreDatabase = {get: getFromDatabase} as unknown as CoreDatabase;
       const [conversationService] = await buildConversationService(coreDatabase);
       const meetingEvent: MeetingCreateEvent = {
@@ -958,14 +964,14 @@ describe('ConversationService', () => {
 
       const wrongEpochError = CoreCryptoError.Mls.new({mlsError: MlsError.WrongEpoch.new()});
 
-      spyOn(mlsService, 'handleMLSMessageAddEvent').mockRejectedValueOnce(wrongEpochError);
+      vi.spyOn(mlsService, 'handleMLSMessageAddEvent').mockRejectedValueOnce(wrongEpochError);
 
       const remoteEpoch = 5;
       const localEpoch = 4n;
 
-      spyOn(mlsService, 'getSafeEpoch').mockReturnValue(task.fromResult(Result.ok(localEpoch)));
+      vi.spyOn(mlsService, 'getSafeEpoch').mockReturnValue(task.fromResult(Result.ok(localEpoch)));
 
-      spyOn(apiClient.api.conversation, 'getConversation').mockResolvedValueOnce({
+      vi.spyOn(apiClient.api.conversation, 'getConversation').mockResolvedValueOnce({
         qualified_id: conversationId,
         protocol: CONVERSATION_PROTOCOL.MLS,
         epoch: remoteEpoch,
@@ -989,14 +995,14 @@ describe('ConversationService', () => {
         fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
       });
       apiClients.push(client);
-      spyOn(client.api.conversation, 'postMlsMessage').mockResolvedValue({
+      vi.spyOn(client.api.conversation, 'postMlsMessage').mockResolvedValue({
         events: [],
         time: new Date().toISOString(),
       });
-      spyOn(client.api.user, 'postListClients').mockResolvedValue({
+      vi.spyOn(client.api.user, 'postListClients').mockResolvedValue({
         qualified_user_map: {},
       });
-      spyOn(client.api.user, 'getUserSupportedProtocols').mockResolvedValue([
+      vi.spyOn(client.api.user, 'getUserSupportedProtocols').mockResolvedValue([
         CONVERSATION_PROTOCOL.MLS,
         CONVERSATION_PROTOCOL.PROTEUS,
       ]);
@@ -1007,14 +1013,14 @@ describe('ConversationService', () => {
       };
 
       const mockedMLSService = {
-        on: fn(),
-        handleMLSMessageAddEvent: fn(),
-        getSafeEpoch: fn(),
-        joinByExternalCommit: fn(),
+        on: vi.fn(),
+        handleMLSMessageAddEvent: vi.fn(),
+        getSafeEpoch: vi.fn(),
+        joinByExternalCommit: vi.fn(),
       };
 
       const mockedDb = {
-        get: fn().mockResolvedValue(undefined),
+        get: vi.fn().mockResolvedValue(undefined),
       } as unknown as CoreDatabase;
 
       let isConnectionLive = false;
@@ -1026,7 +1032,7 @@ describe('ConversationService', () => {
         async () => {
           return 'mock-group-id';
         },
-        {joinConferenceSubconversation: fn()} as unknown as SubconversationService,
+        {joinConferenceSubconversation: vi.fn()} as unknown as SubconversationService,
         () => {
           return Promise.resolve(true);
         },
@@ -1036,19 +1042,19 @@ describe('ConversationService', () => {
         },
       );
 
-      spyOn(conversationService, 'joinByExternalCommit');
-      spyOn(conversationService, 'emit');
+      vi.spyOn(conversationService, 'joinByExternalCommit');
+      vi.spyOn(conversationService, 'emit');
 
       const conversationId = {id: 'conversationId', domain: 'staging.zinfra.io'};
       const mockMLSMessageAddEvent = createMLSMessageAddEventMock(conversationId);
 
       const wrongEpochError = CoreCryptoError.Mls.new({mlsError: MlsError.WrongEpoch.new()});
 
-      spyOn(mockedMLSService, 'handleMLSMessageAddEvent').mockRejectedValue(wrongEpochError);
+      vi.spyOn(mockedMLSService, 'handleMLSMessageAddEvent').mockRejectedValue(wrongEpochError);
 
-      spyOn(mockedMLSService, 'getSafeEpoch').mockReturnValue(task.fromResult(Result.ok(4)));
+      vi.spyOn(mockedMLSService, 'getSafeEpoch').mockReturnValue(task.fromResult(Result.ok(4)));
 
-      spyOn(client.api.conversation, 'getConversation').mockResolvedValue({
+      vi.spyOn(client.api.conversation, 'getConversation').mockResolvedValue({
         qualified_id: conversationId,
         protocol: CONVERSATION_PROTOCOL.MLS,
         epoch: 5,
@@ -1080,9 +1086,9 @@ describe('ConversationService', () => {
 
       it('rejoins the conversation on epoch mismatch and restarts buffered message tracking', async () => {
         const [conversationService, {apiClient, mlsService}] = await buildConversationService();
-        spyOn(mlsService, 'handleMLSMessageAddEvent').mockRejectedValueOnce(createBufferedRecoveryError());
-        spyOn(mlsService, 'getSafeEpoch').mockReturnValue(task.fromResult(Result.ok(4n)));
-        spyOn(apiClient.api.conversation, 'getConversation').mockResolvedValueOnce({
+        vi.spyOn(mlsService, 'handleMLSMessageAddEvent').mockRejectedValueOnce(createBufferedRecoveryError());
+        vi.spyOn(mlsService, 'getSafeEpoch').mockReturnValue(task.fromResult(Result.ok(4n)));
+        vi.spyOn(apiClient.api.conversation, 'getConversation').mockResolvedValueOnce({
           qualified_id: conversationId,
           protocol: CONVERSATION_PROTOCOL.MLS,
           epoch: 5,
@@ -1100,9 +1106,9 @@ describe('ConversationService', () => {
 
       it('does not rejoin when the epoch matches the backend and restarts buffered message tracking', async () => {
         const [conversationService, {apiClient, mlsService}] = await buildConversationService();
-        spyOn(mlsService, 'handleMLSMessageAddEvent').mockRejectedValueOnce(createBufferedRecoveryError());
-        spyOn(mlsService, 'getSafeEpoch').mockReturnValue(task.fromResult(Result.ok(5n)));
-        spyOn(apiClient.api.conversation, 'getConversation').mockResolvedValueOnce({
+        vi.spyOn(mlsService, 'handleMLSMessageAddEvent').mockRejectedValueOnce(createBufferedRecoveryError());
+        vi.spyOn(mlsService, 'getSafeEpoch').mockReturnValue(task.fromResult(Result.ok(5n)));
+        vi.spyOn(apiClient.api.conversation, 'getConversation').mockResolvedValueOnce({
           qualified_id: conversationId,
           protocol: CONVERSATION_PROTOCOL.MLS,
           epoch: 5,
@@ -1117,8 +1123,8 @@ describe('ConversationService', () => {
 
       it('keeps buffered message tracking when the recovery fails so it is retried', async () => {
         const [conversationService, {apiClient, mlsService}] = await buildConversationService();
-        spyOn(mlsService, 'handleMLSMessageAddEvent').mockRejectedValueOnce(createBufferedRecoveryError());
-        spyOn(apiClient.api.conversation, 'getConversation').mockRejectedValueOnce(new Error('network error'));
+        vi.spyOn(mlsService, 'handleMLSMessageAddEvent').mockRejectedValueOnce(createBufferedRecoveryError());
+        vi.spyOn(apiClient.api.conversation, 'getConversation').mockRejectedValueOnce(new Error('network error'));
 
         const result = await conversationService.handleEvent(createMLSMessageAddEventMock(conversationId));
 
@@ -1129,15 +1135,15 @@ describe('ConversationService', () => {
 
       it('keeps buffered message tracking when rejoining the conversation fails so it is retried', async () => {
         const [conversationService, {apiClient, mlsService}] = await buildConversationService();
-        spyOn(mlsService, 'handleMLSMessageAddEvent').mockRejectedValueOnce(createBufferedRecoveryError());
-        spyOn(mlsService, 'getSafeEpoch').mockReturnValue(task.fromResult(Result.ok(4n)));
-        spyOn(apiClient.api.conversation, 'getConversation').mockResolvedValueOnce({
+        vi.spyOn(mlsService, 'handleMLSMessageAddEvent').mockRejectedValueOnce(createBufferedRecoveryError());
+        vi.spyOn(mlsService, 'getSafeEpoch').mockReturnValue(task.fromResult(Result.ok(4n)));
+        vi.spyOn(apiClient.api.conversation, 'getConversation').mockResolvedValueOnce({
           qualified_id: conversationId,
           protocol: CONVERSATION_PROTOCOL.MLS,
           epoch: 5,
           group_id: mockGroupId,
         } as unknown as Conversation);
-        spyOn(conversationService, 'joinByExternalCommit').mockRejectedValueOnce(new Error('join failed'));
+        vi.spyOn(conversationService, 'joinByExternalCommit').mockRejectedValueOnce(new Error('join failed'));
 
         const result = await conversationService.handleEvent(createMLSMessageAddEventMock(conversationId));
 
@@ -1149,15 +1155,17 @@ describe('ConversationService', () => {
 
       it('keeps buffered message tracking when rejoining the subconversation fails so it is retried', async () => {
         const [conversationService, {apiClient, mlsService, subconversationService}] = await buildConversationService();
-        spyOn(mlsService, 'handleMLSMessageAddEvent').mockRejectedValueOnce(createBufferedRecoveryError());
-        spyOn(mlsService, 'getSafeEpoch').mockReturnValue(task.fromResult(Result.ok(4n)));
-        spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValueOnce({
+        vi.spyOn(mlsService, 'handleMLSMessageAddEvent').mockRejectedValueOnce(createBufferedRecoveryError());
+        vi.spyOn(mlsService, 'getSafeEpoch').mockReturnValue(task.fromResult(Result.ok(4n)));
+        vi.spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValueOnce({
           epoch: 5,
           group_id: mockGroupId,
           parent_qualified_id: conversationId,
           subconv_id: SUBCONVERSATION_ID.CONFERENCE,
         } as unknown as Subconversation);
-        spyOn(subconversationService, 'joinConferenceSubconversation').mockRejectedValueOnce(new Error('join failed'));
+        vi.spyOn(subconversationService, 'joinConferenceSubconversation').mockRejectedValueOnce(
+          new Error('join failed'),
+        );
 
         await conversationService.handleEvent(
           createMLSMessageAddEventMock(conversationId, SUBCONVERSATION_ID.CONFERENCE),
@@ -1169,9 +1177,9 @@ describe('ConversationService', () => {
 
       it('verifies the subconversation epoch for buffered subconversation messages', async () => {
         const [conversationService, {apiClient, mlsService, subconversationService}] = await buildConversationService();
-        spyOn(mlsService, 'handleMLSMessageAddEvent').mockRejectedValueOnce(createBufferedRecoveryError());
-        spyOn(mlsService, 'getSafeEpoch').mockReturnValue(task.fromResult(Result.ok(4n)));
-        spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValueOnce({
+        vi.spyOn(mlsService, 'handleMLSMessageAddEvent').mockRejectedValueOnce(createBufferedRecoveryError());
+        vi.spyOn(mlsService, 'getSafeEpoch').mockReturnValue(task.fromResult(Result.ok(4n)));
+        vi.spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValueOnce({
           epoch: 5,
           group_id: mockGroupId,
           parent_qualified_id: conversationId,
@@ -1196,12 +1204,12 @@ describe('ConversationService', () => {
 
       const wrongEpochError = CoreCryptoError.Mls.new({mlsError: MlsError.WrongEpoch.new()});
 
-      spyOn(mlsService, 'handleMLSMessageAddEvent').mockRejectedValueOnce(wrongEpochError);
+      vi.spyOn(mlsService, 'handleMLSMessageAddEvent').mockRejectedValueOnce(wrongEpochError);
 
       const remoteEpoch = 5;
       const localEpoch = 4n;
 
-      spyOn(mlsService, 'getSafeEpoch').mockReturnValue(task.fromResult(Result.ok(localEpoch)));
+      vi.spyOn(mlsService, 'getSafeEpoch').mockReturnValue(task.fromResult(Result.ok(localEpoch)));
 
       const mockedSubconversationResponse = {
         epoch: remoteEpoch,
@@ -1210,7 +1218,7 @@ describe('ConversationService', () => {
         subconv_id: SUBCONVERSATION_ID.CONFERENCE,
       } as unknown as Subconversation;
 
-      spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValueOnce(mockedSubconversationResponse);
+      vi.spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValueOnce(mockedSubconversationResponse);
 
       await conversationService.handleEvent(mockMLSMessageAddEvent);
 
@@ -1230,10 +1238,10 @@ describe('ConversationService', () => {
 
       const orphanWelcomeMessageError = CoreCryptoError.Mls.new({mlsError: MlsError.OrphanWelcome.new()});
 
-      spyOn(mlsService, 'handleMLSWelcomeMessageEvent').mockRejectedValueOnce(orphanWelcomeMessageError);
+      vi.spyOn(mlsService, 'handleMLSWelcomeMessageEvent').mockRejectedValueOnce(orphanWelcomeMessageError);
 
       // Ensure welcome processing is attempted (succeeds after recovery join)
-      spyOn(mlsService, 'handleMLSWelcomeMessageEvent').mockResolvedValueOnce(undefined as any);
+      vi.spyOn(mlsService, 'handleMLSWelcomeMessageEvent').mockResolvedValueOnce(undefined as any);
 
       await conversationService.handleEvent(mockMLSWelcomeMessageEvent);
 
@@ -1258,7 +1266,8 @@ describe('ConversationService', () => {
         mlsError: MlsError.ConversationAlreadyExists.new({conversationId: conversationIdBytes}),
       });
 
-      const welcomeSpy = spyOn(mlsService, 'handleMLSWelcomeMessageEvent')
+      const welcomeSpy = vi
+        .spyOn(mlsService, 'handleMLSWelcomeMessageEvent')
         .mockRejectedValueOnce(existsError)
         .mockResolvedValueOnce(undefined as any);
 
@@ -1276,12 +1285,171 @@ describe('ConversationService', () => {
   });
 
   describe('getConversations', () => {
+    function recoveryConversation(id: string, updates: Partial<Conversation> = {}): Conversation {
+      return {
+        qualified_id: {id, domain: 'test-domain'},
+        type: CONVERSATION_TYPE.REGULAR,
+        protocol: CONVERSATION_PROTOCOL.MLS,
+        group_id: `group-${id}`,
+        epoch: 1,
+        team: 'team-id',
+        creator: 'self-user',
+        cells_state: CONVERSATION_CELLS_STATE.DISABLED,
+        access: [],
+        access_role: [],
+        members: {others: [{id: 'other-user', status: 0}]},
+        ...updates,
+      };
+    }
+
+    async function upgradeBlacklistedConversations(conversations: QualifiedId[]): Promise<CoreDatabase> {
+      const name = `blacklist-upgrade-${PayloadHelper.getUUID()}`;
+      const oldDatabase = await openIndexedDb(name, 8, {
+        upgrade(db) {
+          db.createObjectStore('conversationBlacklist');
+        },
+      });
+      for (const id of conversations) {
+        await oldDatabase.put('conversationBlacklist', id, id.id);
+      }
+      oldDatabase.close();
+      return openDB(name);
+    }
+
+    it('recovers persisted MLS team groups after metadata changes while preserving legitimate blacklist entries', async () => {
+      const affected = recoveryConversation('affected');
+      const renamed = recoveryConversation('renamed', {name: 'Renamed after being blacklisted'});
+      const expanded = recoveryConversation('expanded', {
+        members: {
+          others: [
+            {id: 'other-user', status: 0},
+            {id: 'new-member', status: 0},
+          ],
+        },
+      });
+      const selfOnly = recoveryConversation('self-only', {members: {others: []}});
+      const proteus = recoveryConversation('proteus', {protocol: CONVERSATION_PROTOCOL.PROTEUS});
+      const canonical = recoveryConversation('canonical', {type: CONVERSATION_TYPE.ONE_TO_ONE, team: undefined});
+      const teamless = recoveryConversation('teamless', {team: undefined});
+      const recovered = [affected, renamed, expanded, selfOnly];
+      const preserved = [proteus, canonical, teamless];
+      const candidates = [...recovered, ...preserved];
+      const recoveredIds = recovered.map(conversation => {
+        return conversation.qualified_id;
+      });
+      const ids = candidates.map(conversation => {
+        return conversation.qualified_id;
+      });
+      const db = await upgradeBlacklistedConversations(ids);
+      try {
+        const [service, {apiClient}] = await buildConversationService(db);
+        const getByIds = vi
+          .spyOn(apiClient.api.conversation, 'getConversationsByQualifiedIds')
+          .mockImplementation(async requested => {
+            return {
+              found: candidates.filter(conversation => {
+                return requested.some(id => {
+                  return id.id === conversation.qualified_id.id && id.domain === conversation.qualified_id.domain;
+                });
+              }),
+            };
+          });
+        vi.spyOn(apiClient.api.conversation, 'getQualifiedConversationIds').mockResolvedValue(ids);
+
+        const result = await service.getConversations();
+
+        expect(result.found).toEqual(recovered);
+        expect(await db.getAll('conversationBlacklist')).toEqual(
+          expect.arrayContaining(
+            preserved.map(conversation => {
+              return conversation.qualified_id;
+            }),
+          ),
+        );
+        expect(await db.getAll('conversationBlacklist')).toHaveLength(3);
+        expect(await db.getAll('mlsTeamGroupBlacklistRecovery')).toEqual([]);
+        expect(getByIds).toHaveBeenNthCalledWith(1, expect.arrayContaining(ids));
+        expect(getByIds).toHaveBeenNthCalledWith(2, recoveredIds);
+
+        const [restarted, {apiClient: restartedClient}] = await buildConversationService(db);
+        const restartedFetch = vi
+          .spyOn(restartedClient.api.conversation, 'getConversationsByQualifiedIds')
+          .mockResolvedValue({found: recovered});
+        vi.spyOn(restartedClient.api.conversation, 'getQualifiedConversationIds').mockResolvedValue(ids);
+
+        expect((await restarted.getConversations()).found).toEqual(recovered);
+        expect(restartedFetch).toHaveBeenCalledTimes(1);
+        expect(restartedFetch).toHaveBeenCalledWith(recoveredIds);
+      } finally {
+        db.close();
+        await deleteIndexedDb(db.name);
+      }
+    });
+
+    it('keeps recovery queued after a request failure and retries on the next synchronization', async () => {
+      const affected = recoveryConversation('retry-affected');
+      const db = await upgradeBlacklistedConversations([affected.qualified_id]);
+      try {
+        const [service, {apiClient}] = await buildConversationService(db);
+        const recoveryFetch = vi
+          .spyOn(apiClient.api.conversation, 'getConversationsByQualifiedIds')
+          .mockRejectedValueOnce(new Error('offline'))
+          .mockResolvedValueOnce({found: [affected]});
+        const normalList = vi.spyOn(apiClient.api.conversation, 'getConversationList').mockResolvedValue({found: []});
+
+        await expect(service.getConversations()).resolves.toEqual({found: []});
+        expect(await db.getAll('mlsTeamGroupBlacklistRecovery')).toEqual([affected.qualified_id]);
+        expect(await db.getAll('conversationBlacklist')).toEqual([affected.qualified_id]);
+        expect(normalList).toHaveBeenLastCalledWith([affected.qualified_id]);
+
+        await service.getConversations();
+
+        expect(recoveryFetch).toHaveBeenCalledTimes(2);
+        expect(await db.getAll('mlsTeamGroupBlacklistRecovery')).toEqual([]);
+        expect(await db.getAll('conversationBlacklist')).toEqual([]);
+        expect(normalList).toHaveBeenLastCalledWith([]);
+      } finally {
+        db.close();
+        await deleteIndexedDb(db.name);
+      }
+    });
+
+    it('preserves inaccessible entries and retries failed, omitted, and mismatched-domain results', async () => {
+      const missing = recoveryConversation('missing').qualified_id;
+      const failed = recoveryConversation('failed').qualified_id;
+      const omitted = recoveryConversation('omitted').qualified_id;
+      const mismatched = recoveryConversation('mismatched').qualified_id;
+      const pending = [missing, failed, omitted, mismatched];
+      const db = await upgradeBlacklistedConversations(pending);
+      try {
+        const [service, {apiClient}] = await buildConversationService(db);
+        vi.spyOn(apiClient.api.conversation, 'getConversationsByQualifiedIds').mockResolvedValue({
+          found: [recoveryConversation(mismatched.id, {qualified_id: {...mismatched, domain: 'another-domain'}})],
+          failed: [failed],
+          not_found: [missing],
+        });
+        vi.spyOn(apiClient.api.conversation, 'getConversationList').mockResolvedValue({found: []});
+
+        await service.getConversations();
+
+        expect(await db.getAll('conversationBlacklist')).toEqual(expect.arrayContaining(pending));
+        expect(await db.getAll('conversationBlacklist')).toHaveLength(4);
+        expect(await db.getAll('mlsTeamGroupBlacklistRecovery')).toEqual(
+          expect.arrayContaining([failed, omitted, mismatched]),
+        );
+        expect(await db.getAll('mlsTeamGroupBlacklistRecovery')).toHaveLength(3);
+      } finally {
+        db.close();
+        await deleteIndexedDb(db.name);
+      }
+    });
+
     it('returns a list of conversations by conversation ids', async () => {
       const [conversationService, {apiClient}] = await buildConversationService();
       const conversationIds = Array.from({length: 10}, () => {
         return {id: PayloadHelper.getUUID(), domain: 'test.zinfra.io'};
       });
-      spyOn(apiClient.api.conversation, 'getConversationsByQualifiedIds').mockResolvedValueOnce({
+      vi.spyOn(apiClient.api.conversation, 'getConversationsByQualifiedIds').mockResolvedValueOnce({
         found: conversationIds as unknown as Conversation[],
       });
 
@@ -1292,7 +1460,7 @@ describe('ConversationService', () => {
     it('returns a full list of conversations if a list of conversations is not provided', async () => {
       const [conversationService, {apiClient}] = await buildConversationService();
 
-      spyOn(apiClient.api.conversation, 'getConversationList').mockImplementation(fn());
+      vi.spyOn(apiClient.api.conversation, 'getConversationList').mockImplementation(vi.fn());
 
       await conversationService.getConversations();
 
@@ -1311,7 +1479,7 @@ describe('ConversationService', () => {
 
       conversationIdsToSkip.forEach(conversationService.blacklistConversation);
 
-      spyOn(apiClient.api.conversation, 'getConversationList').mockImplementation(fn());
+      vi.spyOn(apiClient.api.conversation, 'getConversationList').mockImplementation(vi.fn());
 
       await conversationService.getConversations();
 
@@ -1324,7 +1492,7 @@ describe('ConversationService', () => {
   describe('fetchAllParticipantsClients', () => {
     it('gives the members and clients of a federated conversation', async () => {
       const [conversationService, {apiClient}] = await buildConversationService();
-      spyOn(apiClient.api.conversation, 'getConversation').mockResolvedValue({
+      vi.spyOn(apiClient.api.conversation, 'getConversation').mockResolvedValue({
         members: {
           others: [
             {qualified_id: {domain: 'test-domain', id: 'test-id-1'}},
@@ -1362,19 +1530,19 @@ describe('ConversationService', () => {
 
       const qualifiedUsers = [...otherUsersToAdd, selfUserToAdd];
 
-      spyOn(mlsService, 'getKeyPackagesPayload').mockResolvedValueOnce({
+      vi.spyOn(mlsService, 'getKeyPackagesPayload').mockResolvedValueOnce({
         keyPackages: [new Uint8Array(0)],
         failures: [],
       });
 
-      spyOn(apiClient.api.conversation, 'getConversation').mockResolvedValueOnce({
+      vi.spyOn(apiClient.api.conversation, 'getConversation').mockResolvedValueOnce({
         qualified_id: mockConversationId,
         protocol: CONVERSATION_PROTOCOL.MLS,
         epoch: 1,
         group_id: mockGroupId,
       } as unknown as Conversation);
 
-      spyOn(mlsService, 'addUsersToExistingConversation');
+      vi.spyOn(mlsService, 'addUsersToExistingConversation');
 
       await conversationService.addUsersToMLSConversation({
         qualifiedUsers,
@@ -1407,26 +1575,26 @@ describe('ConversationService', () => {
         users: [otherUsersToAdd[0]],
       };
 
-      spyOn(apiClient.api.user, 'getUserSupportedProtocols').mockImplementation(id => {
+      vi.spyOn(apiClient.api.user, 'getUserSupportedProtocols').mockImplementation(id => {
         if (id === otherUsersToAdd[2]) {
           return Promise.resolve([CONVERSATION_PROTOCOL.PROTEUS]);
         }
         return Promise.resolve([CONVERSATION_PROTOCOL.MLS, CONVERSATION_PROTOCOL.PROTEUS]);
       });
 
-      spyOn(mlsService, 'getKeyPackagesPayload').mockResolvedValueOnce({
+      vi.spyOn(mlsService, 'getKeyPackagesPayload').mockResolvedValueOnce({
         keyPackages: [new Uint8Array(0)],
         failures: [keysClaimingFailure],
       });
 
-      spyOn(apiClient.api.conversation, 'getConversation').mockResolvedValueOnce({
+      vi.spyOn(apiClient.api.conversation, 'getConversation').mockResolvedValueOnce({
         qualified_id: mockConversationId,
         protocol: CONVERSATION_PROTOCOL.MLS,
         epoch: 1,
         group_id: mockGroupId,
       } as unknown as Conversation);
 
-      spyOn(mlsService, 'addUsersToExistingConversation');
+      vi.spyOn(mlsService, 'addUsersToExistingConversation');
 
       const {failedToAdd} = await conversationService.addUsersToMLSConversation({
         qualifiedUsers,
@@ -1454,22 +1622,22 @@ describe('ConversationService', () => {
         serializeAbortReason({message: UPLOAD_COMMIT_BUNDLE_ABORT_REASONS.MLS_STALE_MESSAGE}),
       );
 
-      const getKPSpy = spyOn(mlsService, 'getKeyPackagesPayload');
+      const getKPSpy = vi.spyOn(mlsService, 'getKeyPackagesPayload');
       getKPSpy.mockResolvedValue({
         keyPackages: [new Uint8Array(0)],
         failures: [],
       });
 
       // Simulate commit upload failing once with stale, then succeeding
-      spyOn(mlsService, 'addUsersToExistingConversation')
+      vi.spyOn(mlsService, 'addUsersToExistingConversation')
         .mockRejectedValueOnce(staleMessageError)
         .mockResolvedValueOnce(undefined as any);
 
       const remoteEpoch = 5;
       const localEpoch = 4n;
-      spyOn(mlsService, 'getSafeEpoch').mockReturnValue(task.fromResult(Result.ok(localEpoch)));
+      vi.spyOn(mlsService, 'getSafeEpoch').mockReturnValue(task.fromResult(Result.ok(localEpoch)));
 
-      const getConvSpy = spyOn(apiClient.api.conversation, 'getConversation');
+      const getConvSpy = vi.spyOn(apiClient.api.conversation, 'getConversation');
       getConvSpy.mockResolvedValue({
         qualified_id: mockConversationId,
         protocol: CONVERSATION_PROTOCOL.MLS,
@@ -1494,10 +1662,10 @@ describe('ConversationService', () => {
       const mockConversationId = {id: PayloadHelper.getUUID(), domain: 'local.wire.com'};
       const selfUserToAdd = {id: 'self-user-id', domain: 'local.wire.com'};
 
-      spyOn(mlsService, 'commitPendingProposals').mockResolvedValueOnce(undefined);
-      spyOn(mlsService, 'getClientIdsInGroup').mockResolvedValueOnce([]);
-      spyOn(mlsService, 'getKeyPackagesPayload').mockResolvedValueOnce({keyPackages: [], failures: []});
-      spyOn(apiClient.api.conversation, 'getConversation').mockResolvedValueOnce({
+      vi.spyOn(mlsService, 'commitPendingProposals').mockResolvedValueOnce(undefined);
+      vi.spyOn(mlsService, 'getClientIdsInGroup').mockResolvedValueOnce([]);
+      vi.spyOn(mlsService, 'getKeyPackagesPayload').mockResolvedValueOnce({keyPackages: [], failures: []});
+      vi.spyOn(apiClient.api.conversation, 'getConversation').mockResolvedValueOnce({
         qualified_id: mockConversationId,
         protocol: CONVERSATION_PROTOCOL.MLS,
         epoch: 1,
@@ -1532,8 +1700,8 @@ describe('ConversationService', () => {
           return {id: PayloadHelper.getUUID(), domain: 'local.wire.com'};
         });
 
-      spyOn(mlsService, 'tryEstablishingMLSGroup').mockResolvedValueOnce(true);
-      spyOn(conversationService, 'addUsersToMLSConversation').mockResolvedValueOnce({
+      vi.spyOn(mlsService, 'tryEstablishingMLSGroup').mockResolvedValueOnce(true);
+      vi.spyOn(conversationService, 'addUsersToMLSConversation').mockResolvedValueOnce({
         conversation: {members: {others: []}},
       } as any);
 
@@ -1563,8 +1731,8 @@ describe('ConversationService', () => {
           return {id: PayloadHelper.getUUID(), domain: 'local.wire.com'};
         });
 
-      spyOn(mlsService, 'tryEstablishingMLSGroup').mockResolvedValueOnce(false);
-      spyOn(conversationService, 'addUsersToMLSConversation');
+      vi.spyOn(mlsService, 'tryEstablishingMLSGroup').mockResolvedValueOnce(false);
+      vi.spyOn(conversationService, 'addUsersToMLSConversation');
 
       await conversationService.tryEstablishingMLSGroup({
         conversationId: mockConversationId,
@@ -1588,7 +1756,7 @@ describe('ConversationService', () => {
           return {id: PayloadHelper.getUUID(), domain: 'local.wire.com'};
         });
 
-      const addUsersSpy = spyOn(conversationService, 'addUsersToMLSConversation');
+      const addUsersSpy = vi.spyOn(conversationService, 'addUsersToMLSConversation');
 
       await expect(
         conversationService.tryEstablishingMLSGroup({
@@ -1623,12 +1791,12 @@ describe('ConversationService', () => {
       const groupId = 'group-1';
       const qualified_id = {id: 'conv-1', domain: 'staging.zinfra.io'};
 
-      spyOn(apiClient.api.conversation, 'getConversationList').mockResolvedValueOnce({
+      vi.spyOn(apiClient.api.conversation, 'getConversationList').mockResolvedValueOnce({
         found: [{group_id: groupId, qualified_id, protocol: CONVERSATION_PROTOCOL.MLS, epoch: 1}] as any,
       });
 
-      const resetSpy = spyOn(conversationService as any, 'handleBrokenMLSConversation').mockResolvedValue(undefined);
-      const addUsersSpy = spyOn(conversationService, 'addUsersToMLSConversation');
+      const resetSpy = vi.spyOn(conversationService as any, 'handleBrokenMLSConversation').mockResolvedValue(undefined);
+      const addUsersSpy = vi.spyOn(conversationService, 'addUsersToMLSConversation');
 
       const handler = getKeyMaterialFailureHandler(mlsService);
 
@@ -1651,14 +1819,16 @@ describe('ConversationService', () => {
         {id: 'u2', domain: 'staging.zinfra.io'},
       ];
 
-      spyOn(apiClient.api.conversation, 'getConversationList').mockResolvedValueOnce({
+      vi.spyOn(apiClient.api.conversation, 'getConversationList').mockResolvedValueOnce({
         found: [{group_id: groupId, qualified_id, protocol: CONVERSATION_PROTOCOL.MLS, epoch: 1}] as any,
       });
 
-      const addUsersSpy = spyOn(conversationService as any, 'performAddUsersToMLSConversationAPI').mockResolvedValue({
-        conversation: {},
-      } as any);
-      const resetSpy = spyOn(conversationService as any, 'handleBrokenMLSConversation').mockResolvedValue(undefined);
+      const addUsersSpy = vi
+        .spyOn(conversationService as any, 'performAddUsersToMLSConversationAPI')
+        .mockResolvedValue({
+          conversation: {},
+        } as any);
+      const resetSpy = vi.spyOn(conversationService as any, 'handleBrokenMLSConversation').mockResolvedValue(undefined);
 
       const handler = getKeyMaterialFailureHandler(mlsService);
 
@@ -1684,7 +1854,7 @@ describe('ConversationService', () => {
       const groupId = 'group-dup';
       const qualified_id = {id: 'conv-dup', domain: 'staging.zinfra.io'};
 
-      spyOn(apiClient.api.conversation, 'getConversationList').mockResolvedValue({
+      vi.spyOn(apiClient.api.conversation, 'getConversationList').mockResolvedValue({
         found: [{group_id: groupId, qualified_id, protocol: CONVERSATION_PROTOCOL.MLS, epoch: 1}] as any,
       });
 
@@ -1693,9 +1863,9 @@ describe('ConversationService', () => {
       const deferred = new Promise<void>(res => {
         return (resolveDeferred = res);
       });
-      const resetSpy = spyOn(conversationService as any, 'handleBrokenMLSConversation').mockReturnValue(
-        deferred as any,
-      );
+      const resetSpy = vi
+        .spyOn(conversationService as any, 'handleBrokenMLSConversation')
+        .mockReturnValue(deferred as any);
 
       const handler = getKeyMaterialFailureHandler(mlsService);
 
@@ -1720,7 +1890,7 @@ describe('ConversationService', () => {
       const groupId = 'group-stale';
       const qualified_id = {id: 'conv-stale', domain: 'staging.zinfra.io'};
 
-      spyOn(apiClient.api.conversation, 'getConversationList').mockResolvedValueOnce({
+      vi.spyOn(apiClient.api.conversation, 'getConversationList').mockResolvedValueOnce({
         found: [{group_id: groupId, qualified_id, protocol: CONVERSATION_PROTOCOL.MLS, epoch: 2}] as any,
       });
 
@@ -1733,9 +1903,9 @@ describe('ConversationService', () => {
       const remoteEpoch = 3;
       const localEpoch = 2n;
 
-      spyOn(mlsService, 'getSafeEpoch').mockReturnValue(task.fromResult(Result.ok(localEpoch)));
+      vi.spyOn(mlsService, 'getSafeEpoch').mockReturnValue(task.fromResult(Result.ok(localEpoch)));
 
-      spyOn(apiClient.api.conversation, 'getConversation').mockResolvedValueOnce({
+      vi.spyOn(apiClient.api.conversation, 'getConversation').mockResolvedValueOnce({
         qualified_id,
         protocol: CONVERSATION_PROTOCOL.MLS,
         epoch: remoteEpoch,
@@ -1766,7 +1936,7 @@ describe('ConversationService', () => {
       const conv1 = makeConversation('g-1', 'c-1');
       const conv2 = makeConversation('g-2', 'c-2');
 
-      const getListSpy = spyOn(apiClient.api.conversation, 'getConversationList').mockResolvedValueOnce({
+      const getListSpy = vi.spyOn(apiClient.api.conversation, 'getConversationList').mockResolvedValueOnce({
         found: [conv1, conv2],
       });
 
@@ -1787,7 +1957,7 @@ describe('ConversationService', () => {
       // Pre-populate cache
       (conversationService as any).groupIdConversationMap.set('g-hit', conv);
 
-      const getListSpy = spyOn(apiClient.api.conversation, 'getConversationList').mockImplementation(() => {
+      const getListSpy = vi.spyOn(apiClient.api.conversation, 'getConversationList').mockImplementation(() => {
         return Promise.reject(new Error('should not be called'));
       });
 
@@ -1799,7 +1969,7 @@ describe('ConversationService', () => {
     it('getConversationByGroupId refreshes on cache miss and returns undefined if not found', async () => {
       const [conversationService, {apiClient}] = await buildConversationService();
 
-      const getListSpy = spyOn(apiClient.api.conversation, 'getConversationList').mockResolvedValueOnce({
+      const getListSpy = vi.spyOn(apiClient.api.conversation, 'getConversationList').mockResolvedValueOnce({
         found: [makeConversation('g-else', 'c-else')],
       });
 

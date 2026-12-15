@@ -106,7 +106,6 @@
         "eslint-import-resolver-typescript",
         "eslint-plugin-header",
         "eslint-plugin-import-x",
-        "eslint-plugin-jest",
         "eslint-plugin-jest-dom",
         "eslint-plugin-jsdoc",
         "eslint-plugin-jsx-a11y",
@@ -115,25 +114,13 @@
         "eslint-plugin-react",
         "eslint-plugin-react-hooks",
         "eslint-plugin-testing-library",
-        "eslint-plugin-unused-imports"
+        "eslint-plugin-unused-imports",
+        "@vitest/eslint-plugin"
       ],
       "groupName": "eslint tooling"
     },
     {
-      "matchPackageNames": ["jest", "@jest/**", "jest-*", "babel-jest", "@types/jest", "@swc/jest"],
-      "groupName": "jest ecosystem"
-    },
-    {
-      "matchPackageNames": [
-        "jest-environment-jsdom",
-        "jest-jasmine2",
-        "@testing-library/dom",
-        "@testing-library/jest-dom",
-        "@testing-library/react",
-        "jest-canvas-mock",
-        "jest-transform-stub",
-        "jest-websocket-mock"
-      ],
+      "matchPackageNames": ["@vitest/coverage-v8", "@testing-library/user-event", "@testing-library/dom", "@testing-library/jest-dom", "@testing-library/react", "vitest"],
       "groupName": "test tooling"
     },
     {

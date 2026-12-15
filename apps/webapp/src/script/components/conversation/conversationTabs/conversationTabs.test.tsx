@@ -17,13 +17,14 @@
  *
  */
 
+import {describe, expect, it, type MockedFunction, vi} from 'vitest';
 import {useState, type ReactElement} from 'react';
 
 import {act, render, type RenderResult} from '@testing-library/react';
 import {THEME_ID, ThemeProvider, themes} from '../../../uiKit/identity/theme/theme';
 import {Maybe} from 'true-myth';
 
-import type {UploadState} from '../../../repositories/cells/upload';
+import type {UploadState} from '../../../repositories/cells/upload/lifecycle';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -63,8 +64,8 @@ const failedState: UploadState = {
 };
 
 type TestController = SharedDriveUploadController & {
-  snapshots: jest.MockedFunction<SharedDriveUploadController['snapshots']>;
-  subscribe: jest.MockedFunction<SharedDriveUploadController['subscribe']>;
+  snapshots: MockedFunction<SharedDriveUploadController['snapshots']>;
+  subscribe: MockedFunction<SharedDriveUploadController['subscribe']>;
 };
 
 type CreateControllerResult = {controller: TestController; setState: (nextState: UploadState | null) => void};
@@ -74,20 +75,20 @@ const createController = (state: UploadState | null = null): CreateControllerRes
     return undefined;
   };
   const controller: TestController = {
-    snapshots: jest.fn(scope => {
+    snapshots: vi.fn(scope => {
       return scope === conversationQualifiedIdString && currentState ? [currentState] : [];
     }),
-    subscribe: jest.fn(listener => {
+    subscribe: vi.fn(listener => {
       notify = listener;
-      return jest.fn();
+      return vi.fn();
     }),
-    upload: jest.fn(),
-    updateRefresh: jest.fn(),
-    cancel: jest.fn(),
-    retryUpload: jest.fn(),
-    retryPublish: jest.fn(),
-    discard: jest.fn(),
-    retryDiscard: jest.fn(),
+    upload: vi.fn(),
+    updateRefresh: vi.fn(),
+    cancel: vi.fn(),
+    retryUpload: vi.fn(),
+    retryPublish: vi.fn(),
+    discard: vi.fn(),
+    retryDiscard: vi.fn(),
   };
 
   return {
@@ -103,7 +104,7 @@ const renderTabs = (
   controller: SharedDriveUploadController,
   isUploadStatusIndicatorEnabled = true,
   dismissedUpload: Maybe<DismissedUpload> = Maybe.nothing<DismissedUpload>(),
-  onIndexChange: (index: number) => void = jest.fn(),
+  onIndexChange: (index: number) => void = vi.fn(),
   activeTabIndex = 0,
   themeId = THEME_ID.DEFAULT,
 ): RenderResult => {

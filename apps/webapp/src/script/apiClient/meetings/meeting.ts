@@ -17,6 +17,7 @@
  *
  */
 
+import type {MeetingType} from './createMeeting';
 import {MeetingRecurrence} from './meetingRecurrence';
 
 import type {ValidatedMeetingConversation} from '../conversation/conversationSchema';
@@ -24,17 +25,25 @@ import {QualifiedId} from '../user/qualifiedId';
 
 export interface Meeting {
   created_at: string;
+  invited_emails: string[];
   end_time: string;
+  has_password: boolean;
   qualified_conversation: QualifiedId;
   qualified_creator: QualifiedId;
   qualified_id: QualifiedId;
+  link?: string;
   recurrence?: MeetingRecurrence;
   start_time: string;
   title: string;
+  type: MeetingType;
   tzid: string;
   updated_at: string;
 }
 
 export interface MeetingWithConversation extends Meeting {
   conversation: ValidatedMeetingConversation;
+}
+
+export interface CreatedMeetingWithConversation extends MeetingWithConversation {
+  link: string;
 }

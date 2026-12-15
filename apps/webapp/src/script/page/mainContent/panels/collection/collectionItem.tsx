@@ -24,7 +24,7 @@ import {isNullOrUndefined} from '@sindresorhus/is';
 
 import {isOfCategory} from './utils';
 
-import {AssetImage} from '../../../../components/image';
+import {AssetImage} from '../../../../components/image/image';
 import {AudioAsset} from '../../../../components/messagesList/message/contentMessage/asset/audioAsset/audioAsset';
 import {FileAsset} from '../../../../components/messagesList/message/contentMessage/asset/fileAsset/fileAsset';
 import {LinkPreviewAsset} from '../../../../components/messagesList/message/contentMessage/asset/linkPreviewAssetComponent';

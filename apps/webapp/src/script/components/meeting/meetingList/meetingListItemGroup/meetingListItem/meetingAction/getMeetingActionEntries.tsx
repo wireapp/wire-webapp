@@ -17,6 +17,9 @@
  *
  */
 
+import {isNullOrUndefined} from '@sindresorhus/is';
+
+import {linkIconStyles} from './getMeetingActionEntries.styles';
 import {
   contextMenuDangerItemIconStyles,
   contextMenuDangerItemStyles,
@@ -24,24 +27,30 @@ import {
 } from './meetingAction.styles';
 import {MEETING_ACTION_TRANSLATION_KEYS} from './meetingActionTranslationKeys';
 
-import type {User} from '../../../../../../repositories/entity/user';
+import type {User} from '../../../../../../repositories/entity/user/user';
 import type {ContextMenuEntry} from '../../../../../../ui/contextMenu';
 import {CallIcon} from '../../../../../../uiKit/dataDisplay/icon/callIcon';
 import {EditIcon} from '../../../../../../uiKit/dataDisplay/icon/editIcon';
+import {LinkIcon} from '../../../../../../uiKit/dataDisplay/icon/linkIcon';
 import {TrashIcon} from '../../../../../../uiKit/dataDisplay/icon/trashIcon';
-import type {Translate} from '../../../../../../util/localizerUtil';
+import type {Translate} from '../../../../../../util/localizerUtil/translationTypes';
 import type {MeetingInstance} from '../../../../types/meetingInstance';
 import {canDeleteMeetingForAll, canDeleteMeetingForMe} from '../../../../utils/canDeleteMeeting';
-import {canEditMeeting} from '../../../../utils/canEditMeeting';
+import {canEditMeeting, canRotateMeetingLink} from '../../../../utils/canEditMeeting';
 
 type GetMeetingActionEntriesParams = {
   meetingInstance: MeetingInstance;
   selfUser: User;
+  canManageMeetings: boolean;
+  isMeetingsPremiumEnabled: boolean;
   nowMilliseconds: number;
   translate: Translate;
   onJoin: () => void;
   isJoinDisabled?: boolean;
   onEdit: () => void;
+  onShowMeetingLink: () => void;
+  onRotateMeetingLink: () => void;
+  meetingLink?: string;
   onDeleteForAll: () => void;
   onDeleteForMe: () => void;
 };
@@ -49,11 +58,16 @@ type GetMeetingActionEntriesParams = {
 export const getMeetingActionEntries = ({
   meetingInstance,
   selfUser,
+  canManageMeetings,
+  isMeetingsPremiumEnabled,
   nowMilliseconds,
   translate,
   onJoin,
   isJoinDisabled = false,
   onEdit,
+  onShowMeetingLink,
+  onRotateMeetingLink,
+  meetingLink,
   onDeleteForAll,
   onDeleteForMe,
 }: GetMeetingActionEntriesParams): ContextMenuEntry[] => {
@@ -66,12 +80,32 @@ export const getMeetingActionEntries = ({
     click: onJoin,
   };
 
+  if (!canManageMeetings && selfUser.isTemporaryGuest()) {
+    return [joinEntry];
+  }
+
   const editEntry: ContextMenuEntry = {
     icon: () => {
       return <EditIcon />;
     },
     label: translate(MEETING_ACTION_TRANSLATION_KEYS.editMeeting),
     click: onEdit,
+  };
+
+  const copyMeetingLinkEntry: ContextMenuEntry = {
+    icon: () => {
+      return <LinkIcon css={linkIconStyles} />;
+    },
+    label: translate(MEETING_ACTION_TRANSLATION_KEYS.showMeetingLink),
+    click: onShowMeetingLink,
+  };
+
+  const rotateMeetingLinkEntry: ContextMenuEntry = {
+    icon: () => {
+      return <LinkIcon css={linkIconStyles} />;
+    },
+    label: translate(MEETING_ACTION_TRANSLATION_KEYS.rotateMeetingLink),
+    click: onRotateMeetingLink,
   };
 
   const deleteForMeEntry: ContextMenuEntry = {
@@ -92,12 +126,18 @@ export const getMeetingActionEntries = ({
     click: onDeleteForAll,
   };
 
-  const showDeleteForAll = canDeleteMeetingForAll(meetingInstance, selfUser);
-  const showDeleteForMe = canDeleteMeetingForMe(meetingInstance, selfUser);
+  const showDeleteForAll = canManageMeetings && canDeleteMeetingForAll(meetingInstance, selfUser);
+  const showDeleteForMe = canManageMeetings && canDeleteMeetingForMe(meetingInstance, selfUser);
 
   return [
     joinEntry,
-    ...(canEditMeeting(meetingInstance, selfUser, nowMilliseconds) ? [editEntry] : []),
+    ...(canManageMeetings && canEditMeeting(meetingInstance, selfUser, nowMilliseconds) ? [editEntry] : []),
+    ...(canManageMeetings && isMeetingsPremiumEnabled && !isNullOrUndefined(meetingLink) ? [copyMeetingLinkEntry] : []),
+    ...(canManageMeetings &&
+    isMeetingsPremiumEnabled &&
+    canRotateMeetingLink(meetingInstance, selfUser, nowMilliseconds)
+      ? [rotateMeetingLinkEntry]
+      : []),
     ...(showDeleteForAll ? [deleteForAllEntry] : []),
     ...(showDeleteForMe ? [deleteForMeEntry] : []),
   ];

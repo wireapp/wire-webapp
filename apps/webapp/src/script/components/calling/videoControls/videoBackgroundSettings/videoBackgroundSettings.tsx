@@ -42,9 +42,9 @@ import type {BackgroundEffectSelection, BuiltinBackground} from '../../../../rep
 import {BlurHighIcon} from '../../../../uiKit/dataDisplay/icon/blurHighIcon';
 import {BlurLowIcon} from '../../../../uiKit/dataDisplay/icon/blurLowIcon';
 import {CircleIcon} from '../../../../uiKit/dataDisplay/icon/circleIcon';
-import {FadingScrollbar} from '../../../fadingScrollbar';
+import {FadingScrollbar} from '../../../fadingScrollbar/fadingScrollbar';
 import * as Icon from '../../../icon';
-import {RadioGroup} from '../../../radio';
+import {RadioGroup} from '../../../radio/radioGroup';
 
 interface VideoBackgroundSettingsProps {
   selectedEffect: BackgroundEffectSelection;

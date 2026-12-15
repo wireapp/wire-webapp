@@ -39,7 +39,7 @@ import {
 import {createCoreCryptoDatabaseOpenError} from './coreCryptoDatabaseOpenError';
 import {releaseCoreCryptoHandles} from './coreCryptoHandleLifecycle';
 import {removeCoreCryptoOpfsDatabase} from './coreCryptoOpfsStorage';
-import {PrekeyTracker} from './prekeysTracker';
+import {PrekeyTracker} from './prekeysTracker/prekeysTracker';
 
 import {PreKey} from '../../../../../../apiClient/auth/preKey';
 import {Encoder} from '../../../../../../commons/base64/encoder';

@@ -36,7 +36,7 @@ import {MessageRepository, type OutgoingQuote} from '../../../repositories/conve
 import {Conversation} from '../../../repositories/entity/conversation';
 import {ContentMessage} from '../../../repositories/entity/message/contentMessage';
 import {EventRepository} from '../../../repositories/event/eventRepository';
-import {StorageRepository} from '../../../repositories/storage';
+import {StorageRepository} from '../../../repositories/storage/storageRepository';
 import {WebAppEvents} from '../../../webAppEvents';
 import type {DraftState} from '../common/draftState/draftState';
 import {MessageContent} from '../common/messageContent/messageContent';
@@ -91,7 +91,12 @@ export const useMessageHandling = ({
   translate,
   fireAndForgetInvoker,
 }: UseMessageHandlingProps): UseMessageHandlingResult => {
-  const {isEditing, editedMessage, editMessage: editMessageCallback, cancelMessageEditing} = useMessageEditing();
+  const {
+    isEditing,
+    editedMessage,
+    editMessage: editMessageCallback,
+    cancelMessageEditing,
+  } = useMessageEditing({messageRepository, fireAndForgetInvoker});
 
   const {isReplying, replyMessage: replyMessageCallback, replyMessageEntity} = useMessageReply();
 
@@ -105,7 +110,7 @@ export const useMessageHandling = ({
     onLoad: draftState => {
       const reply = draftState.messageReply;
 
-      if (reply?.isReplyable() === true) {
+      if (reply?.isReplyable(messageRepository.getOutboxState(reply.id) === 'pending') === true) {
         replyMessageCallback(reply);
       }
 
@@ -195,7 +200,8 @@ export const useMessageHandling = ({
 
   const replyMessage = useCallback(
     (messageEntity: ContentMessage) => {
-      if (messageEntity.isReplyable() && messageEntity !== replyMessageEntity) {
+      const isPendingInOutbox = messageRepository.getOutboxState(messageEntity.id) === 'pending';
+      if (messageEntity.isReplyable(isPendingInOutbox) && messageEntity !== replyMessageEntity) {
         cancelMessageReply(false);
         cancelMessageEditing(() => {
           if (isEditing) {
@@ -219,6 +225,7 @@ export const useMessageHandling = ({
       fireAndForgetInvoker,
       handleSaveDraft,
       isEditing,
+      messageRepository,
       replyMessageCallback,
       replyMessageEntity,
     ],

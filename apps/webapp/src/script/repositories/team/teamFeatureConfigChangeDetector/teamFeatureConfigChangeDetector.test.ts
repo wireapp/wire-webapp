@@ -26,6 +26,7 @@ import {
 import {FeatureMLS, FeatureMLSE2EId} from '../../../apiClient/team/feature/featureList.schema';
 
 import {FeatureUpdateType, detectTeamFeatureUpdate} from './teamFeatureConfigChangeDetector';
+import {describe, expect, it} from 'vitest';
 
 describe('TeamFeatureUtil', () => {
   describe('hasTeamFeatureChanged', () => {

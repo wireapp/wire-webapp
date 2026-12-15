@@ -42,7 +42,7 @@ import {CellsBreadcrumbs} from '../common/cellsBreadcrumbs/cellsBreadcrumbs';
 import {CellsFiltersBar} from '../common/cellsFiltersBar/cellsFiltersBar';
 import type {FilterConfig} from '../common/cellsFiltersBar/filterConfig';
 import {CELLS_ACTION, useCellsActionPermissions} from '../common/cellsSelfUserDriveRole/cellsSelfUserDriveRoleContext';
-import {CellsViewerAccessLabel} from '../common/cellsViewerAccessLabel';
+import {CellsViewerAccessLabel} from '../common/cellsViewerAccessLabel/cellsViewerAccessLabel';
 import {getBreadcrumbsFromPath} from '../common/getBreadcrumbsFromPath/getBreadcrumbsFromPath';
 import {openBreadcrumb} from '../common/openBreadcrumb/openBreadcrumb';
 

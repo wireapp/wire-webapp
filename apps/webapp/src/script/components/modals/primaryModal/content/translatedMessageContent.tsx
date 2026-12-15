@@ -21,7 +21,6 @@ import {Fragment, ReactNode} from 'react';
 
 import {isNonEmptyString, isUndefined} from '@sindresorhus/is';
 
-import type {Translate} from '../../../../util/localizerUtil';
 import {
   createReactTranslationMarker,
   ReactTranslationComponentReplacement,
@@ -30,6 +29,7 @@ import {
   ReactTranslationValueReplacement,
   renderReactTranslation,
 } from '../../../../util/localizerUtil/reactLocalizerUtil';
+import type {Translate} from '../../../../util/localizerUtil/translationTypes';
 import type {
   PrimaryModalTranslatedComponent,
   PrimaryModalTranslatedMessage,

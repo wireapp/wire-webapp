@@ -18,6 +18,7 @@
  */
 
 import {render} from '@testing-library/react';
+import {describe, expect, it, vi} from 'vitest';
 
 import {Config} from '../../../../../config';
 import {withThemeAndRootContext} from '../../../../../auth/util/test/testUtil';
@@ -25,7 +26,7 @@ import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../../testSupport/rootContextTestSupport';
-import {setStrings, translate} from '../../../../../util/localizerUtil';
+import {setStrings, translate} from '../../../../../util/localizerUtil/translate';
 
 import type {MediaStreamHandler} from '../../../../../repositories/media/mediaStreamHandler';
 
@@ -75,7 +76,7 @@ function withCameraConfiguration(
         },
       },
     };
-    const configSpy = jest.spyOn(Config, 'getConfig').mockReturnValue(configWithTestValues);
+    const configSpy = vi.spyOn(Config, 'getConfig').mockReturnValue(configWithTestValues);
 
     try {
       await testFunction();
@@ -87,8 +88,8 @@ function withCameraConfiguration(
 
 function createStreamHandlerForTest(): MediaStreamHandler {
   return {
-    requestMediaStream: jest.fn().mockResolvedValue(undefined),
-    releaseTracksFromStream: jest.fn(),
+    requestMediaStream: vi.fn().mockResolvedValue(undefined),
+    releaseTracksFromStream: vi.fn(),
   } as unknown as MediaStreamHandler;
 }
 
@@ -99,8 +100,11 @@ function renderCameraPreferences(
     withThemeAndRootContext(
       <CameraPreferences
         hasActiveCameraStream={false}
-        refreshStream={jest.fn().mockResolvedValue(undefined)}
+        refreshStream={vi.fn().mockResolvedValue(undefined)}
         streamHandler={createStreamHandlerForTest()}
+        videoInputDevices={[]}
+        videoInputDeviceId=""
+        setVideoInputDeviceId={vi.fn()}
       />,
       rootProviderWrapper,
     ),

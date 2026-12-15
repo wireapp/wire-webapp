@@ -29,7 +29,7 @@ import {ConversationState} from '../../repositories/conversation/conversationSta
 import {NOTIFICATION_HANDLING_STATE} from '../../repositories/event/notificationHandlingState';
 import {UserState} from '../../repositories/user/userState';
 import {useKoSubscribableChildren} from '../../util/componentUtil';
-import type {Translate} from '../../util/localizerUtil';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
 import {getLogger} from '../../util/logger';
 import {WebAppEvents} from '../../webAppEvents';
 import {ContentState, useAppState} from '../useAppState';

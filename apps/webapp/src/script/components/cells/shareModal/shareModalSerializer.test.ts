@@ -18,6 +18,7 @@
  */
 
 import {serializeShareModalInput} from './shareModalSerializer';
+import {describe, expect, it} from 'vitest';
 
 describe('serializeShareModalInput', () => {
   const baseInput: {

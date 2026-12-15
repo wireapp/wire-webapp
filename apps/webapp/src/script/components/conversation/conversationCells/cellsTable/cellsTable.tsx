@@ -73,9 +73,10 @@ import {
   type CapturedDriveDrag,
 } from './getDriveDragNodes';
 import {getPermanentDeleteStatusKind} from './getPermanentDeleteStatusKind';
+import type {BulkRestoreReviewReason} from './restoreBinSelection/bulkRestoreController';
 import {resolveRestoreTargets} from './restoreBinSelection/resolveRestoreTargets';
 import {showBulkRestoreModal} from './restoreBinSelection/showBulkRestoreModal';
-import {useBulkRestore, type BulkRestoreReviewReason} from './restoreBinSelection/useBulkRestore';
+import {useBulkRestore} from './restoreBinSelection/useBulkRestore';
 import {useBulkDownloadSelection} from './useBulkDownloadSelection';
 import {usePermanentDeleteReconciliation} from './usePermanentDeleteReconciliation';
 
@@ -94,7 +95,8 @@ import {TrashIcon} from '../../../../uiKit/dataDisplay/icon/trashIcon';
 import {UploadIcon} from '../../../../uiKit/dataDisplay/icon/uploadIcon';
 import {Button, ButtonVariant} from '../../../../uiKit/inputs/button/button';
 import {downloadBlob, formatBytes} from '../../../../util/util';
-import {PrimaryModal, removeCurrentModal, usePrimaryModalState} from '../../../modals/primaryModal';
+import {PrimaryModal} from '../../../modals/primaryModal';
+import {removeCurrentModal, usePrimaryModalState} from '../../../modals/primaryModal/primaryModalState';
 import {getCellsBackgroundActionEvidence} from '../common/cellsBackgroundActionPolling/cellsBackgroundActionJobs';
 import type {CellsBackgroundActionOutcome} from '../common/cellsBackgroundActionPolling/cellsBackgroundActionPolling';
 import {createBulkJobPollingPolicy} from '../common/cellsBackgroundActionPolling/createBulkJobPollingPolicy';
@@ -110,13 +112,9 @@ import {isInRecycleBin} from '../common/recycleBin/recycleBin';
 import {CellsSortField, SORTABLE_COLUMN_FIELD, toAriaSort} from '../common/useCellsSorting/useCellsSorting';
 import {getSharedDriveDroppedFiles} from '../getSharedDriveDroppedFiles';
 import {getBackgroundActionStatusKind} from '../sharedDriveBackgroundActionController';
+import type {SharedDriveMoveStatus, SharedDriveMoveStatusKind, SharedDriveMoveSummary} from '../sharedDriveMoveStatus';
 import {moveStatusMessageKey} from '../sharedDriveMoveStatusMessages';
-import {
-  useSharedDriveUploadStatus,
-  type SharedDriveMoveStatus,
-  type SharedDriveMoveStatusKind,
-  type SharedDriveMoveSummary,
-} from '../sharedDriveUploadStatusContext';
+import {useSharedDriveUploadStatus} from '../sharedDriveUploadStatusContext';
 import {useBulkActionStatusReporter} from '../useBulkActionStatusReporter';
 
 interface CellsTableProps {

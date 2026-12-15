@@ -20,7 +20,8 @@
 import {
   assertNoUnexpectedDetachedErrorsForTest,
   createExecutingFireAndForgetInvokerForTest,
-} from './rootContextTestSupport';
+} from '../../commons/util/testUtils';
+import {describe, expect, it} from 'vitest';
 
 describe('root context test support', () => {
   it('fails teardown when an unexpected detached operation rejects', async () => {

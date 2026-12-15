@@ -22,6 +22,7 @@ import {Maybe} from 'true-myth';
 import {getConversationDriveRestriction} from './getConversationDriveRestriction';
 
 import {CONVERSATION_CELLS_STATE} from '../../apiClient/conversation/conversation';
+import {describe, expect, it} from 'vitest';
 
 const ownTeamDrive = {
   conversationTeamId: Maybe.just('team-a'),
@@ -30,7 +31,6 @@ const ownTeamDrive = {
   cellsState: CONVERSATION_CELLS_STATE.READY,
   isCellsEnabled: true,
   isCellsEnabledForTeam: false,
-  isDriveOffboardingFeatureEnabled: true,
 };
 
 describe('getConversationDriveRestriction', () => {
@@ -69,13 +69,12 @@ describe('getConversationDriveRestriction', () => {
     );
   });
 
-  it('preserves enabled Drive and disabled feature-flag behavior', () => {
+  it('preserves access when team Cells is enabled', () => {
     expect(getConversationDriveRestriction({...ownTeamDrive, isCellsEnabledForTeam: true})).toBe('none');
-    expect(getConversationDriveRestriction({...ownTeamDrive, isDriveOffboardingFeatureEnabled: false})).toBe('none');
     expect(
       getConversationDriveRestriction({
         ...ownTeamDrive,
-        isDriveOffboardingFeatureEnabled: false,
+        isCellsEnabledForTeam: true,
         selfUserDriveRole: 'viewer',
       }),
     ).toBe('viewer');

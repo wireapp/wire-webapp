@@ -17,19 +17,23 @@
  *
  */
 
-import {render, waitFor} from '@testing-library/react';
+import {act, render, waitFor} from '@testing-library/react';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+
 import {CONVERSATION_TYPE, MLSConversation} from '../../../../../../../apiClient/conversation/conversation';
-import {CredentialType} from '../../../../../../../core/messagingProtocols/mls';
+import {CredentialType} from '@wireapp/core-crypto';
 import {container} from 'tsyringe';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {task} from 'true-myth';
 
-import {User} from '../../../../../../../repositories/entity/user';
+import {User} from '../../../../../../../repositories/entity/user/user';
 import {UserState} from '../../../../../../../repositories/user/userState';
 import {withThemeAndRootContext} from '../../../../../../../auth/util/test/testUtil';
-import {E2EIHandler, MLSStatuses, WireIdentity} from '../../../../../../../e2eIdentity';
+import {E2EIHandler} from '../../../../../../../e2eIdentity/e2eIdentityEnrollment';
+import {MLSStatuses} from '../../../../../../../e2eIdentity/mlsStatus';
+import type {WireIdentity} from '../../../../../../../e2eIdentity/e2eIdentityVerification';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
   requireValueForTest,
@@ -73,18 +77,18 @@ describe('E2EICertificateDetails', () => {
     const core = createCoreTestFixture({
       backendFeatures: {domain: 'domain'},
       service: {
-        conversation: {getMLSSelfConversation: jest.fn()},
+        conversation: {getMLSSelfConversation: vi.fn()},
         e2eIdentity: {
-          initialize: jest.fn(),
-          isEnrollmentInProgress: jest.fn(),
-          isFreshMLSSelfClient: jest.fn().mockReturnValue(task.resolve(false)),
-          getAllGroupUsersIdentities: jest.fn().mockResolvedValue(new Map()),
+          initialize: vi.fn(),
+          isEnrollmentInProgress: vi.fn(),
+          isFreshMLSSelfClient: vi.fn().mockReturnValue(task.resolve(false)),
+          getAllGroupUsersIdentities: vi.fn().mockResolvedValue(new Map()),
         },
       },
     });
     container.registerInstance(Core, core);
     E2EIHandler.resetInstance();
-    jest.spyOn(requireValueForTest(core.service?.conversation), 'getMLSSelfConversation').mockResolvedValue(
+    vi.spyOn(requireValueForTest(core.service?.conversation), 'getMLSSelfConversation').mockResolvedValue(
       generateAPIConversation({
         id: {id: 'id', domain: 'domain'},
         type: CONVERSATION_TYPE.ONE_TO_ONE,
@@ -195,6 +199,10 @@ describe('E2EICertificateDetails', () => {
       const {getByText} = render(
         withThemeAndRootContext(<E2EICertificateDetails identity={identity} isCurrentDevice />, rootProviderWrapper),
       );
+
+      await act(async () => {
+        await fireAndForgetInvoker.waitUntilAllSettled();
+      });
 
       const getCertificateButton = getByText('E2EI.getCertificate');
       expect(getCertificateButton).toBeDefined();

@@ -26,7 +26,7 @@ import {ADD_PERMISSION} from '../../../apiClient/conversation/conversation';
 import {Config} from '../../../config';
 import type {RootContextValue} from '../../../page/rootProvider';
 import {TeamState} from '../../../repositories/team/teamState';
-import type {PrimaryModalTranslatedMessage} from '../primaryModal/primaryModalTypes';
+import type {PrimaryModalTranslatedMessage} from '../primaryModal/primaryModalTranslatedMessage';
 
 export type Translate = RootContextValue['translate'];
 

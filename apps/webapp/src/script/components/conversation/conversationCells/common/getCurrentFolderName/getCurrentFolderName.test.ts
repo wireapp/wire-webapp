@@ -1,4 +1,5 @@
 import {getCurrentFolderName} from './getCurrentFolderName';
+import {describe, expect, it} from 'vitest';
 
 describe('getCurrentFolderName', () => {
   it('returns the last folder from a nested path', () => {

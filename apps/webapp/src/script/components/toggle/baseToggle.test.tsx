@@ -17,9 +17,10 @@
  *
  */
 
-import {render, fireEvent} from '@testing-library/react';
+import {fireEvent, render} from '@testing-library/react';
 
 import {BaseToggle} from './baseToggle';
+import {describe, expect, it} from 'vitest';
 
 describe('BaseToggle', () => {
   it('toggles check property', async () => {
@@ -32,9 +33,9 @@ describe('BaseToggle', () => {
       },
     };
 
-    const {getByTestId} = render(<BaseToggle {...props} />);
+    const {getByRole} = render(<BaseToggle {...props} />);
 
-    const input = getByTestId('allow-base-toggle-input');
+    const input = getByRole('checkbox', {name: 'base-toggle'});
     fireEvent.click(input);
 
     expect(isChecked).toBe(true);

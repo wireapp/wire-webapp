@@ -20,10 +20,11 @@
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNan, isNonEmptyString, isNullOrUndefined} from '@sindresorhus/is';
 
-import {detectCapabilities, Metrics, QualityMode} from './backgroundEffects';
 import {BackgroundEffectsController} from './backgroundEffects/backgroundEffectsController';
-import {CapabilityInfo} from './backgroundEffects/backgroundEffectsWorkerTypes';
+import {CapabilityInfo, type Metrics} from './backgroundEffects/backgroundEffectsWorkerTypes';
+import {detectCapabilities} from './backgroundEffects/helper/capability';
 import {defaultOpts} from './backgroundEffects/pipe/options';
+import type {QualityMode} from './backgroundEffects/quality/definitions';
 import {deriveModelConfig} from './backgroundEffects/qualityTierMapping';
 import {BackgroundEffectsQuality, backgroundEffectsStore, RenderMetrics} from './useBackgroundEffectsStore';
 import {
@@ -35,8 +36,9 @@ import {
   loadBackgroundSource,
 } from './videoBackgroundEffects';
 
+import type {Logger} from '../../logger/logger';
 import {getStorage} from '../../util/localStorage';
-import {getLogger, Logger} from '../../util/logger';
+import {getLogger} from '../../util/logger';
 
 const millisecondsPerSecond = 1000;
 const percentageScale = 100;

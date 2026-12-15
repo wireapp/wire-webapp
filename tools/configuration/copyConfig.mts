@@ -19,6 +19,7 @@
 
 import {copy} from 'fs-extra';
 import logdown from 'logdown';
+import {rimraf as rimrafAsync} from 'rimraf';
 
 import path from 'node:path';
 
@@ -28,7 +29,6 @@ import {
   downloadFileAsync,
   execAsync,
   isFile,
-  rimrafAsync,
   type DownloadArchive,
 } from './configurationFileOperations.mts';
 import type {CopyConfigOptions} from './copyConfigOptions.mts';

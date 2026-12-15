@@ -20,6 +20,7 @@
 import {UserAsset as APIClientUserAsset, UserAssetType} from '../../apiClient/user/userAsset';
 
 import * as AssetMapper from './assetMapper';
+import {describe, expect, it} from 'vitest';
 
 describe('AssetMapper', () => {
   describe('mapProfileAssets', () => {

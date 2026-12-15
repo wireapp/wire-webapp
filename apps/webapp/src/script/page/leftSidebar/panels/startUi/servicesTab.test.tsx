@@ -18,25 +18,28 @@
  */
 
 import {act, render} from '@testing-library/react';
+import {describe, expect, it, vi} from 'vitest';
 import {noop} from 'noop-esm';
 
 import type {IntegrationRepository} from '../../../../repositories/integration/integrationRepository';
 import {translateForTest} from '../../../../util/test/translateForTest';
 import {
   createExecutingFireAndForgetInvokerForTest,
+  expectFireAndForgetInvokerErrorsForTest,
+} from '../../../../commons/util/testUtils';
+import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
-  expectFireAndForgetInvokerErrorsForTest,
 } from '../../../testSupport/rootContextTestSupport';
 
 import {ServicesTab} from './servicesTab';
 
 describe('ServicesTab', () => {
   it('reports a rejected search when the debounce callback runs', async () => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
     try {
       const searchError = new Error('Service search failed');
-      const searchForServices = jest.fn().mockRejectedValue(searchError);
+      const searchForServices = vi.fn().mockRejectedValue(searchError);
       const integrationRepository = {
         services() {
           return [];
@@ -60,13 +63,13 @@ describe('ServicesTab', () => {
       expect(searchForServices).not.toHaveBeenCalled();
 
       await act(async () => {
-        await jest.advanceTimersByTimeAsync(300);
+        await vi.advanceTimersByTimeAsync(300);
       });
 
       expect(searchForServices).toHaveBeenCalledWith('calendar');
       await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker, [searchError]);
     } finally {
-      jest.useRealTimers();
+      vi.useRealTimers();
     }
   });
 });

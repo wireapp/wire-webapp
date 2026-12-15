@@ -17,41 +17,16 @@
  *
  */
 
+import '../../../../test/runnerFixtures/entropyContainer.mocks';
+
 import {fireEvent, render, screen} from '@testing-library/react';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {EntropyContainer} from './entropyContainer';
 
 import {withIntl, withTheme} from '../util/test/testUtil';
-require('jest-canvas-mock');
-
-jest.mock('../component/entropyCanvas', () => {
-  const {EntropyData} = require('../../util/entropy');
-
-  return {
-    EntropyCanvas: ({
-      ariaLabel,
-      onProgress,
-    }: {
-      ariaLabel?: string;
-      onProgress: (entropyData: InstanceType<typeof EntropyData>, percent: number, pause: boolean) => void;
-    }) => {
-      return (
-        <button
-          type="button"
-          aria-label={ariaLabel}
-          onClick={() => {
-            return onProgress(new EntropyData(), 25, false);
-          }}
-        >
-          Mock entropy canvas
-        </button>
-      );
-    },
-  };
-});
-
 describe('EntropyContainer', () => {
-  const mockonSetEntropy = jest.fn().mockImplementation();
+  const mockonSetEntropy = vi.fn<() => void>();
 
   beforeEach(() => {
     mockonSetEntropy.mockClear();

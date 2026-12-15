@@ -25,17 +25,12 @@ import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNullOrUndefined} from '@sindresorhus/is';
 import {noop} from 'noop-esm';
 import {Maybe} from 'true-myth';
+import {vi} from 'vitest';
 
-import {StartupFeatureToggleName} from '../../featureToggles/startupFeatureToggles';
-import type {Translate} from '../../util/localizerUtil';
+import type {StartupFeatureToggleName} from '../../featureToggles/startupFeatureToggleNames';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
 import {MainViewModel} from '../../viewModel/mainViewModel';
 import {RootContextValue, RootProvider} from '../rootProvider';
-
-export {
-  assertNoUnexpectedDetachedErrorsForTest,
-  createExecutingFireAndForgetInvokerForTest,
-  expectFireAndForgetInvokerErrorsForTest,
-} from '../../commons/util/testUtils';
 
 type CreateRootContextValueForTestParameters = {
   readonly doesApplicationNeedForceReload?: boolean;
@@ -68,8 +63,8 @@ function createMainViewModelForTest(): MainViewModel {
 
 export function createFireAndForgetInvokerForTest(): FireAndForgetInvoker {
   return {
-    fireAndForget: jest.fn(),
-    waitUntilAllSettled: jest.fn(async (): Promise<void> => {
+    fireAndForget: vi.fn(),
+    waitUntilAllSettled: vi.fn(async (): Promise<void> => {
       return undefined;
     }),
   };

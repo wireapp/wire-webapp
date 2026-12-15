@@ -21,6 +21,7 @@ import {CONVERSATION_EVENT} from '../../apiClient/event/conversationEvent';
 
 import {NotificationSource} from './notificationSource.types';
 import {isOutdatedNotificationStreamEvent} from './outdatedNotificationStreamEventTypes';
+import {describe, expect, it} from 'vitest';
 
 describe('isOutdatedNotificationStreamEvent', () => {
   const eventTime = '2026-05-28T06:37:31.673Z';

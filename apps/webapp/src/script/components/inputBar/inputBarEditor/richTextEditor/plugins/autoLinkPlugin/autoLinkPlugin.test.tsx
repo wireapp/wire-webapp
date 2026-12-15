@@ -31,6 +31,7 @@ import {unwrap} from '../../../../../../util/test/resultTestSupport';
 import {editorConfig} from '../../editorConfig';
 import {markdownTransformers} from '../../utils/markdownTransformers';
 import {AutoLinkPlugin} from './autoLinkPlugin';
+import {describe, expect, it} from 'vitest';
 
 type EditorCapturePluginProps = {
   readonly onReady: (editor: LexicalEditor) => void;

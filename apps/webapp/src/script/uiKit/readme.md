@@ -11,7 +11,7 @@ For licensing information, see the attached LICENSE file and the list of third-p
 ### Development
 
 ```bash
-rtk npx jest --config apps/webapp/test/uiKit/jest.config.js
+rtk npx just test --project browser apps/webapp/src/script/uiKit
 ```
 
 ### Creating New Components
@@ -38,8 +38,7 @@ When creating a new component, follow these guidelines:
        └── button/
            ├── button.tsx
            ├── button.styles.ts  # When styles need their own file
-           ├── button.test.tsx   # For behavior that needs coverage
-           └── index.ts
+           └── button.test.tsx   # For behavior that needs coverage
    ```
 
 3. **Component File (componentName.tsx)**
@@ -52,12 +51,11 @@ When creating a new component, follow these guidelines:
 4. **Styles and Tests**
 
    - Keep styles in a separate file when that matches the component's organization
-   - Add focused Jest tests for observable behavior and important variants
+   - Add focused tests for observable behavior and important variants
 
-5. **Index File (index.ts)**
-   - Export the component
-   - Export its public types and utilities
-   - Prefer direct relative imports for consumers; do not add new barrel exports
+5. **Direct Consumer Imports**
+   - Import components, types, and utilities from the files that define them
+   - Do not add a forwarding `index.ts` file
 
 Example:
 
@@ -73,9 +71,9 @@ export function Button(options: ButtonProps): JSX.Element {
   return <button>{options.label}</button>;
 }
 
-// index.ts
-export {Button} from './button';
-export type {ButtonProps} from './button';
+// buttonLink/buttonLink.tsx
+import {Button} from '../button/button';
+import type {ButtonProps} from '../button/button';
 ```
 
 Remember to:

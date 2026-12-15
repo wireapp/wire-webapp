@@ -17,7 +17,7 @@
  *
  */
 
-import {User} from '../../entity/user';
+import {User} from '../../entity/user/user';
 import {ProgressCallback} from '../backup.types';
 import {BackupService} from '../backupService';
 

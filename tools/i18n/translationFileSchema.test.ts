@@ -18,6 +18,7 @@
  */
 
 import {translationFileSchema} from './translationFileSchema';
+import {describe, expect, it} from 'vitest';
 
 describe('translationFileSchema', () => {
   it('accepts a flat translation object with string values', () => {

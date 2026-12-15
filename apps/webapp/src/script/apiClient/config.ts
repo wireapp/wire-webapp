@@ -17,7 +17,7 @@
  *
  */
 
-import {BackendData} from './env/';
+import type {BackendData} from './env/backend';
 
 export interface Config {
   urls: BackendData;

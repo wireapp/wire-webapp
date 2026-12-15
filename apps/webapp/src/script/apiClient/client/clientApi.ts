@@ -22,10 +22,13 @@ import {z} from 'zod';
 
 import {ClientCapabilityData} from './clientCapabilityData';
 import {ClientCapabilityRemovedError} from './clientError';
+import type {CreateClientPayload, UpdateClientPayload} from './newClient';
+import type {RegisteredClient} from './registeredClient';
 
-import {PreKeyBundle} from '../auth/';
-import {CreateClientPayload, RegisteredClient, UpdateClientPayload} from '../client/';
-import {BackendError, BackendErrorLabel, HttpClient} from '../http/';
+import type {PreKeyBundle} from '../auth/preKeyBundle';
+import {BackendError} from '../http/backendError';
+import {BackendErrorLabel} from '../http/backendErrorLabel';
+import {HttpClient} from '../http/httpClient';
 
 const clientCacheDurationInMilliseconds = 86_400_000;
 

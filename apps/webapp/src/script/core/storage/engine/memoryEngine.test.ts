@@ -31,7 +31,10 @@ import {updateOrCreateSpec} from '../../test/storage/updateOrCreateSpec';
 import {updateSpec} from '../../test/storage/updateSpec';
 import type {StorageErrorConstructors} from '../../test/storage/storageErrorConstructors';
 
-import {RecordAlreadyExistsError, RecordNotFoundError, RecordTypeError} from './error';
+import {RecordAlreadyExistsError} from './error/recordAlreadyExistsError';
+import {RecordNotFoundError} from './error/recordNotFoundError';
+import {RecordTypeError} from './error/recordTypeError';
+import {beforeEach, describe, expect, it} from 'vitest';
 
 const STORE_NAME = 'store-name';
 const storageErrorConstructors: StorageErrorConstructors = {

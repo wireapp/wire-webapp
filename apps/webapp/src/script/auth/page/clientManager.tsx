@@ -25,8 +25,9 @@ import {connect} from 'react-redux';
 import {Page} from './page';
 
 import type {RegisteredClient} from '../../apiClient/client/registeredClient';
-import {UrlUtil, StringUtil} from '../../commons/util';
 import {Runtime} from '../../commons/util/runtime';
+import {capitalize} from '../../commons/util/stringUtil';
+import {hasURLParameter} from '../../commons/util/urlUtil';
 import {Config} from '../../config';
 import {useApplicationContext} from '../../page/rootProvider';
 import {Button, ButtonVariant} from '../../uiKit/inputs/button/button';
@@ -50,11 +51,11 @@ const ClientManagerComponent: FunctionComponent<Props & ConnectedProps & Dispatc
 }: Props & ConnectedProps & DispatchProps) => {
   const {fireAndForgetInvoker, translate} = useApplicationContext();
   const SFAcode = localStorage.getItem(QUERY_KEY.CONVERSATION_CODE);
-  const isOauth = UrlUtil.hasURLParameter(QUERY_KEY.SCOPE, getOAuthQueryString(window.location));
+  const isOauth = hasURLParameter(QUERY_KEY.SCOPE, getOAuthQueryString(window.location));
   const isMobile = useMatchMedia(QUERY.mobile);
   const isEnterpriseLoginV2Enabled = getEnterpriseLoginV2FF();
 
-  const device = StringUtil.capitalize(Runtime.getBrowserName());
+  const device = capitalize(Runtime.getBrowserName());
 
   const timeRemaining = JSON.parse(localStorage.getItem(QUERY_KEY.JOIN_EXPIRES) ?? '{}')?.data ?? Date.now();
 

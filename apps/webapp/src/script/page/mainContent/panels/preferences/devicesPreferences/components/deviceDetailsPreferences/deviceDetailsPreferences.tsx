@@ -22,7 +22,7 @@ import {useEffect, useState, type FunctionComponent} from 'react';
 import {isNonEmptyString} from '@sindresorhus/is';
 
 import {Config} from '../../../../../../../config';
-import {WireIdentity} from '../../../../../../../e2eIdentity';
+import type {WireIdentity} from '../../../../../../../e2eIdentity/e2eIdentityVerification';
 import {MotionDuration} from '../../../../../../../motion/motionDuration';
 import {ClientEntity} from '../../../../../../../repositories/client/clientEntity';
 import {Button, ButtonVariant} from '../../../../../../../uiKit/inputs/button/button';

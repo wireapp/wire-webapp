@@ -30,6 +30,7 @@ import {
 } from '../../../../../../../../page/testSupport/rootContextTestSupport';
 import {CellsRepository} from '../../../../../../../../repositories/cells/cellsRepository';
 import {translateForTest} from '../../../../../../../../util/test/translateForTest';
+import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 
 describe('Cells FileAssetWithPreview', () => {
   const props = {

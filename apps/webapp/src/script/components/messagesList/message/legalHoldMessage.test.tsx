@@ -27,6 +27,7 @@ import {
 } from '../../../page/testSupport/rootContextTestSupport';
 
 import {LegalHoldMessage} from './legalHoldMessage';
+import {describe, expect, it} from 'vitest';
 
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),

@@ -23,7 +23,7 @@ import {create} from 'zustand';
 import {LegalHoldModalType} from './legalHoldModal';
 
 import {Conversation} from '../../../repositories/entity/conversation';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 
 type LegalHoldModalState = {
   type: LegalHoldModalType | null;

@@ -17,7 +17,7 @@
  *
  */
 
-import type {TypeUtil} from '../../commons/util';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 
 import {Configuration, Config} from '../../config';
 
@@ -25,6 +25,16 @@ import {MediaEmbeds} from './mediaEmbeds';
 import {MediaParser} from './mediaParser';
 
 describe('MediaEmbeds', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function configureMediaEmbeds(isEnabled: boolean): void {
+    vi.spyOn(Config, 'getConfig').mockReturnValue({
+      FEATURE: {ENABLE_MEDIA_EMBEDS: isEnabled},
+    } as unknown as Configuration);
+  }
+
   // Will test all common link variations
   const testLinkVariants = (site: string, re: RegExp): void => {
     expect(`http://${site}.com`.match(re)).toBe(null);
@@ -132,22 +142,14 @@ describe('MediaEmbeds', () => {
   describe('iframe creation', () => {
     describe('no rich media content', () => {
       it('renders a normal link', () => {
-        spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
-          FEATURE: {
-            ENABLE_MEDIA_EMBEDS: true,
-          },
-        });
+        configureMediaEmbeds(true);
         const message = '<a href="https://www.google.com" target="_blank" rel="nofollow">https://www.google.com</a>';
 
         expect(new MediaParser().renderMediaEmbeds(message)).toBe(message);
       });
 
       it('renders a normal link with text', () => {
-        spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
-          FEATURE: {
-            ENABLE_MEDIA_EMBEDS: true,
-          },
-        });
+        configureMediaEmbeds(true);
         const message =
           'Check this <a href="https://www.google.com" target="_blank" rel="nofollow">https://www.google.com</a>';
 
@@ -157,11 +159,7 @@ describe('MediaEmbeds', () => {
 
     describe('YouTube', () => {
       it('does not render a YouTube link without video id', () => {
-        spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
-          FEATURE: {
-            ENABLE_MEDIA_EMBEDS: true,
-          },
-        });
+        configureMediaEmbeds(true);
         const link = 'youtube-nocookie.com';
         const message = buildMessageWithAnchor(link);
 
@@ -169,11 +167,7 @@ describe('MediaEmbeds', () => {
       });
 
       it('does not render a malicious YouTube link', () => {
-        spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
-          FEATURE: {
-            ENABLE_MEDIA_EMBEDS: true,
-          },
-        });
+        configureMediaEmbeds(true);
         const link = 'https://xn--yutube-wqf.com/#youtu0be/v/fKopy74weus';
         const message = buildMessageWithAnchor(link);
 
@@ -181,11 +175,7 @@ describe('MediaEmbeds', () => {
       });
 
       it('does not render a link with disabled config feature', () => {
-        spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
-          FEATURE: {
-            ENABLE_MEDIA_EMBEDS: false,
-          },
-        });
+        configureMediaEmbeds(false);
         const link = 'http://www.youtube-nocookie.com/watch?v=6o-nmK9WRGE&feature=player_embedded';
 
         const message = buildMessageWithAnchor(link);
@@ -194,11 +184,7 @@ describe('MediaEmbeds', () => {
       });
 
       it('renders a playlist', () => {
-        spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
-          FEATURE: {
-            ENABLE_MEDIA_EMBEDS: true,
-          },
-        });
+        configureMediaEmbeds(true);
         const link = 'https://www.youtube-nocookie.com/playlist?list=PLNy867I3fkD6LqNQdk5rAPb6xAI-SbZOd';
         const message = buildMessageWithAnchor(link);
 
@@ -206,11 +192,7 @@ describe('MediaEmbeds', () => {
       });
 
       it('renders a link with params', () => {
-        spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
-          FEATURE: {
-            ENABLE_MEDIA_EMBEDS: true,
-          },
-        });
+        configureMediaEmbeds(true);
         const link = 'http://www.youtube-nocookie.com/watch?v=6o-nmK9WRGE&feature=player_embedded';
 
         const message = buildMessageWithAnchor(link);
@@ -220,11 +202,7 @@ describe('MediaEmbeds', () => {
       });
 
       it('renders a link with params', () => {
-        spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
-          FEATURE: {
-            ENABLE_MEDIA_EMBEDS: true,
-          },
-        });
+        configureMediaEmbeds(true);
         const link = 'http://www.youtube-nocookie.com/watch?v=0zM3nApSvMg&feature=feedrec_grec_index';
 
         const message = buildMessageWithAnchor(link);
@@ -234,11 +212,7 @@ describe('MediaEmbeds', () => {
       });
 
       it('renders a link with params', () => {
-        spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
-          FEATURE: {
-            ENABLE_MEDIA_EMBEDS: true,
-          },
-        });
+        configureMediaEmbeds(true);
         const link = 'http://www.youtube-nocookie.com/v/0zM3nApSvMg?fs=1&hl=en_US&rel=0';
 
         const message = buildMessageWithAnchor(link);
@@ -248,11 +222,7 @@ describe('MediaEmbeds', () => {
       });
 
       it('renders a link with timestamp', () => {
-        spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
-          FEATURE: {
-            ENABLE_MEDIA_EMBEDS: true,
-          },
-        });
+        configureMediaEmbeds(true);
         const link = 'http://www.youtube-nocookie.com/watch?v=0zM3nApSvMg#t=0m10s';
 
         const message = buildMessageWithAnchor(link);
@@ -262,11 +232,7 @@ describe('MediaEmbeds', () => {
       });
 
       it('renders a link with timestamp inverted', () => {
-        spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
-          FEATURE: {
-            ENABLE_MEDIA_EMBEDS: true,
-          },
-        });
+        configureMediaEmbeds(true);
         const link = 'https://www.youtube-nocookie.com/watch?t=125&v=CfEWiV8PoZo';
 
         const message = buildMessageWithAnchor(link);
@@ -276,11 +242,7 @@ describe('MediaEmbeds', () => {
       });
 
       it('renders an embed link', () => {
-        spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
-          FEATURE: {
-            ENABLE_MEDIA_EMBEDS: true,
-          },
-        });
+        configureMediaEmbeds(true);
         const link = 'http://www.youtube-nocookie.com/embed/0zM3nApSvMg?rel=0';
 
         const message = buildMessageWithAnchor(link);
@@ -290,11 +252,7 @@ describe('MediaEmbeds', () => {
       });
 
       it('renders a watch link', () => {
-        spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
-          FEATURE: {
-            ENABLE_MEDIA_EMBEDS: true,
-          },
-        });
+        configureMediaEmbeds(true);
         const link = 'http://www.youtube-nocookie.com/watch?v=0zM3nApSvMg';
 
         const message = buildMessageWithAnchor(link);
@@ -304,11 +262,7 @@ describe('MediaEmbeds', () => {
       });
 
       it('renders a short link', () => {
-        spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
-          FEATURE: {
-            ENABLE_MEDIA_EMBEDS: true,
-          },
-        });
+        configureMediaEmbeds(true);
         const link = 'http://youtu.be/0zM3nApSvMg';
 
         const message = buildMessageWithAnchor(link);
@@ -318,11 +272,7 @@ describe('MediaEmbeds', () => {
       });
 
       it('renders a short link playlist', () => {
-        spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
-          FEATURE: {
-            ENABLE_MEDIA_EMBEDS: true,
-          },
-        });
+        configureMediaEmbeds(true);
         const link = 'https://youtu.be/oL1xf_X0W2s?list=PLuKg-WhduhkmIcFMN7wxfVWYu8qnk0jMN';
 
         const message = buildMessageWithAnchor(link);
@@ -332,11 +282,7 @@ describe('MediaEmbeds', () => {
       });
 
       it('renders a mobile link', () => {
-        spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
-          FEATURE: {
-            ENABLE_MEDIA_EMBEDS: true,
-          },
-        });
+        configureMediaEmbeds(true);
         const link = 'https://m.youtube-nocookie.com/?#/watch?v=0zM3nApSvMg';
 
         const message = buildMessageWithAnchor(link);
@@ -346,11 +292,7 @@ describe('MediaEmbeds', () => {
       });
 
       it('renders another mobile link', () => {
-        spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
-          FEATURE: {
-            ENABLE_MEDIA_EMBEDS: true,
-          },
-        });
+        configureMediaEmbeds(true);
         const link = 'https://www.youtube-nocookie.com/watch?v=1w4Gf97q2oU&feature=youtu.be';
 
         const message = buildMessageWithAnchor(link);
@@ -360,11 +302,7 @@ describe('MediaEmbeds', () => {
       });
 
       it("doesn't render a YouTube profile link", () => {
-        spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
-          FEATURE: {
-            ENABLE_MEDIA_EMBEDS: true,
-          },
-        });
+        configureMediaEmbeds(true);
         const message =
           '<a href="https://www.youtube-nocookie.com/user/GoogleWebDesigner" target="_blank" rel="nofollow">https://www.youtube-nocookie.com/user/GoogleWebDesigner</a>';
         const iframe =
@@ -374,11 +312,7 @@ describe('MediaEmbeds', () => {
       });
 
       it('removes autoplay param from url', () => {
-        spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
-          FEATURE: {
-            ENABLE_MEDIA_EMBEDS: true,
-          },
-        });
+        configureMediaEmbeds(true);
         const link = 'https://www.youtube-nocookie.com/watch?v=oHg5SJYRHA0&autoplay=1';
 
         const message = buildMessageWithAnchor(link);
@@ -391,11 +325,7 @@ describe('MediaEmbeds', () => {
       });
 
       it('removes autoplay param from url', () => {
-        spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
-          FEATURE: {
-            ENABLE_MEDIA_EMBEDS: true,
-          },
-        });
+        configureMediaEmbeds(true);
         const link = 'https://www.youtube-nocookie.com/watch?autoplay=1&v=oHg5SJYRHA0';
 
         const message = buildMessageWithAnchor(link);
@@ -410,11 +340,7 @@ describe('MediaEmbeds', () => {
 
     describe('SoundCloud', () => {
       it('does not renders a link with disabled config feature', () => {
-        spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
-          FEATURE: {
-            ENABLE_MEDIA_EMBEDS: false,
-          },
-        });
+        configureMediaEmbeds(false);
         const link = 'https://soundcloud.com/ago_music/ago-royal-oats-ft-waldo-prod';
 
         const message = buildMessageWithAnchor(link);
@@ -423,11 +349,7 @@ describe('MediaEmbeds', () => {
       });
 
       it('renders a track', () => {
-        spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
-          FEATURE: {
-            ENABLE_MEDIA_EMBEDS: true,
-          },
-        });
+        configureMediaEmbeds(true);
         const link = 'https://soundcloud.com/ago_music/ago-royal-oats-ft-waldo-prod';
 
         const message = buildMessageWithAnchor(link);
@@ -437,11 +359,7 @@ describe('MediaEmbeds', () => {
       });
 
       it('renders a playlist', () => {
-        spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
-          FEATURE: {
-            ENABLE_MEDIA_EMBEDS: true,
-          },
-        });
+        configureMediaEmbeds(true);
         const link = 'https://soundcloud.com/onedirectionmusic/sets/liams-you-i-remix-playlist';
 
         const message = buildMessageWithAnchor(link);
@@ -451,33 +369,21 @@ describe('MediaEmbeds', () => {
       });
 
       it('renders profiles without embeds', () => {
-        spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
-          FEATURE: {
-            ENABLE_MEDIA_EMBEDS: true,
-          },
-        });
+        configureMediaEmbeds(true);
         const message = buildMessageWithAnchor('https://soundcloud.com/dp-conference');
 
         expect(new MediaParser().renderMediaEmbeds(message)).toBe(message);
       });
 
       it('renders profiles without embeds even if profiles have a trailing slash', () => {
-        spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
-          FEATURE: {
-            ENABLE_MEDIA_EMBEDS: true,
-          },
-        });
+        configureMediaEmbeds(true);
         const message = buildMessageWithAnchor('https://soundcloud.com/dp-conference/');
 
         expect(new MediaParser().renderMediaEmbeds(message)).toBe(message);
       });
 
       it('renders a group', () => {
-        spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
-          FEATURE: {
-            ENABLE_MEDIA_EMBEDS: true,
-          },
-        });
+        configureMediaEmbeds(true);
         const link = 'https://soundcloud.com/groups/playlist-digital-sintonia';
 
         const message = buildMessageWithAnchor(link);
@@ -487,11 +393,7 @@ describe('MediaEmbeds', () => {
       });
 
       it('renders a track without trailing slash', () => {
-        spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
-          FEATURE: {
-            ENABLE_MEDIA_EMBEDS: true,
-          },
-        });
+        configureMediaEmbeds(true);
         const link = 'https://soundcloud.com/florian-paetzold/limp-bizkit-my-way-florian-paetzold-remix-free-download';
 
         const message = buildMessageWithAnchor(link);
@@ -501,11 +403,7 @@ describe('MediaEmbeds', () => {
       });
 
       it('renders a track with trailing slash', () => {
-        spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
-          FEATURE: {
-            ENABLE_MEDIA_EMBEDS: true,
-          },
-        });
+        configureMediaEmbeds(true);
         const link = 'https://soundcloud.com/florian-paetzold/limp-bizkit-my-way-florian-paetzold-remix-free-download/';
 
         const message = buildMessageWithAnchor(link);
@@ -515,11 +413,7 @@ describe('MediaEmbeds', () => {
       });
 
       it("doesn't render SoundCloud links which cannot be rendered", () => {
-        spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
-          FEATURE: {
-            ENABLE_MEDIA_EMBEDS: true,
-          },
-        });
+        configureMediaEmbeds(true);
         const link = 'https://soundcloud.com/fdvm/lulleaux-fdvm-up-to-you-original-mix/recommended';
         const message = `<a href="${link}" target="_blank" rel="nofollow">${link}</a>`;
 
@@ -529,11 +423,7 @@ describe('MediaEmbeds', () => {
 
     describe('Spotify', () => {
       it('does not renders a link with disabled config feature', () => {
-        spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
-          FEATURE: {
-            ENABLE_MEDIA_EMBEDS: false,
-          },
-        });
+        configureMediaEmbeds(false);
         const link = 'https://open.spotify.com/track/26fwlVGkISUr5P91hAeTW8';
 
         const message = buildMessageWithAnchor(link);
@@ -542,11 +432,7 @@ describe('MediaEmbeds', () => {
       });
 
       it('renders artists', () => {
-        spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
-          FEATURE: {
-            ENABLE_MEDIA_EMBEDS: true,
-          },
-        });
+        configureMediaEmbeds(true);
         const link = 'https://open.spotify.com/user/1123867741/playlist/2w63WroxrrIbNg4WIxdoBn';
         const partial_link = 'user/1123867741/playlist/2w63WroxrrIbNg4WIxdoBn';
 
@@ -557,11 +443,7 @@ describe('MediaEmbeds', () => {
       });
 
       it('renders a track', () => {
-        spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
-          FEATURE: {
-            ENABLE_MEDIA_EMBEDS: true,
-          },
-        });
+        configureMediaEmbeds(true);
         const link = 'https://open.spotify.com/track/26fwlVGkISUr5P91hAeTW8';
         const partial_link = 'track/26fwlVGkISUr5P91hAeTW8';
 
@@ -572,11 +454,7 @@ describe('MediaEmbeds', () => {
       });
 
       it('renders an album', () => {
-        spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
-          FEATURE: {
-            ENABLE_MEDIA_EMBEDS: true,
-          },
-        });
+        configureMediaEmbeds(true);
         const link = 'https://open.spotify.com/album/7iN0r7Sl624EkOUNUCOGu9';
         const partial_link = 'album/7iN0r7Sl624EkOUNUCOGu9';
 
@@ -587,11 +465,7 @@ describe('MediaEmbeds', () => {
       });
 
       it('renders a playlist (https://open.spotify.com/user/1123867741/playlist/2w63WroxrrIbNg4WIxdoBn)', () => {
-        spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
-          FEATURE: {
-            ENABLE_MEDIA_EMBEDS: true,
-          },
-        });
+        configureMediaEmbeds(true);
         const link = 'https://open.spotify.com/user/1123867741/playlist/2w63WroxrrIbNg4WIxdoBn';
         const partial_link = 'user/1123867741/playlist/2w63WroxrrIbNg4WIxdoBn';
 
@@ -602,11 +476,7 @@ describe('MediaEmbeds', () => {
       });
 
       it('renders a track with params', () => {
-        spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
-          FEATURE: {
-            ENABLE_MEDIA_EMBEDS: true,
-          },
-        });
+        configureMediaEmbeds(true);
         const link =
           'https://play.spotify.com/track/5yEPxDjbbzUzyauGtnmVEC?play=true&utm_source=open.spotify.com&utm_medium=open';
         const partial_link = 'track/5yEPxDjbbzUzyauGtnmVEC';
@@ -620,11 +490,7 @@ describe('MediaEmbeds', () => {
 
     describe('Vimeo', () => {
       it('does not render a link with disabled config feature', () => {
-        spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
-          FEATURE: {
-            ENABLE_MEDIA_EMBEDS: false,
-          },
-        });
+        configureMediaEmbeds(false);
         const link = 'https://vimeo.com/27999954';
 
         const message = buildMessageWithAnchor(link);
@@ -633,11 +499,7 @@ describe('MediaEmbeds', () => {
       });
 
       it('renders a video', () => {
-        spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
-          FEATURE: {
-            ENABLE_MEDIA_EMBEDS: true,
-          },
-        });
+        configureMediaEmbeds(true);
         const id = '27999954';
         const link = 'https://vimeo.com/27999954';
 
@@ -648,22 +510,14 @@ describe('MediaEmbeds', () => {
       });
 
       it("doesn't render a user's profile page", () => {
-        spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
-          FEATURE: {
-            ENABLE_MEDIA_EMBEDS: true,
-          },
-        });
+        configureMediaEmbeds(true);
         const message = buildMessageWithAnchor('https://vimeo.com/user38597062');
 
         expect(new MediaParser().renderMediaEmbeds(message, '#333')).toBe(message);
       });
 
       it('renders a link with params', () => {
-        spyOn<{getConfig: () => TypeUtil.RecursivePartial<Configuration>}>(Config, 'getConfig').and.returnValue({
-          FEATURE: {
-            ENABLE_MEDIA_EMBEDS: true,
-          },
-        });
+        configureMediaEmbeds(true);
         const id = '127053285';
         const link = 'https://vimeo.com/channels/staffpicks/127053285?utm_source=social&utm_campaign=9914';
 

@@ -24,7 +24,7 @@ import {LexicalEditor, CLEAR_EDITOR_COMMAND} from 'lexical';
 import {useApplicationContext} from '../../../../page/rootProvider';
 import {MessageRepository} from '../../../../repositories/conversation/messageRepository';
 import {Conversation} from '../../../../repositories/entity/conversation';
-import {StorageRepository} from '../../../../repositories/storage';
+import {StorageRepository} from '../../../../repositories/storage/storageRepository';
 import {sanitizeMarkdown} from '../../../../util/markdownUtil';
 import {DraftState, loadDraftState, saveDraftState} from '../../common/draftState/draftState';
 

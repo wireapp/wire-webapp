@@ -18,6 +18,7 @@
  */
 
 import {createCustomEncryptedStore, createEncryptedStore} from './encryptedStore';
+import {describe, expect, it} from 'vitest';
 
 describe('encryptedStore', () => {
   describe('Store and restore secret values with default encryption', () => {

@@ -24,9 +24,10 @@ import ko from 'knockout';
 
 import {USER_EVENT} from '../../apiClient/event/userEvent';
 import {PrimaryModal} from '../../components/modals/primaryModal';
+import type {Logger} from '../../logger/logger';
 import {SidebarTabs, useSidebarStore} from '../../page/leftSidebar/panels/conversations/useSidebarStore';
-import {type Translate} from '../../util/localizerUtil';
-import {getLogger, Logger} from '../../util/logger';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
+import {getLogger} from '../../util/logger';
 import {fixWebsocketString} from '../../util/stringUtil';
 import {TypedEventTarget} from '../../util/typedEventTarget';
 import {createUuid} from '../../util/uuid';

@@ -23,7 +23,7 @@ import {isNullOrUndefined, isString, isUndefined} from '@sindresorhus/is';
 
 import {TranslatedMessageContent} from './translatedMessageContent';
 
-import type {Translate} from '../../../../util/localizerUtil';
+import type {Translate} from '../../../../util/localizerUtil/translationTypes';
 import type {PrimaryModalTranslatedMessage} from '../primaryModalTranslatedMessage';
 
 interface MessageContentProps {

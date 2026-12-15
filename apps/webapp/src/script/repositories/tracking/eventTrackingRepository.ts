@@ -36,6 +36,7 @@ import {HttpClient, LongRunningRetryDetails} from '../../apiClient/http/httpClie
 import {WebSocketClient} from '../../apiClient/tcp/webSocketClient';
 import {URLParameter} from '../../auth/urlParameter';
 import {Config} from '../../config';
+import type {Logger} from '../../logger/logger';
 import {APIClient} from '../../service/apiClientSingleton';
 import {
   addAllConsentFeatures,
@@ -49,7 +50,7 @@ import {
   setUserData,
   trackEvent,
 } from '../../telemetry/telemetry';
-import {getLogger, Logger} from '../../util/logger';
+import {getLogger} from '../../util/logger';
 import {loadValue, storeValue, resetStoreValue} from '../../util/storageUtil';
 import {includesString} from '../../util/stringUtil';
 import {getParameter} from '../../util/urlUtil';

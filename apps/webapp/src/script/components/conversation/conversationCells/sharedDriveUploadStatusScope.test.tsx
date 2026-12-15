@@ -17,11 +17,13 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
+import {toBeInTheDocument} from '@testing-library/jest-dom/matchers';
 import type {ReactElement, ReactNode} from 'react';
 
 import {act, render, renderHook, screen} from '@testing-library/react';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
-import {createExecutingFireAndForgetInvokerForTest} from '../../../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import userEvent from '@testing-library/user-event';
 import {Maybe, maybe} from 'true-myth';
 
@@ -87,6 +89,10 @@ const StatusTree = ({
   );
 };
 
+expect.extend({
+  toBeInTheDocument,
+} as unknown as Parameters<typeof expect.extend>[0]);
+
 describe('SharedDriveUploadStatusScope', () => {
   it('rejects a pending move result after its Files scope is gone', () => {
     let scope = 'folder-a';
@@ -115,7 +121,7 @@ describe('SharedDriveUploadStatusScope', () => {
     act(() => {
       return result.current.updateMoveStatus({...status, kind: 'completed'});
     });
-    const getBackgroundMoveInfo = jest.fn();
+    const getBackgroundMoveInfo = vi.fn();
     act(() => {
       return result.current.observeBackgroundAction({
         actionName: 'move',
@@ -127,7 +133,7 @@ describe('SharedDriveUploadStatusScope', () => {
         pollingPolicy: createBulkJobPollingPolicy(() => {
           return 0.5;
         }),
-        onOutcome: jest.fn(),
+        onOutcome: vi.fn(),
       });
     });
 

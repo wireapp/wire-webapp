@@ -28,7 +28,7 @@ import {PresentationFileIcon} from '../../../../../uiKit/dataDisplay/icon/files/
 import {SpreadsheetFileIcon} from '../../../../../uiKit/dataDisplay/icon/files/spreadsheetFileIcon';
 import {TextFileIcon} from '../../../../../uiKit/dataDisplay/icon/files/textFileIcon';
 import {VideoFileIcon} from '../../../../../uiKit/dataDisplay/icon/files/videoFileIcon';
-import type {TranslationKey} from '../../../../../util/localizerUtil';
+import type {TranslationKey} from '../../../../../util/localizerUtil/translationTypes';
 
 type FileTypeLabelKey = Extract<TranslationKey, `cells.fileType.${string}`>;
 

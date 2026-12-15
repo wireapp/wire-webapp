@@ -17,7 +17,7 @@
  *
  */
 
-import {type FormEvent, useMemo, useRef, type FunctionComponent} from 'react';
+import {type FormEvent, useEffect, useMemo, useRef, type FunctionComponent} from 'react';
 
 import {isUndefined} from '@sindresorhus/is';
 import {container} from 'tsyringe';
@@ -34,7 +34,8 @@ import {CallIcon} from '../../../uiKit/dataDisplay/icon/callIcon';
 import {CloseIcon} from '../../../uiKit/dataDisplay/icon/closeIcon';
 import {Button, ButtonVariant} from '../../../uiKit/inputs/button/button';
 import {handleEscDown} from '../../../util/keyboardUtil';
-import {ModalComponent} from '../../modals/modalComponent';
+import {useMeetingsPremiumFeatureFlag} from '../../../util/useMeetingsPremiumFeatureFlag';
+import {ModalComponent} from '../../modals/modalComponent/modalComponent';
 import {
   bodyStyles,
   closeButtonStyles,
@@ -46,6 +47,7 @@ import {
   submitButtonStyles,
   wrapperStyles,
 } from '../shared/styles/meetingModalShell.styles';
+import {translateMeetingPasswordError} from '../shared/validation/meetingPasswordValidation';
 
 export const MeetNowModal: FunctionComponent = () => {
   const {fireAndForgetInvoker, translate} = useApplicationContext();
@@ -63,17 +65,25 @@ export const MeetNowModal: FunctionComponent = () => {
     validate,
   } = useMeetNowModal();
   const {isSubmitting, submit} = useMeetNowSubmit();
+  const isMeetingsPremiumEnabled = useMeetingsPremiumFeatureFlag();
   const selfUser = container.resolve(UserState).self();
   const submitGenerationRef = useRef(0);
+
+  useEffect(() => {
+    if (!isMeetingsPremiumEnabled) {
+      setPassword('');
+      setPasswordConfirmation('');
+    }
+  }, [isMeetingsPremiumEnabled, setPassword, setPasswordConfirmation]);
 
   const titleError = useMemo(() => {
     return isUndefined(errors.title) ? undefined : translate(errors.title);
   }, [errors.title, translate]);
   const passwordError = useMemo(() => {
-    return isUndefined(errors.password) ? undefined : translate(errors.password);
+    return translateMeetingPasswordError(translate, errors.password);
   }, [errors.password, translate]);
   const passwordConfirmationError = useMemo(() => {
-    return isUndefined(errors.passwordConfirmation) ? undefined : translate(errors.passwordConfirmation);
+    return translateMeetingPasswordError(translate, errors.passwordConfirmation);
   }, [errors.passwordConfirmation, translate]);
 
   const dismissModal = (): void => {
@@ -93,6 +103,10 @@ export const MeetNowModal: FunctionComponent = () => {
   const handleSubmit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
 
+    if (!isMeetingsPremiumEnabled) {
+      setPassword('');
+      setPasswordConfirmation('');
+    }
     const validationErrors = validate();
     if (hasMeetNowFormErrors(validationErrors)) {
       return;
@@ -101,7 +115,9 @@ export const MeetNowModal: FunctionComponent = () => {
     const submitGeneration = submitGenerationRef.current;
 
     fireAndForgetInvoker.fireAndForget(async (): Promise<void> => {
-      const submitResult = await submit(formState);
+      const submitResult = await submit(
+        isMeetingsPremiumEnabled ? formState : {...formState, password: '', passwordConfirmation: ''},
+      );
 
       if (submitGeneration !== submitGenerationRef.current) {
         return;

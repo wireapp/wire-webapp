@@ -21,7 +21,7 @@ import {Maybe} from 'true-myth';
 
 import {CellsSelfUserDriveRole} from '../components/conversation/conversationCells/common/cellsSelfUserDriveRole/cellsSelfUserDriveRoleContext';
 import {Conversation} from '../repositories/entity/conversation';
-import {User} from '../repositories/entity/user';
+import {User} from '../repositories/entity/user/user';
 
 export enum CellNodeType {
   FILE = 'file',

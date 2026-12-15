@@ -1,4 +1,4 @@
-/** @jest-environment node */
+/** @vitest-environment node */
 
 /*
  * Wire
@@ -28,6 +28,7 @@ import {
 } from './test/testValues';
 
 import {Decoder} from './decoder';
+import {describe, expect, it} from 'vitest';
 
 const fixtures = require('./test/fixtures.json');
 

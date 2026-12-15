@@ -28,6 +28,7 @@ import {render} from '@testing-library/react';
 import {unwrap} from '../../../../../../util/test/resultTestSupport';
 
 import {ReplaceCarriageReturnPlugin} from './replaceCarriageReturnPlugin';
+import {describe, expect, it} from 'vitest';
 
 type EditorCapturePluginProps = {
   readonly onReady: (editor: LexicalEditor) => void;

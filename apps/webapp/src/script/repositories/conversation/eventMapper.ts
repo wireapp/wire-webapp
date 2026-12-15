@@ -17,12 +17,12 @@
  *
  */
 
-import {isNonEmptyString, isTruthy, isUndefined, isValidDate} from '@sindresorhus/is';
+import {isArray, isNonEmptyString, isTruthy, isUndefined, isValidDate} from '@sindresorhus/is';
 import {container} from 'tsyringe';
 
 import {LinkPreview, Mention} from '@wireapp/protocol-messaging';
 
-import {
+import type {
   ClientConversationEvent,
   CompositeMessageAddEvent,
   E2EIVerificationEvent,
@@ -34,16 +34,16 @@ import {
   MessageAddEvent,
   MultipartMessageAddEvent,
   TeamMemberLeaveEvent,
-} from './eventBuilder';
+} from './eventBuilder/eventBuilder';
 
 import {
   CONVERSATION_EVENT,
   ConversationAdminlessDeleteReminderEvent,
   ConversationEvent,
-  ConversationProtocolUpdateEvent,
 } from '../../apiClient/event/conversationEvent';
 import {ConversationError} from '../../error/conversationError';
 import {isContentMessage} from '../../guards/message';
+import type {Logger} from '../../logger/logger';
 import {CALL_MESSAGE_TYPE} from '../../message/callMessageType';
 import {MentionEntity} from '../../message/mentionEntity';
 import {MessageCategory} from '../../message/messageCategory';
@@ -51,8 +51,8 @@ import {QuoteEntity} from '../../message/quoteEntity';
 import {StatusType} from '../../message/statusType';
 import {SystemMessageType} from '../../message/systemMessageType';
 import {APIClient} from '../../service/apiClientSingleton';
-import {type Translate} from '../../util/localizerUtil';
-import {getLogger, Logger} from '../../util/logger';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
+import {getLogger} from '../../util/logger';
 import {userReactionMapToReactionMap} from '../../util/reactionUtil';
 import {toError} from '../../util/toError';
 import {isErrorWithType} from '../../util/typePredicateUtil';
@@ -88,9 +88,7 @@ import {MissedMessage} from '../entity/message/missedMessage';
 import {MLSConversationRecoveredMessage} from '../entity/message/mlsConversationRecoveredMessage';
 import {MLSMigrationFinalisationOngoingCallMessage} from '../entity/message/mlsMigrationFinalisationOngoingCallMessage';
 import {Multipart} from '../entity/message/multipart';
-import {OneToOneMigratedToMlsMessage} from '../entity/message/oneToOneMigratedToMlsMessage';
 import {PingMessage} from '../entity/message/pingMessage';
-import {ProtocolUpdateMessage} from '../entity/message/protocolUpdateMessage';
 import {ReceiptModeUpdateMessage} from '../entity/message/receiptModeUpdateMessage';
 import {RenameMessage} from '../entity/message/renameMessage';
 import {createSessionResetMessage} from '../entity/message/sessionResetMessage';
@@ -99,7 +97,7 @@ import type {Text as TextAsset} from '../entity/message/text';
 import {Text} from '../entity/message/text';
 import {VerificationMessage} from '../entity/message/verificationMessage';
 import {ClientEvent} from '../event/client';
-import type {EventRecord, LegacyEventRecord, WithSender} from '../storage';
+import type {EventRecord, LegacyEventRecord, WithSender} from '../storage/record/eventRecord';
 
 type MappedMessage =
   | ContentMessage
@@ -279,6 +277,13 @@ export class EventMapper {
 
     if (originalEntity.isContent() || (originalEntity as Message).isPing()) {
       originalEntity.status(event.status ?? StatusType.SENT);
+      // An update may carry only what changed
+      if (!isUndefined(event.failed_reason)) {
+        originalEntity.failed_reason(event.failed_reason);
+      }
+      if (!isUndefined(event.written_time)) {
+        originalEntity.written_time(event.written_time);
+      }
     }
 
     originalEntity.replacing_message_id = eventData.replacing_message_id;
@@ -334,10 +339,10 @@ export class EventMapper {
         break;
       }
 
-      case CONVERSATION_EVENT.PROTOCOL_UPDATE: {
-        messageEntity = this._mapEventProtocolUpdate(event);
-        break;
-      }
+      // Older backups may still contain migration notices. They no longer have a timeline representation.
+      case CONVERSATION_EVENT.PROTOCOL_UPDATE:
+      case ClientEvent.CONVERSATION.ONE2ONE_MIGRATED_TO_MLS:
+        return undefined;
 
       case CONVERSATION_EVENT.ADMINLESS_DELETE_REMINDER:
       case CONVERSATION_EVENT.SYSTEM_ADMINLESS_DELETE_REMINDER: {
@@ -444,11 +449,6 @@ export class EventMapper {
         break;
       }
 
-      case ClientEvent.CONVERSATION.ONE2ONE_MIGRATED_TO_MLS: {
-        messageEntity = this._mapEventOneToOneMigratedToMls();
-        break;
-      }
-
       case ClientEvent.CONVERSATION.TEAM_MEMBER_LEAVE: {
         messageEntity = this._mapEventTeamMemberLeave(event);
         break;
@@ -521,6 +521,8 @@ export class EventMapper {
 
     if (messageEntity.isContent() || messageEntity.isPing()) {
       messageEntity.status((event as EventRecord).status ?? StatusType.SENT);
+      messageEntity.failed_reason((event as EventRecord).failed_reason);
+      messageEntity.written_time((event as EventRecord).written_time);
     }
 
     if (messageEntity.isComposite()) {
@@ -528,7 +530,7 @@ export class EventMapper {
       messageEntity.selectedButtonId(selected_button_id);
       messageEntity.waitingButtonId(waiting_button_id);
     }
-    if (messageEntity.isReactable()) {
+    if (messageEntity.isReactable(false)) {
       (messageEntity as ContentMessage).reactions(
         userReactionMapToReactionMap((event as LegacyEventRecord).reactions ?? {}),
       );
@@ -835,24 +837,10 @@ export class EventMapper {
   }
 
   /**
-   * Maps 1:1 conversation migrated to mls event to message entity.
-   */
-  private _mapEventOneToOneMigratedToMls(): OneToOneMigratedToMlsMessage {
-    return new OneToOneMigratedToMlsMessage(this.translate);
-  }
-
-  /**
    * Maps JSON data of `conversation.knock` message into message entity.
    */
   private _mapEventPing(): PingMessage {
     return new PingMessage(this.translate);
-  }
-
-  /**
-   * Maps JSON data of `conversation.protocol-update` message into message entity.
-   */
-  private _mapEventProtocolUpdate(event: ConversationProtocolUpdateEvent): ProtocolUpdateMessage {
-    return new ProtocolUpdateMessage(event.data.protocol, this.translate);
   }
 
   /**
@@ -950,7 +938,8 @@ export class EventMapper {
   private _mapEventVerification({data: eventData}: LegacyEventRecord): VerificationMessage {
     const messageEntity = new VerificationMessage(this.translate);
     // Database can contain non-camelCased naming. For backwards compatibility reasons we handle both.
-    messageEntity.userIds(isTruthy(eventData.userIds) ? eventData.userIds : eventData.user_ids);
+    // All-verified events do not include affected users.
+    messageEntity.userIds((isArray(eventData.userIds) ? eventData.userIds : eventData.user_ids) ?? []);
     messageEntity.VerificationMessageType(eventData.type);
 
     return messageEntity;

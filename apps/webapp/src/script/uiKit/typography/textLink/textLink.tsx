@@ -22,8 +22,8 @@ import type {FunctionComponent} from 'react';
 import {CSSObject} from '@emotion/react';
 
 import {COLOR_V2} from '../../identity/colorsV2/colorsV2';
-import {Theme} from '../../identity/theme';
-import {LinkProps, filterLinkProps, linkStyle} from '../link';
+import type {Theme} from '../../identity/theme/theme';
+import {type LinkProps, filterLinkProps, linkStyle} from '../link/link';
 
 export type TextLinkProps<T = HTMLAnchorElement> = LinkProps<T>;
 

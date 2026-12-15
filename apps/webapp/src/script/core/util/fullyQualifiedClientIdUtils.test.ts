@@ -25,6 +25,7 @@ import {
   constructFullyQualifiedClientId,
   parseFullQualifiedClientId,
 } from './fullyQualifiedClientIdUtils';
+import {describe, expect, it} from 'vitest';
 
 enum MOCKED_DOMAINS {
   DOMAIN1 = 'domain1.example.com',

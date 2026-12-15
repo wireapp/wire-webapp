@@ -21,8 +21,9 @@ import {Conversation} from './conversation';
 import {DefaultConversationRoleName} from './conversationRole';
 import {RECEIPT_MODE} from './data/conversationReceiptModeUpdateData';
 
-import {CONVERSATION_PROTOCOL, TeamInfo} from '../team/';
-import {QualifiedId} from '../user/';
+import {CONVERSATION_PROTOCOL} from '../team/feature/featureList.types';
+import type {TeamInfo} from '../team/team/teamInfo';
+import type {QualifiedId} from '../user/qualifiedId';
 
 export interface NewConversation extends Partial<
   Pick<

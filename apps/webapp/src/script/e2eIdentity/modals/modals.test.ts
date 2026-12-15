@@ -17,12 +17,13 @@
  *
  */
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 
 import {PrimaryModal} from '../../components/modals/primaryModal';
-import {translate} from '../../util/localizerUtil';
+import {translate} from '../../util/localizerUtil/translate';
 
 import {getModalOptions, ModalType} from './modals';
+import {describe, expect, it} from 'vitest';
 
 describe('getModalOptions', () => {
   it('should return modal options with hidden secondary action when hideSecondary is true', () => {
@@ -68,7 +69,7 @@ describe('getModalOptions', () => {
       layout: 'e2ei-success',
       translationKey: 'acme.done.paragraph',
     });
-    assert(translatedMessage?.kind === 'translation');
+    nodeAssert(translatedMessage?.kind === 'translation');
 
     expect(translatedMessage.components).toEqual(
       expect.arrayContaining([

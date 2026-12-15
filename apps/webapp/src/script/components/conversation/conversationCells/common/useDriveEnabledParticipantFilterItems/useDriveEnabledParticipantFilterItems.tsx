@@ -22,10 +22,10 @@ import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {stringifyQualifiedId} from '../../../../../core/util/qualifiedIdUtil';
 import type {ConversationRepository} from '../../../../../repositories/conversation/conversationRepository';
 import type {Conversation} from '../../../../../repositories/entity/conversation';
-import type {User} from '../../../../../repositories/entity/user';
+import type {User} from '../../../../../repositories/entity/user/user';
 import {matchQualifiedIds} from '../../../../../util/qualifiedId';
-import {Avatar, AVATAR_SIZE} from '../../../../avatar';
-import type {FilterItem} from '../cellsFiltersBar/filterConfig';
+import {Avatar, AVATAR_SIZE} from '../../../../avatar/avatar';
+import type {FilterItem} from '../filterPopover/filterPopover';
 
 export const getCreatedByFilterId = (user: User): string => {
   return stringifyQualifiedId(user.qualifiedId);

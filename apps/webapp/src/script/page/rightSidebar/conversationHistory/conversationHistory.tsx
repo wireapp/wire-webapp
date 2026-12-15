@@ -28,22 +28,22 @@ import {
 } from './conversationHistory.styles';
 import {TeamCreationBanner} from './teamCreationBanner';
 
-import {FadingScrollbar} from '../../../components/fadingScrollbar';
+import {FadingScrollbar} from '../../../components/fadingScrollbar/fadingScrollbar';
 import {customHistorySharingInputCss} from '../../../components/modals/createConversation/createConversationSteps/createConversationSteps.styles';
 import {ChatHistory, HistorySharingUnit} from '../../../components/modals/createConversation/types';
 import {
   getChatHistoryOptions,
   getChatHistorySharingUnitOptions,
 } from '../../../components/modals/createConversation/utils';
-import {RadioGroup} from '../../../components/radio';
-import {User} from '../../../repositories/entity/user';
+import {RadioGroup} from '../../../components/radio/radioGroup';
+import {User} from '../../../repositories/entity/user/user';
 import {TeamState} from '../../../repositories/team/teamState';
 import {Input} from '../../../uiKit/inputs/input/input';
 import {Select} from '../../../uiKit/inputs/select/select';
 import {FlexBox} from '../../../uiKit/layout/flexBox/flexBox';
 import {useKoSubscribableChildren} from '../../../util/componentUtil';
 import {useApplicationContext} from '../../rootProvider';
-import {PanelHeader} from '../panelHeader';
+import {PanelHeader} from '../panelHeader/panelHeader';
 
 export interface AccessProps {
   onClose: () => void;

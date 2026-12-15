@@ -1,6 +1,7 @@
 import {User} from '../../data/user';
 import {PageManager} from '../../pageManager';
-import {test, withLogin, expect} from '../../test.fixtures';
+import {expect} from '@playwright/test';
+import {test, withLogin} from '../../test.fixtures';
 
 test.describe('Invites', () => {
   let user: User;

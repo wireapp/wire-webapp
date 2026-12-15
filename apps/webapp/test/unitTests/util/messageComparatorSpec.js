@@ -20,6 +20,7 @@
 import {Text} from '../../../src/script/repositories/entity/message/text';
 import {areMentionsDifferent, isTextDifferent} from '../../../src/script/util/messageComparator';
 import {createUuid} from '../../../src/script/util/uuid';
+import {describe, expect, it} from 'vitest';
 
 describe('MessageComparator', () => {
   it('areMentionsDifferent', () => {

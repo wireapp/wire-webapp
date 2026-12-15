@@ -23,15 +23,6 @@ const presetEnvConfig = {
 };
 
 export default {
-  env: {
-    test: {
-      plugins: ['babel-plugin-transform-import-meta'],
-      presets: [
-        ['@babel/preset-typescript', {onlyRemoveTypeImports: false}],
-        ['@babel/preset-env', {...presetEnvConfig, modules: 'commonjs'}],
-      ],
-    },
-  },
   plugins: [
     ['@babel/plugin-proposal-decorators', {version: 'legacy'}],
     ['babel-plugin-polyfill-corejs3', {method: 'usage-global', version: '3', proposals: false}],

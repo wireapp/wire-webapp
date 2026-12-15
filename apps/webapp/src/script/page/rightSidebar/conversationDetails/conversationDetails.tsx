@@ -22,9 +22,9 @@ import {forwardRef, useEffect, useMemo, useState, type ReactElement} from 'react
 import {isNan, isNonEmptyArray, isNonEmptyString, isNullOrUndefined, isUndefined} from '@sindresorhus/is';
 import {noop} from 'noop-esm';
 
-import {ConversationDetailsHeader} from './components/conversationDetailsHeader';
-import {ConversationDetailsOptions} from './components/conversationDetailsOptions';
-import {ConversationDetailsParticipants} from './components/conversationDetailsParticipants';
+import {ConversationDetailsHeader} from './components/conversationDetailsHeader/conversationDetailsHeader';
+import {ConversationDetailsOptions} from './components/conversationDetailsOptions/conversationDetailsOptions';
+import {ConversationDetailsParticipants} from './components/conversationDetailsParticipants/conversationDetailsParticipants';
 
 import {CONVERSATION_ACCESS, CONVERSATION_CELLS_STATE} from '../../../apiClient/conversation/conversation';
 import {RECEIPT_MODE} from '../../../apiClient/conversation/data/conversationReceiptModeUpdateData';
@@ -33,7 +33,7 @@ import type {
   ConversationReceiptModeUpdateEvent,
 } from '../../../apiClient/event/conversationEvent';
 import {UserType} from '../../../apiClient/user/user';
-import {FadingScrollbar} from '../../../components/fadingScrollbar';
+import {FadingScrollbar} from '../../../components/fadingScrollbar/fadingScrollbar';
 import * as Icon from '../../../components/icon';
 import {ManualMigrationProtocolDetails} from '../../../components/panel/conversationProtocolDetails/manualMigrationProtocolDetails';
 import {EnrichedFields} from '../../../components/panel/enrichedFields';
@@ -44,7 +44,7 @@ import {ConversationRepository} from '../../../repositories/conversation/convers
 import {ConversationVerificationState} from '../../../repositories/conversation/conversationVerificationState';
 import {getNotificationText} from '../../../repositories/conversation/notificationSetting';
 import {Conversation} from '../../../repositories/entity/conversation';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {IntegrationRepository} from '../../../repositories/integration/integrationRepository';
 import {ServiceEntity} from '../../../repositories/integration/serviceEntity';
 import {TeamRepository} from '../../../repositories/team/teamRepository';
@@ -57,7 +57,7 @@ import {sortUsersByPriority} from '../../../util/stringUtil';
 import {formatDuration} from '../../../util/timeUtil';
 import {ActionsViewModel} from '../../../viewModel/actionsViewModel';
 import {useApplicationContext} from '../../rootProvider';
-import {PanelHeader} from '../panelHeader';
+import {PanelHeader} from '../panelHeader/panelHeader';
 import {PanelEntity, PanelState} from '../rightSidebar';
 
 const CONFIG = {

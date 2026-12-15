@@ -25,13 +25,15 @@ import {meetNowFormLayoutStyles} from './meetNowModal.styles';
 import type {MeetNowFormState} from './meetNowTypes';
 
 import {useApplicationContext} from '../../../page/rootProvider';
-import type {User} from '../../../repositories/entity/user';
+import type {User} from '../../../repositories/entity/user/user';
 import {CircleCloseIcon} from '../../../uiKit/dataDisplay/icon/circleCloseIcon';
 import {ErrorMessage} from '../../../uiKit/inputs/errorMessage/errorMessage';
 import {Input} from '../../../uiKit/inputs/input/input';
 import {getOverlayPortalContainer} from '../../../uiKit/utils/overlayPortal';
-import {MeetingParticipantsPicker} from '../meetingParticipantsPicker';
+import {useMeetingsPremiumFeatureFlag} from '../../../util/useMeetingsPremiumFeatureFlag';
+import {MeetingParticipantsPicker} from '../meetingParticipantsPicker/meetingParticipantsPicker';
 import {MeetingLinkForm} from '../shared/meetingLinkForm/meetingLinkForm';
+import {embeddedPasswordHeadingStyles} from '../shared/meetingLinkForm/meetingLinkForm.styles';
 import {useMeetingParticipants} from '../shared/participants/useMeetingParticipants';
 import {
   scheduleMeetingParticipantsSectionCss,
@@ -75,6 +77,7 @@ export const MeetNowForm: FunctionComponent<MeetNowFormProps> = ({
   const passwordInputRef = useRef<HTMLInputElement>(null);
   const {mainViewModel, translate} = useApplicationContext();
   const {users} = useMeetingParticipants();
+  const isMeetingsPremiumEnabled = useMeetingsPremiumFeatureFlag();
   const portalContainer = getOverlayPortalContainer();
 
   const contentViewModel = mainViewModel.content;
@@ -140,27 +143,30 @@ export const MeetNowForm: FunctionComponent<MeetNowFormProps> = ({
           popoverPortalContainer={portalContainer}
         />
       </div>
-      <MeetingLinkForm
-        translate={translate}
-        onGeneratePassword={password => {
-          onPasswordChange?.(password);
-          onPasswordConfirmationChange?.(password);
-        }}
-        passwordValue={formState.password}
-        passwordValueRef={passwordInputRef}
-        passwordError={passwordError}
-        passwordConfirmationError={passwordConfirmationError}
-        onPasswordValueChange={password => {
-          return onPasswordChange?.(password);
-        }}
-        isPasswordInputMarkInvalid={isNonEmptyString(passwordError)}
-        passwordConfirmationValue={formState.passwordConfirmation}
-        onPasswordConfirmationChange={password => {
-          return onPasswordConfirmationChange?.(password);
-        }}
-        isPasswordConfirmationMarkInvalid={isNonEmptyString(passwordConfirmationError)}
-        copyDisabled={!isNonEmptyString(formState.password) || isNonEmptyString(passwordError)}
-      />
+      {isMeetingsPremiumEnabled && (
+        <MeetingLinkForm
+          translate={translate}
+          heading={<h3 css={embeddedPasswordHeadingStyles}>{translate('meetings.meetingLink.title')}</h3>}
+          onGeneratePassword={password => {
+            onPasswordChange?.(password);
+            onPasswordConfirmationChange?.(password);
+          }}
+          passwordValue={formState.password}
+          passwordValueRef={passwordInputRef}
+          passwordError={passwordError}
+          passwordConfirmationError={passwordConfirmationError}
+          onPasswordValueChange={password => {
+            return onPasswordChange?.(password);
+          }}
+          isPasswordInputMarkInvalid={isNonEmptyString(passwordError)}
+          passwordConfirmationValue={formState.passwordConfirmation}
+          onPasswordConfirmationChange={password => {
+            return onPasswordConfirmationChange?.(password);
+          }}
+          isPasswordConfirmationMarkInvalid={isNonEmptyString(passwordConfirmationError)}
+          copyDisabled={!isNonEmptyString(formState.password) || isNonEmptyString(passwordError)}
+        />
+      )}
     </form>
   );
 };

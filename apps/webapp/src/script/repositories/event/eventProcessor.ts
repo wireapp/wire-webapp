@@ -20,7 +20,7 @@
 import {EventSource} from './eventSource';
 
 import {BackendEvent} from '../../apiClient/event/backendEvent';
-import {ClientConversationEvent} from '../conversation/eventBuilder';
+import type {ClientConversationEvent} from '../conversation/eventBuilder/eventBuilder';
 
 export type IncomingEvent = BackendEvent | ClientConversationEvent;
 

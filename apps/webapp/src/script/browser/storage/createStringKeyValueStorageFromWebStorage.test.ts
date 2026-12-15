@@ -21,6 +21,7 @@ import {Maybe, maybe} from 'true-myth';
 import {noop} from 'noop-esm';
 
 import {createStringKeyValueStorageFromWebStorage} from './createStringKeyValueStorageFromWebStorage';
+import {describe, expect, it} from 'vitest';
 
 const storageKey = 'app_opened';
 const storageValue = 'stored-value';

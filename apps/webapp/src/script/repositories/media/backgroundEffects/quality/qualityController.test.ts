@@ -19,6 +19,7 @@
 
 import {QUALITY_TIERS, QualityController} from './qualityController';
 import {DEFAULT_TUNING} from './tuning';
+import {describe, expect, it} from 'vitest';
 
 const MODE_BLUR = 'blur' as const;
 const MODE_VIRTUAL = 'virtual' as const;

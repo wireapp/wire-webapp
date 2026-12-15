@@ -18,36 +18,61 @@
  */
 
 import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
-import {render, fireEvent, act} from '@testing-library/react';
+import {render, fireEvent, act, waitFor} from '@testing-library/react';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {toBeChecked, toHaveTextContent} from '@testing-library/jest-dom/matchers';
 
-import {withTheme} from '../../../auth/util/test/testUtil';
-import {
-  createExecutingFireAndForgetInvokerForTest,
-  createRootContextValueForTest,
-  createRootProviderWrapperForTest,
-} from '../../../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
+import {THEME_ID} from '../../../uiKit/identity/theme/theme';
+import {StyledApp} from '../../../uiKit/layout/styledApp/styledApp';
 
 import {PrimaryModalComponent} from './primaryModal';
 import {PrimaryModalType} from './primaryModalTypes';
 
-import {PrimaryModal, removeCurrentModal, usePrimaryModalState} from '.';
+import {PrimaryModal} from '.';
+import {removeCurrentModal, usePrimaryModalState} from './primaryModalState';
 import {translateForTest} from '../../../util/test/translateForTest';
+import {
+  showMeetingLinkConfirmation,
+  MEETING_LINK_CONFIRMATION_MODAL_ID,
+} from '../../meeting/meetingLink/meetingLinkConfirmation';
+import {MeetingLinkConfirmationFeatureGuard} from '../../meeting/meetingLink/meetingLinkConfirmationFeatureGuard';
+import {FEATURE_STATUS} from '../../../apiClient/team/feature/featureList.types';
+import {TeamState} from '../../../repositories/team/teamState';
+import {container} from 'tsyringe';
 
-const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
-const rootProviderWrapper = createRootProviderWrapperForTest(
-  createRootContextValueForTest({translate: translateForTest, fireAndForgetInvoker}),
-);
+expect.extend({toBeChecked, toHaveTextContent} as unknown as Parameters<typeof expect.extend>[0]);
+
+let fireAndForgetInvoker: ReturnType<typeof createExecutingFireAndForgetInvokerForTest>;
 
 describe('PrimaryModal', () => {
   beforeEach(() => {
     removeCurrentModal();
+    usePrimaryModalState.setState({queue: []});
+    container.resolve(TeamState).teamFeatures({meetingsPremium: {status: FEATURE_STATUS.ENABLED}});
+    fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+  });
+
+  afterEach(() => {
+    const activeElement = document.activeElement;
+
+    if (!(activeElement instanceof HTMLElement)) {
+      return;
+    }
+
+    if (activeElement === document.body) {
+      return;
+    }
+
+    activeElement.blur();
   });
 
   it('replaces confirmation with a loading modal and lets Escape dismiss it', () => {
-    const close = jest.fn();
+    const close = vi.fn();
     render(
-      withTheme(<PrimaryModalComponent translate={translateForTest} fireAndForgetInvoker={fireAndForgetInvoker} />),
-      {wrapper: rootProviderWrapper},
+      <StyledApp themeId={THEME_ID.DEFAULT}>
+        <PrimaryModalComponent translate={translateForTest} fireAndForgetInvoker={fireAndForgetInvoker} />
+      </StyledApp>,
     );
     act(() => {
       PrimaryModal.show(PrimaryModal.type.CONFIRM, {close, text: {title: 'Confirm'}}, 'upload', translateForTest);
@@ -68,11 +93,76 @@ describe('PrimaryModal', () => {
     expect(usePrimaryModalState.getState().currentModalId).toBeNull();
   });
 
-  it('places an optional force choice after the actions and submits the selected value', () => {
-    const action = jest.fn();
-    const {getByTestId, getByRole} = render(
-      withTheme(<PrimaryModalComponent translate={translateForTest} fireAndForgetInvoker={fireAndForgetInvoker} />),
-      {wrapper: rootProviderWrapper},
+  it('closes an active meeting link confirmation when meetingsPremium is disabled', async () => {
+    render(
+      <StyledApp themeId={THEME_ID.DEFAULT}>
+        <>
+          <PrimaryModalComponent translate={translateForTest} fireAndForgetInvoker={fireAndForgetInvoker} />
+          <MeetingLinkConfirmationFeatureGuard />
+        </>
+      </StyledApp>,
+    );
+
+    act(() => {
+      showMeetingLinkConfirmation({
+        link: 'https://wire.example/meeting',
+        hasPassword: false,
+        translate: translateForTest,
+      });
+    });
+    expect(usePrimaryModalState.getState().currentModalId).toBe(MEETING_LINK_CONFIRMATION_MODAL_ID);
+
+    act(() => {
+      container.resolve(TeamState).teamFeatures({meetingsPremium: {status: FEATURE_STATUS.DISABLED}});
+    });
+
+    await waitFor(() => {
+      expect(usePrimaryModalState.getState().currentModalId).toBeNull();
+    });
+  });
+
+  it('removes a queued meeting link confirmation when meetingsPremium is disabled', async () => {
+    render(
+      <StyledApp themeId={THEME_ID.DEFAULT}>
+        <>
+          <PrimaryModalComponent translate={translateForTest} fireAndForgetInvoker={fireAndForgetInvoker} />
+          <MeetingLinkConfirmationFeatureGuard />
+        </>
+      </StyledApp>,
+    );
+    act(() => {
+      PrimaryModal.show(PrimaryModal.type.CONFIRM, {text: {title: 'Other modal'}}, 'other-modal', translateForTest);
+      showMeetingLinkConfirmation({
+        link: 'https://wire.example/meeting',
+        hasPassword: false,
+        translate: translateForTest,
+      });
+    });
+    expect(
+      usePrimaryModalState.getState().queue.some(item => {
+        return item.id === MEETING_LINK_CONFIRMATION_MODAL_ID;
+      }),
+    ).toBe(true);
+
+    act(() => {
+      container.resolve(TeamState).teamFeatures({meetingsPremium: {status: FEATURE_STATUS.DISABLED}});
+    });
+
+    await waitFor(() => {
+      expect(
+        usePrimaryModalState.getState().queue.some(item => {
+          return item.id === MEETING_LINK_CONFIRMATION_MODAL_ID;
+        }),
+      ).toBe(false);
+    });
+  });
+
+  it('places an optional force choice after the actions and submits the selected value', async () => {
+    const action = vi.fn();
+    const {getByRole, unmount} = render(
+      <StyledApp themeId={THEME_ID.DEFAULT}>
+        <PrimaryModalComponent translate={translateForTest} fireAndForgetInvoker={fireAndForgetInvoker} />
+      </StyledApp>,
     );
     act(() => {
       PrimaryModal.show(
@@ -88,12 +178,21 @@ describe('PrimaryModal', () => {
       );
     });
     const checkbox = getByRole('checkbox');
-    const button = getByTestId('do-action');
+    const button = getByRole('button', {name: 'Send'});
     expect(button.compareDocumentPosition(checkbox) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(checkbox).not.toBeChecked();
     fireEvent.click(checkbox);
     fireEvent.click(button);
     expect(action).toHaveBeenCalledWith(true);
+
+    unmount();
+    await act(async () => {
+      await new Promise<void>(resolve => {
+        requestAnimationFrame(() => {
+          resolve();
+        });
+      });
+    });
   });
 
   describe('Confirm', () => {
@@ -101,8 +200,9 @@ describe('PrimaryModal', () => {
       const actionError = new Error('Modal action threw synchronously');
       const reportedBrowserErrors: unknown[] = [];
       const {getByRole} = render(
-        withTheme(<PrimaryModalComponent translate={translateForTest} fireAndForgetInvoker={fireAndForgetInvoker} />),
-        {wrapper: rootProviderWrapper},
+        <StyledApp themeId={THEME_ID.DEFAULT}>
+          <PrimaryModalComponent translate={translateForTest} fireAndForgetInvoker={fireAndForgetInvoker} />
+        </StyledApp>,
       );
       act(() => {
         PrimaryModal.show(
@@ -141,13 +241,14 @@ describe('PrimaryModal', () => {
     it.each(['primaryAction', 'secondaryAction'] as const)(
       'reports a rejected %s while closing the modal immediately',
       async actionName => {
-        const reportError = jest.fn();
+        const reportError = vi.fn();
         const modalInvoker = createFireAndForgetInvoker({reportError});
         const actionCompletion = Promise.withResolvers<void>();
-        const action = jest.fn().mockReturnValue(actionCompletion.promise);
+        const action = vi.fn().mockReturnValue(actionCompletion.promise);
         const {getByRole} = render(
-          withTheme(<PrimaryModalComponent translate={translateForTest} fireAndForgetInvoker={modalInvoker} />),
-          {wrapper: rootProviderWrapper},
+          <StyledApp themeId={THEME_ID.DEFAULT}>
+            <PrimaryModalComponent translate={translateForTest} fireAndForgetInvoker={modalInvoker} />
+          </StyledApp>,
         );
         act(() => {
           PrimaryModal.show(
@@ -179,20 +280,25 @@ describe('PrimaryModal', () => {
     );
 
     it('does not render when no item is in the queue', async () => {
-      const {getByTestId} = render(
-        <PrimaryModalComponent translate={translateForTest} fireAndForgetInvoker={fireAndForgetInvoker} />,
-        {wrapper: rootProviderWrapper},
+      const {container} = render(
+        <StyledApp themeId={THEME_ID.DEFAULT}>
+          <PrimaryModalComponent translate={translateForTest} fireAndForgetInvoker={fireAndForgetInvoker} />
+        </StyledApp>,
       );
-      const primaryModalWrapper = getByTestId('primary-modals-container');
+      const primaryModalWrapper = container.querySelector('#modals');
+      expect(primaryModalWrapper).not.toBeNull();
+      if (primaryModalWrapper === null) {
+        return;
+      }
       expect(primaryModalWrapper.children).toHaveLength(0);
     });
 
     it('correctly calls action callback', async () => {
-      const actionCallback = jest.fn();
+      const actionCallback = vi.fn();
       const {getPrimaryActionButton} = renderPrimaryModal({
         hideCloseButton: false,
         primaryAction: actionCallback,
-        secondaryAction: jest.fn(),
+        secondaryAction: vi.fn(),
         secondaryActionText: 'secondary-text',
         translate: translateForTest,
         type: PrimaryModalType.CONFIRM,
@@ -204,11 +310,11 @@ describe('PrimaryModal', () => {
     });
 
     it('correctly calls secondary action callback', async () => {
-      const secondaryActionCallback = jest.fn();
+      const secondaryActionCallback = vi.fn();
 
       const {getSecondaryActionButton} = renderPrimaryModal({
         hideCloseButton: false,
-        primaryAction: jest.fn(),
+        primaryAction: vi.fn(),
         secondaryAction: secondaryActionCallback,
         secondaryActionText: 'secondary-text',
         translate: translateForTest,
@@ -223,8 +329,8 @@ describe('PrimaryModal', () => {
     it('shows close button by default', async () => {
       const {getCloseButton} = renderPrimaryModal({
         hideCloseButton: false,
-        primaryAction: jest.fn(),
-        secondaryAction: jest.fn(),
+        primaryAction: vi.fn(),
+        secondaryAction: vi.fn(),
         secondaryActionText: 'secondary-text',
         translate: translateForTest,
         type: PrimaryModalType.CONFIRM,
@@ -236,8 +342,8 @@ describe('PrimaryModal', () => {
     it('hides close button when hideCloseBtn is true', async () => {
       const {getCloseButton} = renderPrimaryModal({
         hideCloseButton: true,
-        primaryAction: jest.fn(),
-        secondaryAction: jest.fn(),
+        primaryAction: vi.fn(),
+        secondaryAction: vi.fn(),
         secondaryActionText: 'secondary-text',
         translate: translateForTest,
         type: PrimaryModalType.CONFIRM,
@@ -252,8 +358,8 @@ describe('PrimaryModal', () => {
       };
       const {getSecondaryActionButton} = renderPrimaryModal({
         hideCloseButton: false,
-        primaryAction: jest.fn(),
-        secondaryAction: jest.fn(),
+        primaryAction: vi.fn(),
+        secondaryAction: vi.fn(),
         secondaryActionText: null,
         translate,
         type: PrimaryModalType.CONFIRM,
@@ -267,8 +373,8 @@ describe('PrimaryModal', () => {
     it('should disable the primary button while the input is empty', async () => {
       const {getPrimaryActionButton, getInput} = renderPrimaryModal({
         hideCloseButton: false,
-        primaryAction: jest.fn(),
-        secondaryAction: jest.fn(),
+        primaryAction: vi.fn(),
+        secondaryAction: vi.fn(),
         secondaryActionText: 'secondary-text',
         translate: translateForTest,
         type: PrimaryModalType.INPUT,
@@ -281,13 +387,12 @@ describe('PrimaryModal', () => {
   });
 
   describe('GuestLinkPassword', () => {
-    const action = jest.fn().mockImplementation();
-
     it('should show the active primary button', async () => {
+      const action = vi.fn();
       const {getPrimaryActionButton} = renderPrimaryModal({
         hideCloseButton: false,
         primaryAction: action,
-        secondaryAction: jest.fn(),
+        secondaryAction: vi.fn(),
         secondaryActionText: 'secondary-text',
         translate: translateForTest,
         type: PrimaryModalType.GUEST_LINK_PASSWORD,
@@ -297,10 +402,11 @@ describe('PrimaryModal', () => {
     });
 
     it('should fire validation on submit click', async () => {
+      const action = vi.fn();
       const {getErrorMessages, getPrimaryActionButton} = renderPrimaryModal({
         hideCloseButton: false,
         primaryAction: action,
-        secondaryAction: jest.fn(),
+        secondaryAction: vi.fn(),
         secondaryActionText: 'secondary-text',
         translate: translateForTest,
         type: PrimaryModalType.GUEST_LINK_PASSWORD,
@@ -312,10 +418,11 @@ describe('PrimaryModal', () => {
     });
 
     it('should show the password format error only under the password field', () => {
+      const action = vi.fn();
       const {getErrorMessages, getPasswordInput, getConfirmPasswordInput, getPrimaryActionButton} = renderPrimaryModal({
         hideCloseButton: false,
         primaryAction: action,
-        secondaryAction: jest.fn(),
+        secondaryAction: vi.fn(),
         secondaryActionText: 'secondary-text',
         translate: translateForTest,
         type: PrimaryModalType.GUEST_LINK_PASSWORD,
@@ -330,10 +437,11 @@ describe('PrimaryModal', () => {
     });
 
     it('should fill password fields when generate password button clicked', async () => {
+      const action = vi.fn();
       const {getGeneratePasswordButton, getConfirmPasswordInput, getPasswordInput} = renderPrimaryModal({
         hideCloseButton: false,
         primaryAction: action,
-        secondaryAction: jest.fn(),
+        secondaryAction: vi.fn(),
         secondaryActionText: 'secondary-text',
         translate: translateForTest,
         type: PrimaryModalType.GUEST_LINK_PASSWORD,
@@ -348,10 +456,11 @@ describe('PrimaryModal', () => {
     });
 
     it('should call the action when form submitted successfully', async () => {
+      const action = vi.fn();
       const {getGeneratePasswordButton, getPrimaryActionButton, getPasswordInput} = renderPrimaryModal({
         hideCloseButton: false,
         primaryAction: action,
-        secondaryAction: jest.fn(),
+        secondaryAction: vi.fn(),
         secondaryActionText: 'secondary-text',
         translate: translateForTest,
         type: PrimaryModalType.GUEST_LINK_PASSWORD,
@@ -376,8 +485,9 @@ describe('PrimaryModal', () => {
         return `translated:${translationKey}`;
       };
       const {getByText} = render(
-        withTheme(<PrimaryModalComponent translate={translateForTest} fireAndForgetInvoker={fireAndForgetInvoker} />),
-        {wrapper: rootProviderWrapper},
+        <StyledApp themeId={THEME_ID.DEFAULT}>
+          <PrimaryModalComponent translate={translateForTest} fireAndForgetInvoker={fireAndForgetInvoker} />
+        </StyledApp>,
       );
 
       act(() => {
@@ -417,11 +527,10 @@ const renderPrimaryModal = ({
   translate,
   type,
 }: RenderPrimaryModalParameters): RenderPrimaryModalResult => {
-  const {getByTestId, getAllByTestId, queryByTestId, getByLabelText} = render(
-    withTheme(<PrimaryModalComponent translate={translateForTest} fireAndForgetInvoker={fireAndForgetInvoker} />),
-    {
-      wrapper: rootProviderWrapper,
-    },
+  const {baseElement, getByRole, queryByRole, getByLabelText} = render(
+    <StyledApp themeId={THEME_ID.DEFAULT}>
+      <PrimaryModalComponent translate={translateForTest} fireAndForgetInvoker={fireAndForgetInvoker} />
+    </StyledApp>,
   );
   act(() => {
     PrimaryModal.show(
@@ -457,28 +566,28 @@ const renderPrimaryModal = ({
 
   return {
     getPrimaryActionButton: () => {
-      return getByTestId('do-action');
+      return getByRole('button', {name: 'test-text2'});
     },
     getSecondaryActionButton: () => {
-      return getByTestId('do-secondary');
+      return getByRole('button', {name: secondaryActionText ?? translate('modalConfirmSecondary')});
     },
     getCloseButton: () => {
-      return queryByTestId('do-close');
+      return queryByRole('button', {name: ''});
     },
     getErrorMessages: () => {
-      return getAllByTestId('primary-modals-error-message');
+      return Array.from(baseElement.querySelectorAll<HTMLElement>('[data-uie-name="primary-modals-error-message"]'));
     },
     getPasswordInput: () => {
-      return getByTestId('guest-link-password');
+      return getByLabelText(/modalGuestLinkJoinLabel/);
     },
     getInput: () => {
       return getByLabelText('test-input');
     },
     getGeneratePasswordButton: () => {
-      return getByTestId('do-generate-password');
+      return getByRole('button', {name: 'generatePassword'});
     },
     getConfirmPasswordInput: () => {
-      return getByTestId('guest-link-password-confirm');
+      return getByLabelText(/modalGuestLinkJoinConfirmLabel/);
     },
   };
 };

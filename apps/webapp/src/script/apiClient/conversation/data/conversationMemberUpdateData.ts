@@ -17,7 +17,7 @@
  *
  */
 
-import {QualifiedId} from '../../user';
+import type {QualifiedId} from '../../user/qualifiedId';
 import {DefaultConversationRoleName} from '../conversationRole';
 import {MutedStatus} from '../mutedStatus';
 

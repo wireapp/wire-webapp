@@ -23,8 +23,8 @@ import {isNullOrUndefined} from '@sindresorhus/is';
 import {container} from 'tsyringe';
 
 import {DetailedDevice} from './components/detailedDevice';
-import {Device} from './components/device';
-import {DeviceDetailsPreferences} from './components/deviceDetailsPreferences';
+import {Device} from './components/device/device';
+import {DeviceDetailsPreferences} from './components/deviceDetailsPreferences/deviceDetailsPreferences';
 
 import {QualifiedId} from '../../../../../apiClient/user/qualifiedId';
 import {useUserIdentity} from '../../../../../hooks/useDeviceIdentities';
@@ -33,7 +33,7 @@ import {ClientState} from '../../../../../repositories/client/clientState';
 import {ConversationState} from '../../../../../repositories/conversation/conversationState';
 import {CryptographyRepository} from '../../../../../repositories/cryptography/cryptographyRepository';
 import {Conversation} from '../../../../../repositories/entity/conversation';
-import {User} from '../../../../../repositories/entity/user';
+import {User} from '../../../../../repositories/entity/user/user';
 import {useKoSubscribableChildren} from '../../../../../util/componentUtil';
 import {useApplicationContext} from '../../../../rootProvider';
 import {PreferencesPage} from '../components/preferencesPage';

@@ -17,7 +17,9 @@
  *
  */
 
-import {fireEvent, render, waitFor} from '@testing-library/react';
+import '../../../../../../../test/runnerFixtures/tabAndFilterSettings.mocks';
+
+import {cleanup, fireEvent, render, waitFor} from '@testing-library/react';
 
 import {Config} from '../../../../../config';
 import {withTheme} from '../../../../../auth/util/test/testUtil';
@@ -27,32 +29,21 @@ import {
   createRootProviderWrapperForTest,
 } from '../../../../testSupport/rootContextTestSupport';
 import {useChannelsFeatureFlag} from '../../../../../util/useChannelsFeatureFlag';
+import {afterEach, beforeEach, describe, expect, it, type MockedFunction} from 'vitest';
 
 import {TabAndFilterSettings} from './tabAndFilterSettings';
 import {SidebarTabs, useSidebarStore} from '../useSidebarStore';
 
-jest.mock('../../../../../util/useChannelsFeatureFlag', () => {
-  return {
-    useChannelsFeatureFlag: jest.fn(() => {
-      return {
-        canCreateChannels: false,
-        isChannelsEnabled: false,
-        isChannelsFeatureEnabled: false,
-        isChannelsHistorySharingEnabled: false,
-        isPublicChannelsEnabled: false,
-        shouldShowChannelTab: false,
-      };
-    }),
-  };
-});
-
 describe('TabAndFilterSettings', () => {
+  const mockedUseChannelsFeatureFlag = useChannelsFeatureFlag as MockedFunction<typeof useChannelsFeatureFlag>;
+  const initialFeatures = Config.getConfig().FEATURE;
+  const initialVisibleTabs = useSidebarStore.getState().visibleTabs;
   const rootProviderWrapper = createRootProviderWrapperForTest(
     createRootContextValueForTest({translate: translateForTest}),
   );
 
   beforeEach(() => {
-    jest.mocked(useChannelsFeatureFlag).mockReturnValue({
+    mockedUseChannelsFeatureFlag.mockReturnValue({
       canCreateChannels: false,
       isChannelsEnabled: false,
       isChannelsFeatureEnabled: false,
@@ -67,6 +58,12 @@ describe('TabAndFilterSettings', () => {
     useSidebarStore.setState({
       visibleTabs: [SidebarTabs.RECENT, SidebarTabs.FAVORITES, SidebarTabs.GROUPS],
     });
+  });
+
+  afterEach(() => {
+    cleanup();
+    Config._dangerouslySetConfigFeaturesForDebug(initialFeatures);
+    useSidebarStore.setState({visibleTabs: initialVisibleTabs});
   });
 
   it('opens the dropdown and toggles a tab visibility', async () => {
@@ -85,7 +82,7 @@ describe('TabAndFilterSettings', () => {
   });
 
   it('inserts the channels tab between groups and directs when channels are enabled', () => {
-    jest.mocked(useChannelsFeatureFlag).mockReturnValue({
+    mockedUseChannelsFeatureFlag.mockReturnValue({
       canCreateChannels: false,
       isChannelsEnabled: true,
       isChannelsFeatureEnabled: true,

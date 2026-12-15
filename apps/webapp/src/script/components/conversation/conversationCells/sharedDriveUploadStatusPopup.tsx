@@ -21,8 +21,8 @@ import type {ReactNode, FunctionComponent} from 'react';
 
 import {isNonEmptyString} from '@sindresorhus/is';
 
+import type {SharedDriveMoveStatus} from './sharedDriveMoveStatus';
 import type {SharedDriveUploadStatus, SharedDriveUploadStatusKind} from './sharedDriveUploadStatus';
-import type {SharedDriveMoveStatus} from './sharedDriveUploadStatusContext';
 import {
   sharedDriveUploadStatusPopupContentStyles,
   sharedDriveUploadStatusPopupDeterminateProgressStyles,

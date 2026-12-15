@@ -17,9 +17,10 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import type {ComponentProps, ReactElement} from 'react';
 
-import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {act, cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {container} from 'tsyringe';
 import ko from 'knockout';
@@ -32,8 +33,8 @@ import {ContentMessage} from '../../../../../../repositories/entity/message/cont
 import {FileAsset} from '../../../../../../repositories/entity/message/fileAsset';
 import {TeamState} from '../../../../../../repositories/team/teamState';
 import {StatusType} from '../../../../../../message/statusType';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
   requireValueForTest,
@@ -42,7 +43,6 @@ import {translateForTest} from '../../../../../../util/test/translateForTest';
 
 import {FileAsset as RealFileAssetComponent} from './fileAsset';
 import {PdfModalTestStub} from './pdfModalTestStub';
-import {createStartupFeatureTogglesFromLocationSearch} from '../../../../../../featureToggles/startupFeatureToggles';
 import {AssetRemoteData} from '../../../../../../repositories/assets/assetRemoteData';
 import {AssetRepository} from '../../../../../../repositories/assets/assetRepository';
 import {AssetTransferState} from '../../../../../../repositories/assets/assetTransferState';
@@ -57,8 +57,6 @@ describe('FileAssetComponent', () => {
     createRootContextValueForTest({
       translate: translateForTest,
       fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
-      isFeatureToggleEnabled: createStartupFeatureTogglesFromLocationSearch('?enabled-features=e2e-pdf-preview')
-        .isFeatureToggleEnabled,
     }),
   );
 
@@ -78,6 +76,32 @@ describe('FileAssetComponent', () => {
       return true;
     }),
   } as TeamState;
+
+  const originalCreateObjectUrlDescriptor = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
+  const originalRevokeObjectUrlDescriptor = Object.getOwnPropertyDescriptor(URL, 'revokeObjectURL');
+
+  beforeEach(() => {
+    URL.createObjectURL = vi.fn();
+    URL.revokeObjectURL = vi.fn();
+    (IntersectionObserver as Mock).mockClear();
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+
+    if (originalCreateObjectUrlDescriptor === undefined) {
+      Reflect.deleteProperty(URL, 'createObjectURL');
+    } else {
+      Object.defineProperty(URL, 'createObjectURL', originalCreateObjectUrlDescriptor);
+    }
+
+    if (originalRevokeObjectUrlDescriptor === undefined) {
+      Reflect.deleteProperty(URL, 'revokeObjectURL');
+    } else {
+      Object.defineProperty(URL, 'revokeObjectURL', originalRevokeObjectUrlDescriptor);
+    }
+  });
 
   it('renders file uploads', () => {
     const {queryByTestId} = render(<FileAssetComponent message={mockContentMessage()} teamState={teamState} />, {
@@ -115,7 +139,7 @@ describe('FileAssetComponent', () => {
     ['pending upload', true, false, AssetTransferState.UPLOAD_PENDING],
     ['failed upload', true, false, AssetTransferState.UPLOAD_FAILED],
   ] as const)('does not fetch PDF previews for %s', (_reason, receiving, expired, status) => {
-    const load = jest.spyOn(container.resolve(AssetRepository), 'load');
+    const load = vi.spyOn(container.resolve(AssetRepository), 'load');
     const message = mockContentMessage('report.pdf');
     const asset = message.getFirstAsset() as FileAsset;
     asset.file_type = 'application/pdf';
@@ -153,13 +177,11 @@ describe('FileAssetComponent', () => {
 
   it('does not render or fetch a PDF preview for quoted files', () => {
     const repository = container.resolve(AssetRepository);
-    const load = jest.spyOn(repository, 'load').mockResolvedValue(new Blob());
+    const load = vi.spyOn(repository, 'load').mockResolvedValue(new Blob());
     const previewWrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({
         translate: translateForTest,
         fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
-        isFeatureToggleEnabled: createStartupFeatureTogglesFromLocationSearch('?enabled-features=e2e-pdf-preview')
-          .isFeatureToggleEnabled,
         mainViewModel: {content: {repositories: {asset: repository}}} as MainViewModel,
       }),
     );
@@ -185,10 +207,10 @@ describe('FileAssetComponent', () => {
       }),
     );
 
-    (IntersectionObserver as jest.Mock).mockClear();
+    (IntersectionObserver as Mock).mockClear();
     render(<FileAssetComponent message={message} teamState={teamState} isQuote />, {wrapper: previewWrapper});
 
-    expect((IntersectionObserver as jest.Mock).mock.calls).toHaveLength(0);
+    expect((IntersectionObserver as Mock).mock.calls).toHaveLength(0);
     expect(load).not.toHaveBeenCalled();
     expect(screen.getAllByRole('button')).toHaveLength(1);
     expect(screen.getByText('report')).toBeInTheDocument();
@@ -198,18 +220,16 @@ describe('FileAssetComponent', () => {
   it('removes the PDF preview and revokes its URL when the message expires', async () => {
     const png = new Blob([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])]);
     const repository = container.resolve(AssetRepository);
-    const load = jest.spyOn(repository, 'load').mockResolvedValue(png);
+    const load = vi.spyOn(repository, 'load').mockResolvedValue(png);
     const previewWrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({
         translate: translateForTest,
         fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
-        isFeatureToggleEnabled: createStartupFeatureTogglesFromLocationSearch('?enabled-features=e2e-pdf-preview')
-          .isFeatureToggleEnabled,
         mainViewModel: {content: {repositories: {asset: repository}}} as MainViewModel,
       }),
     );
-    URL.revokeObjectURL = jest.fn();
-    jest.spyOn(URL, 'createObjectURL').mockReturnValue('blob:expiry-preview');
+    URL.revokeObjectURL = vi.fn();
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:expiry-preview');
     const message = mockContentMessage('report.pdf');
     message.status(StatusType.SENT);
     const asset = message.getFirstAsset() as FileAsset;
@@ -232,7 +252,7 @@ describe('FileAssetComponent', () => {
       }),
     );
     render(<FileAssetComponent message={message} teamState={teamState} />, {wrapper: previewWrapper});
-    const [callback] = requireValueForTest((IntersectionObserver as jest.Mock).mock.calls.at(-1));
+    const [callback] = requireValueForTest((IntersectionObserver as Mock).mock.calls.at(-1));
     act(() => {
       return callback([{isIntersecting: true} as IntersectionObserverEntry], {} as IntersectionObserver);
     });
@@ -254,45 +274,6 @@ describe('FileAssetComponent', () => {
     load.mockRestore();
   });
 
-  it('does not fetch or display an available PDF preview when the feature flag is disabled', () => {
-    const load = jest.spyOn(container.resolve(AssetRepository), 'load');
-    const message = mockContentMessage('report.pdf');
-    const asset = message.getFirstAsset() as FileAsset;
-    asset.file_type = 'application/pdf';
-    asset.status(AssetTransferState.UPLOADED);
-    asset.preview_resource(
-      new AssetRemoteData({
-        assetKey: 'preview',
-        assetDomain: 'wire.test',
-        otrKey: new Uint8Array(32),
-        sha256: new Uint8Array(32),
-      }),
-    );
-    asset.original_resource(
-      new AssetRemoteData({
-        assetKey: 'original',
-        assetDomain: 'wire.test',
-        otrKey: new Uint8Array(32),
-        sha256: new Uint8Array(32),
-      }),
-    );
-    const disabledWrapper = createRootProviderWrapperForTest(
-      createRootContextValueForTest({
-        translate: translateForTest,
-        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
-      }),
-    );
-
-    render(<FileAssetComponent message={message} teamState={teamState} />, {wrapper: disabledWrapper});
-
-    expect(load).not.toHaveBeenCalled();
-    expect(screen.getAllByRole('button')).toHaveLength(1);
-    expect(screen.getByText('report')).toBeInTheDocument();
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', {name: 'cells.options.label'})).not.toBeInTheDocument();
-    load.mockRestore();
-  });
-
   it('opens the injected PDF modal and keeps it available during the existing file download', async () => {
     const repository = container.resolve(AssetRepository);
     const png = new Blob([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])]);
@@ -301,8 +282,6 @@ describe('FileAssetComponent', () => {
       createRootContextValueForTest({
         translate: translateForTest,
         fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
-        isFeatureToggleEnabled: createStartupFeatureTogglesFromLocationSearch('?enabled-features=e2e-pdf-preview')
-          .isFeatureToggleEnabled,
         mainViewModel: {content: {repositories: {asset: repository}}} as MainViewModel,
       }),
     );
@@ -325,8 +304,8 @@ describe('FileAssetComponent', () => {
     });
     asset.preview_resource(previewResource);
     let resolveDownload: (blob: Blob | undefined) => void = noop;
-    const download = jest.spyOn(repository, 'downloadFile');
-    const load = jest.spyOn(repository, 'load').mockImplementation(resource => {
+    const download = vi.spyOn(repository, 'downloadFile');
+    const load = vi.spyOn(repository, 'load').mockImplementation(resource => {
       if (resource === previewResource) {
         return Promise.resolve(png);
       }
@@ -337,18 +316,18 @@ describe('FileAssetComponent', () => {
       }
       return Promise.resolve(pdf);
     });
-    const createObjectUrl = jest
+    const createObjectUrl = vi
       .spyOn(URL, 'createObjectURL')
       .mockReturnValueOnce('blob:thumbnail')
       .mockReturnValueOnce('blob:pdf')
       .mockReturnValue('blob:download');
-    const revokeObjectUrl = jest.spyOn(URL, 'revokeObjectURL').mockImplementation(noop);
-    const anchorClick = jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(noop);
+    const revokeObjectUrl = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(noop);
+    const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(noop);
 
     const {unmount} = render(<FileAssetComponent message={message} teamState={teamState} />, {
       wrapper: previewWrapper,
     });
-    const [callback] = requireValueForTest((IntersectionObserver as jest.Mock).mock.calls.at(-1));
+    const [callback] = requireValueForTest((IntersectionObserver as Mock).mock.calls.at(-1));
     act(() => {
       return callback([{isIntersecting: true} as IntersectionObserverEntry], {} as IntersectionObserver);
     });
@@ -401,10 +380,11 @@ describe('FileAssetComponent', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(thumbnailButton).toHaveFocus();
     });
-    expect(revokeObjectUrl).toHaveBeenCalledWith('blob:pdf');
+    expect(revokeObjectUrl).not.toHaveBeenCalledWith('blob:pdf');
     expect(revokeObjectUrl).not.toHaveBeenCalledWith('blob:thumbnail');
 
     unmount();
+    expect(revokeObjectUrl).toHaveBeenCalledWith('blob:pdf');
     expect(revokeObjectUrl).toHaveBeenCalledWith('blob:thumbnail');
     load.mockRestore();
     download.mockRestore();
@@ -422,8 +402,6 @@ describe('FileAssetComponent', () => {
       createRootContextValueForTest({
         translate: translateForTest,
         fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
-        isFeatureToggleEnabled: createStartupFeatureTogglesFromLocationSearch('?enabled-features=e2e-pdf-preview')
-          .isFeatureToggleEnabled,
         mainViewModel: {content: {repositories: {asset: repository}}} as MainViewModel,
       }),
     );
@@ -447,10 +425,10 @@ describe('FileAssetComponent', () => {
         sha256: new Uint8Array(32),
       }),
     );
-    const load = jest.spyOn(repository, 'load').mockImplementation(resource => {
+    const load = vi.spyOn(repository, 'load').mockImplementation(resource => {
       return Promise.resolve(resource.urlData.assetKey === 'preview' ? png : pdf);
     });
-    const download = jest.spyOn(repository, 'downloadFile');
+    const download = vi.spyOn(repository, 'downloadFile');
     render(<FileAssetComponent message={message} teamState={teamState} />, {wrapper: previewWrapper});
 
     const trigger = screen.getByRole('button', {name: 'cells.options.label'});
@@ -488,8 +466,6 @@ describe('FileAssetComponent', () => {
       createRootContextValueForTest({
         translate: translateForTest,
         fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
-        isFeatureToggleEnabled: createStartupFeatureTogglesFromLocationSearch('?enabled-features=e2e-pdf-preview')
-          .isFeatureToggleEnabled,
         mainViewModel: {content: {repositories: {asset: repository}}} as MainViewModel,
       }),
     );
@@ -513,8 +489,8 @@ describe('FileAssetComponent', () => {
         sha256: new Uint8Array(32),
       }),
     );
-    const load = jest.spyOn(repository, 'load');
-    const download = jest.spyOn(repository, 'downloadFile').mockResolvedValue(undefined);
+    const load = vi.spyOn(repository, 'load');
+    const download = vi.spyOn(repository, 'downloadFile').mockResolvedValue(undefined);
     render(<FileAssetComponent message={message} teamState={teamState} />, {wrapper: previewWrapper});
 
     await user.click(screen.getByRole('button', {name: 'cells.options.label'}));
@@ -532,7 +508,7 @@ describe('FileAssetComponent', () => {
 
   it('keeps file download behavior for PDFs without a preview thumbnail', async () => {
     const repository = container.resolve(AssetRepository);
-    const download = jest.spyOn(repository, 'downloadFile').mockResolvedValue(undefined);
+    const download = vi.spyOn(repository, 'downloadFile').mockResolvedValue(undefined);
     const message = mockContentMessage('older-report.pdf');
     const asset = message.getFirstAsset() as FileAsset;
     asset.file_type = 'application/pdf';

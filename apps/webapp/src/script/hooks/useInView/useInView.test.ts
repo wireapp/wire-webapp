@@ -17,37 +17,63 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
+
 import {act, renderHook} from '@testing-library/react';
 import {noop} from 'noop-esm';
 
 import {useInView} from './useInView';
 
 describe('useInView', () => {
-  let mockObserve: jest.Mock;
-  let mockDisconnect: jest.Mock;
+  let mockObserve: Mock;
+  let mockDisconnect: Mock;
+  let mockIntersectionObserver: Mock;
   let observerCallback: (entries: IntersectionObserverEntry[]) => void;
+  let originalIntersectionObserverDescriptor: PropertyDescriptor | undefined;
 
   beforeEach(() => {
-    mockObserve = jest.fn();
-    mockDisconnect = jest.fn();
+    mockObserve = vi.fn();
+    mockDisconnect = vi.fn();
+    mockIntersectionObserver = vi.fn();
     observerCallback = noop;
 
-    window.IntersectionObserver = jest.fn((callback, options) => {
-      observerCallback = callback;
-      return {
-        observe: mockObserve,
-        disconnect: mockDisconnect,
-        unobserve: jest.fn(),
-        takeRecords: jest.fn(),
-        root: options?.root ?? null,
-        rootMargin: options?.rootMargin ?? '0px',
-        thresholds: Array.isArray(options?.threshold) ? options.threshold : [options?.threshold ?? 0],
-      };
-    }) as unknown as typeof window.IntersectionObserver;
+    originalIntersectionObserverDescriptor = Object.getOwnPropertyDescriptor(window, 'IntersectionObserver');
+    window.IntersectionObserver = class TestIntersectionObserver implements IntersectionObserver {
+      readonly root: Element | Document | null;
+      readonly rootMargin: string;
+      readonly scrollMargin: string;
+      readonly thresholds: readonly number[];
+
+      constructor(callback: IntersectionObserverCallback, options?: IntersectionObserverInit) {
+        mockIntersectionObserver(callback, options);
+        observerCallback = entries => {
+          return callback(entries, this);
+        };
+        this.root = options?.root ?? null;
+        this.rootMargin = options?.rootMargin ?? '0px';
+        this.scrollMargin = options?.scrollMargin ?? '0px';
+        this.thresholds = Array.isArray(options?.threshold) ? options.threshold : [options?.threshold ?? 0];
+      }
+
+      observe = mockObserve;
+      disconnect = mockDisconnect;
+      unobserve = vi.fn();
+      takeRecords = vi.fn(() => {
+        return [];
+      });
+    };
   });
 
   afterEach(() => {
-    jest.resetAllMocks();
+    vi.restoreAllMocks();
+
+    if (originalIntersectionObserverDescriptor === undefined) {
+      Reflect.deleteProperty(window, 'IntersectionObserver');
+
+      return;
+    }
+
+    Object.defineProperty(window, 'IntersectionObserver', originalIntersectionObserverDescriptor);
   });
 
   it('initializes with element not in view', () => {
@@ -137,10 +163,7 @@ describe('useInView', () => {
       rerender();
     });
 
-    expect(window.IntersectionObserver).toHaveBeenCalledWith(
-      expect.any(Function),
-      expect.objectContaining({threshold}),
-    );
+    expect(mockIntersectionObserver).toHaveBeenCalledWith(expect.any(Function), expect.objectContaining({threshold}));
   });
 
   it('tracks if element has ever been in view', () => {

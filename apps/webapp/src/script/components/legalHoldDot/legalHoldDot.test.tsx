@@ -19,12 +19,13 @@
 
 import {render} from '@testing-library/react';
 
-import {LegalHoldDot} from './';
+import {LegalHoldDot} from './legalHoldDot';
 import {translateForTest} from '../../util/test/translateForTest';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../page/testSupport/rootContextTestSupport';
+import {describe, expect, it} from 'vitest';
 
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),

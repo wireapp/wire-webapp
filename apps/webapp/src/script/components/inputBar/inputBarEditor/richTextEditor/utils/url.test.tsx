@@ -18,6 +18,7 @@
  */
 
 import {sanitizeUrl, validateUrl, URL_REGEX} from './url';
+import {describe, expect, it} from 'vitest';
 
 describe('sanitizeUrl', () => {
   it('should return the same URL if it has a supported protocol', () => {

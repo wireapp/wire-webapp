@@ -22,15 +22,16 @@ import * as React from 'react';
 
 import {CSSObject} from '@emotion/react';
 import Color from 'color';
+import {noop} from 'noop-esm';
 
 import {OverlayBackgroundProps, OverlayWrapper, overlayBackgroundStyle} from './overlay';
 
-import {CloseIcon} from '../../dataDisplay/icon';
+import {CloseIcon} from '../../dataDisplay/icon/closeIcon';
 import {SVGIconProps} from '../../dataDisplay/icon/svgIcon';
-import {COLOR} from '../../identity';
-import {Theme} from '../../identity/theme';
-import {QueryKeys, media} from '../../utils';
-import {filterProps, noop} from '../../utils/util';
+import {COLOR} from '../../identity/colors/colors';
+import type {Theme} from '../../identity/theme/theme';
+import {QueryKeys, media} from '../../utils/mediaQueries';
+import {filterProps} from '../../utils/util';
 
 const modalBackgroundOpacity = 0.04;
 const modalBorderOpacity = 0.08;

@@ -17,9 +17,14 @@
  *
  */
 
+import '@testing-library/jest-dom/vitest';
 import {render} from '@testing-library/react';
 
 import {LoadingBar} from './loadingBar';
+import {registerTestIdAttributeForEachTest} from '../../util/test/registerTestIdAttributeForEachTest';
+import {afterEach, beforeEach, describe, expect, it} from 'vitest';
+
+registerTestIdAttributeForEachTest({afterEach, beforeEach, testIdAttribute: 'data-uie-name'});
 
 describe('LoadingBar', () => {
   it('renders the message and spinner', () => {

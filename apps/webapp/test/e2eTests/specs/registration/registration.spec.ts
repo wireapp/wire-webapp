@@ -20,7 +20,8 @@
 import {getUser} from '../../data/user';
 import {completeRegistrationForm, goToPersonalRegistration} from '../../utils/registration.util';
 
-import {test, expect} from '../../test.fixtures';
+import {expect} from '@playwright/test';
+import {test} from '../../test.fixtures';
 
 test.describe('Registration', () => {
   test.describe('email registration used', () => {

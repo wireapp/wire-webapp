@@ -22,7 +22,7 @@ import {REASON as AVS_REASON} from '@wireapp/avs';
 import {Message} from './message';
 
 import {SuperType} from '../../../message/superType';
-import type {Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 
 export class CallingTimeoutMessage extends Message {
   constructor(

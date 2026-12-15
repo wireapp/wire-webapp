@@ -19,7 +19,8 @@
 
 import {asyncNoop} from 'noop-esm';
 import {PageManager} from '../../pageManager';
-import {test, expect, withLogin} from '../../test.fixtures';
+import {expect} from '@playwright/test';
+import {test, withLogin} from '../../test.fixtures';
 import {createGroup, sendConnectionRequest} from '../../utils/userActions';
 
 test('Group Video call', {tag: ['@TC-8637', '@crit-flow-web']}, async ({createTeam, createUser, createPage, api}) => {

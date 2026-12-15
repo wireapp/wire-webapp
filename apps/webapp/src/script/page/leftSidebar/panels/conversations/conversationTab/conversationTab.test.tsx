@@ -8,6 +8,7 @@
  * (at your option) any later version.
  */
 
+import {describe, expect, it, vi} from 'vitest';
 import {render, screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -18,7 +19,7 @@ import {ConversationTab} from './conversationTab';
 describe('ConversationTab', () => {
   it('changes to the selected tab when clicked', async () => {
     const user = userEvent.setup();
-    const onChangeTab = jest.fn();
+    const onChangeTab = vi.fn();
 
     render(
       <ConversationTab
@@ -38,7 +39,7 @@ describe('ConversationTab', () => {
 
   it('runs a custom click action when clicked', async () => {
     const user = userEvent.setup();
-    const onClick = jest.fn();
+    const onClick = vi.fn();
 
     render(
       <ConversationTab

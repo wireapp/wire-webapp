@@ -26,10 +26,10 @@ import {createStorageEngine, DatabaseTypes} from './storeEngineProvider';
 import {SystemCrypto, wrapSystemCrypto} from './utils/systemCryptoWrapper';
 
 import {isCoreCryptoEnabled} from '../browser/coreCryptoSupport';
+import {supportsMLS} from '../browser/supportsMls';
 import {Config} from '../config';
-import {Account} from '../core';
+import {Account} from '../core/account';
 import type {CRUDEngine} from '../core/storage/engine/crudEngine';
-import {supportsMLS} from '../util/util';
 
 declare global {
   interface Window {

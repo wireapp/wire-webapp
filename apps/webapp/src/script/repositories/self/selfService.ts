@@ -25,7 +25,7 @@ import type {Consent} from '../../apiClient/self/consent';
 import type {Self} from '../../apiClient/self/self';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 import type {UserUpdate} from '../../apiClient/user/userUpdate';
-import type {SelfService as CoreSelfService} from '../../core/self';
+import type {SelfService as CoreSelfService} from '../../core/self/selfService';
 import {APIClient} from '../../service/apiClientSingleton';
 import {Core} from '../../service/coreSingleton';
 

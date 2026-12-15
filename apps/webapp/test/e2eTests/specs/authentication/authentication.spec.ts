@@ -18,7 +18,8 @@
  */
 
 import {PageManager, webAppPath} from '../../pageManager';
-import {test, expect, withLogin, LOGIN_TIMEOUT} from '../../test.fixtures';
+import {expect} from '@playwright/test';
+import {test, withLogin, LOGIN_TIMEOUT} from '../../test.fixtures';
 import {connectWithUser} from '../../utils/userActions';
 
 import {IncomingMessage} from 'node:http';

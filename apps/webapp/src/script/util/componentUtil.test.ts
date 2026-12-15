@@ -17,7 +17,9 @@
  *
  */
 
-import {renderHook, act} from '@testing-library/react';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+
+import {cleanup, renderHook, act} from '@testing-library/react';
 import ko from 'knockout';
 
 import {useKoSubscribableChildren} from './componentUtil';
@@ -25,7 +27,13 @@ import {useKoSubscribableChildren} from './componentUtil';
 describe('ComponentUtil', () => {
   describe('useKoSubscribableChildren', () => {
     beforeEach(() => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      cleanup();
+      vi.clearAllTimers();
+      vi.useRealTimers();
     });
 
     it('returns a new object with updated values, when one observable changes', () => {
@@ -39,7 +47,7 @@ describe('ComponentUtil', () => {
       const preResult = result.current;
       act(() => {
         obj.observableA(1);
-        jest.advanceTimersByTime(1);
+        vi.advanceTimersByTime(1);
       });
       const postResult = result.current;
 

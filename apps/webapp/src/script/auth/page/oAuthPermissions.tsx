@@ -64,19 +64,10 @@ import {loadDataUrl} from '../../util/util';
 import {actionRoot} from '../module/action';
 import {RootState, ThunkDispatch} from '../module/reducer';
 import * as SelfSelector from '../module/selector/selfSelector';
-import {oAuthParams, oAuthScope, oAuthScopesToString} from '../util/oauthUtil';
+import {oAuthParams, oAuthScope, oAuthScopesToString, Scope} from '../util/oauthUtil';
 
 interface Props extends React.HTMLProps<HTMLDivElement> {
   assetRepository?: AssetRepository;
-}
-
-export enum Scope {
-  WRITE_CONVERSATIONS = 'write:conversations',
-  WRITE_CONVERSATIONS_CODE = 'write:conversations_code',
-  ADMIN_MEETINGS = 'admin:meetings',
-  WRITE_MEETINGS = 'write:meetings',
-  READ_SELF = 'read:self',
-  READ_FEATURE_CONFIGS = 'read:feature_configs',
 }
 
 const OAuthPermissionsComponent: FunctionComponent<Props & ConnectedProps & DispatchProps> = ({
@@ -97,7 +88,7 @@ const OAuthPermissionsComponent: FunctionComponent<Props & ConnectedProps & Disp
   const scopeText: Record<Scope, string> = {
     [Scope.WRITE_CONVERSATIONS]: translate('oauth.scope.write_conversations'),
     [Scope.WRITE_CONVERSATIONS_CODE]: translate('oauth.scope.write_conversations_code'),
-    [Scope.ADMIN_MEETINGS]: translate('oauth.scope.admin_meetings'),
+    [Scope.DELETE_MEETINGS]: translate('oauth.scope.delete_meetings'),
     [Scope.WRITE_MEETINGS]: translate('oauth.scope.write_meetings'),
     [Scope.READ_SELF]: translate('oauth.scope.read_self'),
     [Scope.READ_FEATURE_CONFIGS]: translate('oauth.scope.read_feature_configs'),

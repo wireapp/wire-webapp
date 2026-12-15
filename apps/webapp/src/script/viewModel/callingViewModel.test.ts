@@ -17,6 +17,8 @@
  *
  */
 
+import {afterEach, beforeAll, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
+
 import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {STATE} from '@wireapp/avs';
 
@@ -32,14 +34,15 @@ import {LEAVE_CALL_REASON} from '../repositories/calling/enum/leaveCallReason';
 import {DesktopScreenShareMenu} from '../repositories/calling/callState';
 import type {Participant} from '../repositories/calling/participant';
 import {Conversation} from '../repositories/entity/conversation';
-import type {ElectronDesktopCapturerSource} from '../repositories/media/mediaDevicesHandler';
-import {type Translate} from '../util/localizerUtil';
+import type {ElectronDesktopCapturerSource} from '../repositories/media/desktopCapturerSource';
+import type {Translate} from '../util/localizerUtil/translationTypes';
 import {createUuid} from '../util/uuid';
 
 import {
   buildCall,
   buildCallingViewModel,
   callState,
+  disposeCallingViewModelSubscriptionsForTest,
   mockAudioRepository,
   mockCallingRepository,
   mockMediaDevicesHandler,
@@ -47,27 +50,32 @@ import {
 } from './callingViewModel.mocks';
 import {AudioType} from '../repositories/audio/audioType';
 import {translateForTest} from '../util/test/translateForTest';
+import {registerCallCanvasContextForTest} from '../util/test/mock/callCanvas.mock';
 import {CONVERSATION_PROTOCOL} from '../apiClient/team/feature/featureList.types';
 
 describe('CallingViewModel', () => {
   const originalPrimaryModalShow = PrimaryModal.show;
+  registerCallCanvasContextForTest({afterEach, beforeEach});
 
   afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    disposeCallingViewModelSubscriptionsForTest();
     callState.calls.removeAll();
     callState.selectableScreens([]);
     callState.selectableWindows([]);
     callState.desktopScreenShareMenu(DesktopScreenShareMenu.NONE);
     PrimaryModal.show = originalPrimaryModalShow;
-    (mockCallingRepository.findCall as jest.Mock).mockReset();
-    (mockCallingRepository.startCall as jest.Mock).mockReset();
-    (mockCallingRepository.toggleScreenshare as jest.Mock).mockReset().mockResolvedValue(undefined);
-    mockCallingRepository.onChooseScreen = jest.fn();
-    (mockAudioRepository.loop as jest.Mock).mockClear();
-    (mockMediaDevicesHandler.getScreenSources as jest.Mock).mockReset().mockResolvedValue([]);
-    (mockMediaStreamHandler.selectScreenToShare as jest.Mock).mockReset().mockImplementation(async showSelection => {
+    (mockCallingRepository.findCall as Mock).mockReset();
+    (mockCallingRepository.startCall as Mock).mockReset();
+    (mockCallingRepository.toggleScreenshare as Mock).mockReset().mockResolvedValue(undefined);
+    mockCallingRepository.onChooseScreen = vi.fn();
+    (mockAudioRepository.loop as Mock).mockClear();
+    (mockMediaDevicesHandler.getScreenSources as Mock).mockReset().mockResolvedValue([]);
+    (mockMediaStreamHandler.selectScreenToShare as Mock).mockReset().mockImplementation(async showSelection => {
       await showSelection();
     });
-    jest.clearAllMocks();
+    vi.clearAllMocks();
   });
 
   describe('answerCall', () => {
@@ -80,7 +88,7 @@ describe('CallingViewModel', () => {
     });
 
     it('lets the user leave previous call before answering a new one', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       const [callingViewModel] = buildCallingViewModel(translateForTest);
       const joinedCall = buildCall(
         new Conversation('conversation1', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest),
@@ -88,12 +96,12 @@ describe('CallingViewModel', () => {
       joinedCall.state(STATE.MEDIA_ESTAB);
       callState.calls.push(joinedCall);
 
-      jest.spyOn(PrimaryModal, 'show').mockImplementation((_, payload) => {
+      vi.spyOn(PrimaryModal, 'show').mockImplementation((_, payload) => {
         return payload.primaryAction?.action?.();
       });
       const newCall = buildCall(new Conversation('conversation2', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest));
       Promise.resolve().then(() => {
-        jest.runAllTimers();
+        vi.runAllTimers();
       });
       await callingViewModel.callActions.answer(newCall);
       expect(mockCallingRepository.leaveCall).toHaveBeenCalledWith(
@@ -117,7 +125,7 @@ describe('CallingViewModel', () => {
       const conversation = new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.MLS, translateForTest);
       conversation.groupConversationType(GROUP_CONVERSATION_TYPE.MEETING);
       const call = buildCall(conversation);
-      (mockCallingRepository.startCall as jest.Mock).mockResolvedValue(call);
+      (mockCallingRepository.startCall as Mock).mockResolvedValue(call);
 
       await callingViewModel.callActions.startAudio(conversation);
 
@@ -129,7 +137,7 @@ describe('CallingViewModel', () => {
       const conversation = new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
       const call = buildCall(conversation);
       call.state(STATE.OUTGOING);
-      (mockCallingRepository.startCall as jest.Mock).mockResolvedValue(call);
+      (mockCallingRepository.startCall as Mock).mockResolvedValue(call);
 
       await callingViewModel.callActions.startAudio(conversation);
 
@@ -137,7 +145,7 @@ describe('CallingViewModel', () => {
     });
 
     it('lets the user leave previous call before starting a new one', async () => {
-      jest.useFakeTimers();
+      vi.useFakeTimers();
       const [callingViewModel] = buildCallingViewModel(translateForTest);
       const joinedCall = buildCall(
         new Conversation('conversation1', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest),
@@ -145,12 +153,12 @@ describe('CallingViewModel', () => {
       joinedCall.state(STATE.MEDIA_ESTAB);
       callState.calls.push(joinedCall);
 
-      jest.spyOn(PrimaryModal, 'show').mockImplementation((_, payload) => {
+      vi.spyOn(PrimaryModal, 'show').mockImplementation((_, payload) => {
         return payload.primaryAction?.action?.();
       });
       const conversation = new Conversation('conversation2', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
       Promise.resolve().then(() => {
-        jest.runAllTimers();
+        vi.runAllTimers();
       });
       await callingViewModel.callActions.startAudio(conversation);
       expect(mockCallingRepository.leaveCall).toHaveBeenCalledWith(
@@ -172,7 +180,7 @@ describe('CallingViewModel', () => {
     }
 
     function mockCallScreenSharingState(call: Call, isSharingScreen: boolean): void {
-      jest.spyOn(call, 'getSelfParticipant').mockReturnValue({
+      vi.spyOn(call, 'getSelfParticipant').mockReturnValue({
         sharesScreen: () => {
           return isSharingScreen;
         },
@@ -183,13 +191,13 @@ describe('CallingViewModel', () => {
       const [callingViewModel, {fireAndForgetInvoker}] = buildCallingViewModel(translateForTest);
       const call = buildCall(new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest));
       mockCallScreenSharingState(call, false);
-      (mockMediaDevicesHandler.getScreenSources as jest.Mock).mockResolvedValue([
+      (mockMediaDevicesHandler.getScreenSources as Mock).mockResolvedValue([
         createScreenSource('screen:first'),
         createScreenSource('window:first'),
       ]);
       const captureStarted = Promise.withResolvers<void>();
       const captureCompletion = Promise.withResolvers<void>();
-      (mockCallingRepository.toggleScreenshare as jest.Mock).mockImplementation(() => {
+      (mockCallingRepository.toggleScreenshare as Mock).mockImplementation(() => {
         captureStarted.resolve();
         return captureCompletion.promise;
       });
@@ -219,11 +227,9 @@ describe('CallingViewModel', () => {
       const [callingViewModel, {fireAndForgetInvoker}] = buildCallingViewModel(translateForTest);
       const call = buildCall(new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest));
       mockCallScreenSharingState(call, false);
-      (mockMediaDevicesHandler.getScreenSources as jest.Mock).mockResolvedValue([
-        createScreenSource('unrecognized-source'),
-      ]);
+      (mockMediaDevicesHandler.getScreenSources as Mock).mockResolvedValue([createScreenSource('unrecognized-source')]);
       const captureStarted = Promise.withResolvers<void>();
-      (mockCallingRepository.toggleScreenshare as jest.Mock).mockImplementation(() => {
+      (mockCallingRepository.toggleScreenshare as Mock).mockImplementation(() => {
         captureStarted.resolve();
         return Promise.resolve();
       });
@@ -246,12 +252,12 @@ describe('CallingViewModel', () => {
       const [callingViewModel, {fireAndForgetInvoker}] = buildCallingViewModel(translateForTest);
       const call = buildCall(new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest));
       mockCallScreenSharingState(call, false);
-      (mockMediaDevicesHandler.getScreenSources as jest.Mock).mockResolvedValue([
+      (mockMediaDevicesHandler.getScreenSources as Mock).mockResolvedValue([
         createScreenSource('screen:first'),
         createScreenSource('invalid-source'),
       ]);
       const captureStarted = Promise.withResolvers<void>();
-      (mockCallingRepository.toggleScreenshare as jest.Mock).mockImplementation(() => {
+      (mockCallingRepository.toggleScreenshare as Mock).mockImplementation(() => {
         captureStarted.resolve();
         return Promise.resolve();
       });
@@ -285,7 +291,7 @@ describe('CallingViewModel', () => {
       const call = buildCall(new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest));
       const sourceEnumerationError = new Error('Unable to enumerate screens');
       mockCallScreenSharingState(call, false);
-      (mockMediaDevicesHandler.getScreenSources as jest.Mock).mockRejectedValue(sourceEnumerationError);
+      (mockMediaDevicesHandler.getScreenSources as Mock).mockRejectedValue(sourceEnumerationError);
 
       const screenSelectionCompletion = callingViewModel.callActions.toggleScreenshare(
         call,
@@ -298,6 +304,9 @@ describe('CallingViewModel', () => {
       expect(reportedErrors).toEqual([sourceEnumerationError]);
       expect(mockCallingRepository.toggleScreenshare).not.toHaveBeenCalled();
       expect(callState.desktopScreenShareMenu()).toBe(DesktopScreenShareMenu.MAIN_WINDOW);
+
+      mockCallingRepository.onChooseScreen('screen:first');
+      await fireAndForgetInvoker.waitUntilAllSettled();
     });
 
     it('reports failures when starting and stopping screen sharing', async () => {
@@ -309,13 +318,13 @@ describe('CallingViewModel', () => {
       });
       const [callingViewModel] = buildCallingViewModel(translateForTest, fireAndForgetInvoker);
       const call = buildCall(new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest));
-      const selfParticipant = {sharesScreen: jest.fn().mockReturnValue(false)};
-      jest.spyOn(call, 'getSelfParticipant').mockReturnValue(selfParticipant as unknown as Participant);
+      const selfParticipant = {sharesScreen: vi.fn().mockReturnValue(false)};
+      vi.spyOn(call, 'getSelfParticipant').mockReturnValue(selfParticipant as unknown as Participant);
       const startError = new Error('Screen capture could not start');
       const stopError = new Error('Screen capture could not stop');
-      (mockMediaDevicesHandler.getScreenSources as jest.Mock).mockResolvedValue([createScreenSource('screen:first')]);
+      (mockMediaDevicesHandler.getScreenSources as Mock).mockResolvedValue([createScreenSource('screen:first')]);
       const startCaptureStarted = Promise.withResolvers<void>();
-      (mockCallingRepository.toggleScreenshare as jest.Mock).mockImplementationOnce(() => {
+      (mockCallingRepository.toggleScreenshare as Mock).mockImplementationOnce(() => {
         startCaptureStarted.resolve();
         return Promise.reject(startError);
       });
@@ -324,7 +333,7 @@ describe('CallingViewModel', () => {
       await startCaptureStarted.promise;
       await fireAndForgetInvoker.waitUntilAllSettled();
       selfParticipant.sharesScreen.mockReturnValue(true);
-      (mockCallingRepository.toggleScreenshare as jest.Mock).mockRejectedValueOnce(stopError);
+      (mockCallingRepository.toggleScreenshare as Mock).mockRejectedValueOnce(stopError);
 
       callingViewModel.callActions.toggleScreenshare(call, DesktopScreenShareMenu.MAIN_WINDOW);
       await fireAndForgetInvoker.waitUntilAllSettled();
@@ -335,11 +344,16 @@ describe('CallingViewModel', () => {
     it('uses the browser picker and tracks stopping an active share', async () => {
       const [callingViewModel, {fireAndForgetInvoker}] = buildCallingViewModel(translateForTest);
       const call = buildCall(new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest));
-      const selfParticipant = {sharesScreen: jest.fn().mockReturnValue(false)};
-      jest.spyOn(call, 'getSelfParticipant').mockReturnValue(selfParticipant as unknown as Participant);
-      (mockMediaStreamHandler.selectScreenToShare as jest.Mock).mockResolvedValue(undefined);
+      const selfParticipant = {sharesScreen: vi.fn().mockReturnValue(false)};
+      vi.spyOn(call, 'getSelfParticipant').mockReturnValue(selfParticipant as unknown as Participant);
+      (mockMediaStreamHandler.selectScreenToShare as Mock).mockImplementation(showSelection => {
+        const screenSelectionPromise = showSelection();
+        mockCallingRepository.onChooseScreen('screen:first');
+
+        return screenSelectionPromise;
+      });
       const captureStarted = Promise.withResolvers<void>();
-      (mockCallingRepository.toggleScreenshare as jest.Mock).mockImplementation(() => {
+      (mockCallingRepository.toggleScreenshare as Mock).mockImplementation(() => {
         captureStarted.resolve();
         return Promise.resolve();
       });
@@ -351,10 +365,10 @@ describe('CallingViewModel', () => {
       expect(mockMediaStreamHandler.selectScreenToShare).toHaveBeenCalled();
       expect(mockCallingRepository.toggleScreenshare).toHaveBeenCalledWith(call);
 
-      jest.clearAllMocks();
+      vi.clearAllMocks();
       selfParticipant.sharesScreen.mockReturnValue(true);
       const stopCompletion = Promise.withResolvers<void>();
-      (mockCallingRepository.toggleScreenshare as jest.Mock).mockReturnValue(stopCompletion.promise);
+      (mockCallingRepository.toggleScreenshare as Mock).mockReturnValue(stopCompletion.promise);
 
       const stopResult = callingViewModel.callActions.toggleScreenshare(call, DesktopScreenShareMenu.MAIN_WINDOW);
       expect(stopResult).toBeInstanceOf(Promise);
@@ -375,18 +389,18 @@ describe('CallingViewModel', () => {
 
   describe('MLS conference call', () => {
     beforeAll(() => {
-      jest.useRealTimers();
+      vi.useRealTimers();
     });
 
     it('uses the injected translate function for second-call warning copy', async () => {
-      const translate = jest.fn((translationKey: Parameters<Translate>[0]) => {
+      const translate = vi.fn((translationKey: Parameters<Translate>[0]) => {
         return `translated:${translationKey}`;
       }) as Translate;
       const [callingViewModel] = buildCallingViewModel(translate);
       const joinedCall = buildCall(
         new Conversation('conversation1', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest),
       );
-      const primaryModalShow = jest.fn();
+      const primaryModalShow = vi.fn();
       const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
       joinedCall.state(STATE.MEDIA_ESTAB);

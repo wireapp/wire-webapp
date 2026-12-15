@@ -17,7 +17,7 @@
  *
  */
 
-import {BackendEvent} from '../event';
+import type {BackendEvent} from '../event/backendEvent';
 
 export interface Notification {
   id: string;

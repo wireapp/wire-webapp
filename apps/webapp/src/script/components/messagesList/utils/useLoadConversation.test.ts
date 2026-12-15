@@ -18,6 +18,8 @@
  */
 
 import {act, renderHook} from '@testing-library/react';
+import {describe, expect, it, vi} from 'vitest';
+
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
 
 import {ConversationRepository} from '../../../repositories/conversation/conversationRepository';
@@ -47,16 +49,16 @@ describe('useLoadConversation', () => {
       conversation.last_read_timestamp(0);
       conversation.manualUnreadTimestamp(manualUnreadTimestamp);
       const memberUpdate = Promise.withResolvers<Conversation>();
-      const updateParticipatingUserEntities = jest.fn().mockReturnValue(memberUpdate.promise);
-      const getMessagesWithOffset = jest.fn().mockResolvedValue([initialMessage]);
-      const getPrecedingMessages = jest.fn().mockResolvedValue([]);
+      const updateParticipatingUserEntities = vi.fn().mockReturnValue(memberUpdate.promise);
+      const getMessagesWithOffset = vi.fn().mockResolvedValue([initialMessage]);
+      const getPrecedingMessages = vi.fn().mockResolvedValue([]);
       const conversationRepository = {
         updateParticipatingUserEntities,
         getMessagesWithOffset,
         getPrecedingMessages,
       } as unknown as ConversationRepository;
       const conversationLastReadTimestamp = {current: 99};
-      const onLoading = jest.fn();
+      const onLoading = vi.fn();
       const {result} = renderHook(
         () => {
           return useLoadConversation({conversation, conversationRepository, conversationLastReadTimestamp, onLoading});

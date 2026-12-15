@@ -17,8 +17,7 @@
  *
  */
 
-import {clearAllMocks, fn, spyOn} from '@vitest/spy';
-import type {Mock, Mocked} from '@vitest/spy';
+import {afterEach, beforeEach, describe, expect, it, type Mock, type Mocked, vi} from 'vitest';
 
 import {noop} from 'noop-esm';
 
@@ -28,12 +27,14 @@ import {AssetAPI} from './assetApi';
 import {AssetUploadData} from './assetApi.schema';
 import {AssetRetentionPolicy} from './assetRetentionPolicy';
 
-import {HttpClient, StatusCode, SyntheticErrorLabel} from '../http';
-import {RequestCancellationError} from '../user';
+import {HttpClient} from '../http/httpClient';
+import {StatusCodes as StatusCode} from 'http-status-codes';
+import {SyntheticErrorLabel} from '../http/backendErrorLabel';
+import {RequestCancellationError} from '../user/userError';
 
 describe('AssetAPI', () => {
   beforeEach(() => {
-    clearAllMocks();
+    vi.clearAllMocks();
   });
 
   let assetAPI: AssetAPI;
@@ -46,7 +47,7 @@ describe('AssetAPI', () => {
   const mockArrayBuffer = new ArrayBuffer(8);
 
   beforeEach(() => {
-    mockSendRequest = fn();
+    mockSendRequest = vi.fn();
     mockHttpClient = {
       sendRequest: mockSendRequest,
     } as unknown as Mocked<HttpClient>;
@@ -55,7 +56,7 @@ describe('AssetAPI', () => {
   });
 
   afterEach(() => {
-    clearAllMocks();
+    vi.clearAllMocks();
   });
 
   describe('getAsset', () => {
@@ -127,7 +128,7 @@ describe('AssetAPI', () => {
     });
 
     it('passes the progress callback as the final argument', async () => {
-      const progressCallback = fn();
+      const progressCallback = vi.fn();
       mockSendRequest.mockImplementation(async requestConfig => {
         requestConfig.onDownloadProgress({loaded: 1, total: 2});
 
@@ -212,6 +213,25 @@ describe('AssetAPI', () => {
       );
     });
 
+    it.each([
+      ['keeps the default retries', undefined, undefined, undefined],
+      ['makes a single attempt when fail-fast', {failFast: true}, {retries: 0}, {skipIncrementalRetryBackoff: true}],
+    ])('%s', async (_name, retryOptions, expectedRetry, expectedRequestOptions) => {
+      mockSendRequest.mockResolvedValue({
+        data: mockUploadResponse,
+        headers: {},
+        status: StatusCode.CREATED,
+        statusText: 'Created',
+        config: {},
+      });
+
+      await assetAPI.postAsset(mockAssetData, undefined, undefined, retryOptions).response;
+
+      const [config] = mockSendRequest.mock.calls[0];
+      expect(config['axios-retry']).toEqual(expectedRetry);
+      expect(config.requestOptions).toEqual(expectedRequestOptions);
+    });
+
     it('should include default options when not provided', async () => {
       mockSendRequest.mockResolvedValue({
         data: mockUploadResponse,
@@ -281,7 +301,7 @@ describe('AssetAPI', () => {
 
       expect(bodyString).toContain('Content-Type: application/json;charset=utf-8');
       expect(bodyString).toContain('Content-Type: application/octet-stream');
-      expect(bodyString).toContain('Content-MD5:');
+      expect(bodyString).not.toContain('Content-MD5:');
       expect(bodyString).toMatch(/--Frontier.*\r\n/);
     });
 
@@ -311,7 +331,7 @@ describe('AssetAPI', () => {
     );
 
     it('should handle progress callback', async () => {
-      const progressCallback = fn();
+      const progressCallback = vi.fn();
       mockSendRequest.mockResolvedValue({
         data: mockUploadResponse,
         headers: {},
@@ -460,7 +480,7 @@ describe('AssetAPI', () => {
         expires: 'invalid-date',
       };
 
-      const consoleWarnSpy = spyOn(console, 'log').mockImplementation(noop);
+      const consoleWarnSpy = vi.spyOn(console, 'log').mockImplementation(noop);
 
       mockSendRequest.mockResolvedValue({
         data: invalidResponse,

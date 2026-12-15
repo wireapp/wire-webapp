@@ -19,15 +19,15 @@
 
 import {useMemo, FC} from 'react';
 
-import {FadingScrollbar} from '../../../components/fadingScrollbar';
-import {RadioGroup} from '../../../components/radio';
+import {FadingScrollbar} from '../../../components/fadingScrollbar/fadingScrollbar';
+import {RadioGroup} from '../../../components/radio/radioGroup';
 import {NOTIFICATION_STATE, getNotificationText} from '../../../repositories/conversation/notificationSetting';
 import {Conversation} from '../../../repositories/entity/conversation';
 import {TabIndex} from '../../../uiKit/utils/enums';
 import {useKoSubscribableChildren} from '../../../util/componentUtil';
 import {ViewModelRepositories} from '../../../viewModel/mainViewModel';
 import {useApplicationContext} from '../../rootProvider';
-import {PanelHeader} from '../panelHeader';
+import {PanelHeader} from '../panelHeader/panelHeader';
 
 interface NotificationsProps {
   activeConversation: Conversation;

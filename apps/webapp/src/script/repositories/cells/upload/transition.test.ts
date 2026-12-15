@@ -12,6 +12,7 @@ import {result as resultModule} from 'true-myth';
 
 import type {UploadAction, UploadLifecycleError, UploadState} from './lifecycle';
 import {normalizeProgress, transition} from './transition';
+import {describe, expect, it} from 'vitest';
 
 const source = {blob: new Blob(['content']), name: 'file.txt', contentType: 'text/plain', size: 7};
 const queued: UploadState = {kind: 'queued', identity: {uploadId: 'upload-1'}, source};

@@ -17,6 +17,7 @@
  *
  */
 
+import {beforeEach, describe, expect, it, type Mock, type Mocked, vi} from 'vitest';
 import {ReactNode} from 'react';
 
 import {
@@ -40,8 +41,8 @@ import {StyledApp} from '../../../../../../../uiKit/layout/styledApp/styledApp';
 import {THEME_ID} from '../../../../../../../uiKit/identity/theme/theme';
 
 import {CellsRepository} from '../../../../../../../repositories/cells/cellsRepository';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../../../../../page/testSupport/rootContextTestSupport';
@@ -63,19 +64,19 @@ describe('CellsMoveNodeModal', () => {
     Uuid: 'destination-folder',
     Path: 'wire-cells-web/destination',
   } as RestNode;
-  let cellsRepository: jest.Mocked<CellsRepository>;
-  let onClose: jest.Mock;
-  let navigateToPath: jest.Mock;
+  let cellsRepository: Mocked<CellsRepository>;
+  let onClose: Mock;
+  let navigateToPath: Mock;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     cellsRepository = {
-      getAllNodes: jest.fn().mockResolvedValue({Nodes: []}),
-      moveNode: jest.fn().mockResolvedValue(undefined),
-      createFolder: jest.fn().mockResolvedValue(undefined),
-    } as unknown as jest.Mocked<CellsRepository>;
-    onClose = jest.fn();
-    navigateToPath = jest.fn();
+      getAllNodes: vi.fn().mockResolvedValue({Nodes: []}),
+      moveNode: vi.fn().mockResolvedValue(undefined),
+      createFolder: vi.fn().mockResolvedValue(undefined),
+    } as unknown as Mocked<CellsRepository>;
+    onClose = vi.fn();
+    navigateToPath = vi.fn();
   });
 
   type RenderMoveModalResult = {

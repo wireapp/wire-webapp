@@ -19,6 +19,6 @@
 
 import type {Self as APIClientSelf} from '../../../apiClient/self/self';
 import type {User as APIClientUser} from '../../../apiClient/user/user';
-import {AvailabilityType} from '../../../core/broadcast';
+import type {AvailabilityType} from '../../../core/broadcast/availabilityType';
 
 export type UserRecord = (APIClientUser | APIClientSelf) & {availability?: AvailabilityType};

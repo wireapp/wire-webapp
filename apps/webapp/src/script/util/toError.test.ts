@@ -18,6 +18,7 @@
  */
 
 import {toError} from './toError';
+import {describe, expect, it} from 'vitest';
 
 describe('toError', () => {
   it('returns error instances unchanged', () => {

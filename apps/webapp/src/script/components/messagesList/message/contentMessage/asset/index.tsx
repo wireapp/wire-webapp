@@ -24,15 +24,14 @@ import cx from 'classnames';
 
 import {AudioAsset} from './audioAsset/audioAsset';
 import {FileAsset} from './fileAsset/fileAsset';
-import {ImageAsset} from './imageAsset';
+import {ImageAsset} from './imageAsset/imageAsset';
 import {LinkPreviewAsset} from './linkPreviewAssetComponent';
 import {LocationAsset} from './locationAsset';
-import {MessageButton} from './messageButton';
+import {MessageButton} from './messageButton/messageButton';
 import {MultipartAssets} from './multipartAssets/multipartAssets';
-import {TextMessageRenderer} from './textMessageRenderer';
+import {TextMessageRenderer} from './textMessageRenderer/textMessageRenderer';
 import {VideoAsset} from './videoAsset/videoAsset';
 
-import {MessageActions} from '../..';
 import {QualifiedId} from '../../../../../apiClient/user/qualifiedId';
 import {StatusType} from '../../../../../message/statusType';
 import {AssetType} from '../../../../../repositories/assets/assetType';
@@ -47,7 +46,8 @@ import {Multipart} from '../../../../../repositories/entity/message/multipart';
 import {Text} from '../../../../../repositories/entity/message/text';
 import {useKoSubscribableChildren} from '../../../../../util/componentUtil';
 import {includesOnlyEmojis} from '../../../../../util/emojiUtil';
-import {ReadIndicator} from '../../readIndicator';
+import type {MessageActions} from '../../message';
+import {ReadIndicator} from '../../readIndicator/readIndicator';
 
 interface ContentAssetProps {
   readonly fireAndForgetInvoker: FireAndForgetInvoker;
@@ -60,6 +60,8 @@ interface ContentAssetProps {
   isMessageFocused: boolean;
   is1to1Conversation: boolean;
   isFileShareRestricted: boolean;
+  /** Set while offline: the buttons of a composite message can't be used, and say so */
+  getOfflineButtonLabel?: (label: string) => string;
   onClickDetails: () => void;
 }
 
@@ -73,6 +75,7 @@ const ContentAsset: FunctionComponent<ContentAssetProps> = ({
   onClickButton,
   isMessageFocused,
   is1to1Conversation,
+  getOfflineButtonLabel,
   onClickDetails,
 }: ContentAssetProps) => {
   const {isObfuscated, status, senderName, timestamp} = useKoSubscribableChildren(message, [
@@ -216,6 +219,7 @@ const ContentAsset: FunctionComponent<ContentAssetProps> = ({
           label={asset.text}
           id={assetId}
           message={message as CompositeMessage}
+          getOfflineLabel={getOfflineButtonLabel}
         />
       );
   }

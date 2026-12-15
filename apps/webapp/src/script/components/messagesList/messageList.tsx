@@ -17,20 +17,21 @@
  *
  */
 
-import React, {FC, useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
+import React, {FC, Fragment, ReactElement, useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
 
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNonEmptyString, isNullOrUndefined, isNumber, isUndefined} from '@sindresorhus/is';
 import cx from 'classnames';
 
 import {JumpToLastMessageButton} from './jumpToLastMessageButton';
-import {Message, MessageActions} from './message';
-import {MarkerComponent} from './message/marker';
+import {MarkerComponent} from './message/marker/marker';
+import {Message, type MessageActions} from './message/message';
 import {ScrollToElement} from './message/types';
-import {UploadAssets} from './uploadAssets';
+import {UploadAssets} from './uploadAssets/uploadAssets';
 import {filterMessages} from './utils/messagesFilter';
 import {groupMessagesBySenderAndTime, isMarker} from './utils/messagesGroup';
 import {updateScroll, FocusedElement} from './utils/scrollUpdater';
+import {findFirstOutgoingMessage} from './utils/sendingState';
 import {useConversationReadBoundary} from './utils/useConversationReadBoundary';
 
 import {useRoveFocus} from '../../hooks/useRoveFocus';
@@ -42,7 +43,7 @@ import {ContentMessage} from '../../repositories/entity/message/contentMessage';
 import {DecryptErrorMessage} from '../../repositories/entity/message/decryptErrorMessage';
 import {MemberMessage} from '../../repositories/entity/message/memberMessage';
 import {Message as MessageEntity} from '../../repositories/entity/message/message';
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import {ServiceEntity} from '../../repositories/integration/serviceEntity';
 import type {UserRepository} from '../../repositories/user/userRepository';
 import {TabIndex} from '../../uiKit/utils/enums';
@@ -50,7 +51,7 @@ import {useKoSubscribableChildren} from '../../util/componentUtil';
 import {isLastReceivedMessage} from '../../util/conversationMessages';
 import {onHitTopOrBottom} from '../../util/dom/onHitTopOrBottom';
 import {useResizeObserver} from '../../util/dom/resizeObserver';
-import {FadingScrollbar} from '../fadingScrollbar';
+import {FadingScrollbar} from '../fadingScrollbar/fadingScrollbar';
 
 const messageScrollDelayInMilliseconds = 10;
 const messageFocusDelayInMilliseconds = 1000;
@@ -84,6 +85,10 @@ interface MessagesListParams {
   setMsgElementsFocusable: (isMsgElementsFocusable: boolean) => void;
   isRightSidebarOpen?: boolean;
   updateConversationLastRead: (conversation: Conversation) => void;
+  /** Passed in: reading the app context here would add a cycle through rootProvider to conversation */
+  isOutboxEnabled: boolean;
+  /** Shown above the first message that waits to be sent, or at the end of the list; `null` while there is none */
+  offlineNotice: ReactElement | null;
 }
 
 export const MessagesList: FC<MessagesListParams> = ({
@@ -111,6 +116,8 @@ export const MessagesList: FC<MessagesListParams> = ({
   setMsgElementsFocusable,
   isRightSidebarOpen = false,
   updateConversationLastRead,
+  isOutboxEnabled,
+  offlineNotice,
 }) => {
   const {
     messages: allMessages,
@@ -144,10 +151,13 @@ export const MessagesList: FC<MessagesListParams> = ({
   const filteredMessages = filterMessages(allMessages);
   const filteredMessagesLength = filteredMessages.length;
 
+  const firstOutgoingMessage = offlineNotice === null ? undefined : findFirstOutgoingMessage(filteredMessages);
+
   const groupedMessages = groupMessagesBySenderAndTime({
     messages: filteredMessages,
     lastReadTimestamp: conversationLastReadTimestamp,
     includeInitialUnreadSeparator: hasManualUnreadMarker,
+    splitBySendingState: isOutboxEnabled && offlineNotice !== null,
   });
 
   const [messagesContainer, setMessagesContainer] = useState<HTMLDivElement | null>(null);
@@ -357,68 +367,72 @@ export const MessagesList: FC<MessagesListParams> = ({
               const isFocused = focusedId !== undefined && focusedId !== '' && focusedId === message.id;
 
               return (
-                <Message
-                  key={key}
-                  onVisible={visibleCallback}
-                  onVisibilityLost={lastMessageInvisibleCallback}
-                  message={message}
-                  hideHeader={message.timestamp() !== firstMessageTimestamp}
-                  messageActions={messageActions}
-                  conversation={conversation}
-                  cancelPendingReadReceiptsForConversation={cancelPendingReadReceiptsForConversation}
-                  hasReadReceiptsTurnedOn={conversationRepository.expectReadReceipt(conversation)}
-                  isLastDeliveredMessage={isLastDeliveredMessage}
-                  isHighlighted={isHighlighted}
-                  scrollTo={scrollToElement}
-                  isSelfTemporaryGuest={selfUser.isTemporaryGuest()}
-                  messageRepository={messageRepository}
-                  loadUsersByIdsFromDb={loadUsersByIdsFromDb}
-                  onClickAvatar={showUserDetails}
-                  onClickCancelRequest={cancelConnectionRequest}
-                  onClickImage={showImageDetails}
-                  onClickInvitePeople={() => {
-                    return invitePeople(conversation);
-                  }}
-                  onClickReactionDetails={message => {
-                    return showMessageReactions(message, true);
-                  }}
-                  onClickMessage={onClickMessage}
-                  onClickParticipants={showParticipants}
-                  onClickDetails={message => {
-                    return showMessageDetails(message);
-                  }}
-                  onClickResetSession={resetSession}
-                  onClickTimestamp={async function (messageId: string) {
-                    setHighlightedMessage(messageId);
-                    setTimeout(() => {
-                      return setHighlightedMessage(undefined);
-                    }, messageHighlightDurationInMilliseconds);
-                    const messageIsLoaded = conversation.getMessage(messageId);
+                <Fragment key={key}>
+                  {message === firstOutgoingMessage && offlineNotice}
+                  <Message
+                    onVisible={visibleCallback}
+                    onVisibilityLost={lastMessageInvisibleCallback}
+                    message={message}
+                    hideHeader={message.timestamp() !== firstMessageTimestamp}
+                    messageActions={messageActions}
+                    conversation={conversation}
+                    cancelPendingReadReceiptsForConversation={cancelPendingReadReceiptsForConversation}
+                    hasReadReceiptsTurnedOn={conversationRepository.expectReadReceipt(conversation)}
+                    isLastDeliveredMessage={isLastDeliveredMessage}
+                    isHighlighted={isHighlighted}
+                    scrollTo={scrollToElement}
+                    isSelfTemporaryGuest={selfUser.isTemporaryGuest()}
+                    messageRepository={messageRepository}
+                    loadUsersByIdsFromDb={loadUsersByIdsFromDb}
+                    onClickAvatar={showUserDetails}
+                    onClickCancelRequest={cancelConnectionRequest}
+                    onClickImage={showImageDetails}
+                    onClickInvitePeople={() => {
+                      return invitePeople(conversation);
+                    }}
+                    onClickReactionDetails={message => {
+                      return showMessageReactions(message, true);
+                    }}
+                    onClickMessage={onClickMessage}
+                    onClickParticipants={showParticipants}
+                    onClickDetails={message => {
+                      return showMessageDetails(message);
+                    }}
+                    onClickResetSession={resetSession}
+                    onClickTimestamp={async function (messageId: string) {
+                      setHighlightedMessage(messageId);
+                      setTimeout(() => {
+                        return setHighlightedMessage(undefined);
+                      }, messageHighlightDurationInMilliseconds);
+                      const messageIsLoaded = conversation.getMessage(messageId);
 
-                    if (isNullOrUndefined(messageIsLoaded)) {
-                      setLoaded(false); // this will block automatic scroll triggers (like loading extra messages)
-                      const messageEntity = await messageRepository.getMessageInConversationById(
-                        conversation,
-                        messageId,
-                      );
-                      conversation.removeMessages();
-                      fireAndForgetInvoker.fireAndForget(async () => {
-                        await conversationRepository.getMessagesWithOffset(conversation, messageEntity);
-                      });
-                      setLoaded(true); // unblock automatic scroll triggers
-                    }
-                  }}
-                  selfId={selfUser.qualifiedId}
-                  shouldShowInvitePeople={shouldShowInvitePeople}
-                  isFocused={isFocused}
-                  handleFocus={setFocusedId}
-                  handleArrowKeyDown={handleKeyDown}
-                  isMsgElementsFocusable={isMsgElementsFocusable}
-                  setMsgElementsFocusable={setMsgElementsFocusable}
-                />
+                      if (isNullOrUndefined(messageIsLoaded)) {
+                        setLoaded(false); // this will block automatic scroll triggers (like loading extra messages)
+                        const messageEntity = await messageRepository.getMessageInConversationById(
+                          conversation,
+                          messageId,
+                        );
+                        conversation.removeMessages();
+                        fireAndForgetInvoker.fireAndForget(async () => {
+                          await conversationRepository.getMessagesWithOffset(conversation, messageEntity);
+                        });
+                        setLoaded(true); // unblock automatic scroll triggers
+                      }
+                    }}
+                    selfId={selfUser.qualifiedId}
+                    shouldShowInvitePeople={shouldShowInvitePeople}
+                    isFocused={isFocused}
+                    handleFocus={setFocusedId}
+                    handleArrowKeyDown={handleKeyDown}
+                    isMsgElementsFocusable={isMsgElementsFocusable}
+                    setMsgElementsFocusable={setMsgElementsFocusable}
+                  />
+                </Fragment>
               );
             });
           })}
+
+          {firstOutgoingMessage === undefined && offlineNotice}
 
           <UploadAssets assetRepository={assetRepository} conversationId={conversation.id} />
         </div>

@@ -17,29 +17,31 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+
 import {act, render} from '@testing-library/react';
 
 import {Duration} from './duration';
 
 describe('Duration', () => {
   beforeEach(() => {
-    jest.useFakeTimers();
+    vi.useFakeTimers();
   });
 
   afterEach(() => {
-    return jest.useRealTimers();
+    return vi.useRealTimers();
   });
 
   it('shows correct timer', async () => {
     const now = Date.now();
     const {getByText, queryByText} = render(<Duration startedAt={now} />);
 
-    jest.setSystemTime(now);
+    vi.setSystemTime(now);
 
     expect(getByText('00:00')).not.toBe(null);
 
     act(() => {
-      jest.advanceTimersByTime(1001);
+      vi.advanceTimersByTime(1001);
     });
 
     expect(getByText('00:01')).not.toBe(null);

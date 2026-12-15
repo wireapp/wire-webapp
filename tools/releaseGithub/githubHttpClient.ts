@@ -22,7 +22,6 @@ import type {KyInstance, Options} from 'ky-release';
 import {Maybe} from 'true-myth';
 import {z} from 'zod';
 
-import {formatHttpRequestFailure, isHttpRequestFailure} from './githubApi.ts';
 import type {
   GitHubResponseFailureDetails,
   HttpClient,
@@ -33,9 +32,6 @@ import type {
 import {createGitHubMutationPacer, githubMutationMinimumIntervalMilliseconds} from './githubMutationPacer.ts';
 import {calculateGitHubRateLimitRetryDecision, maximumGitHubRateLimitRetries} from './githubRateLimitPolicy.ts';
 import type {GitHubRateLimitResponseMetadata} from './githubRateLimitPolicy.ts';
-
-export {formatHttpRequestFailure, isHttpRequestFailure};
-export type {GitHubResponseFailureDetails, HttpClient, HttpMethod, HttpRequest, HttpRequestFailure};
 
 export type CreateKyHttpClientOptions = {
   readonly kyInstance: KyInstance;

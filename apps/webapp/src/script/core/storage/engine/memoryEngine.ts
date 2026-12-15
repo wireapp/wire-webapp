@@ -21,7 +21,9 @@ import {isNullOrUndefined, isUndefined} from '@sindresorhus/is';
 import {objectHasOwn} from 'ts-extras';
 
 import {CRUDEngine} from './crudEngine';
-import {RecordAlreadyExistsError, RecordNotFoundError, RecordTypeError} from './error';
+import {RecordAlreadyExistsError} from './error/recordAlreadyExistsError';
+import {RecordNotFoundError} from './error/recordNotFoundError';
+import {RecordTypeError} from './error/recordTypeError';
 
 export type MemoryStore = Record<string, Record<string, any>>;
 

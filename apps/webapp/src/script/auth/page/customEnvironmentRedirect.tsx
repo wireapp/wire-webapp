@@ -24,8 +24,8 @@ import {connect} from 'react-redux';
 
 import {Page} from './page';
 
-import {UrlUtil} from '../../commons/util';
 import {Runtime} from '../../commons/util/runtime';
+import {getURLParameter} from '../../commons/util/urlUtil';
 import {LogoIcon} from '../../components/icon';
 import {useApplicationContext} from '../../page/rootProvider';
 import {COLOR} from '../../uiKit/identity/colors/colors';
@@ -50,7 +50,7 @@ const CustomEnvironmentRedirectComponent: FunctionComponent<DispatchProps> = ({
   const isEnterpriseLoginV2Enabled = getEnterpriseLoginV2FF();
 
   useEffect(() => {
-    const destinationParam = UrlUtil.getURLParameter(QUERY_KEY.DESTINATION_URL);
+    const destinationParam = getURLParameter(QUERY_KEY.DESTINATION_URL);
     setDestinationUrl(destinationParam);
   }, []);
 

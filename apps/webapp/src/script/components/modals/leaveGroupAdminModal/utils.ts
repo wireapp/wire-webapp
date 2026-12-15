@@ -19,7 +19,7 @@
 
 import {isEmptyString} from '@sindresorhus/is';
 
-import type {User} from '../../../repositories/entity/user';
+import type {User} from '../../../repositories/entity/user/user';
 
 export const filterUsersByQuery = (users: User[], query: string): User[] => {
   if (isEmptyString(query.trim())) {

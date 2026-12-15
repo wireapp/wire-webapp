@@ -1,5 +1,6 @@
 import type {ServerConfig} from './configuration/server.config';
 import {formatServerStartupMessage, logServerStartup} from './serverStartupLog';
+import {describe, expect, it} from 'vitest';
 
 function createServerConfiguration(): ServerConfig {
   return {

@@ -20,10 +20,11 @@
 import {ClientType} from '../../apiClient/client/clientType';
 import {ClientClassification} from '../../apiClient/client/clientClassification';
 
-import {ClientRecord} from '../storage';
+import type {ClientRecord} from '../storage/record/clientRecord';
 import {entities, payload} from '../../../../test/api/payloads';
 
 import {ClientMapper} from './clientMapper';
+import {describe, expect, it} from 'vitest';
 
 describe('ClientMapper', () => {
   describe('mapClient', () => {

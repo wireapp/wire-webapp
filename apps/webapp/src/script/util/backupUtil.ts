@@ -18,7 +18,7 @@
  */
 
 import {ENCRYPTED_BACKUP_FORMAT} from '../repositories/backup/backUpHeader';
-import {isCPBackup, peekCrossPlatformData} from '../repositories/backup/crossPlatformBackup';
+import {isCPBackup, peekCrossPlatformData} from '../repositories/backup/crossPlatformBackup/cpb.helper';
 
 export const checkBackupEncryption = async (data: ArrayBuffer | Blob): Promise<boolean> => {
   if (data instanceof Blob) {

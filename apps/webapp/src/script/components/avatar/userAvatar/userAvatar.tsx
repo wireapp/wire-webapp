@@ -31,13 +31,13 @@ import {container} from 'tsyringe';
 import {Availability as AvailabilityType} from '@wireapp/protocol-messaging';
 
 import {RootContext} from '../../../page/rootProvider';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {TeamState} from '../../../repositories/team/teamState';
 import {COLOR} from '../../../uiKit/identity/colors/colors';
 import {useKoSubscribableChildren} from '../../../util/componentUtil';
 import type {Translate} from '../../../util/localizerUtil/translationTypes';
-import {AvailabilityIcon} from '../../availabilityIcon';
-import {useUserName} from '../../userName';
+import {AvailabilityIcon} from '../../availabilityIcon/availability';
+import {useUserName} from '../../userName/userName';
 import {AVATAR_SIZE, STATE} from '../avatar';
 import {AvatarBackground} from '../avatarBackground';
 import {AvatarBadge} from '../avatarBadge';

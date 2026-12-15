@@ -17,6 +17,8 @@
  *
  */
 
+import {afterEach, describe, expect, it, vi} from 'vitest';
+
 import {APIClient} from '../apiClient/apiClient';
 import {createExecutingFireAndForgetInvokerForTest} from '../commons/util/testUtils';
 import {AccessTokenData} from '../apiClient/auth/accessTokenData';
@@ -26,7 +28,11 @@ import {ClientType} from '../apiClient/client/clientType';
 import {browserPlatform} from '../apiClient/shims/browser/platform';
 const fireAndForgetInvokerForTest = createExecutingFireAndForgetInvokerForTest();
 
-const {AxiosHeaders} = jest.requireActual<typeof import('axios')>('axios');
+async function getAxiosHeadersConstructor(): Promise<typeof import('axios').AxiosHeaders> {
+  const {AxiosHeaders} = await vi.importActual<typeof import('axios')>('axios');
+
+  return AxiosHeaders;
+}
 
 function readBlob(blob: Blob): Promise<ArrayBuffer> {
   return new Promise((resolve, reject) => {
@@ -50,7 +56,7 @@ describe('browser API-client platform', () => {
   afterEach(async () => {
     await fireAndForgetInvokerForTest.waitUntilAllSettled();
     CookieStore.deleteCookie();
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('provides the browser WebSocket constructor', () => {
@@ -61,12 +67,6 @@ describe('browser API-client platform', () => {
     const messageBytes = new Uint8Array([195, 169]);
 
     expect(browserPlatform.websocket.bufferToString(messageBytes.buffer)).toBe('\u00c3\u00a9');
-  });
-
-  it('computes the existing base64 MD5 checksum', () => {
-    const assetBytes = new Uint8Array([8, 8]);
-
-    expect(browserPlatform.buffer.base64MD5FromBuffer(assetBytes.buffer)).toBe('w+7NCDwPSCf1JgWbA7deTA==');
   });
 
   it('assembles multipart bytes in a browser Blob', async () => {
@@ -87,6 +87,7 @@ describe('browser API-client platform', () => {
   });
 
   it('uses browser cookie handling for login, token refresh, and logout', async () => {
+    const AxiosHeaders = await getAxiosHeadersConstructor();
     using client = new APIClient({
       platform: browserPlatform,
       fireAndForgetInvoker: fireAndForgetInvokerForTest,
@@ -106,8 +107,8 @@ describe('browser API-client platform', () => {
       status: 200,
       statusText: 'OK',
     };
-    jest.spyOn(client.transport.http, 'sendJSON').mockResolvedValue(response);
-    const sendRequest = jest.spyOn(client.transport.http, '_sendRequest').mockResolvedValue(response);
+    vi.spyOn(client.transport.http, 'sendJSON').mockResolvedValue(response);
+    const sendRequest = vi.spyOn(client.transport.http, '_sendRequest').mockResolvedValue(response);
 
     const loginToken = await client.api.auth.postLogin({
       clientType: ClientType.PERMANENT,

@@ -19,7 +19,7 @@
 
 import {RestVersion} from 'cells-sdk-ts';
 
-import type {Translate} from '../../../../util/localizerUtil';
+import type {Translate} from '../../../../util/localizerUtil/translationTypes';
 import {
   calculateDaysDifference,
   formatDateKey,

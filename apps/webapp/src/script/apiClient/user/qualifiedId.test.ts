@@ -18,6 +18,7 @@
  */
 
 import {QualifiedIdSchema} from './qualifiedId';
+import {describe, expect, it} from 'vitest';
 
 describe('QualifiedIdSchema', () => {
   it('parses a valid qualified id', () => {

@@ -21,10 +21,10 @@ import {ReactNode, type FunctionComponent} from 'react';
 
 import {CSSObject} from '@emotion/react';
 
-import {defaultTransition} from '../../identity/motions';
-import {Theme} from '../../identity/theme';
-import {filterProps} from '../../utils';
-import {TextProps, filterTextProps, textStyle} from '../text';
+import {defaultTransition} from '../../identity/motions/motions';
+import type {Theme} from '../../identity/theme/theme';
+import {filterProps} from '../../utils/util';
+import {type TextProps, filterTextProps, textStyle} from '../text/text';
 
 export enum LinkVariant {
   PRIMARY = 'primary',

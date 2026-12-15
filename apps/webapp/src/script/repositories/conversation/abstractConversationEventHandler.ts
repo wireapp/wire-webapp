@@ -17,7 +17,7 @@
  *
  */
 
-import {ClientConversationEvent} from './eventBuilder';
+import type {ClientConversationEvent} from './eventBuilder/eventBuilder';
 
 import {ConversationEvent} from '../../apiClient/event/conversationEvent';
 import {FederationEvent} from '../../apiClient/event/federationEvent';

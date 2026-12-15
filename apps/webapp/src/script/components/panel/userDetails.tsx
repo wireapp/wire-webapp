@@ -24,15 +24,16 @@ import {amplify} from 'amplify';
 import {ErrorBoundary} from 'react-error-boundary';
 
 import {useApplicationContext} from '../../page/rootProvider';
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import {useKoSubscribableChildren} from '../../util/componentUtil';
 import {WebAppEvents} from '../../webAppEvents';
-import {Avatar, AVATAR_SIZE} from '../avatar';
-import {UserBlockedBadge, UserVerificationBadges} from '../badge';
+import {Avatar, AVATAR_SIZE} from '../avatar/avatar';
+import {UserBlockedBadge} from '../badge/components/userBlockedBadge/userBlockedBadge';
+import {UserVerificationBadges} from '../badge/components/verificationBadges/verificationBadges';
 import {UserClassifiedBar} from '../classifiedBar/classifiedBar';
-import {ErrorFallback} from '../errorFallback';
+import {ErrorFallback} from '../errorFallback/errorFallback';
 import * as Icon from '../icon';
-import {UserInfo} from '../userInfo';
+import {UserInfo} from '../userInfo/userInfo';
 
 interface UserDetailsProps {
   badge?: string;

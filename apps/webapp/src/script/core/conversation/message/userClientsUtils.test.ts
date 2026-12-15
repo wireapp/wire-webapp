@@ -18,6 +18,7 @@
  */
 
 import {flattenUserMap, nestUsersList} from './userClientsUtil';
+import {describe, expect, it} from 'vitest';
 
 describe('userClientsUtils', () => {
   it('extracts user and data info from qualified payload', () => {

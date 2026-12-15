@@ -20,8 +20,8 @@
 import {ConversationMLSWelcomeEvent} from '../../../../../../apiClient/event/conversationEvent';
 import {Decoder} from '../../../../../../commons/base64/decoder';
 import {Encoder} from '../../../../../../commons/base64/encoder';
-import {HandledEventPayload} from '../../../../../notification';
-import {MLSService, MLSServiceEvents} from '../../../mlsService';
+import type {HandledEventPayload} from '../../../../../notification/notificationService';
+import {MLSService, MLSServiceEvents} from '../../../mlsService/mlsService';
 
 interface HandleWelcomeMessageParams {
   event: ConversationMLSWelcomeEvent;

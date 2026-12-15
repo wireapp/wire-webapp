@@ -18,7 +18,8 @@
 
 import {memo, useEffect, type ComponentProps, type ReactElement} from 'react';
 
-import {act, fireEvent, render, waitFor, within, type RenderResult} from '@testing-library/react';
+import {act, cleanup, fireEvent, render, within, type RenderResult} from '@testing-library/react';
+import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, type MockInstance, vi} from 'vitest';
 
 import {ConversationContent} from './conversation';
 import {ConversationCells} from './conversationCells/conversationCells';
@@ -33,9 +34,8 @@ import {CONVERSATION_CELLS_STATE} from '../../apiClient/conversation/conversatio
 import {CONVERSATION_PROTOCOL, FEATURE_STATUS} from '../../apiClient/team/feature/featureList.types';
 import {withThemeAndRootContext} from '../../auth/util/test/testUtil';
 import {Config} from '../../config';
-import {driveOffboardingFeatureToggleName} from '../../featureToggles/startupFeatureToggleNames';
+import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../page/testSupport/rootContextTestSupport';
@@ -44,7 +44,7 @@ import {CellsRepository} from '../../repositories/cells/cellsRepository';
 import {ConversationRepository} from '../../repositories/conversation/conversationRepository';
 import {MessageRepository} from '../../repositories/conversation/messageRepository';
 import {Conversation} from '../../repositories/entity/conversation';
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import {PropertiesRepository} from '../../repositories/properties/propertiesRepository';
 import {PropertiesService} from '../../repositories/properties/propertiesService';
 import {SelfService} from '../../repositories/self/selfService';
@@ -52,7 +52,7 @@ import {TeamState} from '../../repositories/team/teamState';
 import {translateForTest} from '../../util/test/translateForTest';
 import {MainViewModel, type ViewModelRepositories} from '../../viewModel/mainViewModel';
 import {MessageListWrapper} from '../messagesList/messageListWrapper';
-import {TitleBar} from '../titleBar';
+import {TitleBar} from '../titleBar/titleBar';
 
 import {TestFactory} from '../../../../test/helper/testFactory';
 
@@ -60,6 +60,10 @@ const conversationId = 'conversation';
 const conversationDomain = 'example.com';
 const filesUrl = `#/conversation/${conversationId}/${conversationDomain}/files`;
 const messagesUrl = `#/conversation/${conversationId}/${conversationDomain}`;
+type RenderConversationOptions = {
+  readonly selfUserTeamId?: string;
+  readonly isCellsEnabledForTeam?: boolean;
+};
 
 const TestConversationCells: typeof ConversationCells = memo(
   (_: ComponentProps<typeof ConversationCells>): ReactElement => {
@@ -87,7 +91,8 @@ const testFactory = new TestFactory();
 describe('Conversation', () => {
   let repositories: ViewModelRepositories;
   let mainViewModel: MainViewModel;
-  let configSpy: jasmine.Spy;
+  let configSpy: MockInstance<typeof Config.getConfig>;
+  let attachedWork: ReturnType<typeof createExecutingFireAndForgetInvokerForTest>;
 
   beforeAll(async () => {
     const eventRepository = await testFactory.exposeEventActors();
@@ -100,10 +105,10 @@ describe('Conversation', () => {
       createExecutingFireAndForgetInvokerForTest(),
     );
     const conversationRepository = {
-      sendTypingStart: jest.fn(),
-      sendTypingStop: jest.fn(),
+      sendTypingStart: vi.fn(),
+      sendTypingStop: vi.fn(),
     } as unknown as ConversationRepository;
-    const messageRepository = {sendReadReceipt: jest.fn()} as unknown as MessageRepository;
+    const messageRepository = {sendReadReceipt: vi.fn()} as unknown as MessageRepository;
 
     repositories = {
       asset: new AssetRepository(),
@@ -120,7 +125,7 @@ describe('Conversation', () => {
         },
       },
       storage: storageRepository,
-      user: {getUsersByIdsFromDb: jest.fn()},
+      user: {getUsersByIdsFromDb: vi.fn()},
     } as unknown as ViewModelRepositories;
     mainViewModel = {
       actions: {},
@@ -128,18 +133,26 @@ describe('Conversation', () => {
       content: {conversationRepository, repositories},
     } as unknown as MainViewModel;
     const config = Config.getConfig();
-    configSpy = spyOn(Config, 'getConfig').and.returnValue({
+    configSpy = vi.spyOn(Config, 'getConfig').mockReturnValue({
       ...config,
       FEATURE: {...config.FEATURE, ENABLE_CELLS: true},
     });
   });
 
   afterAll(() => {
-    configSpy.and.callThrough();
+    configSpy.mockRestore();
     testFactory.dispose();
   });
 
-  afterEach(() => {
+  beforeEach(() => {
+    attachedWork = createExecutingFireAndForgetInvokerForTest();
+  });
+
+  afterEach(async () => {
+    await act(async () => {
+      cleanup();
+      await attachedWork.waitUntilAllSettled();
+    });
     window.location.hash = '';
     sessionStorage.removeItem(
       `conversation-viewer-permission-banner-dismissed:${conversationId}@${conversationDomain}:offboarding`,
@@ -161,10 +174,11 @@ describe('Conversation', () => {
     return conversation;
   };
 
-  const renderConversation = (
+  async function renderConversation(
     cellsState: CONVERSATION_CELLS_STATE,
-    {selfUserTeamId = 'team', isCellsEnabledForTeam = false, isOffboardingFlagEnabled = true} = {},
-  ): RenderResult => {
+    options: RenderConversationOptions = {},
+  ): Promise<RenderResult> {
+    const {selfUserTeamId = 'team', isCellsEnabledForTeam = false} = options;
     const teamState = new TeamState();
     teamState.teamFeatures({cells: {status: isCellsEnabledForTeam ? FEATURE_STATUS.ENABLED : FEATURE_STATUS.DISABLED}});
     const selfUser = new User('self-user', conversationDomain, translateForTest);
@@ -174,43 +188,64 @@ describe('Conversation', () => {
 
     const rootProviderWrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({
-        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
-        isFeatureToggleEnabled: featureToggleName => {
-          return isOffboardingFlagEnabled && featureToggleName === driveOffboardingFeatureToggleName;
-        },
+        fireAndForgetInvoker: attachedWork,
         mainViewModel,
         translate: translateForTest,
       }),
     );
 
-    return render(
-      withThemeAndRootContext(
-        <ConversationContent
-          activeConversation={activeConversation}
-          components={{
-            ConversationCells: TestConversationCells,
-            MessageListWrapper: LoadedMessageList,
-            TitleBar: EmptyTitleBar,
-          }}
-          openRightSidebar={jest.fn()}
-          reloadApp={jest.fn()}
-          selfUser={selfUser}
-          teamState={teamState}
-        />,
-        rootProviderWrapper,
-      ),
+    const element = withThemeAndRootContext(
+      <ConversationContent
+        activeConversation={activeConversation}
+        components={{
+          ConversationCells: TestConversationCells,
+          MessageListWrapper: LoadedMessageList,
+          TitleBar: EmptyTitleBar,
+        }}
+        openRightSidebar={vi.fn()}
+        reloadApp={vi.fn()}
+        selfUser={selfUser}
+        teamState={teamState}
+      />,
+      rootProviderWrapper,
     );
-  };
+    return completeConversationActionForTest(() => {
+      return render(element);
+    });
+  }
+
+  async function openMessagesTab(view: RenderResult): Promise<void> {
+    await completeConversationActionForTest(() => {
+      fireEvent.click(view.getByRole('tab', {name: 'cells.tableRow.conversationName'}));
+    });
+  }
+
+  async function completeConversationActionForTest<ActionResult>(
+    performAction: () => ActionResult,
+  ): Promise<ActionResult> {
+    vi.useFakeTimers();
+    try {
+      const result = performAction();
+      await act(async () => {
+        await attachedWork.waitUntilAllSettled();
+      });
+      await act(async () => {
+        await vi.runOnlyPendingTimersAsync();
+        await attachedWork.waitUntilAllSettled();
+      });
+
+      return result;
+    } finally {
+      vi.useRealTimers();
+    }
+  }
 
   it('restores the Files route after navigation and reload while team Cells is disabled', async () => {
     window.location.hash = filesUrl;
 
-    const firstView = renderConversation(CONVERSATION_CELLS_STATE.READY);
+    const firstView = await renderConversation(CONVERSATION_CELLS_STATE.READY);
 
-    expect(await firstView.findByTestId('files-panel')).toHaveAttribute(
-      'data-drive-role',
-      CELLS_SELF_USER_DRIVE_ROLE.EDITOR,
-    );
+    expect(firstView.getByTestId('files-panel')).toHaveAttribute('data-drive-role', CELLS_SELF_USER_DRIVE_ROLE.EDITOR);
     expect(firstView.getByTestId('files-panel')).toHaveAttribute('data-can-create', 'false');
     expect(firstView.getByRole('tab', {name: 'conversationDetailsActionCellsTitle'})).toHaveAttribute(
       'aria-selected',
@@ -218,9 +253,9 @@ describe('Conversation', () => {
     );
 
     firstView.unmount();
-    const reloadedView = renderConversation(CONVERSATION_CELLS_STATE.READY);
+    const reloadedView = await renderConversation(CONVERSATION_CELLS_STATE.READY);
 
-    expect(await reloadedView.findByTestId('files-panel')).toBeVisible();
+    expect(reloadedView.getByTestId('files-panel')).toBeVisible();
     expect(reloadedView.getByRole('tab', {name: 'conversationDetailsActionCellsTitle'})).toHaveAttribute(
       'aria-selected',
       'true',
@@ -229,28 +264,23 @@ describe('Conversation', () => {
 
   it('gates Shared Drive by conversation state and keeps the Messages composer usable for viewers', async () => {
     window.location.hash = filesUrl;
-    const readyView = renderConversation(CONVERSATION_CELLS_STATE.READY);
+    const readyView = await renderConversation(CONVERSATION_CELLS_STATE.READY);
 
-    expect(await readyView.findByTestId('files-panel')).toHaveAttribute(
-      'data-drive-role',
-      CELLS_SELF_USER_DRIVE_ROLE.EDITOR,
-    );
-    fireEvent.click(readyView.getByRole('tab', {name: 'cells.tableRow.conversationName'}));
+    expect(readyView.getByTestId('files-panel')).toHaveAttribute('data-drive-role', CELLS_SELF_USER_DRIVE_ROLE.EDITOR);
+    await openMessagesTab(readyView);
 
-    const composer = await readyView.findByTestId('input-message');
-    await act(async () => {
+    const composer = readyView.getByTestId('input-message');
+    await completeConversationActionForTest(() => {
       fireEvent.input(composer, {data: 'Message remains available'});
     });
-    await waitFor(() => {
-      expect(composer).toHaveTextContent('Message remains available');
-    });
+    expect(composer).toHaveTextContent('Message remains available');
     expect(readyView.getByTestId('do-send-message')).toBeEnabled();
     expect(readyView.queryByTestId('do-share-file')).not.toBeInTheDocument();
     expect(readyView.queryByTestId('do-share-image')).not.toBeInTheDocument();
     expect(window.location.hash).toBe(messagesUrl);
 
     readyView.unmount();
-    const disabledView = renderConversation(CONVERSATION_CELLS_STATE.DISABLED);
+    const disabledView = await renderConversation(CONVERSATION_CELLS_STATE.DISABLED);
     expect(disabledView.queryByRole('tab', {name: 'conversationDetailsActionCellsTitle'})).not.toBeInTheDocument();
   });
   it('shows the offboarding notice in both tabs and a dismissible grey message above the composer', async () => {
@@ -259,14 +289,14 @@ describe('Conversation', () => {
       'true',
     );
     window.location.hash = filesUrl;
-    const view = renderConversation(CONVERSATION_CELLS_STATE.READY);
+    const view = await renderConversation(CONVERSATION_CELLS_STATE.READY);
 
-    expect(await view.findByTestId('drive-offboarding-banner')).toBeVisible();
+    expect(view.getByTestId('drive-offboarding-banner')).toBeVisible();
     expect(view.getAllByTestId('drive-offboarding-banner')).toHaveLength(1);
     expect(view.container.querySelector('.conversation-viewer-permission-banner')).not.toBeInTheDocument();
 
-    fireEvent.click(view.getByRole('tab', {name: 'cells.tableRow.conversationName'}));
-    expect(await view.findByTestId('input-message')).toBeVisible();
+    await openMessagesTab(view);
+    expect(view.getByTestId('input-message')).toBeVisible();
     expect(view.getByTestId('drive-offboarding-banner')).toBeVisible();
     const composerBanner = view.container.querySelector('.conversation-viewer-permission-banner') as HTMLElement;
     expect(composerBanner).toBeVisible();
@@ -286,38 +316,33 @@ describe('Conversation', () => {
   it.each([false, true])(
     'shows the viewer banner in another team’s Drive when the signed-in team Cells is %s',
     async isCellsEnabledForTeam => {
-      const view = renderConversation(CONVERSATION_CELLS_STATE.READY, {
+      const view = await renderConversation(CONVERSATION_CELLS_STATE.READY, {
         selfUserTeamId: 'other-team',
         isCellsEnabledForTeam,
       });
 
-      await waitFor(() => {
-        expect(view.container.querySelector('.conversation-viewer-permission-banner')).toBeVisible();
-      });
+      expect(view.container.querySelector('.conversation-viewer-permission-banner')).toBeVisible();
       expect(view.queryByTestId('drive-offboarding-banner')).not.toBeInTheDocument();
       expect(view.queryByTestId('drive-offboarding-hint')).not.toBeInTheDocument();
-      expect(await view.findByTestId('input-message')).toBeVisible();
+      expect(view.getByTestId('input-message')).toBeVisible();
       expect(view.queryByTestId('do-share-file')).not.toBeInTheDocument();
       expect(view.queryByTestId('do-share-image')).not.toBeInTheDocument();
-      fireEvent.click(view.getByRole('tab', {name: 'conversationDetailsActionCellsTitle'}));
-      expect(await view.findByTestId('files-panel')).toHaveAttribute('data-drive-role', 'viewer');
+      await completeConversationActionForTest(() => {
+        fireEvent.click(view.getByRole('tab', {name: 'conversationDetailsActionCellsTitle'}));
+      });
+      expect(view.getByTestId('files-panel')).toHaveAttribute('data-drive-role', 'viewer');
       expect(view.getByTestId('files-panel')).toHaveAttribute('data-can-create', 'false');
     },
   );
 
   it('keeps a teamless guest on the viewer banner', async () => {
-    const view = renderConversation(CONVERSATION_CELLS_STATE.READY, {selfUserTeamId: ''});
-    await waitFor(() => {
-      expect(view.container.querySelector('.conversation-viewer-permission-banner')).toBeVisible();
-    });
+    const view = await renderConversation(CONVERSATION_CELLS_STATE.READY, {selfUserTeamId: ''});
+    expect(view.container.querySelector('.conversation-viewer-permission-banner')).toBeVisible();
     expect(view.queryByTestId('drive-offboarding-banner')).not.toBeInTheDocument();
   });
 
-  it.each([
-    {isCellsEnabledForTeam: true, isOffboardingFlagEnabled: true},
-    {isCellsEnabledForTeam: false, isOffboardingFlagEnabled: false},
-  ])('preserves existing behavior outside offboarding: %o', async options => {
-    const view = renderConversation(CONVERSATION_CELLS_STATE.READY, options);
+  it('preserves existing behavior when team Cells is enabled', async () => {
+    const view = await renderConversation(CONVERSATION_CELLS_STATE.READY, {isCellsEnabledForTeam: true});
     expect(await view.findByTestId('input-message')).toBeVisible();
     expect(view.queryByTestId('drive-offboarding-banner')).not.toBeInTheDocument();
     expect(view.queryByTestId('drive-offboarding-hint')).not.toBeInTheDocument();
@@ -325,7 +350,7 @@ describe('Conversation', () => {
   });
 
   it('omits offboarding UI after the conversation Drive becomes disabled', async () => {
-    const view = renderConversation(CONVERSATION_CELLS_STATE.DISABLED);
+    const view = await renderConversation(CONVERSATION_CELLS_STATE.DISABLED);
     expect(await view.findByTestId('input-message')).toBeVisible();
     expect(view.queryByTestId('drive-offboarding-banner')).not.toBeInTheDocument();
     expect(view.queryByTestId('drive-offboarding-hint')).not.toBeInTheDocument();

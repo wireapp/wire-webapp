@@ -21,6 +21,7 @@ import {execFileSync} from 'node:child_process';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {describe, expect, it} from 'vitest';
 
 const workspaceDirectory = path.resolve(import.meta.dirname, '../..');
 
@@ -65,7 +66,9 @@ describe('native ESM configuration loading', () => {
       assert.equal(postcssConfiguration.parser, 'postcss-scss');
       assert.equal(loadedPostcssConfiguration.config.parser, 'postcss-scss');
       assert.equal(loadedPostcssConfiguration.filepath, ${JSON.stringify(path.join(applicationDirectory, 'postcss.config.mjs'))});
-      assert.equal(babelConfiguration.env.test.presets.length, 2);
+      assert.equal(babelConfiguration.presets[0][0], '@babel/preset-typescript');
+      assert.equal(babelConfiguration.presets[1][0], '@babel/preset-env');
+      assert.equal(babelConfiguration.presets[1][1].modules, false);
       assert.equal(copyConfig.filepath, ${JSON.stringify(path.join(applicationDirectory, '.copyconfigrc.mjs'))});
       assert.equal(copyConfig.config.repositoryUrl, ${JSON.stringify(forcedConfigurationUrl)});
       assert.equal(copyConfig.config.files['wire-webapp/.env.defaults'], ${JSON.stringify(path.join(workspaceDirectory, '.env.defaults'))});

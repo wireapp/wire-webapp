@@ -19,7 +19,8 @@
 
 import {CSSObject} from '@emotion/react';
 
-import {COLOR, COLOR_V2} from '../../identity';
+import {COLOR} from '../../identity/colors/colors';
+import {COLOR_V2} from '../../identity/colorsV2/colorsV2';
 
 const disabledSwitchOpacity = 0.5;
 const disabledSwitchTint = 0.4;

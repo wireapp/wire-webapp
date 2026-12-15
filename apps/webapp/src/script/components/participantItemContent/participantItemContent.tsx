@@ -34,12 +34,13 @@ import {
   wrapper,
 } from './participantItem.styles';
 
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import {ServiceEntity} from '../../repositories/integration/serviceEntity';
 import {useKoSubscribableChildren} from '../../util/componentUtil';
-import {UserBlockedBadge, UserVerificationBadges} from '../badge';
+import {UserBlockedBadge} from '../badge/components/userBlockedBadge/userBlockedBadge';
+import {UserVerificationBadges} from '../badge/components/verificationBadges/verificationBadges';
 import * as Icon from '../icon';
-import {UserInfo} from '../userInfo';
+import {UserInfo} from '../userInfo/userInfo';
 
 interface ParticipantItemContentProps {
   /** the conversation context in which we are displaying the user (will enable e2ei verification badges) */

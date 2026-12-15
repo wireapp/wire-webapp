@@ -27,6 +27,7 @@ import {
   getLinksFromHtml,
   prependProtocol,
 } from '../../../src/script/util/urlUtil';
+import {describe, expect, it} from 'vitest';
 
 describe('UrlUtil', () => {
   describe('appendParameter', () => {

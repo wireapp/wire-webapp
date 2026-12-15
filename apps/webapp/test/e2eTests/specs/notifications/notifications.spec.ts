@@ -1,7 +1,8 @@
 import {User} from '../../data/user';
 import {PageManager} from '../../pageManager';
 import {interceptNotifications} from '../../utils/mockNotifications.util';
-import {test, withLogin, expect} from '../../test.fixtures';
+import {expect} from '@playwright/test';
+import {test, withLogin} from '../../test.fixtures';
 import {connectWithUser, createGroup, sendConnectionRequest} from '../../utils/userActions';
 import {getAudioFilePath, getTextFilePath, getVideoFilePath, shareAssetHelper} from '../../utils/asset.util';
 import {getImageFilePath} from '../../utils/sendImage.util';

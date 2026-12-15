@@ -22,6 +22,7 @@ import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import process from 'node:process';
 import {spawnSync} from 'node:child_process';
+import {describe, expect, it} from 'vitest';
 
 type NativeCommandResult = {
   readonly exitCode: number | null;

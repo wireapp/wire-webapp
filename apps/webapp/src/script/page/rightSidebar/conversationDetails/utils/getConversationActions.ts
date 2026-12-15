@@ -21,7 +21,7 @@ import {isNullOrUndefined} from '@sindresorhus/is';
 import {amplify} from 'amplify';
 
 import * as Icon from '../../../../components/icon';
-import {MenuItem} from '../../../../components/panel/panelActions';
+import type {MenuItem} from '../../../../components/panel/panelActions/panelActions';
 import {Config} from '../../../../config';
 import {ConversationRepository} from '../../../../repositories/conversation/conversationRepository';
 import {Conversation} from '../../../../repositories/entity/conversation';

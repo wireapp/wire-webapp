@@ -39,10 +39,10 @@ import {
   userNameStyles,
 } from './styles';
 
-import type {User} from '../../../repositories/entity/user';
+import type {User} from '../../../repositories/entity/user/user';
 import {Option, Select} from '../../../uiKit/inputs/select/select';
-import type {Translate} from '../../../util/localizerUtil';
-import {Avatar, AVATAR_SIZE} from '../../avatar';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
+import {Avatar, AVATAR_SIZE} from '../../avatar/avatar';
 
 interface AdminSearchInputProps {
   readonly translate: Translate;

@@ -18,6 +18,7 @@
  */
 
 import * as StringUtil from './stringUtil';
+import {describe, expect, it} from 'vitest';
 
 /**
  * @testEnvironment node

@@ -24,10 +24,10 @@ import {isNonEmptyString} from '@sindresorhus/is';
 
 import {avatarItemStyles} from './stackedAvatars.styles';
 
-import {Avatar, AVATAR_SIZE} from '..';
-import type {User} from '../../../repositories/entity/user';
+import type {User} from '../../../repositories/entity/user/user';
 import {Tooltip} from '../../../uiKit/dataDisplay/tooltip/tooltip';
-import {useUserName} from '../../userName';
+import {useUserName} from '../../userName/userName';
+import {Avatar, AVATAR_SIZE} from '../avatar';
 
 interface ParticipantAvatarTooltipProps {
   participant: User;

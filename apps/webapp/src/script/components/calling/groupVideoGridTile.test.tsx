@@ -19,10 +19,11 @@
 
 import {fireEvent, render, type RenderResult} from '@testing-library/react';
 
+import {beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import {VIDEO_STATE} from '@wireapp/avs';
 
 import {Participant} from '../../repositories/calling/participant';
-import {User} from '../../repositories/entity/user';
+import {User} from '../../repositories/entity/user/user';
 import {backgroundEffectsStore} from '../../repositories/media/useBackgroundEffectsStore';
 import {
   createRootContextValueForTest,
@@ -48,17 +49,17 @@ const createParticipant = (name: string): Participant => {
 
 const createMediaStream = (): MediaStream => {
   return {
-    getVideoTracks: jest.fn(() => {
+    getVideoTracks: vi.fn(() => {
       return [];
     }),
   } as unknown as MediaStream;
 };
 
-type CreateProcessedVideoStreamResult = {stream: MediaStream; release: jest.Mock<any, any, any>};
+type CreateProcessedVideoStreamResult = {stream: MediaStream; release: Mock};
 const createProcessedVideoStream = (stream: MediaStream): CreateProcessedVideoStreamResult => {
   return {
     stream,
-    release: jest.fn(),
+    release: vi.fn(),
   };
 };
 
@@ -76,7 +77,7 @@ const renderComponent = ({
       selfParticipant={selfParticipant}
       participantCount={1}
       isMaximized={false}
-      onTileDoubleClick={jest.fn()}
+      onTileDoubleClick={vi.fn()}
     />,
     {wrapper: rootProviderWrapper},
   );
@@ -87,6 +88,15 @@ describe('GroupVideoGridTile', () => {
     backgroundEffectsStore.setState({
       isInitializing: false,
     });
+  });
+
+  it('keeps statistics triggers off all video tiles', () => {
+    const selfParticipant = createParticipant('self');
+    const selfTile = renderComponent({participant: selfParticipant});
+    expect(selfTile.queryByRole('button', {name: /Network statistics/})).not.toBeInTheDocument();
+    selfTile.unmount();
+    const remoteTile = renderComponent({participant: createParticipant('Alice'), selfParticipant});
+    expect(remoteTile.queryByRole('button', {name: /Network statistics/})).not.toBeInTheDocument();
   });
 
   it('should show loading overlay when background effect is initializing', () => {

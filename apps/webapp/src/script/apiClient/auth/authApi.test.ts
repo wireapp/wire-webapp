@@ -17,7 +17,7 @@
  *
  */
 
-import {spyOn} from '@vitest/spy';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 
 import {nodePlatform} from '../shims/node/platform';
 
@@ -26,7 +26,7 @@ import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 import {APIClient} from '../apiClient';
 import {ClientType} from '../client/clientType';
-import {StatusCode} from '../http';
+import {StatusCodes as StatusCode} from 'http-status-codes';
 
 const reportedDetachedErrors: unknown[] = [];
 const fireAndForgetInvokerForTest = createFireAndForgetInvoker({
@@ -50,7 +50,7 @@ describe('AuthAPI', () => {
       password: 'email@example.com',
     };
 
-    spyOn(apiClient.transport.http, 'sendJSON').mockReturnValue(
+    vi.spyOn(apiClient.transport.http, 'sendJSON').mockReturnValue(
       Promise.resolve({
         config: {headers: new AxiosHeaders()},
         data: '',
@@ -85,7 +85,7 @@ describe('AuthAPI', () => {
       password: 'email@example.com',
     };
 
-    spyOn(apiClient.transport.http, 'sendJSON').mockReturnValue(
+    vi.spyOn(apiClient.transport.http, 'sendJSON').mockReturnValue(
       Promise.resolve({
         config: {headers: new AxiosHeaders()},
         data: '',

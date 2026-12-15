@@ -19,6 +19,7 @@
 import {MeetingRecurrenceFrequency} from '../../../apiClient/meetings/meetingRecurrence';
 
 import {mapMeetingRecurrenceToOption, mapRecurrenceOptionToMeetingRecurrence} from './scheduleMeetingRecurrence';
+import {describe, expect, it} from 'vitest';
 
 describe('meeting recurrence mapping', () => {
   it('maps two-week and four-week options to weekly intervals', () => {

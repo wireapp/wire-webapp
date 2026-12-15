@@ -26,6 +26,7 @@ import {join} from 'node:path';
 
 import {isArray, isPlainObject, isString} from '@sindresorhus/is';
 import {load} from 'js-yaml';
+import {describe, expect, it} from 'vitest';
 
 const browserEntryPaths = [
   'app.js',

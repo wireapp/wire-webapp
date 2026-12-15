@@ -30,7 +30,7 @@ import {TeamState} from '../../../../../repositories/team/teamState';
 import {Option, Select} from '../../../../../uiKit/inputs/select/select';
 import {Muted} from '../../../../../uiKit/typography/text/text';
 import {useChannelsFeatureFlag} from '../../../../../util/useChannelsFeatureFlag';
-import {RadioGroup} from '../../../../radio';
+import {RadioGroup} from '../../../../radio/radioGroup';
 import {useCreateConversationModal} from '../../hooks/useCreateConversationModal';
 import {ChatHistory, ConversationAccess} from '../../types';
 import {getConversationAccessOptions, getChatHistoryOptions, getConversationManagerOptions} from '../../utils';

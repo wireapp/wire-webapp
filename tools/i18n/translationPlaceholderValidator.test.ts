@@ -17,11 +17,12 @@
  *
  */
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 
 import {isUndefined} from '@sindresorhus/is';
 
 import {formatTranslationPlaceholderMismatch, validateTranslationPlaceholders} from './translationPlaceholderValidator';
+import {describe, expect, it} from 'vitest';
 
 describe('validateTranslationPlaceholders', () => {
   it('accepts identical placeholders', () => {
@@ -137,7 +138,7 @@ describe('validateTranslationPlaceholders', () => {
     });
 
     const firstMismatch = actualMismatches[0];
-    assert(!isUndefined(firstMismatch), 'Expected one translation placeholder mismatch');
+    nodeAssert(!isUndefined(firstMismatch), 'Expected one translation placeholder mismatch');
 
     const actualDiagnostic = formatTranslationPlaceholderMismatch(firstMismatch);
     const expectedDiagnostic =

@@ -20,17 +20,18 @@
 import {act, fireEvent, render, screen, waitFor, type RenderResult} from '@testing-library/react';
 import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
 
-import {AVATAR_SIZE} from '..';
-import {User} from '../../../repositories/entity/user';
+import {AVATAR_SIZE} from '../avatar';
+import {User} from '../../../repositories/entity/user/user';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
 import {translateForTest} from '../../../util/test/translateForTest';
-import type {Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 
 import {ParticipantAvatarTooltip} from './participantAvatarTooltip';
+import {describe, expect, it} from 'vitest';
 
 const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 

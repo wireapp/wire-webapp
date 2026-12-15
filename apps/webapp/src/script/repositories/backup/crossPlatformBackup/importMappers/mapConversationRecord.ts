@@ -20,7 +20,7 @@
 import {isNullOrUndefined} from '@sindresorhus/is';
 
 import {CONVERSATION_TYPE} from '../../../../apiClient/conversation/conversation';
-import {ConversationRecord} from '../../../storage';
+import type {ConversationRecord} from '../../../storage/record/conversationRecord';
 import {BackUpConversation} from '../cpb.library';
 
 const isGroupConversation = (name: string): boolean => {

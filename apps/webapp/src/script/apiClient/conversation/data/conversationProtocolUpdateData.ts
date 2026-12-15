@@ -17,7 +17,7 @@
  *
  */
 
-import {CONVERSATION_PROTOCOL} from '../../team';
+import {CONVERSATION_PROTOCOL} from '../../team/feature/featureList.types';
 
 export interface ConversationProtocolUpdateData {
   protocol: CONVERSATION_PROTOCOL.MIXED | CONVERSATION_PROTOCOL.MLS;

@@ -19,7 +19,8 @@
 
 import {PageManager} from '../../pageManager';
 
-import {expect, LOGIN_TIMEOUT, test, withLogin} from '../../test.fixtures';
+import {expect} from '@playwright/test';
+import {LOGIN_TIMEOUT, test, withLogin} from '../../test.fixtures';
 import {generateSecurePassword, generateWireEmail} from '../../utils/userDataGenerator';
 import {loginUser} from '../../utils/userActions';
 

@@ -19,6 +19,8 @@
 
 import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 
+import {describe, expect, it, type Mock, vi} from 'vitest';
+
 import {CONVERSATION_EVENT} from '../../../../apiClient/event/conversationEvent';
 import {FEDERATION_EVENT} from '../../../../apiClient/event/federationEvent';
 import {Conversation} from '../../../entity/conversation';
@@ -44,7 +46,7 @@ type FederationEventProcessorFixtureOptions = {
 type FederationEventProcessorFixture = {
   fireAndForgetInvoker: ReturnType<typeof createFireAndForgetInvoker>;
   processor: FederationEventProcessor;
-  reportError: jest.Mock;
+  reportError: Mock;
 };
 
 function createFederationEventProcessorFixture(
@@ -53,8 +55,8 @@ function createFederationEventProcessorFixture(
   const conversationState = new ConversationState(new UserState(), new TeamState());
   conversationState.conversations(options.conversations);
 
-  const injectEvent = jest.fn(options.injectEvent);
-  const reportError = jest.fn();
+  const injectEvent = vi.fn(options.injectEvent);
+  const reportError = vi.fn();
   const fireAndForgetInvoker = createFireAndForgetInvoker({reportError});
   const processor = new FederationEventProcessor(
     {injectEvent} as unknown as EventRepository,

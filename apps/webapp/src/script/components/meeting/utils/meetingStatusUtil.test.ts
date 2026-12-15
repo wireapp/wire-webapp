@@ -23,6 +23,7 @@ import {
   isMeetingListItemOngoing,
   MeetingTemporalStatuses,
 } from './meetingStatusUtil';
+import {describe, expect, it} from 'vitest';
 
 describe('meetingStatusUtil', () => {
   const start = new Date('2026-07-15T10:00:00.000Z');

@@ -21,9 +21,9 @@ import type {FormEvent, FunctionComponent} from 'react';
 
 import {Config} from '../../../../config';
 import {Form} from '../../../../uiKit/inputs/form/form';
-import type {Translate} from '../../../../util/localizerUtil';
+import type {Translate} from '../../../../util/localizerUtil/translationTypes';
 import {PasswordFields} from '../../../passwordFields/passwordFields';
-import {PasswordGeneratorButton} from '../../../passwordGeneratorButton';
+import {PasswordGeneratorButton} from '../../../passwordGeneratorButton/passwordGeneratorButton';
 
 interface GuestLinkPasswordFormProps {
   readonly translate: Translate;

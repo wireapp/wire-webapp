@@ -24,8 +24,8 @@ import {EventValidationError} from './eventValidationError';
 import {getCommonMessageUpdates} from './getCommonMessageUpdates';
 
 import {categoryFromEvent} from '../../../../../message/messageCategorization';
-import {MessageAddEvent} from '../../../../conversation/eventBuilder';
-import {StoredEvent} from '../../../../storage';
+import type {MessageAddEvent} from '../../../../conversation/eventBuilder/eventBuilder';
+import type {StoredEvent} from '../../../../storage/record/eventRecord';
 import {CONVERSATION, ClientEvent} from '../../../client';
 import type {IdentifiedUpdatePayload} from '../../../eventService';
 import {EventHandler, HandledEvents} from '../types';

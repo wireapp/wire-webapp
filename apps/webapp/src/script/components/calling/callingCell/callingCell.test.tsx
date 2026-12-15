@@ -17,9 +17,13 @@
  *
  */
 
-import {act, ReactNode} from 'react';
+import {act} from 'react';
 
-import {render, waitFor} from '@testing-library/react';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+
+import {mockCallAlertState} from '../../../../../test/runnerFixtures/callingCell.mocks';
+
+import {cleanup, render} from '@testing-library/react';
 
 import {CALL_TYPE, STATE as CALL_STATE} from '@wireapp/avs';
 
@@ -27,7 +31,7 @@ import {Call} from '../../../repositories/calling/call';
 import {CallingRepository} from '../../../repositories/calling/callingRepository';
 import {Participant} from '../../../repositories/calling/participant';
 import {Conversation} from '../../../repositories/entity/conversation';
-import {User} from '../../../repositories/entity/user';
+import {User} from '../../../repositories/entity/user/user';
 import {PropertiesRepository} from '../../../repositories/properties/propertiesRepository';
 import {TeamState} from '../../../repositories/team/teamState';
 import {
@@ -43,32 +47,7 @@ import {CallingCell, CallingCellProps} from './callingCell';
 import {buildMediaDevicesHandler} from '../../../auth/util/test/testUtil';
 import {translateForTest} from '../../../util/test/translateForTest';
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
-
-const mockCallAlertState = {
-  clearShowAlert: jest.fn(),
-  showAlert: false,
-};
-
-jest.mock('../useCallAlertState', () => {
-  return {
-    useCallAlertState: jest.fn(() => {
-      return mockCallAlertState;
-    }),
-  };
-});
-
-jest.mock('../../inViewport', () => {
-  return {
-    InViewport: ({onVisible, children}: {onVisible: () => void; children: ReactNode}) => {
-      require('react').useEffect(() => {
-        onVisible();
-      }, [onVisible]);
-
-      return <div>{children}</div>;
-    },
-    __esModule: true,
-  };
-});
+import {registerCallCanvasContextForTest} from '../../../util/test/mock/callCanvas.mock';
 
 const createCall = (
   state: CALL_STATE,
@@ -90,12 +69,12 @@ const createCall = (
 
 const createProps = async (): Promise<CallingCellProps> => {
   const mockCallingRepository: Partial<CallingRepository> = {
-    sendModeratorMute: jest.fn(),
+    sendModeratorMute: vi.fn(),
     supportsScreenSharing: true,
   };
 
   const mockTeamState = new TeamState();
-  jest.spyOn(mockTeamState, 'isExternal').mockReturnValue(false);
+  vi.spyOn(mockTeamState, 'isExternal').mockReturnValue(false);
 
   const conversation = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
   conversation.participating_user_ets([new User('id', '', translateForTest)]);
@@ -104,7 +83,7 @@ const createProps = async (): Promise<CallingCellProps> => {
     callActions: {} as CallActions,
     callingRepository: mockCallingRepository as CallingRepository,
     propertiesRepository: {
-      getPreference: jest.fn(),
+      getPreference: vi.fn(),
     } as unknown as PropertiesRepository,
     conversation,
     hasAccessToCamera: true,
@@ -114,11 +93,22 @@ const createProps = async (): Promise<CallingCellProps> => {
 };
 
 describe('ConversationListCallingCell', () => {
+  registerCallCanvasContextForTest({afterEach, beforeEach});
+
   const rootContextValue = createRootContextValueForTest({translate: translateForTest});
   const rootProviderWrapper = createRootProviderWrapperForTest(rootContextValue);
 
   beforeEach(() => {
+    vi.useFakeTimers();
     mockCallAlertState.clearShowAlert.mockClear();
+  });
+
+  afterEach(() => {
+    cleanup();
+    act(() => {
+      vi.runOnlyPendingTimers();
+    });
+    vi.useRealTimers();
   });
 
   it('displays an incoming ringing call', async () => {
@@ -158,17 +148,14 @@ describe('ConversationListCallingCell', () => {
 
     const {getByText, rerender, container} = render(<CallingCell {...props} />, {wrapper: rootProviderWrapper});
 
-    jest.useFakeTimers();
     const now = Date.now();
-    jest.setSystemTime(now);
+    vi.setSystemTime(now);
     act(() => {
       props.call.startedAt(now);
       rerender(<CallingCell {...props} />);
     });
 
-    await waitFor(() => {
-      return getByText('00:00');
-    });
+    expect(getByText('00:00')).toBeDefined();
 
     const callDuration = container.querySelector('[data-uie-name="call-duration"]');
 
@@ -176,10 +163,9 @@ describe('ConversationListCallingCell', () => {
     const callDurationElement = requireValueForTest(callDuration);
     expect(callDurationElement.textContent).toBe('00:00');
     act(() => {
-      jest.advanceTimersByTime(10000);
+      vi.advanceTimersByTime(10000);
     });
 
     expect(callDurationElement.textContent).toBe('00:10');
-    jest.useRealTimers();
   });
 });

@@ -17,7 +17,7 @@
  *
  */
 
-import type {Translate} from './localizerUtil';
+import type {Translate} from './localizerUtil/translationTypes';
 
 import {PrimaryModal} from '../components/modals/primaryModal';
 import {AssetRepository} from '../repositories/assets/assetRepository';

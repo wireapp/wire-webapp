@@ -18,6 +18,7 @@
  */
 
 import {formatDateNumeral, formatDayMonthNumeral, formatLocale, setDateLocale, setRegionalDateLocale} from './timeUtil';
+import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 
 const fixedLocalCalendarDate = new Date(2026, 6, 27, 12, 0, 0, 0);
 

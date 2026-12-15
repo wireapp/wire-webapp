@@ -29,6 +29,7 @@ import {unwrap} from '../../../../../../util/test/resultTestSupport';
 
 import {editorConfig} from '../../editorConfig';
 import {CodeHighlightPlugin} from './codeHighlightPlugin';
+import {describe, expect, it} from 'vitest';
 
 type EditorCapturePluginProps = {
   readonly onReady: (editor: LexicalEditor) => void;

@@ -22,12 +22,12 @@ import {isTruthy} from '@sindresorhus/is';
 import {getCommonMessageUpdates} from './getCommonMessageUpdates';
 
 import {EventError} from '../../../../../error/eventError';
-import {
+import type {
   CompositeMessageAddEvent,
   MessageAddEvent,
   MultipartMessageAddEvent,
-} from '../../../../conversation/eventBuilder';
-import {StoredEvent} from '../../../../storage';
+} from '../../../../conversation/eventBuilder/eventBuilder';
+import type {StoredEvent} from '../../../../storage/record/eventRecord';
 import {ClientEvent, CONVERSATION} from '../../../client';
 import type {IdentifiedUpdatePayload} from '../../../eventService';
 import {EventHandler, HandledEvents} from '../types';

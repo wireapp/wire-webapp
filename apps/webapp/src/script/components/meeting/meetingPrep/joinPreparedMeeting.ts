@@ -24,7 +24,7 @@ import {
   type NoInternetCallGuardCopy,
 } from '../../../hooks/useNoInternetCallGuard/useNoInternetCallGuard';
 import type {CallMediaChoice} from '../../../repositories/calling/callMediaChoice';
-import type {Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 import {PrimaryModal} from '../../modals/primaryModal';
 import {joinMeetingCall, type JoinMeetingCallDeps} from '../joinMeetingCall';
 import {handleJoinMeetingCallResult} from '../useJoinMeetingCall';

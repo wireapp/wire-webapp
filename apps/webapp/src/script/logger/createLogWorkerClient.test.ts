@@ -23,6 +23,7 @@ import {createBufferedLogOutput} from './createBufferedLogOutput';
 import {createLogWorkerClient} from './createLogWorkerClient';
 import {logPersistenceConfiguration} from './logPersistenceConfiguration';
 import {createLogWorkerConnectionForTest} from './test/createLogWorkerConnectionForTest';
+import {describe, expect, it} from 'vitest';
 
 function createTestClock(): ReturnType<typeof createDeterministicClock> {
   return createDeterministicClock({initialUnixEpochMicroseconds: 0n});

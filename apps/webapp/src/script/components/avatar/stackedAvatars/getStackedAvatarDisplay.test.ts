@@ -18,6 +18,7 @@
  */
 
 import {getStackedAvatarDisplay} from './getStackedAvatarDisplay';
+import {describe, expect, it} from 'vitest';
 
 describe('getStackedAvatarDisplay', () => {
   it('shows all avatars for up to four participants', () => {

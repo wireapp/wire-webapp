@@ -33,14 +33,13 @@ import {
 } from '../../../../../components/conversation/conversationCells/common/cellsSelfUserDriveRole/cellsSelfUserDriveRoleContext';
 import {getConversationDriveRestriction} from '../../../../../components/conversation/getConversationDriveRestriction';
 import * as Icon from '../../../../../components/icon';
-import {PanelActions} from '../../../../../components/panel/panelActions';
+import {PanelActions} from '../../../../../components/panel/panelActions/panelActions';
 import {ReceiptModeToggle} from '../../../../../components/toggle/receiptModeToggle';
-import {driveOffboardingFeatureToggleName} from '../../../../../featureToggles/startupFeatureToggleNames';
 import {ConversationRepository} from '../../../../../repositories/conversation/conversationRepository';
 import {ConversationRoleRepository} from '../../../../../repositories/conversation/conversationRoleRepository';
 import {supportsReadReceipts} from '../../../../../repositories/conversation/conversationSelectors';
 import {Conversation} from '../../../../../repositories/entity/conversation';
-import {User} from '../../../../../repositories/entity/user';
+import {User} from '../../../../../repositories/entity/user/user';
 import {TeamState} from '../../../../../repositories/team/teamState';
 import {CollectionIcon} from '../../../../../uiKit/dataDisplay/icon/collectionIcon';
 import {HideIcon} from '../../../../../uiKit/dataDisplay/icon/hideIcon';
@@ -55,7 +54,7 @@ import {WebAppEvents} from '../../../../../webAppEvents';
 import {useApplicationContext} from '../../../../rootProvider';
 import {PanelEntity, PanelState} from '../../../rightSidebar';
 import {getConversationActions} from '../../utils/getConversationActions';
-import {ConversationDetailsBottomActions} from '../conversationDetailsBottomActions';
+import {ConversationDetailsBottomActions} from '../conversationDetailsBottomActions/conversationDetailsBottomActions';
 
 interface ConversationDetailsOptionsProps {
   actionsViewModel: ActionsViewModel;
@@ -124,7 +123,7 @@ function ConversationDetailsOptionsContent({
   firstParticipant,
   isParticipantBlocked,
 }: ConversationDetailsOptionsContentProps): ReactElement {
-  const {fireAndForgetInvoker, isFeatureToggleEnabled, translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const {isMutable, receiptMode, is1to1, isRequest, isSelfUserRemoved, isChannel, isGroupOrChannel, cellsState} =
     useKoSubscribableChildren(activeConversation, [
       'isMutable',
@@ -175,7 +174,6 @@ function ConversationDetailsOptionsContent({
     cellsState,
     isCellsEnabled: isCellsConversation,
     isCellsEnabledForTeam: isCellsEnabled,
-    isDriveOffboardingFeatureEnabled: isFeatureToggleEnabled(driveOffboardingFeatureToggleName),
   });
   const showOptionGuests = isActiveGroupParticipant && isTeamConversation;
   const showOptionNotificationsGroup = isMutable && isGroupOrChannel;

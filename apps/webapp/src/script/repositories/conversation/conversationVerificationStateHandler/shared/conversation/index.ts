@@ -18,7 +18,7 @@
  */
 
 import {QualifiedId} from '../../../../../apiClient/user/qualifiedId';
-import {Logger} from '../../../../../util/logger';
+import type {Logger} from '../../../../../logger/logger';
 import {matchQualifiedIds} from '../../../../../util/qualifiedId';
 import {Conversation} from '../../../../entity/conversation';
 import {UserState} from '../../../../user/userState';

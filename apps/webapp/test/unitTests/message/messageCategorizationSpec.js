@@ -19,6 +19,7 @@
 
 import {categoryFromEvent} from '../../../src/script/message/messageCategorization';
 import {MessageCategory} from '../../../src/script/message/messageCategory';
+import {describe, expect, it} from 'vitest';
 
 describe('MessageCategorization', () => {
   describe('categoryFromEvent', () => {

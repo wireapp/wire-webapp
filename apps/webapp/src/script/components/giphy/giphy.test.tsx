@@ -17,84 +17,147 @@
  *
  */
 
-import {fireEvent, render, waitFor} from '@testing-library/react';
+import {act, fireEvent, render, waitFor, type RenderResult} from '@testing-library/react';
+import {toBeDisabled, toBeEnabled, toBeVisible} from '@testing-library/jest-dom/matchers';
+import type {ReactNode} from 'react';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 
-import {GiphyRepository} from '../../repositories/extension/giphyRepository';
-import {withThemeAndRootContext} from '../../auth/util/test/testUtil';
+import type {GiphyRepository} from '../../repositories/extension/giphyRepository';
+import {StyledApp} from '../../uiKit/layout/styledApp/styledApp';
+import {THEME_ID} from '../../uiKit/identity/theme/theme';
 import {translateForTest} from '../../util/test/translateForTest';
+import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 import {
-  createExecutingFireAndForgetInvokerForTest,
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../page/testSupport/rootContextTestSupport';
 
-import {Giphy, GiphyState} from '.';
+import {Giphy, GiphyState} from './giphy';
+
+expect.extend({toBeDisabled, toBeEnabled, toBeVisible} as unknown as Parameters<typeof expect.extend>[0]);
 
 const inputValue = 'Yammy yammy';
-type GetDefaultPropsResult = {giphyRepository: GiphyRepository; inputValue: string; onClose: jest.Mock<any, any, any>};
+type GetDefaultPropsResult = {giphyRepository: GiphyRepository; inputValue: string; onClose: Mock};
 const getDefaultProps = (): GetDefaultPropsResult => {
   return {
-    giphyRepository: {getGifs: jest.fn().mockResolvedValue([]), resetOffset: jest.fn()} as unknown as GiphyRepository,
+    giphyRepository: {getGifs: vi.fn().mockResolvedValue([]), resetOffset: vi.fn()} as unknown as GiphyRepository,
     inputValue,
-    onClose: jest.fn(),
+    onClose: vi.fn(),
   };
 };
 
-const closeButtonId = 'do-close-giphy-modal';
-const rootProviderWrapper = createRootProviderWrapperForTest(
-  createRootContextValueForTest({
-    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
-    translate: translateForTest,
-  }),
-);
+type RenderGiphyResult = RenderResult & {
+  readonly fireAndForgetInvoker: ReturnType<typeof createExecutingFireAndForgetInvokerForTest>;
+};
+
+function renderGiphy(component: ReactNode): RenderGiphyResult {
+  const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+  const rootProviderWrapper = createRootProviderWrapperForTest(
+    createRootContextValueForTest({
+      fireAndForgetInvoker,
+      translate: translateForTest,
+    }),
+  );
+
+  return {
+    ...render(<StyledApp themeId={THEME_ID.DEFAULT}>{rootProviderWrapper({children: component})}</StyledApp>),
+    fireAndForgetInvoker,
+  };
+}
+
+async function completeGiphyEffects(fireAndForgetInvoker: RenderGiphyResult['fireAndForgetInvoker']): Promise<void> {
+  await act(async () => {
+    await new Promise<void>(resolve => {
+      requestAnimationFrame(() => {
+        resolve();
+      });
+    });
+    await fireAndForgetInvoker.waitUntilAllSettled();
+  });
+}
 
 describe('Giphy', () => {
   it('rendered modal', async () => {
-    const {getByText, getByTestId} = render(
-      withThemeAndRootContext(
-        <Giphy {...getDefaultProps()} defaultGiphyState={GiphyState.RESULT} />,
-        rootProviderWrapper,
-      ),
+    const {getByText, findByRole, unmount, fireAndForgetInvoker} = renderGiphy(
+      <Giphy {...getDefaultProps()} defaultGiphyState={GiphyState.RESULT} />,
     );
-    await waitFor(() => {
-      return getByTestId(closeButtonId);
-    });
-    expect(getByText(inputValue)).not.toBeNull();
+
+    try {
+      await completeGiphyEffects(fireAndForgetInvoker);
+      await findByRole('button', {name: 'accessibility.giphyModal.close'});
+      expect(getByText(inputValue)).not.toBeNull();
+    } finally {
+      await completeGiphyEffects(fireAndForgetInvoker);
+      unmount();
+    }
   });
 
   it('closes giphy modal', async () => {
-    const {getByTestId} = render(withThemeAndRootContext(<Giphy {...getDefaultProps()} />, rootProviderWrapper));
-    await waitFor(() => {
-      return getByTestId(closeButtonId);
+    const properties = getDefaultProps();
+    const {findByRole, unmount, fireAndForgetInvoker} = renderGiphy(<Giphy {...properties} />);
+    let closeRequested = false;
+    let closeCompleted = false;
+    properties.onClose.mockImplementation(() => {
+      closeCompleted = true;
     });
-    const closeButton = getByTestId(closeButtonId);
 
-    expect(closeButton).not.toBeNull();
-    fireEvent.click(closeButton);
+    try {
+      await completeGiphyEffects(fireAndForgetInvoker);
+      const closeButton = await findByRole('button', {name: 'accessibility.giphyModal.close'});
+
+      fireEvent.click(closeButton);
+      closeRequested = true;
+
+      await waitFor(() => {
+        expect(properties.onClose).toHaveBeenCalledTimes(1);
+      });
+      expect(properties.giphyRepository.resetOffset).toHaveBeenCalledTimes(1);
+    } finally {
+      try {
+        if (closeRequested) {
+          await waitFor(() => {
+            expect(closeCompleted).toBe(true);
+          });
+        }
+      } finally {
+        try {
+          await completeGiphyEffects(fireAndForgetInvoker);
+        } finally {
+          unmount();
+        }
+      }
+    }
   });
 
   it('shows a message and disables GIF actions when a search returns no results', async () => {
     const props = {...getDefaultProps(), inputValue: 'int aa'};
-    const {findByText, getByRole} = render(withThemeAndRootContext(<Giphy {...props} />, rootProviderWrapper));
+    const {findByText, getByRole, unmount, fireAndForgetInvoker} = renderGiphy(<Giphy {...props} />);
 
-    expect(await findByText('extensionsGiphyNoGifs')).toBeVisible();
-    expect(props.giphyRepository.getGifs).toHaveBeenCalledWith('int aa');
-    expect(getByRole('button', {name: 'accessibility.giphyModal.tryAnother'})).toBeDisabled();
-    expect(getByRole('button', {name: 'accessibility.giphyModal.sendGif'})).toBeDisabled();
-    expect(getByRole('button', {name: 'accessibility.giphyModal.close'})).toBeEnabled();
+    try {
+      await completeGiphyEffects(fireAndForgetInvoker);
+      expect(await findByText('extensionsGiphyNoGifs')).toBeVisible();
+      expect(props.giphyRepository.getGifs).toHaveBeenCalledWith('int aa');
+      expect(getByRole('button', {name: 'accessibility.giphyModal.tryAnother'})).toBeDisabled();
+      expect(getByRole('button', {name: 'accessibility.giphyModal.sendGif'})).toBeDisabled();
+      expect(getByRole('button', {name: 'accessibility.giphyModal.close'})).toBeEnabled();
+    } finally {
+      await completeGiphyEffects(fireAndForgetInvoker);
+      unmount();
+    }
   });
 
   it('shows a message in the error state', async () => {
-    const {getByText, getByTestId} = render(
-      withThemeAndRootContext(
-        <Giphy {...getDefaultProps()} defaultGiphyState={GiphyState.ERROR} />,
-        rootProviderWrapper,
-      ),
+    const {getByText, findByRole, unmount, fireAndForgetInvoker} = renderGiphy(
+      <Giphy {...getDefaultProps()} defaultGiphyState={GiphyState.ERROR} />,
     );
 
-    await waitFor(() => {
-      return getByTestId(closeButtonId);
-    });
-    expect(getByText('extensionsGiphyNoGifs')).not.toBeNull();
+    try {
+      await completeGiphyEffects(fireAndForgetInvoker);
+      await findByRole('button', {name: 'accessibility.giphyModal.close'});
+      expect(getByText('extensionsGiphyNoGifs')).not.toBeNull();
+    } finally {
+      await completeGiphyEffects(fireAndForgetInvoker);
+      unmount();
+    }
   });
 });

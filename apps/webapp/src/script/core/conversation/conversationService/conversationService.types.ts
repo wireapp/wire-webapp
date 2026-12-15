@@ -19,13 +19,13 @@
 
 import {GenericMessage} from '@wireapp/protocol-messaging';
 
-import {MessageSendingState} from '..';
 import {Conversation} from '../../../apiClient/conversation/conversation';
 import {MessageSendingStatus} from '../../../apiClient/conversation/messageSendingStatus';
 import {QualifiedUserClients} from '../../../apiClient/conversation/qualifiedUserClients';
 import {ConversationEvent, ConversationMemberJoinEvent} from '../../../apiClient/event/conversationEvent';
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
 import {QualifiedId} from '../../../apiClient/user/qualifiedId';
+import {MessageSendingState} from '../message/message.types';
 
 export enum MessageTargetMode {
   NONE,
@@ -88,6 +88,10 @@ export type ProtocolParam = {
 export type SendCommonParams = ProtocolParam & {
   payload: GenericMessage;
   conversationId: QualifiedId;
+  /** Post the message once, without the HTTP client's network retries; the caller handles a failure */
+  failFast?: boolean;
+  /** Takes the send out of the send queue, and cancels its request whether it waits or runs */
+  abortSignal?: AbortSignal;
 };
 
 export type SendMlsMessageParams = SendCommonParams & {

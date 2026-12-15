@@ -17,8 +17,7 @@
  *
  */
 
-import {fn} from '@vitest/spy';
-import type {Mock} from '@vitest/spy';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 
 import {Maybe} from 'true-myth';
 
@@ -43,7 +42,7 @@ function createAbortableWaitDependenciesForTest(
 ): AbortableWaitDependenciesForTest {
   let scheduledTimeoutHandler: (() => void) | undefined;
 
-  const setTimeout = fn(
+  const setTimeout = vi.fn(
     overrides.setTimeout ??
       ((handler: () => void) => {
         scheduledTimeoutHandler = handler;
@@ -51,7 +50,7 @@ function createAbortableWaitDependenciesForTest(
         return 123 as unknown as ReturnType<typeof globalThis.setTimeout>;
       }),
   );
-  const clearTimeout = fn(overrides.clearTimeout);
+  const clearTimeout = vi.fn(overrides.clearTimeout);
 
   return {
     abortableWaitDependencies: {

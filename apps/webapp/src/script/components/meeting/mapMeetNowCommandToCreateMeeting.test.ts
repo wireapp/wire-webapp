@@ -20,6 +20,7 @@
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 
 import {mapMeetNowCommandToCreateMeeting} from './mapMeetNowCommandToCreateMeeting';
+import {describe, expect, it} from 'vitest';
 
 const fixedNow = new Date('2026-06-23T14:30:00.000Z');
 const clock = createDeterministicClock({initialUnixEpochMicroseconds: BigInt(fixedNow.getTime()) * 1_000n});
@@ -42,5 +43,21 @@ describe('mapMeetNowCommandToCreateMeeting', () => {
       type: 'immediate',
       tzid: 'Pacific/Auckland',
     });
+  });
+
+  it('includes a non-empty password and omits whitespace-only passwords', () => {
+    const withPassword = mapMeetNowCommandToCreateMeeting(
+      {title: 'Standup', selectedUsers: [], password: 'secret'},
+      clock,
+      {ianaTimeZoneId: 'Pacific/Auckland'},
+    );
+    const withoutPassword = mapMeetNowCommandToCreateMeeting(
+      {title: 'Standup', selectedUsers: [], password: '  '},
+      clock,
+      {ianaTimeZoneId: 'Pacific/Auckland'},
+    );
+
+    expect(withPassword.password).toBe('secret');
+    expect(withoutPassword).not.toHaveProperty('password');
   });
 });

@@ -18,7 +18,7 @@
  */
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
-import {fn} from '@vitest/spy';
+import {describe, expect, it, vi} from 'vitest';
 
 import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 
@@ -58,7 +58,7 @@ function createTaskSchedulerForTest(): TaskSchedulerForTest {
 describe('TaskScheduler', () => {
   it('reports scheduled task failures', async () => {
     const taskError = new Error('Scheduled task failed');
-    const reportError = fn<(error: unknown) => void>();
+    const reportError = vi.fn<(error: unknown) => void>();
     const fireAndForgetInvoker = createFireAndForgetInvoker({reportError});
     const taskKey = 'rejected-scheduled-task';
     const {clock, scheduler} = createTaskSchedulerForTest();

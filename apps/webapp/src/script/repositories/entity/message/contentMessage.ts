@@ -32,10 +32,10 @@ import {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import type {QuoteEntity} from '../../../message/quoteEntity';
 import {SuperType} from '../../../message/superType';
 import {copyText} from '../../../util/clipboardUtil';
-import {type Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 import {formatLocale, formatTimeShort} from '../../../util/timeUtil';
 import {AssetRepository} from '../../assets/assetRepository';
-import {ReactionMap, ReadReceipt} from '../../storage';
+import type {ReactionMap, ReadReceipt} from '../../storage/record/eventRecord';
 
 export class ContentMessage extends Message {
   public readonly assets: ko.ObservableArray<Asset | FileAsset | TextAsset | MediumImage> = ko.observableArray();

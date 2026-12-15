@@ -26,10 +26,10 @@ import {EmojiPill} from './emojiPill';
 import {messageReactionWrapper} from './messageReactions.styles';
 
 import type {QualifiedId} from '../../../../../../apiClient/user/qualifiedId';
-import {User} from '../../../../../../repositories/entity/user';
-import {ReactionMap} from '../../../../../../repositories/storage';
+import {User} from '../../../../../../repositories/entity/user/user';
+import type {ReactionMap} from '../../../../../../repositories/storage/record/eventRecord';
 import {getEmojiUnicode} from '../../../../../../util/emojiUtil';
-import type {Translate} from '../../../../../../util/localizerUtil';
+import type {Translate} from '../../../../../../util/localizerUtil/translationTypes';
 import {matchQualifiedIds} from '../../../../../../util/qualifiedId';
 
 export interface MessageReactionsListProps {
@@ -44,6 +44,8 @@ export interface MessageReactionsListProps {
   isRemovedFromConversation: boolean;
   users: User[];
   loadUsersByIdsFromDb: (userIds: QualifiedId[]) => Promise<User[]>;
+  /** Toggling a reaction is refused */
+  isChangeRefused?: boolean;
 }
 
 const MessageReactionsList: FunctionComponent<MessageReactionsListProps> = ({
