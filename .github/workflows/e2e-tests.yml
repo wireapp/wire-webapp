@@ -323,9 +323,10 @@ jobs:
         if: ${{ always() && !cancelled() }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: blob-report-${{ matrix.shard }}-attempt-${{ github.run_attempt }}
+          name: blob-report-${{ matrix.shard }}
           path: ${{ steps.checkout_e2e_source.outputs.blobReportRoot }}
           if-no-files-found: ${{ steps.run_tests.outcome == 'success' && 'error' || 'ignore' }}
+          overwrite: true
           retention-days: 7
 
   e2e-report:
@@ -363,42 +364,15 @@ jobs:
           BLOB_REPORT_DIRECTORY: ${{ steps.checkout_e2e_source.outputs.blobReportRoot }}
         run: mkdir -p "${BLOB_REPORT_DIRECTORY}"
 
-      - name: Download shard reports from every attempt of this run
+      - name: Download available shard reports
         id: download_shard_reports
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
         with:
-          path: ${{ runner.temp }}/blob-report-downloads
+          path: ${{ steps.checkout_e2e_source.outputs.blobReportRoot }}
           pattern: blob-report-*
+          merge-multiple: true
           run-id: ${{ github.run_id }}
           github-token: ${{ github.token }}
-
-      - name: Select the latest report for each shard
-        env:
-          BLOB_REPORT_DIRECTORY: ${{ steps.checkout_e2e_source.outputs.blobReportRoot }}
-          DOWNLOAD_DIRECTORY: ${{ runner.temp }}/blob-report-downloads
-        run: |
-          set -euo pipefail
-
-          declare -A latest_attempt=()
-          shopt -s nullglob
-          for artifact_dir in "${DOWNLOAD_DIRECTORY}"/blob-report-*-attempt-*; do
-            [[ -d "${artifact_dir}" ]] || continue
-            name="$(basename "${artifact_dir}")"
-            if [[ "${name}" =~ ^blob-report-([0-9]+)-attempt-([0-9]+)$ ]]; then
-              shard="${BASH_REMATCH[1]}"
-              attempt="${BASH_REMATCH[2]}"
-              if (( attempt > ${latest_attempt[${shard}]:-0} )); then
-                latest_attempt[${shard}]="${attempt}"
-              fi
-            fi
-          done
-
-          for shard in "${!latest_attempt[@]}"; do
-            attempt="${latest_attempt[${shard}]}"
-            echo "Shard ${shard}: using report from attempt ${attempt}."
-            find "${DOWNLOAD_DIRECTORY}/blob-report-${shard}-attempt-${attempt}" -type f -name '*.zip' \
-              -exec cp {} "${BLOB_REPORT_DIRECTORY}/" \;
-          done
 
       - name: Check available shard reports
         id: check_blob_reports
