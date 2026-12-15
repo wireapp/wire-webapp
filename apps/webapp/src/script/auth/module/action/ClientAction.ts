@@ -19,7 +19,7 @@
 
 import {ClientClassification, ClientType, RegisteredClient} from '@wireapp/api-client/lib/client/';
 import {FEATURE_KEY, FEATURE_STATUS} from '@wireapp/api-client/lib/team';
-import {ClientInfo} from '@wireapp/core/lib/client/';
+import {ClientInfo, ClientRemovedError} from '@wireapp/core/lib/client/';
 
 import {Runtime} from '@wireapp/commons';
 
@@ -65,7 +65,13 @@ export class ClientAction {
     entropyData?: Uint8Array,
   ): ThunkAction => {
     return async (dispatch, getState, {core, actions: {clientAction}}) => {
-      const localClient = await core.getLocalClient();
+      const localClient = await core.getLocalClient()?.catch((error): undefined => {
+        if (error instanceof ClientRemovedError) {
+          return undefined;
+        }
+
+        throw error;
+      });
       const commonConfig = (await core.service?.team.getCommonFeatureConfig()) ?? {};
 
       const useAsyncNotificationStream =

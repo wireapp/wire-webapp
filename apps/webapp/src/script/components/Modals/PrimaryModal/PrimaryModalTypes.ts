@@ -97,6 +97,7 @@ export interface ModalContent {
   messageHtml?: string;
   modalUie: string;
   onBgClick: () => void;
+  preventClose?: boolean;
   primaryAction: ButtonAction | null;
   secondaryAction: ButtonAction[] | ButtonAction | null;
   titleText: string;

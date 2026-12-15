@@ -24,7 +24,7 @@ import {withTheme} from 'src/script/auth/util/test/TestUtil';
 import {PrimaryModalComponent} from './PrimaryModal';
 import {PrimaryModalType} from './PrimaryModalTypes';
 
-import {PrimaryModal, removeCurrentModal} from '.';
+import {PrimaryModal, removeCurrentModal, usePrimaryModalState} from '.';
 
 describe('PrimaryModal', () => {
   beforeEach(() => {
@@ -72,6 +72,32 @@ describe('PrimaryModal', () => {
 
       expect(getCloseButton()).toBeFalsy();
     });
+  });
+
+  it.each([
+    ['keeps a modal that prevents closing open', true, 'reload', 0],
+    ['closes a regular modal', false, null, 1],
+  ])('%s on Escape', (_, preventClose, expectedModalId, expectedCloseCalls) => {
+    const close = jest.fn();
+    render(withTheme(<PrimaryModalComponent />));
+    act(() => {
+      PrimaryModal.show(
+        PrimaryModal.type.ACKNOWLEDGE,
+        {
+          close,
+          preventClose,
+          hideCloseBtn: preventClose,
+          primaryAction: {text: 'Reload', action: jest.fn()},
+          text: {title: 'Something went wrong'},
+        },
+        'reload',
+      );
+    });
+
+    fireEvent.keyDown(document, {key: 'Escape'});
+
+    expect(usePrimaryModalState.getState().currentModalId).toBe(expectedModalId);
+    expect(close).toHaveBeenCalledTimes(expectedCloseCalls);
   });
 
   describe('Input', () => {

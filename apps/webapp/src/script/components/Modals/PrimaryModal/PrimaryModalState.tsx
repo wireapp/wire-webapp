@@ -162,6 +162,7 @@ const updateCurrentModalContent = (type: PrimaryModalType, options: ModalOptions
     message: text.message,
     modalUie: type,
     onBgClick: preventClose ? noop : removeCurrentModal,
+    preventClose,
     primaryAction: primaryAction ?? null,
     secondaryAction: secondaryAction ?? null,
     hideCloseBtn,

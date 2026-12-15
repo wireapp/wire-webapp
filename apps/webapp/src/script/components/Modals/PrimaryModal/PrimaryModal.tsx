@@ -74,6 +74,7 @@ export const PrimaryModalComponent: FC = () => {
     messageHtml,
     modalUie,
     onBgClick,
+    preventClose = false,
     primaryAction,
     secondaryAction,
     titleText,
@@ -240,7 +241,7 @@ export const PrimaryModalComponent: FC = () => {
 
   const onKeyDown = useCallback(
     (event: KeyboardEvent) => {
-      if (isEscapeKey(event)) {
+      if (isEscapeKey(event) && (!preventClose || showLoadingIndicator)) {
         removeCurrentModal();
         closeAction();
       }
@@ -251,7 +252,7 @@ export const PrimaryModalComponent: FC = () => {
         removeCurrentModal();
       }
     },
-    [closeAction, primaryAction],
+    [closeAction, preventClose, primaryAction, showLoadingIndicator],
   );
 
   useEffect(() => {
