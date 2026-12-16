@@ -201,6 +201,19 @@ export class IntegrationRepository {
     });
   }
 
+  /** Keeps the services whose name matches the search query, best matches first. */
+  filterServices(serviceEntities: ServiceEntity[], query: string): ServiceEntity[] {
+    const normalizedQuery = IntegrationRepository.normalizeQuery(query);
+
+    return serviceEntities
+      .filter(serviceEntity => {
+        return compareTransliteration(serviceEntity.name(), normalizedQuery);
+      })
+      .toSorted((serviceA, serviceB) => {
+        return sortByPriority(serviceA.name(), serviceB.name(), normalizedQuery);
+      });
+  }
+
   async searchForServices(
     query: string,
     queryObservable?: ko.Observable<string>,
@@ -217,13 +230,7 @@ export class IntegrationRepository {
         isNullOrUndefined(queryObservable) ||
         normalizedQuery === IntegrationRepository.normalizeQuery(queryObservable());
       if (isCurrentQuery) {
-        serviceEntities = serviceEntities
-          .filter(serviceEntity => {
-            return compareTransliteration(serviceEntity.name(), normalizedQuery);
-          })
-          .toSorted((serviceA, serviceB) => {
-            return sortByPriority(serviceA.name(), serviceB.name(), normalizedQuery);
-          });
+        serviceEntities = this.filterServices(serviceEntities, normalizedQuery);
         this.services(serviceEntities);
         return serviceEntities;
       }

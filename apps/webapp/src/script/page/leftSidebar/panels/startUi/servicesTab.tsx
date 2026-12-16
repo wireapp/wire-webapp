@@ -33,25 +33,27 @@ import {useApplicationContext} from '../../../rootProvider';
 
 const SEARCH_DEBOUNCE_MILLISECONDS = 300;
 
-export const ServicesTab: FunctionComponent<{
+interface ServicesTabProps {
+  /** Team apps to list (MLS). When omitted, the whitelisted services are searched on the backend (Proteus). */
+  apps?: ServiceEntity[];
   canManageServices: boolean;
   integrationRepository: IntegrationRepository;
   onClickService: (service: ServiceEntity) => void;
   searchQuery: string;
-}> = ({
+}
+
+export const ServicesTab: FunctionComponent<ServicesTabProps> = ({
+  apps,
   searchQuery,
   canManageServices,
   integrationRepository,
   onClickService,
-}: {
-  canManageServices: boolean;
-  integrationRepository: IntegrationRepository;
-  onClickService: (service: ServiceEntity) => void;
-  searchQuery: string;
-}) => {
+}: ServicesTabProps) => {
   const {fireAndForgetInvoker, translate} = useApplicationContext();
   const isInitial = false;
-  const [services, setServices] = useState<ServiceEntity[]>(integrationRepository.services());
+  const [searchedServices, setSearchedServices] = useState<ServiceEntity[]>(integrationRepository.services());
+  const isAppsMode = apps !== undefined;
+  const services = apps ?? searchedServices;
   const manageServicesUrl = getManageServicesUrl('client_landing');
 
   const openManageServices = (): void => {
@@ -62,10 +64,13 @@ export const ServicesTab: FunctionComponent<{
   };
 
   const debouncedSearch = useDebouncedCallback(() => {
+    if (isAppsMode) {
+      return;
+    }
     fireAndForgetInvoker.fireAndForget(async () => {
       const results = await integrationRepository.searchForServices(searchQuery);
       if (!isNullOrUndefined(results)) {
-        setServices(results);
+        setSearchedServices(results);
       }
     });
   }, SEARCH_DEBOUNCE_MILLISECONDS);

@@ -27,6 +27,13 @@ export class StartUIPage {
 
   readonly inviteButton: Locator;
 
+  readonly peopleTab: Locator;
+  readonly appsTab: Locator;
+  /** Apps listed after the contacts in the people tab (used when apps have no tab of their own) */
+  readonly inlineAppsSection: Locator;
+  readonly apps: Locator;
+  readonly openAppButton: Locator;
+
   constructor(page: Page) {
     this.component = page.locator('#start-ui');
 
@@ -34,6 +41,16 @@ export class StartUIPage {
     this.searchResults = this.component.getByRole('list', {name: 'Conversation List'}).getByRole('listitem');
 
     this.inviteButton = this.component.getByRole('button', {name: 'Invite people'});
+
+    this.peopleTab = this.component.getByTestId('do-add-people');
+    this.appsTab = this.component.getByTestId('do-add-services');
+    this.inlineAppsSection = this.component.getByTestId('status-search-apps');
+    this.apps = this.component.getByTestId('item-service');
+    this.openAppButton = page.getByTestId('do-service-confirm');
+  }
+
+  getApp(name: string): Locator {
+    return this.apps.and(this.component.locator(`[data-uie-value="${name}"]`));
   }
 
   /** Search and select each of the provided usernames */

@@ -17,11 +17,12 @@
  *
  */
 
-import {act, render} from '@testing-library/react';
+import {act, fireEvent, render, screen} from '@testing-library/react';
 import {describe, expect, it, vi} from 'vitest';
 import {noop} from 'noop-esm';
 
 import type {IntegrationRepository} from '../../../../repositories/integration/integrationRepository';
+import {ServiceEntity} from '../../../../repositories/integration/serviceEntity';
 import {translateForTest} from '../../../../util/test/translateForTest';
 import {
   createExecutingFireAndForgetInvokerForTest,
@@ -68,6 +69,46 @@ describe('ServicesTab', () => {
 
       expect(searchForServices).toHaveBeenCalledWith('calendar');
       await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker, [searchError]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('lists the given team apps without searching the backend', async () => {
+    vi.useFakeTimers();
+    try {
+      const searchForServices = vi.fn();
+      const integrationRepository = {
+        services() {
+          return [];
+        },
+        searchForServices,
+      } as unknown as IntegrationRepository;
+      const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+      const wrapper = createRootProviderWrapperForTest(
+        createRootContextValueForTest({fireAndForgetInvoker, translate: translateForTest}),
+      );
+      const calendarApp = new ServiceEntity({id: 'calendar-app-id', name: 'Calendar App'});
+      const onClickService = vi.fn();
+
+      render(
+        <ServicesTab
+          apps={[calendarApp]}
+          canManageServices={false}
+          integrationRepository={integrationRepository}
+          onClickService={onClickService}
+          searchQuery="calendar"
+        />,
+        {wrapper},
+      );
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(300);
+      });
+
+      expect(searchForServices).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByText('Calendar App'));
+      expect(onClickService).toHaveBeenCalledWith(calendarApp);
     } finally {
       vi.useRealTimers();
     }
