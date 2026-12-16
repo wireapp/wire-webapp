@@ -102,7 +102,6 @@ const StartUI: FunctionComponent<StartUIProps> = ({
   const {isAppsEnabled, teamApps} = useKoSubscribableChildren(teamState, ['isAppsEnabled', 'teamApps']);
   const teamId = teamState.team()?.id;
 
-  // Proteus teams list the whitelisted (legacy) services, MLS teams list the team's apps.
   const showServiceTab =
     isTeam && canChatWithServices() && (isProteus ? teamState.hasWhitelistedServices() : isAppsEnabled);
   const showAppsInTab = showServiceTab && !isProteus;

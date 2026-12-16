@@ -42,7 +42,6 @@ test.describe('Apps in Connect', () => {
       await test.step('Apps tab is shown next to the people tab', async () => {
         await expect(pages.startUI().peopleTab).toBeVisible();
         await expect(pages.startUI().appsTab).toBeVisible();
-        // The apps are not repeated after the last contact
         await expect(pages.startUI().inlineAppsSection).toBeHidden();
       });
 

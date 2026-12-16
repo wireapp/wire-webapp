@@ -76,7 +76,7 @@ export class TeamRepositoryE2E extends BackendClientE2E {
     );
   }
 
-  /** Creates an app owned by the team. The owner's password is required by the backend to confirm the action. */
+  /** The backend requires the owner's password to confirm the action. */
   async createApp(teamOwner: User, app: {name: string; description?: string}): Promise<{id: string}> {
     const response = await this.axiosInstance.post(
       `teams/${teamOwner.teamId}/apps`,

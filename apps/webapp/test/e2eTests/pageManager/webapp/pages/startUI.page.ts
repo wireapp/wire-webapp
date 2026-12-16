@@ -29,7 +29,6 @@ export class StartUIPage {
 
   readonly peopleTab: Locator;
   readonly appsTab: Locator;
-  /** Apps listed after the contacts in the people tab (used when apps have no tab of their own) */
   readonly inlineAppsSection: Locator;
   readonly apps: Locator;
   readonly openAppButton: Locator;

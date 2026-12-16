@@ -64,7 +64,6 @@ export interface PeopleTabProps {
   onClickUser: (user: User) => void;
   onSearchResults: (results: SearchResultsData | undefined) => void;
   searchQuery: string;
-  /** Whether team apps are listed in an inline section after the contacts (when they have no tab of their own). */
   showApps: boolean;
   searchRepository: SearchRepository;
   teamRepository: TeamRepository;

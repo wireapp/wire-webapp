@@ -267,7 +267,6 @@ describe('PeopleTab', () => {
       expect(onSearchResults).toHaveBeenLastCalledWith({contacts: [], others: []});
     });
 
-    // When the apps have their own tab (MLS teams), they are not repeated after the contacts
     rerender(
       withThemeAndRootContext(<PeopleTab {...properties} searchQuery="" showApps={false} />, rootProviderWrapper),
     );
