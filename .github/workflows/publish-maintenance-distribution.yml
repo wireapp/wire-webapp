@@ -80,7 +80,7 @@ jobs:
       cancel-in-progress: false
       queue: max
     outputs:
-      docker_image_tag: ${{ steps.validate_identity.outputs.release_version }}
+      docker_image_tag: ${{ steps.publish_docker.outputs.docker_image_tag }}
       helm_chart_version: ${{ steps.publish_helm.outputs.helm_chart_version }}
       wire_builds_commit_sha: ${{ steps.update_wire_builds.outputs.wire_builds_commit_sha }}
       chart_digest: ${{ steps.publish_helm.outputs.chart_digest }}
@@ -218,7 +218,8 @@ jobs:
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.CHARTS_WEBAPP_AUTOMATION_AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.CHARTS_WEBAPP_AUTOMATION_AWS_SECRET_ACCESS_KEY }}
-          DOCKER_IMAGE_TAG: ${{ steps.validate_identity.outputs.release_version }}
+          DOCKER_IMAGE_TAG: ${{ steps.publish_docker.outputs.docker_image_tag }}
+          HELM_CHART_VERSION: ${{ steps.validate_identity.outputs.release_version }}
           CHART_REPOSITORY_NAME: ${{ env.CHART_REPOSITORY_NAME }}
           CHART_REPOSITORY_URL: ${{ env.CHART_REPOSITORY_URL }}
           OCI_REPOSITORY: oci://quay.io/wire/charts/stable
@@ -231,7 +232,7 @@ jobs:
         id: update_wire_builds
         if: ${{ inputs.wire_builds_branch != '' }}
         env:
-          DOCKER_IMAGE_TAG: ${{ steps.validate_identity.outputs.release_version }}
+          DOCKER_IMAGE_TAG: ${{ steps.publish_docker.outputs.docker_image_tag }}
           HELM_CHART_VERSION: ${{ steps.publish_helm.outputs.helm_chart_version }}
           RELEASE_COMMIT_SHA: ${{ steps.validate_identity.outputs.maintenance_tag_commit_sha }}
           WIRE_BUILDS_ALLOW_CUSTOM_BRANCHES: 'true'
@@ -243,7 +244,7 @@ jobs:
         id: distribution_summary
         if: ${{ always() }}
         env:
-          DOCKER_IMAGE_TAG: ${{ steps.publish_docker.outcome == 'success' && steps.validate_identity.outputs.release_version || 'not published' }}
+          DOCKER_IMAGE_TAG: ${{ steps.publish_docker.outputs.docker_image_tag || 'not published' }}
           DOCKER_RESULT: ${{ steps.publish_docker.outcome || 'not run' }}
           HELM_CHART_VERSION: ${{ steps.publish_helm.outputs.helm_chart_version || 'not published' }}
           HELM_RESULT: ${{ steps.publish_helm.outcome || 'not run' }}

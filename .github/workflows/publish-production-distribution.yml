@@ -72,7 +72,7 @@ jobs:
       cancel-in-progress: false
       queue: max
     outputs:
-      docker_image_tag: ${{ steps.validate_identity.outputs.release_version }}
+      docker_image_tag: ${{ steps.publish_docker.outputs.docker_image_tag }}
       helm_chart_version: ${{ steps.publish_helm.outputs.helm_chart_version }}
       wire_builds_commit_sha: ${{ steps.update_wire_builds.outputs.wire_builds_commit_sha }}
       chart_digest: ${{ steps.publish_helm.outputs.chart_digest }}
@@ -132,6 +132,7 @@ jobs:
           version: '3.22.2'
 
       - name: Publish or reuse Docker image
+        id: publish_docker
         env:
           DOCKER_PASSWORD: ${{ secrets.WEBTEAM_QUAY_PASSWORD }}
           DOCKER_USERNAME: ${{ secrets.WEBTEAM_QUAY_USERNAME }}
@@ -149,7 +150,8 @@ jobs:
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.CHARTS_WEBAPP_AUTOMATION_AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.CHARTS_WEBAPP_AUTOMATION_AWS_SECRET_ACCESS_KEY }}
-          DOCKER_IMAGE_TAG: ${{ steps.validate_identity.outputs.release_version }}
+          DOCKER_IMAGE_TAG: ${{ steps.publish_docker.outputs.docker_image_tag }}
+          HELM_CHART_VERSION: ${{ steps.validate_identity.outputs.release_version }}
           CHART_REPOSITORY_NAME: ${{ env.CHART_REPOSITORY_NAME }}
           CHART_REPOSITORY_URL: ${{ env.CHART_REPOSITORY_URL }}
           OCI_REPOSITORY: oci://quay.io/wire/charts/stable
@@ -170,7 +172,7 @@ jobs:
       - name: Update wire-builds main idempotently
         id: update_wire_builds
         env:
-          DOCKER_IMAGE_TAG: ${{ steps.validate_identity.outputs.release_version }}
+          DOCKER_IMAGE_TAG: ${{ steps.publish_docker.outputs.docker_image_tag }}
           HELM_CHART_VERSION: ${{ steps.publish_helm.outputs.helm_chart_version }}
           RELEASE_COMMIT_SHA: ${{ steps.validate_identity.outputs.production_tag_commit_sha }}
         working-directory: wire-builds
@@ -179,7 +181,7 @@ jobs:
       - name: Mark distribution complete
         id: distribution_result
         env:
-          DOCKER_IMAGE_TAG: ${{ steps.validate_identity.outputs.release_version }}
+          DOCKER_IMAGE_TAG: ${{ steps.publish_docker.outputs.docker_image_tag }}
           HELM_CHART_VERSION: ${{ steps.publish_helm.outputs.helm_chart_version }}
           WIRE_BUILDS_COMMIT_SHA: ${{ steps.update_wire_builds.outputs.wire_builds_commit_sha }}
         run: |
