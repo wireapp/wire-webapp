@@ -1091,7 +1091,11 @@ describe('CellsAPI', () => {
     const paths = ['workspace/files/document.txt', 'workspace/files/folder'];
     const archiveParentPath = 'workspace/files';
 
-    it('creates a v2 path selection and streams the matching ZIP object once', async () => {
+    it.each([
+      {paths, archiveParentPath},
+      {paths: ['team-a/reports/file.txt', 'team-b/reports/file.txt'], archiveParentPath: 'team-a'},
+      {paths: ['team-a/reports/file.txt', 'team-b/reports/file.txt'], archiveParentPath: 'team-b'},
+    ])('creates one selection and streams one ZIP under $archiveParentPath', async ({paths, archiveParentPath}) => {
       const response: RestSelection = {Uuid: 'selection-id', Nodes: []};
       const body = new ReadableStream<Uint8Array>();
       mockNodeServiceApi.createSelection.mockResolvedValueOnce(createMockResponse(response));

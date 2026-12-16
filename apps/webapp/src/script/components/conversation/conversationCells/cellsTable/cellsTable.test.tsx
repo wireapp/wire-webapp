@@ -35,7 +35,7 @@ import {JobsTaskStatus, RestActionStatus} from 'cells-sdk-ts';
 import {Maybe} from 'true-myth';
 import {CellsRepository} from '../../../../repositories/cells/cellsRepository';
 import type {Conversation} from '../../../../repositories/entity/conversation';
-import * as utilities from '../../../../util/util';
+import * as fileDownload from '../../../../util/fileDownload';
 
 import {
   createExecutingFireAndForgetInvokerForTest,
@@ -121,7 +121,7 @@ const translateSelectionForTest: Translate = (key, substitutions) => {
     return `Select ${substitutions?.name}`;
   }
   if (key === 'cells.selection.allItemsOnPage') {
-    return 'all items on this page';
+    return 'Select all items on this page';
   }
   if (key === 'cells.selection.clear') {
     return 'Clear selection';
@@ -572,7 +572,7 @@ describe('CellsTable selection', () => {
     const downloadSelectionArchive = vi.fn().mockImplementation(async () => {
       return createArchiveStream();
     });
-    const downloadBlob = vi.spyOn(utilities, 'downloadBlob').mockReturnValue(0);
+    const downloadBlob = vi.spyOn(fileDownload, 'downloadBlob').mockReturnValue(0);
     const cellsRepository = {downloadSelectionArchive} as unknown as CellsRepository;
     const nodes = [
       createNode({
@@ -656,7 +656,7 @@ describe('CellsTable selection', () => {
       {highWaterMark: 0},
     ) as unknown as ReadableStream<Uint8Array>;
     const downloadSelectionArchive = vi.fn().mockResolvedValue(stream);
-    const downloadBlob = vi.spyOn(utilities, 'downloadBlob').mockReturnValue(0);
+    const downloadBlob = vi.spyOn(fileDownload, 'downloadBlob').mockReturnValue(0);
 
     try {
       renderCellsTable({cellsRepository: {downloadSelectionArchive} as unknown as CellsRepository});
@@ -688,7 +688,7 @@ describe('CellsTable selection', () => {
         resolveArchive = resolve;
       });
     });
-    const downloadBlob = vi.spyOn(utilities, 'downloadBlob').mockReturnValue(0);
+    const downloadBlob = vi.spyOn(fileDownload, 'downloadBlob').mockReturnValue(0);
     const table = renderCellsTable({cellsRepository: {downloadSelectionArchive} as unknown as CellsRepository});
 
     try {

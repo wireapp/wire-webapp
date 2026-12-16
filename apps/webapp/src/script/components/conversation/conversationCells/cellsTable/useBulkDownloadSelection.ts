@@ -30,12 +30,6 @@ import {
 
 import {CellsRepository} from '../../../../repositories/cells/cellsRepository';
 import type {Translate} from '../../../../util/localizerUtil/translationTypes';
-import {getCellsFilesPath} from '../common/getCellsFilesPath/getCellsFilesPath';
-
-const getArchiveParentPath = (): string => {
-  const currentPath = getCellsFilesPath();
-  return currentPath.trim().length > 0 ? currentPath : 'wire-cells-web';
-};
 
 const readArchiveBlob = async (stream: ReadableStream<Uint8Array>): Promise<Blob> => {
   const reader = stream.getReader();
@@ -95,6 +89,7 @@ interface UseBulkDownloadSelectionOptions {
   readonly cellsRepository: CellsRepository;
   readonly selectedNodes: readonly BulkDownloadNode[];
   readonly selectedCount: number;
+  readonly archiveParentPath: string;
   readonly canDownload: boolean;
   readonly isSupportedLocation: boolean;
   readonly isSelectionEnabled: boolean;
@@ -117,6 +112,7 @@ export const useBulkDownloadSelection = ({
   cellsRepository,
   selectedNodes,
   selectedCount,
+  archiveParentPath,
   canDownload,
   isSupportedLocation,
   isSelectionEnabled,
@@ -163,7 +159,7 @@ export const useBulkDownloadSelection = ({
     try {
       const {stream} = await operation.start({
         selection,
-        archiveParentPath: getArchiveParentPath(),
+        archiveParentPath,
         abortController,
       });
       if (abortController.signal.aborted) {

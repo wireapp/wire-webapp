@@ -27,7 +27,7 @@ import type {Maybe} from 'true-myth';
 import type {StartupFeatureToggleName} from '../featureToggles/startupFeatureToggleNames';
 import type {ApplicationLogDownload} from '../logger/applicationLogDownload';
 import type {Translate} from '../util/localizerUtil/translationTypes';
-import {MainViewModel} from '../viewModel/mainViewModel';
+import type {MainViewModel} from '../viewModel/mainViewModel';
 
 export type ApplicationNavigation = {
   readonly currentPathname: string;

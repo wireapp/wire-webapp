@@ -21,6 +21,7 @@ import {describe, expect, it, vi} from 'vitest';
 import {ReadableStream} from 'node:stream/web';
 
 import {
+  type BulkDownloadNode,
   type BulkDownloadSelection,
   createBulkDownloadOperation,
   resolveBulkDownloadSelection,
@@ -44,8 +45,8 @@ const eligibleSelection = (paths: readonly string[]): BulkDownloadSelection => {
   return {kind: 'eligible', paths} as const;
 };
 
-const createNode = (path: string, isDownloadable = true): {path: string; isDownloadable: boolean} => {
-  return {path, isDownloadable};
+const createNode = (path: string, isDownloadable = true): BulkDownloadNode => {
+  return {path, isDownloadable, driveId: 'workspace'};
 };
 
 describe('resolveBulkDownloadSelection', () => {
