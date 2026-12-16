@@ -232,6 +232,15 @@ type Events = {
 };
 
 export const AccountLocalStorageStore = LocalStorageStore('core_account');
+const MISSED_NOTIFICATION_LOCAL_STORAGE_KEY = 'has_missing_notification';
+
+/**
+ * Whether the app was reloaded to recover from missed notifications, i.e. the full state has to be re-synchronized.
+ * The flag is removed once the missed notification is acknowledged on the websocket.
+ */
+export function isRecoveringFromMissedNotifications(): boolean {
+  return AccountLocalStorageStore.has(MISSED_NOTIFICATION_LOCAL_STORAGE_KEY);
+}
 
 export class Account extends TypedEventEmitter<Events> {
   private readonly apiClient: APIClient;
@@ -1754,7 +1763,7 @@ export class Account extends TypedEventEmitter<Events> {
    */
   private readonly reactToMissedNotification = (): void => {
     this.logger.info('Reacting to missed notification from consumable async websocket');
-    const localStorageKey = 'has_missing_notification';
+    const localStorageKey = MISSED_NOTIFICATION_LOCAL_STORAGE_KEY;
 
     // First-time handling: set flag and reload to trigger full re-fetch of state.
     if (!AccountLocalStorageStore.has(localStorageKey)) {

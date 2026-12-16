@@ -47,7 +47,7 @@ import {createBrowserSystemNotificationApi} from '../browser/notification/create
 import {Runtime} from '../commons/util/runtime';
 import {PrimaryModal} from '../components/modals/primaryModal';
 import {Config, Configuration} from '../config';
-import {EVENTS as CoreEvents} from '../core/account';
+import {EVENTS as CoreEvents, isRecoveringFromMissedNotifications} from '../core/account';
 import {MLSServiceEvents} from '../core/messagingProtocols/mls/mlsService/mlsService';
 import {E2EIHandler} from '../e2eIdentity/e2eIdentityEnrollment';
 import {getModalOptions, ModalType} from '../e2eIdentity/modals/modals';
@@ -136,7 +136,7 @@ import {SelfRepository} from '../repositories/self/selfRepository';
 import {SelfService} from '../repositories/self/selfService';
 import {StorageRepository} from '../repositories/storage/storageRepository';
 import {StorageService} from '../repositories/storage/storageService';
-import {TeamRepository} from '../repositories/team/teamRepository';
+import {TeamMembersSource, TeamRepository} from '../repositories/team/teamRepository';
 import {TeamService} from '../repositories/team/teamService';
 import {EventTrackingRepository} from '../repositories/tracking/eventTrackingRepository';
 import {UserRepository} from '../repositories/user/userRepository';
@@ -220,6 +220,7 @@ export async function waitUntilAllMessagesAreProcessed(
 export class App {
   static readonly LOCAL_STORAGE_LOGIN_REDIRECT_KEY = 'LOGIN_REDIRECT_KEY';
   static readonly LOCAL_STORAGE_LOGIN_CONVERSATION_KEY = 'LOGIN_CONVERSATION_KEY';
+  static readonly LOCAL_STORAGE_SHOULD_FETCH_TEAM_MEMBERS_KEY = 'SHOULD_FETCH_TEAM_MEMBERS';
   logger: Logger;
   service: {
     conversation: ConversationService;
@@ -681,11 +682,18 @@ export class App {
 
       let teamFeatures: FeatureList = {};
       let teamMembers: QualifiedId[] = [];
+      let teamMembersSource: TeamMembersSource = 'backend';
 
       if (isNonEmptyString(selfUser.teamId)) {
-        const {features, members} = await teamRepository.initTeam(selfUser.teamId);
+        const shouldFetchTeamMembers =
+          localStorage.getItem(App.LOCAL_STORAGE_SHOULD_FETCH_TEAM_MEMBERS_KEY) !== null ||
+          isRecoveringFromMissedNotifications();
+        const {features, members, membersSource} = await teamRepository.initTeam(selfUser.teamId, {
+          shouldFetchMembers: shouldFetchTeamMembers,
+        });
         teamFeatures = features;
         teamMembers = members;
+        teamMembersSource = membersSource;
       } else {
         const commonFeatures = (await this.core.service?.team.getCommonFeatureConfig()) ?? {};
         teamFeatures = {
@@ -791,7 +799,15 @@ export class App {
       const conversations = await conversationRepository.loadConversations(connections, deadConnections);
       eventLogger.log(AppInitializationStep.ConversationsLoaded);
       // We load all the users the self user is connected with
-      await userRepository.loadUsers(selfUser, connections, conversations, teamMembers);
+      await userRepository.loadUsers(
+        selfUser,
+        connections,
+        conversations,
+        teamMembersSource === 'backend' ? teamMembers : [],
+        teamMembersSource === 'database' ? teamMembers : [],
+      );
+      // Only cleared once the members and their profiles were fetched, so an interrupted start retries.
+      localStorage.removeItem(App.LOCAL_STORAGE_SHOULD_FETCH_TEAM_MEMBERS_KEY);
 
       fireAndForgetInvoker.fireAndForget(() => {
         return bgEffectsHandler.preloadResources().catch((error: unknown) => {

@@ -79,7 +79,17 @@ import {UserState} from '../user/userState';
 const teamRefreshIntervalInMinutes = 5;
 const minimumDesktopDownloadPathMinorVersion = 20;
 const minimumDesktopDownloadPathMajorVersion = 3;
-type TeamInitializationResult = {team: TeamEntity | undefined; features: FeatureList; members: QualifiedId[]};
+export const INITIAL_TEAM_MEMBERS_PAGE_SIZE = 100;
+export type TeamMembersSource = 'backend' | 'database';
+type TeamInitializationResult = {
+  team: TeamEntity | undefined;
+  features: FeatureList;
+  members: QualifiedId[];
+  membersSource: TeamMembersSource;
+};
+type TeamInitializationOptions = {
+  shouldFetchMembers: boolean;
+};
 type UpdatedFeatureConfig = {newFeatureList: FeatureList; prevFeatureList?: FeatureList};
 
 export const HAS_PERSISTED_SUPPORTED_PROTOCOLS = 'HAS_PERSISTED_SUPPORTED_PROTOCOLS';
@@ -172,7 +182,10 @@ export class TeamRepository extends TypedEventEmitter<Events> {
    * @param teamId the Id of the team to init
    * @param contacts all the contacts the self user has, team members will be deduced from it.
    */
-  async initTeam(teamId?: string): Promise<TeamInitializationResult> {
+  async initTeam(
+    teamId?: string,
+    {shouldFetchMembers}: TeamInitializationOptions = {shouldFetchMembers: true},
+  ): Promise<TeamInitializationResult> {
     const team = await this.getTeam();
     // get the fresh feature config from backend
     const featureResult = await this.getSafeTeamFeatures(true);
@@ -198,7 +211,7 @@ export class TeamRepository extends TypedEventEmitter<Events> {
     }
 
     if (!isNonEmptyString(teamId)) {
-      return {team: undefined, features: {}, members: []};
+      return {team: undefined, features: {}, members: [], membersSource: 'backend'};
     }
     // Subscribe to team members change and update the user role and guest status
     this.teamState.teamMembers.subscribe(members => {
@@ -211,9 +224,11 @@ export class TeamRepository extends TypedEventEmitter<Events> {
       });
     });
 
-    const members = await this.loadInitialTeamMembers(teamId);
+    const members = shouldFetchMembers
+      ? await this.loadInitialTeamMembers(teamId)
+      : await this.loadStoredTeamMembers(teamId);
     await this.scheduleTeamRefresh();
-    return {team, features: newFeatureList, members};
+    return {team, features: newFeatureList, members, membersSource: shouldFetchMembers ? 'backend' : 'database'};
   }
 
   private async updateFeatureConfig(): Promise<UpdatedFeatureConfig> {
@@ -389,19 +404,17 @@ export class TeamRepository extends TypedEventEmitter<Events> {
   };
 
   private async getInitialTeamMembers(teamId: string): Promise<TeamMemberEntity[]> {
-    const {members} = await this.teamService.getAllTeamMembers(teamId);
+    const {members} = await this.teamService.getAllTeamMembers(teamId, INITIAL_TEAM_MEMBERS_PAGE_SIZE);
     return this.teamMapper.mapMembers(members);
   }
 
   /**
-   * will load the first 2000 team members in order to fill the initial state of the team
+   * will load the first page of team members in order to fill the initial state of the team
    * This way a new user won't end up with an empty list of team members
    * @param teamId
    */
   private async loadInitialTeamMembers(teamId: string): Promise<QualifiedId[]> {
     const teamMembers = await this.getInitialTeamMembers(teamId);
-    this.teamState.memberRoles({});
-    this.teamState.memberInviters({});
 
     this.updateMemberRoles(teamMembers);
     return teamMembers
@@ -411,6 +424,20 @@ export class TeamRepository extends TypedEventEmitter<Events> {
       .map(memberEntity => {
         return {domain: this.teamState.teamDomain() ?? '', id: memberEntity.userId};
       });
+  }
+
+  /**
+   * Restores the team members known from previous sessions without contacting the backend.
+   * Used on regular app starts, the members are only fetched on login and full state synchronization.
+   */
+  private async loadStoredTeamMembers(teamId: string): Promise<QualifiedId[]> {
+    const storedRoles = await this.teamService.loadMemberRolesFromDb();
+    if (storedRoles !== undefined) {
+      this.teamState.memberRoles({...storedRoles.roles, ...this.teamState.memberRoles()});
+      this.teamState.memberInviters({...storedRoles.inviters, ...this.teamState.memberInviters()});
+    }
+
+    return this.userRepository.getStoredTeamMemberIds(teamId);
   }
 
   async getTeam(): Promise<TeamEntity> {
@@ -446,6 +473,8 @@ export class TeamRepository extends TypedEventEmitter<Events> {
     if (memberEntity.permissions !== undefined) {
       this.updateUserRole(this.userState.self(), memberEntity.permissions);
     }
+    // The self member is not necessarily part of the first page of team members.
+    this.updateMemberRoles([memberEntity]);
     return memberEntity;
   }
 
@@ -767,6 +796,10 @@ export class TeamRepository extends TypedEventEmitter<Events> {
     this.teamState.supportsLegalHold(supportsLegalHold);
     this.teamState.memberRoles(memberRoles);
     this.teamState.memberInviters(memberInvites);
+
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.teamService.saveMemberRolesInDb({roles: memberRoles, inviters: memberInvites});
+    });
   }
 
   private onUnhandled(eventJson: TeamEvent): void {

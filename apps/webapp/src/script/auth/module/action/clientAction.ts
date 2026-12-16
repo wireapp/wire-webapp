@@ -21,6 +21,7 @@ import {isNonEmptyString} from '@sindresorhus/is';
 import {Maybe, result} from 'true-myth';
 
 import {ClientActionCreator} from './creator/clientActionCreator';
+import {LocalStorageKey} from './localStorageKeys';
 
 import {ClientClassification} from '../../../apiClient/client/clientClassification';
 import {ClientType} from '../../../apiClient/client/clientType';
@@ -68,7 +69,7 @@ export class ClientAction {
     verificationCode?: string,
     entropyData?: Uint8Array,
   ): ThunkAction => {
-    return async (dispatch, getState, {core, clock, actions: {clientAction}}) => {
+    return async (dispatch, getState, {core, clock, actions: {clientAction, localStorageAction}}) => {
       const localClientResult = await core.getLocalClient().orElse(error => {
         if (error instanceof ClientRemovedError) {
           return result.ok(Maybe.nothing());
@@ -100,6 +101,7 @@ export class ClientAction {
           };
 
       await core.initClient(creationStatus.client, getClientMLSConfig(commonConfig, clock));
+      await dispatch(localStorageAction.setLocalStorage(LocalStorageKey.AUTH.SHOULD_FETCH_TEAM_MEMBERS, true));
       dispatch(ClientActionCreator.successfulInitializeClient(creationStatus));
     };
   };

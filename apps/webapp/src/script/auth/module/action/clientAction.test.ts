@@ -35,10 +35,46 @@ import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 
 import {mockStoreFactory} from '../../util/test/mockStoreFactory';
 import {ClientActionCreator} from './creator/clientActionCreator';
+import {LocalStorageActionCreator} from './creator/localStorageActionCreator';
+import {LocalStorageKey} from './localStorageKeys';
 
 import {actionRoot} from '.';
 
+const teamMembersFetchMarkerActions = [
+  LocalStorageActionCreator.startLocalStorageSet(),
+  LocalStorageActionCreator.successfulLocalStorageSet(LocalStorageKey.AUTH.SHOULD_FETCH_TEAM_MEMBERS, true),
+];
+
 describe('ClientAction', () => {
+  it('marks that the webapp has to fetch the team members once the client is initialized', async () => {
+    const client = {id: 'client-id'} as MetaClient;
+    const localStorage = {setItem: vi.fn()} as unknown as Storage;
+    const store = mockStoreFactory({
+      actions: actionRoot,
+      localStorage,
+      core: {
+        getLocalClient(): Task<Maybe<MetaClient>, Error> {
+          return task.resolve(Maybe.just(client));
+        },
+        service: {
+          team: {
+            getCommonFeatureConfig: async () => {
+              return {};
+            },
+          },
+        } as Account['service'],
+        initClient: vi.fn().mockResolvedValue(client),
+      },
+    })({});
+
+    await store.dispatch(actionRoot.clientAction.doInitializeClient(ClientType.PERMANENT));
+
+    expect(localStorage.setItem).toHaveBeenCalledWith(
+      LocalStorageKey.AUTH.SHOULD_FETCH_TEAM_MEMBERS,
+      JSON.stringify({data: true}),
+    );
+  });
+
   it('registers a new client only for confirmed absence', async () => {
     const client = {id: 'new-client'} as MetaClient;
     const registerClient = vi.fn().mockResolvedValue(client);
@@ -57,7 +93,10 @@ describe('ClientAction', () => {
     await store.dispatch(actionRoot.clientAction.doInitializeClient(ClientType.PERMANENT));
 
     expect(registerClient).toHaveBeenCalledTimes(1);
-    expect(store.getActions()).toEqual([ClientActionCreator.successfulInitializeClient({isNew: true, client})]);
+    expect(store.getActions()).toEqual([
+      ...teamMembersFetchMarkerActions,
+      ClientActionCreator.successfulInitializeClient({isNew: true, client}),
+    ]);
   });
 
   it('registers a new client when the local client was removed on the backend', async () => {
@@ -78,7 +117,10 @@ describe('ClientAction', () => {
     await store.dispatch(actionRoot.clientAction.doInitializeClient(ClientType.PERMANENT));
 
     expect(registerClient).toHaveBeenCalledTimes(1);
-    expect(store.getActions()).toEqual([ClientActionCreator.successfulInitializeClient({isNew: true, client})]);
+    expect(store.getActions()).toEqual([
+      ...teamMembersFetchMarkerActions,
+      ClientActionCreator.successfulInitializeClient({isNew: true, client}),
+    ]);
   });
 
   it('does not register or initialize a client after a failed lookup', async () => {
@@ -157,7 +199,10 @@ describe('ClientAction', () => {
 
     await store.dispatch(actionRoot.clientAction.doInitializeClient(ClientType.PERMANENT));
 
-    expect(store.getActions()).toEqual([ClientActionCreator.successfulInitializeClient({isNew: false, client})]);
+    expect(store.getActions()).toEqual([
+      ...teamMembersFetchMarkerActions,
+      ClientActionCreator.successfulInitializeClient({isNew: false, client}),
+    ]);
   });
 
   it('fetches all self clients', async () => {

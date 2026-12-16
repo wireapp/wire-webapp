@@ -486,6 +486,62 @@ describe('UserRepository', () => {
         });
         expect(userWithAvailability).toHaveLength(partialUsers.length);
       });
+
+      it('restores stored users from the DB without fetching them', async () => {
+        const [connectedUser, ...storedUsers] = localUsers;
+        const connections = createConnections([connectedUser]);
+        const fetchUserSpy = vi.spyOn(userService, 'getUsers').mockResolvedValue({found: [connectedUser]});
+        const storedUserIds = storedUsers.map(user => {
+          return requireValueForTest(user.qualified_id);
+        });
+
+        await userRepository.loadUsers(new User('self', '', translateForTest), connections, [], [], storedUserIds);
+
+        expect(fetchUserSpy).toHaveBeenCalledTimes(1);
+        expect(fetchUserSpy).toHaveBeenCalledWith([requireValueForTest(connectedUser.qualified_id)]);
+        expect(userState.users()).toHaveLength(localUsers.length + 1);
+        storedUsers.forEach(storedUser => {
+          const restoredUser = userState.users().find(user => {
+            return matchQualifiedIds(user.qualifiedId, storedUser.qualified_id);
+          });
+          expect(restoredUser?.name()).toBe(storedUser.name);
+        });
+      });
+
+      it('fetches stored users that are also referenced by a connection only once', async () => {
+        const connections = createConnections(localUsers);
+        const fetchUserSpy = vi.spyOn(userService, 'getUsers').mockResolvedValue({found: localUsers});
+        const userIds = localUsers.map(user => {
+          return requireValueForTest(user.qualified_id);
+        });
+
+        await userRepository.loadUsers(new User('self', '', translateForTest), connections, [], [], userIds);
+
+        expect(fetchUserSpy).toHaveBeenCalledWith(userIds);
+        expect(userState.users()).toHaveLength(localUsers.length + 1);
+      });
+    });
+
+    describe('getStoredTeamMemberIds', () => {
+      it('returns the stored members of the given team except the self user and deleted users', async () => {
+        const [userRepository, {userState, userService}] = await buildUserRepository(translateForTest);
+        const selfUser = new User('self', 'self-domain', translateForTest);
+        userState.self(selfUser);
+        const teamMember = generateAPIUser({id: 'member', domain: 'self-domain'}, {team: 'team-id'});
+        const deletedMember = generateAPIUser({id: 'deleted', domain: 'self-domain'}, {team: 'team-id', deleted: true});
+        const otherTeamUser = generateAPIUser({id: 'other', domain: 'self-domain'}, {team: 'other-team-id'});
+        const storedSelf = generateAPIUser({id: 'self', domain: 'self-domain'}, {team: 'team-id'});
+        vi.spyOn(userService, 'loadUsersFromDb').mockResolvedValue([
+          teamMember,
+          deletedMember,
+          otherTeamUser,
+          storedSelf,
+        ]);
+
+        const storedTeamMemberIds = await userRepository.getStoredTeamMemberIds('team-id');
+
+        expect(storedTeamMemberIds).toEqual([{id: 'member', domain: 'self-domain'}]);
+      });
     });
 
     describe('assignAllClients', () => {

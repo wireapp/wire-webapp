@@ -218,17 +218,40 @@ export class UserRepository extends TypedEventEmitter<Events> {
   };
 
   /**
+   * Returns the ids of the team members already stored in the local database (excluding the self user).
+   */
+  async getStoredTeamMemberIds(teamId: string): Promise<QualifiedId[]> {
+    const selfUser = this.userState.self();
+    const dbUsers = await this.userService.loadUsersFromDb();
+    return dbUsers
+      .filter(user => {
+        return (
+          user.team === teamId &&
+          user.deleted !== true &&
+          !isNullOrUndefined(user.qualified_id) &&
+          !matchQualifiedIds(user.qualified_id, selfUser?.qualifiedId)
+        );
+      })
+      .map(user => {
+        return user.qualified_id;
+      });
+  }
+
+  /**
    * Will load all the users in memory (and save new users to the database).
    * @param selfUser the user currently logged in (will be excluded from fetch)
    * @param connections the connection to other users
    * @param conversations the conversation the user is part of (used to compute extra users that are part of those conversations but not directly connected to the user)
-   * @param extraUsers the users that should be loaded additionally
+   * @param extraUsers the users that should be loaded additionally, their profiles are fetched from the backend
+   * @param storedUsers users that are only restored from the local database, their profiles are not fetched
+   * unless they are also referenced by a connection, a conversation or `extraUsers`
    */
   async loadUsers(
     selfUser: User,
     connections: ConnectionEntity[],
     conversations: Conversation[],
     extraUsers: QualifiedId[],
+    storedUsers: QualifiedId[] = [],
   ): Promise<User[]> {
     const conversationMembers = flatten(
       conversations.map(conversation => {
@@ -258,6 +281,11 @@ export class UserRepository extends TypedEventEmitter<Events> {
     });
 
     const {found, failed} = await this.fetchRawUsers(usersToFetch, selfUser.domain);
+    const usersToRestore = storedUsers.filter(storedUser => {
+      return !users.some(user => {
+        return matchQualifiedIds(user, storedUser);
+      });
+    });
 
     const usersWithAvailability = found.map(user => {
       const localUser = dbUsers.find(dbUser => {
@@ -287,7 +315,8 @@ export class UserRepository extends TypedEventEmitter<Events> {
       }),
     );
 
-    const mappedUsers = this.mapUserResponse(usersWithAvailability, failed, dbUsers);
+    // Stored users are mapped from their database records, the same way as users that failed to load.
+    const mappedUsers = this.mapUserResponse(usersWithAvailability, [...failed, ...usersToRestore], dbUsers);
 
     // Assign connections to users
     mappedUsers.forEach(user => {

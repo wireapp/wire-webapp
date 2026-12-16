@@ -32,9 +32,30 @@ import type {TeamCollaborator} from '../../apiClient/team/team/collaborator/team
 import type {TeamData} from '../../apiClient/team/team/teamData';
 import type {User as APIClientUser} from '../../apiClient/user/user';
 import {APIClient} from '../../service/apiClientSingleton';
+import {StorageSchemata} from '../storage/storageSchemata';
+import {StorageService} from '../storage/storageService';
+import type {ROLE} from '../user/userPermission';
+
+const TEAM_MEMBER_ROLES_KEY = 'z.storage.StorageKey.TEAM.MEMBER_ROLES';
+
+export type StoredTeamMemberRoles = {
+  roles: Record<string, ROLE>;
+  inviters: Record<string, string>;
+};
 
 export class TeamService {
-  constructor(private readonly apiClient = container.resolve(APIClient)) {}
+  constructor(
+    private readonly apiClient = container.resolve(APIClient),
+    private readonly storageService = container.resolve(StorageService),
+  ) {}
+
+  async loadMemberRolesFromDb(): Promise<StoredTeamMemberRoles | undefined> {
+    return this.storageService.load<StoredTeamMemberRoles>(StorageSchemata.OBJECT_STORE.AMPLIFY, TEAM_MEMBER_ROLES_KEY);
+  }
+
+  async saveMemberRolesInDb(memberRoles: StoredTeamMemberRoles): Promise<void> {
+    await this.storageService.save(StorageSchemata.OBJECT_STORE.AMPLIFY, TEAM_MEMBER_ROLES_KEY, memberRoles);
+  }
 
   getTeamConversationRoles(teamId: string): Promise<ConversationRolesList> {
     return this.apiClient.api.teams.conversation.getRoles(teamId);
@@ -56,8 +77,8 @@ export class TeamService {
     return this.apiClient.api.teams.legalhold.putMemberApproveLegalHold(teamId, userId, password);
   }
 
-  getAllTeamMembers(teamId: string): Promise<Members> {
-    return this.apiClient.api.teams.member.getAllMembers(teamId);
+  getAllTeamMembers(teamId: string, maxResults?: number): Promise<Members> {
+    return this.apiClient.api.teams.member.getAllMembers(teamId, maxResults);
   }
 
   getTeamMembersByIds(teamId: string, userIds: string[]): Promise<MemberData[]> {
