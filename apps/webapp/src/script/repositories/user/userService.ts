@@ -32,6 +32,13 @@ import type {UserRecord} from '../storage/record/userRecord';
 import {StorageSchemata} from '../storage/storageSchemata';
 import {StorageService} from '../storage/storageService';
 
+const TEAM_MEMBER_ROLES_KEY = 'z.storage.StorageKey.TEAM.MEMBER_ROLES';
+
+export type StoredTeamMemberRoles = {
+  roles: Record<string, string>;
+  inviters: Record<string, string>;
+};
+
 type UserDirectoryLookupResult = {
   found: APIClientUser[];
   failed?: QualifiedId[];
@@ -110,6 +117,14 @@ export class UserService {
    * Saves a user entity in the local database.
    * @returns Resolves with the conversation entity
    */
+  loadTeamMemberRolesFromDb(): Promise<StoredTeamMemberRoles | undefined> {
+    return this.storageService.load<StoredTeamMemberRoles>(StorageSchemata.OBJECT_STORE.AMPLIFY, TEAM_MEMBER_ROLES_KEY);
+  }
+
+  async saveTeamMemberRolesInDb(teamMemberRoles: StoredTeamMemberRoles): Promise<void> {
+    await this.storageService.save(StorageSchemata.OBJECT_STORE.AMPLIFY, TEAM_MEMBER_ROLES_KEY, teamMemberRoles);
+  }
+
   async saveUserInDb(user: UserRecord): Promise<void> {
     const primaryKey = constructUserPrimaryKey(user.qualified_id);
 

@@ -29,7 +29,7 @@ import {Availability} from '@wireapp/protocol-messaging';
 import {showAvailabilityModal} from './availabilityModal';
 import {ConsentValue} from './consentValue';
 import {UserMapper} from './userMapper';
-import type {UserService} from './userService';
+import type {StoredTeamMemberRoles, UserService} from './userService';
 import {UserState} from './userState';
 
 import type {PublicClient} from '../../apiClient/client/publicClient';
@@ -216,6 +216,14 @@ export class UserRepository extends TypedEventEmitter<Events> {
       }
     }
   };
+
+  loadTeamMemberRoles(): Promise<StoredTeamMemberRoles | undefined> {
+    return this.userService.loadTeamMemberRolesFromDb();
+  }
+
+  saveTeamMemberRoles(teamMemberRoles: StoredTeamMemberRoles): Promise<void> {
+    return this.userService.saveTeamMemberRolesInDb(teamMemberRoles);
+  }
 
   /**
    * Returns the ids of the team members already stored in the local database (excluding the self user).

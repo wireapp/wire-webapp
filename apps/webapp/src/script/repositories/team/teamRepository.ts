@@ -431,9 +431,9 @@ export class TeamRepository extends TypedEventEmitter<Events> {
    * Used on regular app starts, the members are only fetched on login and full state synchronization.
    */
   private async loadStoredTeamMembers(teamId: string): Promise<QualifiedId[]> {
-    const storedRoles = await this.teamService.loadMemberRolesFromDb();
+    const storedRoles = await this.userRepository.loadTeamMemberRoles();
     if (storedRoles !== undefined) {
-      this.teamState.memberRoles({...storedRoles.roles, ...this.teamState.memberRoles()});
+      this.teamState.memberRoles({...(storedRoles.roles as Record<string, ROLE>), ...this.teamState.memberRoles()});
       this.teamState.memberInviters({...storedRoles.inviters, ...this.teamState.memberInviters()});
     }
 
@@ -798,7 +798,7 @@ export class TeamRepository extends TypedEventEmitter<Events> {
     this.teamState.memberInviters(memberInvites);
 
     this.fireAndForgetInvoker.fireAndForget(async () => {
-      await this.teamService.saveMemberRolesInDb({roles: memberRoles, inviters: memberInvites});
+      await this.userRepository.saveTeamMemberRoles({roles: memberRoles, inviters: memberInvites});
     });
   }
 
