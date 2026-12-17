@@ -1262,14 +1262,18 @@ describe('CellsAPI', () => {
       expect(body.locked).toBe(false);
     });
 
-    it('does not prefetch payload after validating the signature', async () => {
+    it('replays split signature chunks before requesting more payload', async () => {
       let pulls = 0;
       const body = new ReadableStream<Uint8Array>(
         {
           pull(controller) {
             pulls += 1;
             if (pulls === 1) {
-              controller.enqueue(new Uint8Array([0x50, 0x4b, 0x03, 0x04]));
+              controller.enqueue(new Uint8Array([0x50, 0x4b]));
+              return;
+            }
+            if (pulls === 2) {
+              controller.enqueue(new Uint8Array([0x03, 0x04, 0xab]));
               return;
             }
             controller.enqueue(new Uint8Array([0xaa]));
@@ -1282,12 +1286,15 @@ describe('CellsAPI', () => {
       mockStorage.getObject.mockResolvedValueOnce({body, contentType: 'application/zip'});
 
       const validated = await cellsAPI.downloadSelectionArchive({paths, archiveParentPath});
+      expect(pulls).toBe(0);
       const reader = validated.getReader();
-      expect(Array.from((await reader.read()).value ?? [])).toEqual([0x50, 0x4b, 0x03, 0x04]);
-      expect(pulls).toBe(1);
-      expect(Array.from((await reader.read()).value ?? [])).toEqual([0xaa]);
+      expect(Array.from((await reader.read()).value ?? [])).toEqual([0x50, 0x4b]);
       expect(pulls).toBe(2);
-      await reader.read();
+      expect(Array.from((await reader.read()).value ?? [])).toEqual([0x03, 0x04, 0xab]);
+      expect(pulls).toBe(2);
+      expect(Array.from((await reader.read()).value ?? [])).toEqual([0xaa]);
+      expect(pulls).toBe(3);
+      await expect(reader.read()).resolves.toMatchObject({done: true});
       expect(body.locked).toBe(false);
     });
 
