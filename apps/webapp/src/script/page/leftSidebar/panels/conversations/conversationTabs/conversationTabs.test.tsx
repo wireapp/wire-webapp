@@ -31,6 +31,8 @@ import {ConversationRepository} from '../../../../../repositories/conversation/c
 import {ConversationLabelRepository} from '../../../../../repositories/conversation/conversationLabelRepository';
 import {User} from '../../../../../repositories/entity/user/user';
 import {TeamState} from '../../../../../repositories/team/teamState';
+import {CallState} from '../../../../../repositories/calling/callState';
+import type {MainViewModel} from '../../../../../viewModel/mainViewModel';
 import {Config} from '../../../../../config';
 import {Core} from '../../../../../service/coreSingleton';
 import {withThemeAndRootContext} from '../../../../../auth/util/test/testUtil';
@@ -54,7 +56,11 @@ const conversationRepository = {
     labels: ko.observableArray([]),
   } as unknown as ConversationLabelRepository,
 } as unknown as ConversationRepository;
-const translationRootProviderWrapper = createRootProviderWrapperForTest(createRootContextValueForTest({translate}));
+/** The Meetings entry reads the calls through the app context. */
+const mainViewModel = {calling: {callState: container.resolve(CallState)}} as MainViewModel;
+const translationRootProviderWrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({mainViewModel, translate}),
+);
 
 type TranslationTestFunction = () => void | Promise<void>;
 type IsolatedTranslationTestFunction = () => Promise<void>;

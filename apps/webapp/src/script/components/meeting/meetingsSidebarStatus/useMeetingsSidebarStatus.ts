@@ -19,9 +19,11 @@
 
 import {useEffect, useLayoutEffect, useMemo, useState} from 'react';
 
+import type {Clock} from '@enormora/clock/clock';
 import {startOfDay} from 'date-fns';
 import ko from 'knockout';
-import {container} from 'tsyringe';
+
+import type {STATE as CALL_STATE} from '@wireapp/avs';
 
 import {
   emptyMeetingsSidebarStatus,
@@ -31,11 +33,10 @@ import {
   type MeetingsSidebarStatus,
 } from './meetingsSidebarStatus';
 
-import {useApplicationContext} from '../../../page/rootProvider';
-import {CallState} from '../../../repositories/calling/callState';
+import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import {useKoSubscribableChildren} from '../../../util/componentUtil';
 import {type CallSnapshot, isSelfInMeetingCall} from '../meetingPrep/isMeetingCallInProgress';
-import {useMeetingStore} from '../meetingStore/meetingStoreProvider';
+import type {MeetingSeries} from '../types/meetingSeries';
 
 /** Longest wait between two status checks, so a sleep or a clock change is caught within a minute. */
 const statusRecheckIntervalInMilliseconds = 60_000;
@@ -44,25 +45,37 @@ interface ClockReading {
   readonly nowInMilliseconds: number;
 }
 
+/** The part of a call the status reads. Both reads are knockout observables, so the status follows them. */
+interface MeetingsSidebarCall {
+  readonly conversation: {readonly qualifiedId: QualifiedId};
+  readonly state: () => CALL_STATE;
+}
+
+/** What the status reads from the app. The caller passes them in, so this hook stays out of the app-wide import cycle. */
+export interface MeetingsSidebarStatusSources {
+  readonly clock: Clock;
+  readonly meetingSeries: readonly MeetingSeries[];
+  readonly hasLoadError: boolean;
+  /** The calls of this device, as a knockout observable. */
+  readonly calls: () => readonly MeetingsSidebarCall[];
+}
+
 /** Sidebar status of today's meetings, updated at each boundary and when the meetings or the calls change. */
-export const useMeetingsSidebarStatus = (): MeetingsSidebarStatus => {
-  const {clock} = useApplicationContext();
-  const meetingSeries = useMeetingStore(state => {
-    return state.meetingSeries;
-  });
-  const hasLoadError = useMeetingStore(state => {
-    return state.hasLoadError;
-  });
-  const callState = container.resolve(CallState);
+export const useMeetingsSidebarStatus = ({
+  clock,
+  meetingSeries,
+  hasLoadError,
+  calls,
+}: MeetingsSidebarStatusSources): MeetingsSidebarStatus => {
   const callSnapshotSource = useMemo(() => {
     return {
       callSnapshots: ko.pureComputed((): readonly CallSnapshot[] => {
-        return callState.calls().map(call => {
+        return calls().map(call => {
           return {qualifiedConversationId: call.conversation.qualifiedId, state: call.state()};
         });
       }),
     };
-  }, [callState]);
+  }, [calls]);
   const {callSnapshots} = useKoSubscribableChildren(callSnapshotSource, ['callSnapshots']);
   const [clockReading, setClockReading] = useState((): ClockReading => {
     return {nowInMilliseconds: clock.currentUnixEpochMilliseconds};

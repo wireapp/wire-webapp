@@ -20,8 +20,9 @@
 import type {Maybe} from 'true-myth';
 
 import type {User} from '../../../repositories/entity/user/user';
+import type {MeetingRecurrenceOption} from '../types/meetingSeries';
 
-export type ScheduleMeetingRecurrenceOption = 'doesNotRepeat' | 'daily' | 'weekly' | 'everyTwoWeeks' | 'everyFourWeeks';
+export type ScheduleMeetingRecurrenceOption = MeetingRecurrenceOption;
 
 export interface ScheduleMeetingFormState {
   title: string;

@@ -38,11 +38,22 @@ export const MeetingsConversationTab: FunctionComponent<MeetingsConversationTabP
   isActive,
   onChangeTab,
 }: MeetingsConversationTabProps) => {
-  const {fireAndForgetInvoker, translate} = useApplicationContext();
+  const {clock, fireAndForgetInvoker, mainViewModel, translate} = useApplicationContext();
   const loadMeetings = useMeetingStore(state => {
     return state.loadMeetings;
   });
-  const status = useMeetingsSidebarStatus();
+  const meetingSeries = useMeetingStore(state => {
+    return state.meetingSeries;
+  });
+  const hasMeetingsLoadError = useMeetingStore(state => {
+    return state.hasLoadError;
+  });
+  const status = useMeetingsSidebarStatus({
+    clock,
+    meetingSeries,
+    hasLoadError: hasMeetingsLoadError,
+    calls: mainViewModel.calling.callState.calls,
+  });
 
   const openMeetings = (): void => {
     onChangeTab(SidebarTabs.MEETINGS);

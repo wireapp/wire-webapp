@@ -45,6 +45,7 @@ import {User} from '../../../../../repositories/entity/user/user';
 import {setStrings, translate} from '../../../../../util/localizerUtil/translate';
 import {registerCallCanvasContextForTest} from '../../../../../util/test/mock/callCanvas.mock';
 import {translateForTest} from '../../../../../util/test/translateForTest';
+import type {MainViewModel} from '../../../../../viewModel/mainViewModel';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -52,6 +53,9 @@ import {
 import {SidebarTabs} from '../useSidebarStore';
 
 type MeetingsConversationTabProps = ComponentProps<typeof MeetingsConversationTab>;
+
+/** The tab reads the calls through the app context, from the same call state the tests drive. */
+const mainViewModelWithCalls = {calling: {callState: container.resolve(CallState)}} as MainViewModel;
 
 const minute = 60_000;
 const standupStart = new Date('2026-11-16T09:30:00.000Z').getTime();
@@ -140,7 +144,7 @@ const setUp = (
   const clock = createDeterministicClock({initialUnixEpochMicroseconds: BigInt(initialTime) * 1_000n});
   const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
   const rootProviderWrapper = createRootProviderWrapperForTest(
-    createRootContextValueForTest({clock, fireAndForgetInvoker, translate}),
+    createRootContextValueForTest({clock, fireAndForgetInvoker, mainViewModel: mainViewModelWithCalls, translate}),
   );
   const onChangeTab = vi.fn();
   let props: MeetingsConversationTabProps = {conversationTabIndex: 0, isActive: false, onChangeTab, ...initialProps};
