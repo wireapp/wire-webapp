@@ -19,7 +19,7 @@
 
 import {describe, expect, it} from 'vitest';
 
-import {isTeamMembersFetchRequested} from './teamMembersFetchRequest';
+import {isTeamMembersFetchRequested} from './isTeamMembersFetchRequested';
 
 describe('isTeamMembersFetchRequested', () => {
   it('does not request a fetch on a regular start without a stored request', () => {

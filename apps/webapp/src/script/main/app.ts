@@ -32,10 +32,10 @@ import {container} from 'tsyringe';
 
 import {refreshApplication} from './applicationRefresh';
 import {startGuestCleanup} from './guestCleanup';
+import {isTeamMembersFetchRequested} from './isTeamMembersFetchRequested';
 import {loadAuthenticatedSelfUser} from './loadAuthenticatedSelfUser';
 import {isRetryableClientStartupFailure, loadLocalClient} from './loadLocalClient';
 import {reportStartupFailure} from './reportStartupFailure';
-import {isTeamMembersFetchRequested} from './teamMembersFetchRequest';
 
 import '../../style/default.less';
 import {Context} from '../apiClient/auth/context';
@@ -684,6 +684,7 @@ export class App {
       let teamFeatures: FeatureList = {};
       let fetchedTeamMembers: QualifiedId[] = [];
       let storedOnlyTeamMembers: QualifiedId[] = [];
+      let teamMembers: QualifiedId[] = [];
 
       if (isNonEmptyString(selfUser.teamId)) {
         const {features} = await teamRepository.initTeam(selfUser.teamId);
@@ -695,11 +696,15 @@ export class App {
         if (shouldFetchTeamMembers) {
           fetchedTeamMembers = await teamRepository.fetchInitialTeamMembers(selfUser.teamId);
         }
+        const fetchedTeamMemberIds = new Set(
+          fetchedTeamMembers.map(fetchedTeamMember => {
+            return fetchedTeamMember.id;
+          }),
+        );
         storedOnlyTeamMembers = storedTeamMembers.filter(storedTeamMember => {
-          return !fetchedTeamMembers.some(fetchedTeamMember => {
-            return matchQualifiedIds(fetchedTeamMember, storedTeamMember);
-          });
+          return !fetchedTeamMemberIds.has(storedTeamMember.id);
         });
+        teamMembers = [...fetchedTeamMembers, ...storedOnlyTeamMembers];
       } else {
         const commonFeatures = (await this.core.service?.team.getCommonFeatureConfig()) ?? {};
         teamFeatures = {
@@ -792,10 +797,7 @@ export class App {
       eventLogger.log(AppInitializationStep.ValidatedClient);
       telemetry.timeStep(AppInitTimingsStep.INITIALIZED_CRYPTOGRAPHY);
 
-      const {connections, deadConnections} = await connectionRepository.getConnections([
-        ...fetchedTeamMembers,
-        ...storedOnlyTeamMembers,
-      ]);
+      const {connections, deadConnections} = await connectionRepository.getConnections(teamMembers);
 
       telemetry.timeStep(AppInitTimingsStep.RECEIVED_USER_DATA);
 
