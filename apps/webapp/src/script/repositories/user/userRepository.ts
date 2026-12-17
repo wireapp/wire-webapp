@@ -18,7 +18,7 @@
  */
 
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
-import {isError, isNonEmptyString, isNullOrUndefined, isUndefined} from '@sindresorhus/is';
+import {isEmptyArray, isError, isNonEmptyString, isNullOrUndefined, isUndefined} from '@sindresorhus/is';
 import {amplify} from 'amplify';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 import {maybe, task, type Maybe, type Task} from 'true-myth';
@@ -56,6 +56,7 @@ import {TypedEventEmitter} from '../../commons/typedEventEmitter/typedEventEmitt
 import type {AccentColorID} from '../../commons/util/accentColor';
 import {useLegalHoldModalState} from '../../components/modals/legalHoldModal/legalHoldModal.state';
 import {Config} from '../../config';
+import {stringifyQualifiedId} from '../../core/util/qualifiedIdUtil';
 import {UserError} from '../../error/userError';
 import type {Logger} from '../../logger/logger';
 import type {ServerTimeHandler} from '../../time/serverTimeHandler';
@@ -238,43 +239,41 @@ export class UserRepository extends TypedEventEmitter<Events> {
   }
 
   /**
-   * Returns the ids of the team members already stored in the local database (excluding the self user).
+   * Returns the team members already stored in the local database (excluding the self user).
    */
-  async getStoredTeamMemberIds(teamId: string): Promise<QualifiedId[]> {
+  async getStoredTeamMembers(teamId: string): Promise<UserRecord[]> {
     const selfUser = this.userState.self();
     const dbUsers = await this.userService.loadUsersFromDb();
-    return dbUsers
-      .filter(user => {
-        return (
-          user.team === teamId &&
-          user.deleted !== true &&
-          !isNullOrUndefined(user.qualified_id) &&
-          !matchQualifiedIds(user.qualified_id, selfUser.qualifiedId)
-        );
-      })
-      .map(user => {
-        return user.qualified_id;
-      });
+    return dbUsers.filter(user => {
+      return (
+        user.team === teamId &&
+        user.deleted !== true &&
+        !isNullOrUndefined(user.qualified_id) &&
+        !matchQualifiedIds(user.qualified_id, selfUser.qualifiedId)
+      );
+    });
   }
 
   /**
    * Adds users to the known users from their local database records, without fetching their profiles.
    * Has to run after `loadUsers`, which replaces the known users. Users that are already known are skipped.
    */
-  async restoreStoredUsers(userIds: QualifiedId[]): Promise<User[]> {
+  restoreStoredUsers(storedUsers: UserRecord[]): User[] {
     const knownUserIds = new Set(
       this.userState.users().map(user => {
-        return user.id;
+        return stringifyQualifiedId(user.qualifiedId);
       }),
     );
-    const unknownUserIds = userIds.filter(userId => {
-      return !knownUserIds.has(userId.id);
+    const unknownUsers = storedUsers.filter(storedUser => {
+      return !knownUserIds.has(stringifyQualifiedId(storedUser.qualified_id));
     });
-    if (unknownUserIds.length === 0) {
+    if (isEmptyArray(unknownUsers)) {
       return [];
     }
-    const dbUsers = await this.userService.loadUsersFromDb();
-    return this.saveUsers(this.mapUserResponse([], unknownUserIds, dbUsers));
+    const unknownUserIds = unknownUsers.map(unknownUser => {
+      return unknownUser.qualified_id;
+    });
+    return this.saveUsers(this.mapUserResponse([], unknownUserIds, unknownUsers));
   }
 
   /**

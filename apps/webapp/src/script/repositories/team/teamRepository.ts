@@ -412,21 +412,25 @@ export class TeamRepository extends TypedEventEmitter<Events> {
   }
 
   /**
-   * Restores the team members known from previous sessions without contacting the backend.
-   * Used on regular app starts, the members are only fetched on login and full state synchronization.
+   * Restores the team member roles and inviters stored in previous sessions, without contacting the backend.
+   * Has to run before `initTeam`, which stores the self role and would otherwise replace the stored roles.
+   * @returns whether stored roles were found
    */
-  async loadStoredTeamMembers(teamId: string): Promise<QualifiedId[]> {
+  async restoreStoredTeamMemberRoles(): Promise<boolean> {
     const storedRoles = await this.userRepository.loadTeamMemberRoles<ROLE>();
 
     if (storedRoles.isErr) {
       this.logger.warn('Failed to restore the team member roles', {error: storedRoles.error});
-    } else if (storedRoles.value.isJust) {
-      const {roles, inviters} = storedRoles.value.value;
-      this.teamState.memberRoles({...roles, ...this.teamState.memberRoles()});
-      this.teamState.memberInviters({...inviters, ...this.teamState.memberInviters()});
+      return false;
+    }
+    if (storedRoles.value.isNothing) {
+      return false;
     }
 
-    return this.userRepository.getStoredTeamMemberIds(teamId);
+    const {roles, inviters} = storedRoles.value.value;
+    this.teamState.memberRoles({...roles, ...this.teamState.memberRoles()});
+    this.teamState.memberInviters({...inviters, ...this.teamState.memberInviters()});
+    return true;
   }
 
   async getTeam(): Promise<TeamEntity> {

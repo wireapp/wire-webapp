@@ -509,15 +509,13 @@ describe('UserRepository', () => {
         userState.users([selfUser]);
       });
 
-      it('adds the stored users from the DB without fetching them', async () => {
+      it('adds the stored users without fetching or reading them again', () => {
         const fetchUserSpy = vi.spyOn(userService, 'getUsers');
-        const storedUserIds = localUsers.map(user => {
-          return requireValueForTest(user.qualified_id);
-        });
 
-        await userRepository.restoreStoredUsers(storedUserIds);
+        userRepository.restoreStoredUsers(localUsers);
 
         expect(fetchUserSpy).not.toHaveBeenCalled();
+        expect(userService.loadUsersFromDb).not.toHaveBeenCalled();
         expect(userState.users()).toHaveLength(localUsers.length + 1);
         localUsers.forEach(storedUser => {
           const restoredUser = userState.users().find(user => {
@@ -540,11 +538,7 @@ describe('UserRepository', () => {
           return matchQualifiedIds(user.qualifiedId, loadedUser.qualified_id);
         });
 
-        await userRepository.restoreStoredUsers(
-          [loadedUser, ...storedUsers].map(user => {
-            return requireValueForTest(user.qualified_id);
-          }),
-        );
+        userRepository.restoreStoredUsers([loadedUser, ...storedUsers]);
 
         expect(userState.users()).toHaveLength(localUsers.length + 1);
         expect(
@@ -555,7 +549,7 @@ describe('UserRepository', () => {
       });
     });
 
-    describe('getStoredTeamMemberIds', () => {
+    describe('getStoredTeamMembers', () => {
       it('returns the stored members of the given team except the self user and deleted users', async () => {
         const [userRepository, {userState, userService}] = await buildUserRepository(translateForTest);
         const selfUser = new User('self', 'self-domain', translateForTest);
@@ -571,9 +565,9 @@ describe('UserRepository', () => {
           storedSelf,
         ]);
 
-        const storedTeamMemberIds = await userRepository.getStoredTeamMemberIds('team-id');
+        const storedTeamMembers = await userRepository.getStoredTeamMembers('team-id');
 
-        expect(storedTeamMemberIds).toEqual([{id: 'member', domain: 'self-domain'}]);
+        expect(storedTeamMembers).toEqual([teamMember]);
       });
     });
 

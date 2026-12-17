@@ -21,7 +21,7 @@ import {nodePlatform} from '../apiClient/shims/node/platform';
 
 import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import {AuthAPI} from '../apiClient/auth/authApi';
-import {isNullOrUndefined, isPlainObject} from '@sindresorhus/is';
+import {isNullOrUndefined, isPlainObject, isUndefined} from '@sindresorhus/is';
 import {deleteDB} from 'idb';
 import {ClientAPI} from '../apiClient/client/clientApi';
 import {ClientCapability} from '../apiClient/client/clientCapability';
@@ -51,7 +51,8 @@ import {isUUIDv4} from '../commons/util/validationUtil';
 import {GenericMessage, Text} from '@wireapp/protocol-messaging';
 
 import {Account, EVENTS} from './account';
-import {LocalStorageKey} from '../auth/module/action/localStorageKeys';
+import {MemoryStorage} from '../commons/test/memoryStorage';
+import {isTeamMembersFetchRequested} from './teamMembersFetchRequest/teamMembersFetchRequest';
 import {Maybe, result, task} from 'true-myth';
 import type {MetaClient} from './client/clientService';
 import {ConnectionState} from './connectionState/connectionState';
@@ -86,11 +87,14 @@ const apiClients: APIClient[] = [];
 const accounts: Account[] = [];
 const accountStorageHandlesByAccount = new Map<Account, AccountStorageHandles[]>();
 
-function createAccountForTest(apiClient: APIClient): Account {
+type AccountOptionsForTest = Partial<ConstructorParameters<typeof Account>[1]>;
+
+function createAccountForTest(apiClient: APIClient, accountOptions: AccountOptionsForTest = {}): Account {
   const account = new Account(apiClient, {
     coreCryptoConfig: {enabled: false, wasmFilePath: ''},
     fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
     nbPrekeys: 100,
+    ...accountOptions,
   });
 
   vi.spyOn(apiClient, 'logout').mockResolvedValue(undefined);
@@ -134,14 +138,16 @@ async function initializeAccountServicesForTest(account: Account): Promise<void>
   vi.spyOn(conversationService, 'runDeferredEpochRecovery').mockResolvedValue(undefined);
 }
 
-async function createAccount(): Promise<{account: Account; apiClient: APIClient}> {
+async function createAccount(
+  accountOptions: AccountOptionsForTest = {},
+): Promise<{account: Account; apiClient: APIClient}> {
   const apiClient = new APIClient({
     platform: nodePlatform,
     urls: MOCK_BACKEND,
     fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
   });
   apiClients.push(apiClient);
-  const account = createAccountForTest(apiClient);
+  const account = createAccountForTest(apiClient, accountOptions);
   await initializeAccountServicesForTest(account);
   return {account, apiClient};
 }
@@ -178,40 +184,6 @@ describe('Account', () => {
     expect(() => {
       account['handleNotificationQueueError']('unexpected rejection');
     }).not.toThrow();
-  });
-
-  describe('reactToMissedNotification', () => {
-    afterEach(() => {
-      vi.unstubAllGlobals();
-    });
-
-    it('marks the team members to be fetched again before reloading', () => {
-      using apiClient = new APIClient({
-        platform: nodePlatform,
-        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
-      });
-      const account = createAccountForTest(apiClient);
-      const storage = new Map<string, string>();
-      const setItem = vi.fn((key: string, value: string) => {
-        storage.set(key, value);
-      });
-      const reload = vi.fn();
-      vi.stubGlobal('localStorage', {
-        getItem: (key: string) => {
-          return storage.get(key) ?? null;
-        },
-        setItem,
-        removeItem: (key: string) => {
-          storage.delete(key);
-        },
-      });
-      vi.stubGlobal('window', {location: {reload}});
-
-      account['reactToMissedNotification']();
-
-      expect(setItem).toHaveBeenCalledWith(LocalStorageKey.AUTH.SHOULD_FETCH_TEAM_MEMBERS, JSON.stringify({data: true}));
-      expect(reload).toHaveBeenCalledTimes(1);
-    });
   });
 
   describe('getLocalClient', () => {
@@ -551,8 +523,8 @@ describe('Account', () => {
       webSocketServer = await createWebSocketServerFixture();
     });
 
-    async function initializeAccount(): Promise<void> {
-      dependencies = await createAccount();
+    async function initializeAccount(accountOptions: AccountOptionsForTest = {}): Promise<void> {
+      dependencies = await createAccount(accountOptions);
       const {account} = dependencies;
       await account.login({
         clientType: ClientType.TEMPORARY,
@@ -583,6 +555,37 @@ describe('Account', () => {
         await webSocketServer.close();
         webSocketServer = undefined;
       }
+    });
+
+    describe('missed notifications', () => {
+      it('requests the team members to be fetched again before reloading', async () => {
+        const storage = new MemoryStorage();
+        const reloadApplication = vi.fn();
+        await initializeAccount({storage, reloadApplication});
+        const {account, apiClient} = dependencies;
+        const websocket = apiClient.transport.ws;
+        const connect = vi.spyOn(apiClient, 'connect').mockReturnValue(websocket);
+        vi.spyOn(account, 'getClientCapabilities').mockReturnValue([ClientCapability.CONSUMABLE_NOTIFICATIONS]);
+        const disconnect = await account.listen({useLegacy: false});
+        const openSocket = connect.mock.lastCall?.[0];
+        if (isUndefined(openSocket)) {
+          throw new Error('Expected WebSocket open callback');
+        }
+        await openSocket(new AbortController(), {
+          attemptId: 1,
+          wrapperGeneration: 1,
+          reconnectAttemptCount: 1,
+          reconnectSequenceRetryCount: 0,
+        });
+
+        websocket['onMessage'](JSON.stringify({type: ConsumableEvent.MISSED}));
+
+        await waitFor(() => {
+          expect(reloadApplication).toHaveBeenCalledTimes(1);
+        });
+        expect(isTeamMembersFetchRequested(storage)).toBe(true);
+        disconnect();
+      });
     });
 
     describe('WebSocket lifecycle', () => {

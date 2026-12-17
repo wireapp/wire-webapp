@@ -19,25 +19,40 @@
 
 import {describe, expect, it} from 'vitest';
 
-import {isTeamMembersFetchRequested} from './isTeamMembersFetchRequested';
+import {
+  clearTeamMembersFetchRequest,
+  isTeamMembersFetchRequested,
+  requestTeamMembersFetch,
+} from './teamMembersFetchRequest';
+import {MemoryStorage} from '../../commons/test/memoryStorage';
 
-describe('isTeamMembersFetchRequested', () => {
-  it('does not request a fetch on a regular start without a stored request', () => {
-    expect(isTeamMembersFetchRequested(null)).toBe(false);
+describe('teamMembersFetchRequest', () => {
+  it('does not request a fetch on a regular start', () => {
+    expect(isTeamMembersFetchRequested(new MemoryStorage())).toBe(false);
   });
 
-  it('requests a fetch when it was stored', () => {
-    expect(isTeamMembersFetchRequested(JSON.stringify({data: true}))).toBe(true);
+  it('requests a fetch until the request is cleared', () => {
+    const storage = new MemoryStorage();
+
+    requestTeamMembersFetch(storage);
+    expect(isTeamMembersFetchRequested(storage)).toBe(true);
+
+    clearTeamMembersFetchRequest(storage);
+    expect(isTeamMembersFetchRequested(storage)).toBe(false);
   });
 
   it('does not request a fetch when it was explicitly disabled', () => {
-    expect(isTeamMembersFetchRequested(JSON.stringify({data: false}))).toBe(false);
+    const storage = new MemoryStorage({SHOULD_FETCH_TEAM_MEMBERS: JSON.stringify({data: false})});
+
+    expect(isTeamMembersFetchRequested(storage)).toBe(false);
   });
 
   it.each(['true', 'not json', '', 'null', JSON.stringify({other: false})])(
     'requests a fetch when the stored request "%s" cannot be read',
     storedRequest => {
-      expect(isTeamMembersFetchRequested(storedRequest)).toBe(true);
+      const storage = new MemoryStorage({SHOULD_FETCH_TEAM_MEMBERS: storedRequest});
+
+      expect(isTeamMembersFetchRequested(storage)).toBe(true);
     },
   );
 });

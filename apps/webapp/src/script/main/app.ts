@@ -33,7 +33,6 @@ import {uniq} from 'underscore';
 
 import {refreshApplication} from './applicationRefresh';
 import {startGuestCleanup} from './guestCleanup';
-import {isTeamMembersFetchRequested} from './isTeamMembersFetchRequested';
 import {loadAuthenticatedSelfUser} from './loadAuthenticatedSelfUser';
 import {isRetryableClientStartupFailure, loadLocalClient} from './loadLocalClient';
 import {reportStartupFailure} from './reportStartupFailure';
@@ -51,6 +50,11 @@ import {PrimaryModal} from '../components/modals/primaryModal';
 import {Config, Configuration} from '../config';
 import {EVENTS as CoreEvents} from '../core/account';
 import {MLSServiceEvents} from '../core/messagingProtocols/mls/mlsService/mlsService';
+import {
+  clearTeamMembersFetchRequest,
+  isTeamMembersFetchRequested,
+} from '../core/teamMembersFetchRequest/teamMembersFetchRequest';
+import {stringifyQualifiedId} from '../core/util/qualifiedIdUtil';
 import {E2EIHandler} from '../e2eIdentity/e2eIdentityEnrollment';
 import {getModalOptions, ModalType} from '../e2eIdentity/modals/modals';
 import {AccessTokenError} from '../error/accessTokenError';
@@ -136,6 +140,7 @@ import {PropertiesService} from '../repositories/properties/propertiesService';
 import {SearchRepository} from '../repositories/search/searchRepository';
 import {SelfRepository} from '../repositories/self/selfRepository';
 import {SelfService} from '../repositories/self/selfService';
+import type {UserRecord} from '../repositories/storage/record/userRecord';
 import {StorageRepository} from '../repositories/storage/storageRepository';
 import {StorageService} from '../repositories/storage/storageService';
 import {TeamRepository} from '../repositories/team/teamRepository';
@@ -222,7 +227,6 @@ export async function waitUntilAllMessagesAreProcessed(
 export class App {
   static readonly LOCAL_STORAGE_LOGIN_REDIRECT_KEY = 'LOGIN_REDIRECT_KEY';
   static readonly LOCAL_STORAGE_LOGIN_CONVERSATION_KEY = 'LOGIN_CONVERSATION_KEY';
-  static readonly LOCAL_STORAGE_SHOULD_FETCH_TEAM_MEMBERS_KEY = 'SHOULD_FETCH_TEAM_MEMBERS';
   logger: Logger;
   service: {
     conversation: ConversationService;
@@ -684,22 +688,22 @@ export class App {
 
       let teamFeatures: FeatureList = {};
       let fetchedTeamMembers: QualifiedId[] = [];
-      let storedTeamMembers: QualifiedId[] = [];
+      let storedTeamMembers: UserRecord[] = [];
       let teamMembers: QualifiedId[] = [];
 
       if (isNonEmptyString(selfUser.teamId)) {
+        const hasStoredTeamMemberRoles = await teamRepository.restoreStoredTeamMemberRoles();
+        storedTeamMembers = await userRepository.getStoredTeamMembers(selfUser.teamId);
         const {features} = await teamRepository.initTeam(selfUser.teamId);
         teamFeatures = features;
-        const shouldFetchTeamMembers = isTeamMembersFetchRequested(
-          localStorage.getItem(App.LOCAL_STORAGE_SHOULD_FETCH_TEAM_MEMBERS_KEY),
-        );
-        storedTeamMembers = await teamRepository.loadStoredTeamMembers(selfUser.teamId);
-        if (shouldFetchTeamMembers) {
+        // Without stored roles (e.g. first start after an update) the members have to be fetched once.
+        if (isTeamMembersFetchRequested(localStorage) || !hasStoredTeamMemberRoles) {
           fetchedTeamMembers = await teamRepository.fetchInitialTeamMembers(selfUser.teamId);
         }
-        teamMembers = uniq([...fetchedTeamMembers, ...storedTeamMembers], false, teamMember => {
-          return teamMember.id;
+        const storedTeamMemberIds = storedTeamMembers.map(storedTeamMember => {
+          return storedTeamMember.qualified_id;
         });
+        teamMembers = uniq([...fetchedTeamMembers, ...storedTeamMemberIds], false, stringifyQualifiedId);
       } else {
         const commonFeatures = (await this.core.service?.team.getCommonFeatureConfig()) ?? {};
         teamFeatures = {
@@ -806,9 +810,9 @@ export class App {
       eventLogger.log(AppInitializationStep.ConversationsLoaded);
       // We load all the users the self user is connected with
       await userRepository.loadUsers(selfUser, connections, conversations, fetchedTeamMembers);
-      await userRepository.restoreStoredUsers(storedTeamMembers);
+      userRepository.restoreStoredUsers(storedTeamMembers);
       // Only cleared once the members and their profiles were fetched, so an interrupted start retries.
-      localStorage.removeItem(App.LOCAL_STORAGE_SHOULD_FETCH_TEAM_MEMBERS_KEY);
+      clearTeamMembersFetchRequest(localStorage);
 
       fireAndForgetInvoker.fireAndForget(() => {
         return bgEffectsHandler.preloadResources().catch((error: unknown) => {

@@ -17,14 +17,25 @@
  *
  */
 
-import {isPlainObject} from '@sindresorhus/is';
+import {isNull, isPlainObject} from '@sindresorhus/is';
+
+const TEAM_MEMBERS_FETCH_REQUEST_KEY = 'SHOULD_FETCH_TEAM_MEMBERS';
 
 /**
- * Whether the stored request (set on login and before the missed notification reload) asks to fetch the team members.
+ * Requests the team members to be fetched on the next app start.
+ * Used on login and before reloading to recover from missed notifications.
+ */
+export function requestTeamMembersFetch(storage: Pick<Storage, 'setItem'>): void {
+  storage.setItem(TEAM_MEMBERS_FETCH_REQUEST_KEY, JSON.stringify({data: true}));
+}
+
+/**
+ * Whether the team members have to be fetched on this app start.
  * A missing request means a regular start. A request that cannot be read is treated as a request to fetch.
  */
-export function isTeamMembersFetchRequested(storedRequest: string | null): boolean {
-  if (storedRequest === null) {
+export function isTeamMembersFetchRequested(storage: Pick<Storage, 'getItem'>): boolean {
+  const storedRequest = storage.getItem(TEAM_MEMBERS_FETCH_REQUEST_KEY);
+  if (isNull(storedRequest)) {
     return false;
   }
 
@@ -34,4 +45,8 @@ export function isTeamMembersFetchRequested(storedRequest: string | null): boole
   } catch {
     return true;
   }
+}
+
+export function clearTeamMembersFetchRequest(storage: Pick<Storage, 'removeItem'>): void {
+  storage.removeItem(TEAM_MEMBERS_FETCH_REQUEST_KEY);
 }

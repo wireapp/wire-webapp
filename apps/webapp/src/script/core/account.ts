@@ -79,6 +79,7 @@ import {CoreDatabase, deleteDB, openDB} from './storage/coreDb';
 import {CRUDEngine} from './storage/engine/crudEngine';
 import {MemoryEngine} from './storage/engine/memoryEngine';
 import {TeamService} from './team/teamService';
+import {requestTeamMembersFetch} from './teamMembersFetchRequest/teamMembersFetchRequest';
 import {UserService} from './user/userService';
 import {LocalStorageStore} from './util/localStorageStore';
 import {RecurringTaskScheduler} from './util/recurringTaskScheduler/recurringTaskScheduler';
@@ -110,7 +111,6 @@ import {type WebSocketReconnectContext, WEBSOCKET_STATE} from '../apiClient/tcp/
 import {WebSocketClient} from '../apiClient/tcp/webSocketClient';
 import {FEATURE_KEY, FEATURE_STATUS} from '../apiClient/team/feature/featureList.types';
 import {QualifiedId} from '../apiClient/user/qualifiedId';
-import {LocalStorageKey} from '../auth/module/action/localStorageKeys';
 import {TypedEventEmitter} from '../commons/typedEventEmitter/typedEventEmitter';
 import {TimeInMillis} from '../commons/util/timeUtil';
 import {getLogger} from '../logger/getLogger';
@@ -205,6 +205,11 @@ interface AccountOptions {
    *    - make it likely that all prekeys get consumed while the device is offline and the last resort prekey will be used to create new session
    */
   nbPrekeys: number;
+
+  /** Storage that survives an application reload (defaults to the browser's local storage) */
+  storage?: Storage;
+  /** Reloads the application (defaults to reloading the page) */
+  reloadApplication?: () => void;
 }
 
 type InitOptions = {
@@ -232,8 +237,6 @@ type Events = {
   [EVENTS.SERVICES_CHANGED]: void;
 };
 
-export const AccountLocalStorageStore = LocalStorageStore('core_account');
-
 export class Account extends TypedEventEmitter<Events> {
   private readonly apiClient: APIClient;
   private readonly logger: Logger;
@@ -245,6 +248,7 @@ export class Account extends TypedEventEmitter<Events> {
   private encryptedDb?: EncryptedStore<any>;
   private coreCallbacks?: CoreCallbacks;
   private readonly clock: Clock;
+  private readonly localStorageStore: ReturnType<typeof LocalStorageStore>;
   private connectionState: ConnectionState = ConnectionState.CLOSED;
   private webSocketListenerOwnerId = 0;
   private cleanupWebSocketConnection: Maybe<(reason: WebSocketCleanupReason) => void> = Maybe.nothing();
@@ -331,6 +335,21 @@ export class Account extends TypedEventEmitter<Events> {
     });
 
     this.initialisePendingProposalsTasksOnce = this.createInitialisePendingProposalsTasksOnce();
+    this.localStorageStore = LocalStorageStore('core_account', () => {
+      return this.getStorage();
+    });
+  }
+
+  private getStorage(): Storage {
+    return this.options.storage ?? localStorage;
+  }
+
+  private reloadApplication(): void {
+    if (isUndefined(this.options.reloadApplication)) {
+      window.location.reload();
+      return;
+    }
+    this.options.reloadApplication();
   }
 
   private createInitialisePendingProposalsTasksOnce(): () => Promise<void> {
@@ -1745,7 +1764,7 @@ export class Account extends TypedEventEmitter<Events> {
    *
    * On first detection of the missed notification:
    * - We set a local storage flag (`has_missing_notification`) to mark that we've
-   *   entered this state, and mark the team members to be fetched again.
+   *   entered this state, and request the team members to be fetched again.
    * - We reload the application so the state can be re-fetched from scratch.
    *
    * On the next load:
@@ -1758,18 +1777,18 @@ export class Account extends TypedEventEmitter<Events> {
     const localStorageKey = 'has_missing_notification';
 
     // First-time handling: set flag and reload to trigger full re-fetch of state.
-    if (!AccountLocalStorageStore.has(localStorageKey)) {
+    if (!this.localStorageStore.has(localStorageKey)) {
       this.logger.info('First missed notification detected, reloading to recover state');
-      AccountLocalStorageStore.add(localStorageKey, 'true');
-      localStorage.setItem(LocalStorageKey.AUTH.SHOULD_FETCH_TEAM_MEMBERS, JSON.stringify({data: true}));
-      window.location.reload();
+      this.localStorageStore.add(localStorageKey, 'true');
+      requestTeamMembersFetch(this.getStorage());
+      this.reloadApplication();
       return;
     }
 
     this.logger.info('Missed notification previously detected, acknowledging to resume updates');
     // After reload: acknowledge the missed notification so backend resumes notifications.
     this.apiClient.transport.ws.acknowledgeMissedNotification();
-    AccountLocalStorageStore.remove(localStorageKey);
+    this.localStorageStore.remove(localStorageKey);
   };
 
   public getClientCapabilities = (): ClientCapability[] => {

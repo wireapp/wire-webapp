@@ -253,7 +253,7 @@ describe('TeamRepository', () => {
       expect(getAllTeamMembers).not.toHaveBeenCalled();
     });
 
-    it('loads the stored team members and roles without fetching them', async () => {
+    it('restores the stored roles and inviters without fetching the team members', async () => {
       const [teamRepo, {teamService, teamState, userRepository}] = buildConnectionRepository();
       const getAllTeamMembers = vi.spyOn(teamService, 'getAllTeamMembers');
       userRepository.loadTeamMemberRoles = vi.fn().mockReturnValue(
@@ -264,28 +264,53 @@ describe('TeamRepository', () => {
           }),
         ),
       );
-      const storedMemberIds: QualifiedId[] = [{id: 'partner-id', domain: 'self-domain'}];
-      userRepository.getStoredTeamMemberIds = vi.fn().mockResolvedValue(storedMemberIds);
 
-      const members = await teamRepo.loadStoredTeamMembers(team_metadata.id);
+      const hasStoredRoles = await teamRepo.restoreStoredTeamMemberRoles();
 
+      expect(hasStoredRoles).toBe(true);
       expect(getAllTeamMembers).not.toHaveBeenCalled();
-      expect(userRepository.getStoredTeamMemberIds).toHaveBeenCalledWith(team_metadata.id);
-      expect(members).toEqual(storedMemberIds);
       expect(teamState.isExternal('partner-id')).toBe(true);
       expect(teamState.memberInviters()).toEqual({'partner-id': 'inviter-id'});
     });
 
-    it('still loads the stored team members when the stored roles cannot be read', async () => {
+    it('reports that no roles were restored when none are stored', async () => {
+      const [teamRepo, {userRepository}] = buildConnectionRepository();
+      userRepository.loadTeamMemberRoles = vi.fn().mockReturnValue(task.resolve(Maybe.nothing()));
+
+      expect(await teamRepo.restoreStoredTeamMemberRoles()).toBe(false);
+    });
+
+    it('reports that no roles were restored when the stored roles cannot be read', async () => {
       const [teamRepo, {teamState, userRepository}] = buildConnectionRepository();
       userRepository.loadTeamMemberRoles = vi.fn().mockReturnValue(task.reject(new Error('db failure')));
-      const storedMemberIds: QualifiedId[] = [{id: 'member-id', domain: 'self-domain'}];
-      userRepository.getStoredTeamMemberIds = vi.fn().mockResolvedValue(storedMemberIds);
 
-      const members = await teamRepo.loadStoredTeamMembers(team_metadata.id);
-
-      expect(members).toEqual(storedMemberIds);
+      expect(await teamRepo.restoreStoredTeamMemberRoles()).toBe(false);
       expect(teamState.memberRoles()).toEqual({});
+    });
+
+    it('keeps the stored roles when the team is initialized after restoring them', async () => {
+      const [teamRepo, {teamService, teamState, userState, userRepository}] = buildConnectionRepository();
+      let storedRoles = {roles: {'partner-id': ROLE.PARTNER}, inviters: {'partner-id': 'inviter-id'}};
+      userRepository.loadTeamMemberRoles = vi.fn().mockImplementation(() => {
+        return task.resolve(Maybe.just(storedRoles));
+      });
+      userRepository.saveTeamMemberRoles = vi.fn().mockImplementation(async roles => {
+        storedRoles = roles;
+      });
+      vi.spyOn(teamService, 'getTeamById').mockResolvedValue(team_metadata);
+      vi.spyOn(teamService, 'getWhitelistedServices').mockResolvedValue(services_data);
+      vi.spyOn(teamService, 'getAllTeamFeatures').mockResolvedValue({} as FeatureList);
+      vi.spyOn(teamService, 'getTeamMember').mockResolvedValue({
+        user: userState.self().id,
+        permissions: {copy: 1587, self: 1587},
+      });
+
+      await teamRepo.restoreStoredTeamMemberRoles();
+      await teamRepo.initTeam(team_metadata.id);
+
+      expect(storedRoles.roles).toEqual({'partner-id': ROLE.PARTNER, [userState.self().id]: ROLE.MEMBER});
+      expect(storedRoles.inviters).toEqual({'partner-id': 'inviter-id'});
+      expect(teamState.isExternal('partner-id')).toBe(true);
     });
 
     it('stores the self role even when the self member is not part of the first page', async () => {

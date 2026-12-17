@@ -17,11 +17,10 @@
  *
  */
 
-import {isNonEmptyString} from '@sindresorhus/is';
+import {isNonEmptyString, isUndefined} from '@sindresorhus/is';
 import {Maybe, result} from 'true-myth';
 
 import {ClientActionCreator} from './creator/clientActionCreator';
-import {LocalStorageKey} from './localStorageKeys';
 
 import {ClientClassification} from '../../../apiClient/client/clientClassification';
 import {ClientType} from '../../../apiClient/client/clientType';
@@ -30,10 +29,26 @@ import {FEATURE_KEY, FEATURE_STATUS} from '../../../apiClient/team/feature/featu
 import {Runtime} from '../../../commons/util/runtime';
 import type {ClientInfo} from '../../../core/client/clientInfo';
 import {ClientRemovedError} from '../../../core/client/clientRemovedError';
+import {requestTeamMembersFetch} from '../../../core/teamMembersFetchRequest/teamMembersFetchRequest';
 import {getClientMLSConfig} from '../../../repositories/client/clientMlsConfig';
+import {getLogger} from '../../../util/logger';
 import {toError} from '../../../util/toError';
 import * as StringUtil from '../../util/stringUtil';
 import type {ThunkAction} from '../reducer';
+
+const logger = getLogger('ClientAction');
+
+function requestTeamMembersFetchAfterLogin(localStorage: Storage | undefined): void {
+  if (isUndefined(localStorage)) {
+    return;
+  }
+  try {
+    requestTeamMembersFetch(localStorage);
+  } catch (error: unknown) {
+    // Losing the request only skips fetching the team members once, it must not fail the login.
+    logger.warn('Failed to request fetching the team members', {error});
+  }
+}
 
 export class ClientAction {
   doGetAllClients = (): ThunkAction<Promise<RegisteredClient[]>> => {
@@ -69,7 +84,7 @@ export class ClientAction {
     verificationCode?: string,
     entropyData?: Uint8Array,
   ): ThunkAction => {
-    return async (dispatch, getState, {core, clock, actions: {clientAction, localStorageAction}}) => {
+    return async (dispatch, getState, {core, clock, localStorage, actions: {clientAction}}) => {
       const localClientResult = await core.getLocalClient().orElse(error => {
         if (error instanceof ClientRemovedError) {
           return result.ok(Maybe.nothing());
@@ -101,7 +116,7 @@ export class ClientAction {
           };
 
       await core.initClient(creationStatus.client, getClientMLSConfig(commonConfig, clock));
-      await dispatch(localStorageAction.setLocalStorage(LocalStorageKey.AUTH.SHOULD_FETCH_TEAM_MEMBERS, true));
+      requestTeamMembersFetchAfterLogin(localStorage);
       dispatch(ClientActionCreator.successfulInitializeClient(creationStatus));
     };
   };
