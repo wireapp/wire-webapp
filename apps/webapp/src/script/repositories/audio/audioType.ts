@@ -21,6 +21,7 @@ export enum AudioType {
   CALL_DROP = 'call_drop',
   INCOMING_CALL = 'ringing_from_them',
   INCOMING_PING = 'ping_from_them',
+  MEETING_START = 'meeting_start',
   NETWORK_INTERRUPTION = 'nw_interruption',
   NEW_MESSAGE = 'new_message',
   OUTGOING_CALL = 'ringing_from_me',

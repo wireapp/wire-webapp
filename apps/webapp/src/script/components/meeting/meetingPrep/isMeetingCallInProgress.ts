@@ -61,3 +61,10 @@ export const isSelfInMeetingCall = (calls: readonly CallSnapshot[], qualifiedCon
     return matchQualifiedIds(call.qualifiedConversationId, qualifiedConversationId) && selfInCallStates.has(call.state);
   });
 };
+
+/** Whether the self user is in, or joining, any call on this device. */
+export const isSelfInAnyCall = (calls: readonly CallSnapshot[]): boolean => {
+  return calls.some(call => {
+    return selfInCallStates.has(call.state);
+  });
+};

@@ -20,6 +20,7 @@
 import {type FunctionComponent, type ReactNode, useEffect, useMemo} from 'react';
 
 import {amplify} from 'amplify';
+import ko from 'knockout';
 import {container} from 'tsyringe';
 
 import {Availability} from '@wireapp/protocol-messaging';
@@ -32,14 +33,19 @@ import {subscribeToMeetingLifecycleEvents} from './subscribeToMeetingLifecycleEv
 
 import {createBrowserSystemNotificationApi} from '../../../browser/notification/createSystemNotificationApiFromBrowserNotification';
 import {useApplicationContext} from '../../../page/rootProvider';
+import {AudioType} from '../../../repositories/audio/audioType';
+import {CallState} from '../../../repositories/calling/callState';
 import {UserState} from '../../../repositories/user/userState';
 import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
 import {getLogger} from '../../../util/logger';
+import {matchQualifiedIds} from '../../../util/qualifiedId';
 import {formatTimeShort} from '../../../util/timeUtil';
 import {useMeetingsFeatureFlag} from '../../../util/useMeetingsFeatureFlag';
 import {WebAppEvents} from '../../../webAppEvents';
 import {createMeetingReminderOsNotifier} from '../createMeetingReminderOsNotifier';
 import {createMeetingReminderScheduler} from '../createMeetingReminderScheduler';
+import {createMeetingStartAlert} from '../createMeetingStartAlert';
+import {createMeetingStartScheduler} from '../createMeetingStartScheduler';
 import {createBrowserDeviceTimeZone} from '../deviceTimeZone';
 import {createMeetingNotificationEventHandlers} from '../meetingNotificationEventHandlers';
 import {
@@ -47,6 +53,7 @@ import {
   MeetingNotificationKind,
   useMeetingNotificationStore,
 } from '../meetingNotificationStore/meetingNotificationStore';
+import type {CallSnapshot} from '../meetingPrep/isMeetingCallInProgress';
 import {MeetingPrepModalHost} from '../meetingPrep/meetingPrepModalHost';
 import {useMeetingPrepModal} from '../meetingPrep/useMeetingPrepModal';
 import {resolveCurrentMeetingReminderPayload} from '../resolveCurrentMeetingReminderPayload';
@@ -74,6 +81,7 @@ export const MeetingStoreRoot: FunctionComponent<MeetingStoreRootProps> = ({chil
     meetings: meetingsRepository,
     conversation: conversationRepository,
     calling: callingRepository,
+    audio: audioRepository,
   } = mainViewModel.content.repositories;
   const deviceTimeZone = useMemo(() => {
     return createBrowserDeviceTimeZone();
@@ -198,8 +206,67 @@ export const MeetingStoreRoot: FunctionComponent<MeetingStoreRootProps> = ({chil
     });
     logger.info('meeting reminder scheduler created');
 
+    const callState = container.resolve(CallState);
+    const callSnapshots = ko.pureComputed((): readonly CallSnapshot[] => {
+      return callState.calls().map(call => {
+        return {qualifiedConversationId: call.conversation.qualifiedId, state: call.state()};
+      });
+    });
+    const startAlert = createMeetingStartAlert({
+      notificationApi: createBrowserSystemNotificationApi(),
+      playSound: volume => {
+        fireAndForgetInvoker.fireAndForget(async () => {
+          await audioRepository.play(AudioType.MEETING_START, false, volume);
+        });
+      },
+      stopSound: () => {
+        audioRepository.stop(AudioType.MEETING_START);
+      },
+      isAway: () => {
+        return getAvailability() === Availability.Type.AWAY;
+      },
+      isSelf: userId => {
+        return matchQualifiedIds(userId, selfUser.qualifiedId);
+      },
+      getCalls: callSnapshots,
+      openMeetingPrep: ({meetingSeries, start, end}) => {
+        mainViewModel.list.openMeetingsList();
+        useMeetingPrepModal.getState().open({
+          meetingTitle: meetingSeries.title,
+          meetingStartTime: start.toISOString(),
+          meetingEndTime: end.toISOString(),
+          qualifiedOrganizerId: meetingSeries.qualified_creator,
+          qualifiedMeetingId: meetingSeries.qualified_id,
+          qualifiedConversationId: meetingSeries.qualified_conversation,
+        });
+      },
+      formatMeetingTime: formatTimeShort,
+      translate,
+      logger,
+    });
+    const startScheduler = createMeetingStartScheduler({
+      clock,
+      onStart: event => {
+        logger.info('meeting start reached', {
+          meetingId: event.meetingInstance.meetingSeries.qualified_id.id,
+          meetingStartTime: event.meetingInstance.start.toISOString(),
+          isCatchUp: event.isCatchUp,
+        });
+        startAlert.onStart(event);
+      },
+      onEnd: meetingInstance => {
+        logger.info('meeting start occurrence ended', {
+          meetingId: meetingInstance.meetingSeries.qualified_id.id,
+          meetingStartTime: meetingInstance.start.toISOString(),
+        });
+        startAlert.onEnd(meetingInstance);
+      },
+    });
+    const callSnapshotSubscription = callSnapshots.subscribe(startAlert.onCallsChanged);
+
     const unsubscribeFromNotificationStore = useMeetingNotificationStore.subscribe((state, previousState) => {
       if (state.notifications !== previousState.notifications) {
+        startAlert.onNotificationsChanged(state.notifications, previousState.notifications);
         logger.info('meeting notification store changed', {
           notificationCountBefore: previousState.notifications.length,
           notificationCountAfter: state.notifications.length,
@@ -238,6 +305,7 @@ export const MeetingStoreRoot: FunctionComponent<MeetingStoreRootProps> = ({chil
           });
           reminderScheduler.reconcile(meetingSeries);
           reminderScheduler.sync(meetingSeries);
+          startScheduler.sync(meetingSeries);
         } finally {
           meetingRecoveryQueued = false;
         }
@@ -249,6 +317,7 @@ export const MeetingStoreRoot: FunctionComponent<MeetingStoreRootProps> = ({chil
       options?: Parameters<typeof notificationHandlers.onMeetingCancelled>[1],
     ): void => {
       reminderScheduler.invalidate(meetingId);
+      startScheduler.invalidate(meetingId);
       notificationHandlers.onMeetingCancelled(meetingId, options);
     };
 
@@ -271,10 +340,12 @@ export const MeetingStoreRoot: FunctionComponent<MeetingStoreRootProps> = ({chil
         logger.info('meeting reminder scheduler syncing', {meetingCount: state.meetingSeries.length});
         notificationHandlers.retryPendingNotifications();
         reminderScheduler.sync(state.meetingSeries);
+        startScheduler.sync(state.meetingSeries);
       }
     });
 
     reminderScheduler.sync(store.getState().meetingSeries);
+    startScheduler.sync(store.getState().meetingSeries);
     logger.info('meeting reminder scheduler initial sync', {meetingCount: store.getState().meetingSeries.length});
     dispatcher.enqueueInitialLoad();
     amplify.subscribe(WebAppEvents.CONNECTION.ONLINE, recoverMeetingReminders);
@@ -289,8 +360,12 @@ export const MeetingStoreRoot: FunctionComponent<MeetingStoreRootProps> = ({chil
       reminderScheduler.stop();
       logger.info('meeting reminder scheduler stopped');
       reminderOsNotifier.stop();
+      startScheduler.stop();
+      startAlert.stop();
+      callSnapshotSubscription.dispose();
+      callSnapshots.dispose();
     };
-  }, [canViewMeetings, store, clock, fireAndForgetInvoker, mainViewModel, translate]);
+  }, [canViewMeetings, store, clock, fireAndForgetInvoker, mainViewModel, translate, audioRepository]);
 
   return (
     <MeetingStoreProvider store={store} canManageMeetings={canManageMeetings}>
