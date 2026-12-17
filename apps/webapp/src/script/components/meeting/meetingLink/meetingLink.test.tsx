@@ -17,6 +17,13 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../test/vitest/testIdAttributeTestSetup';
+
+import '../../../../../test/vitest/reactTestSetup';
+import '@testing-library/jest-dom/vitest';
+
 import {render, screen} from '@testing-library/react';
 import {describe, expect, it} from 'vitest';
 

@@ -17,6 +17,12 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../../../../test/vitest/reactCleanupTestSetup';
+
+import '../../../../../../../../test/vitest/webappLegacyTestSetup';
+
 import {act, fireEvent, render, screen} from '@testing-library/react';
 import type {QualifiedId} from '../../../../../../apiClient/user/qualifiedId';
 import {CONVERSATION_PROTOCOL, FEATURE_STATUS} from '../../../../../../apiClient/team/feature/featureList.types';

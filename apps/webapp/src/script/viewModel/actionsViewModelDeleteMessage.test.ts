@@ -17,6 +17,12 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import 'core-js/full/reflect';
+
+import '../util/test/mock/wireEnvMock';
+
 import {afterEach, describe, expect, it, vi} from 'vitest';
 
 import {ActionsViewModel} from './actionsViewModel';

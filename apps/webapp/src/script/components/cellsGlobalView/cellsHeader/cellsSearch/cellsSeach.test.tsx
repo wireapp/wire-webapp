@@ -17,6 +17,10 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../../test/vitest/reactTestSetup';
+
 import {describe, expect, it, vi} from 'vitest';
 import {toHaveAttribute} from '@testing-library/jest-dom/matchers';
 import type {ReactNode} from 'react';

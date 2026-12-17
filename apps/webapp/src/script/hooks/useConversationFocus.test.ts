@@ -17,6 +17,10 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../test/vitest/reactTestSetup';
+
 import '@testing-library/jest-dom/vitest';
 import userEvent from '@testing-library/user-event';
 import {renderHook} from '@testing-library/react';

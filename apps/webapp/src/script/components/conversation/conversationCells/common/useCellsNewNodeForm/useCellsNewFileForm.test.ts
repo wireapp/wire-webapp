@@ -17,6 +17,10 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../../../test/vitest/reactTestSetup';
+
 import {ChangeEvent, FormEvent, type MouseEvent} from 'react';
 import {act, renderHook, type RenderHookResult} from '@testing-library/react';
 

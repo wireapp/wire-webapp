@@ -17,6 +17,10 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../../test/vitest/reactTestSetup';
+
 import {ReactNode} from 'react';
 import '@testing-library/jest-dom/vitest';
 

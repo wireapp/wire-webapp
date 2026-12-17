@@ -16,6 +16,10 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../test/vitest/webappLegacyTestSetup';
+
 import {act, cleanup, render} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {container} from 'tsyringe';

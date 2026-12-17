@@ -17,6 +17,10 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../test/vitest/webappLegacyTestSetup';
+
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import type {QualifiedId} from '../../../apiClient/user/qualifiedId';

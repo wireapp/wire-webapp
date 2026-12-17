@@ -17,6 +17,13 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../test/vitest/intersectionObserverTestSetup';
+
+import 'core-js/full/reflect';
+import '../../util/test/mock/wireEnvMock';
+
 import {MemoryEngine} from '../../core/storage/engine/memoryEngine';
 
 import {StorageService} from '../storage/storageService';

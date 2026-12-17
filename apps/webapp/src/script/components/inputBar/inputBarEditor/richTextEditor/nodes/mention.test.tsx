@@ -16,6 +16,10 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../../../test/vitest/reactTestSetup';
+
 import {assertNotNull} from '@sindresorhus/is';
 import '@testing-library/jest-dom/vitest';
 import {ContentEditable} from '@lexical/react/LexicalContentEditable';

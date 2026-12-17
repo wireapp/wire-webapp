@@ -17,6 +17,12 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../test/vitest/reactCleanupTestSetup';
+
+import '../../../test/vitest/webappLegacyTestSetup';
+
 import '@testing-library/jest-dom/vitest';
 import {act, screen, waitFor} from '@testing-library/react';
 

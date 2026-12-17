@@ -17,6 +17,16 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import 'core-js/full/reflect';
+
+import '../../../util/test/mock/wireEnvMock';
+
+import '../../../../../test/vitest/teamStateTestSetup';
+
+import '../../../../../test/vitest/reactTestSetup';
+
 import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {render, fireEvent, act, waitFor} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';

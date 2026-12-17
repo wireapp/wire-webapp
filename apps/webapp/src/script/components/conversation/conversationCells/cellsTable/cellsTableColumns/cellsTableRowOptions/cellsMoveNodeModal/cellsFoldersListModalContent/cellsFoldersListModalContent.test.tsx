@@ -17,6 +17,10 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../../../../../../test/vitest/reactTestSetup';
+
 import {describe, expect, it, vi} from 'vitest';
 import {toBeDisabled, toBeInTheDocument, toHaveAttribute, toHaveTextContent} from '@testing-library/jest-dom/matchers';
 import {fireEvent, render, screen, type RenderResult} from '@testing-library/react';

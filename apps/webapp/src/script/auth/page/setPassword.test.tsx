@@ -17,6 +17,12 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../util/test/mock/wireEnvMock';
+
+import '../../../../test/vitest/reactTestSetup';
+
 import {fireEvent, render, waitFor, type RenderResult} from '@testing-library/react';
 import {IntlProvider} from 'react-intl';
 import {Provider} from 'react-redux';

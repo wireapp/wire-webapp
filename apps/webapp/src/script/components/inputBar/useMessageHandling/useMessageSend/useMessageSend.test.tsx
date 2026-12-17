@@ -8,6 +8,12 @@
  * (at your option) any later version.
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../util/test/mock/wireEnvMock';
+
+import '../../../../../../test/vitest/reactActTestSetup';
+
 import {act, cleanup, renderHook} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, type Mock, type MockInstance, vi} from 'vitest';
 

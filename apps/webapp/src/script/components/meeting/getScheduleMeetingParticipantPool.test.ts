@@ -17,6 +17,10 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../util/test/mock/wireEnvMock';
+
 import {User} from '../../repositories/entity/user/user';
 import type {TeamState} from '../../repositories/team/teamState';
 import type {UserState} from '../../repositories/user/userState';

@@ -17,6 +17,12 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../util/test/mock/wireEnvMock';
+
+import '../../../../../test/vitest/reactTestSetup';
+
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {toBeInTheDocument, toBeVisible, toHaveClass} from '@testing-library/jest-dom/matchers';
 import {render, screen, within} from '@testing-library/react';

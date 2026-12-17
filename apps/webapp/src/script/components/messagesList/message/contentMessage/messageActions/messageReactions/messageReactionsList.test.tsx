@@ -17,6 +17,12 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../../util/test/mock/wireEnvMock';
+
+import '../../../../../../../../test/vitest/reactTestSetup';
+
 import {act, fireEvent, render, waitFor, within, type RenderResult} from '@testing-library/react';
 import type {ReactNode} from 'react';
 import {describe, expect, it, vi} from 'vitest';

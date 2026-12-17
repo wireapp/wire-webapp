@@ -17,6 +17,12 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../../test/vitest/reactCleanupTestSetup';
+
+import '../../../../../../test/vitest/webappLegacyTestSetup';
+
 import {render} from '@testing-library/react';
 import {isNull} from '@sindresorhus/is';
 import {describe, expect, it, vi} from 'vitest';

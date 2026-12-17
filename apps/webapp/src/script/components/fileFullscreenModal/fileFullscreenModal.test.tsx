@@ -17,6 +17,12 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../test/vitest/reactCleanupTestSetup';
+
+import '../../../../test/vitest/webappLegacyTestSetup';
+
 import type {ReactNode} from 'react';
 
 import {render, screen} from '@testing-library/react';

@@ -17,6 +17,8 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 

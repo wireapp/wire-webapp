@@ -17,6 +17,18 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../test/vitest/intersectionObserverTestSetup';
+
+import '../../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+
+import '../../../../../test/vitest/reactTestSetup';
+import '@testing-library/jest-dom/vitest';
+import '../../../../../test/vitest/testIdAttributeTestSetup';
+
 import {act, render, waitFor} from '@testing-library/react';
 import {ClientClassification} from '../../../apiClient/client/clientClassification';
 import type {QualifiedId} from '../../../apiClient/user/qualifiedId';

@@ -16,6 +16,10 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../../../../test/vitest/reactTestSetup';
+
 import {LexicalComposer} from '@lexical/react/LexicalComposer';
 import {useLexicalComposerContext} from '@lexical/react/LexicalComposerContext';
 import {$createParagraphNode, $createTextNode, $getRoot, KEY_SPACE_COMMAND, LexicalEditor} from 'lexical';

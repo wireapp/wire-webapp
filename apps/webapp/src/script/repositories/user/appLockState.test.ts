@@ -17,6 +17,10 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../test/vitest/webappLegacyTestSetup';
+
 import {afterEach, beforeEach, describe, expect, it, type MockInstance, vi} from 'vitest';
 
 import {FEATURE_STATUS} from '../../apiClient/team/feature/featureList.types';

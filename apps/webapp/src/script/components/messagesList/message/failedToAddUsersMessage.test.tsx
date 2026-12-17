@@ -17,6 +17,18 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../test/vitest/intersectionObserverTestSetup';
+
+import 'core-js/full/reflect';
+
+import '../../../util/test/mock/wireEnvMock';
+
+import '../../../../../test/vitest/reactTestSetup';
+import '@testing-library/jest-dom/vitest';
+import '../../../../../test/vitest/testIdAttributeTestSetup';
+
 import {act, render} from '@testing-library/react';
 import {isNull, isUndefined} from '@sindresorhus/is';
 import {QualifiedId} from '../../../apiClient/user/qualifiedId';

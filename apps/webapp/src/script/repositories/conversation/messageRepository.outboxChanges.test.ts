@@ -17,6 +17,10 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../test/vitest/webappLegacyTestSetup';
+
 import {afterEach, beforeEach, describe, expect, it, type Mock, type MockInstance, vi} from 'vitest';
 import {amplify} from 'amplify';
 
@@ -1312,6 +1316,7 @@ describe('MessageRepository routes changes through the outbox', () => {
         messageId: 'message-1',
       });
       await parts.clock.advance(1_000);
+      await parts.kit.dependencies.fireAndForgetInvoker.waitUntilAllSettled();
 
       expect(sentIds()).toEqual(['message-1', replyId(), 'reaction:message-1']);
     });

@@ -17,6 +17,10 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../test/vitest/webappLegacyTestSetup';
+
 import {afterEach, beforeAll, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';

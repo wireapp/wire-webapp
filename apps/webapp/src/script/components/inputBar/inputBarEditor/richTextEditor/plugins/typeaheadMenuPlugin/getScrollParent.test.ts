@@ -16,6 +16,10 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../../../../test/vitest/webappLegacyTestSetup';
+
 import {getScrollParent} from './typeaheadMenuPlugin';
 import {describe, expect, it} from 'vitest';
 

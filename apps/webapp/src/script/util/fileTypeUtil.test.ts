@@ -17,6 +17,10 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import './test/mock/wireEnvMock';
+
 import {isFileEditable} from './fileTypeUtil';
 import {describe, expect, it} from 'vitest';
 

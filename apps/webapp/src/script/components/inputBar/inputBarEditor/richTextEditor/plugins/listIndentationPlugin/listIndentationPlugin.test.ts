@@ -16,6 +16,8 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
+/** @vitest-environment jsdom */
+
 import {$getRoot, KEY_TAB_COMMAND} from 'lexical';
 import {registerList} from '@lexical/list';
 import {registerRichText} from '@lexical/rich-text';

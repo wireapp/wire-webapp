@@ -16,6 +16,19 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
+/** @vitest-environment jsdom */
+
+import '@testing-library/jest-dom/vitest';
+
+import '../../../../test/vitest/intersectionObserverTestSetup';
+
+import 'core-js/full/reflect';
+
+import '../../util/test/mock/wireEnvMock';
+
+import '../../../../test/vitest/reactTestSetup';
+import '../../../../test/vitest/testIdAttributeTestSetup';
+
 import {type JSX, useRef, useState} from 'react';
 
 import {fireEvent, render, screen} from '@testing-library/react';

@@ -17,6 +17,10 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../test/vitest/webappLegacyTestSetup';
+
 import {afterAll, describe, expect, it, vi} from 'vitest';
 
 import {CONVERSATION_TYPE} from '../../../apiClient/conversation/conversation';

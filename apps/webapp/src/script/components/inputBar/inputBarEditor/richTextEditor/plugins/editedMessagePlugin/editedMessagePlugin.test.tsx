@@ -16,6 +16,12 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../../util/test/mock/wireEnvMock';
+
+import '../../../../../../../../test/vitest/reactTestSetup';
+
 import {$convertToMarkdownString} from '@lexical/markdown';
 import {LexicalComposer} from '@lexical/react/LexicalComposer';
 import {useLexicalComposerContext} from '@lexical/react/LexicalComposerContext';

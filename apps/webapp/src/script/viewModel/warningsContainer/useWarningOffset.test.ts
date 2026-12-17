@@ -17,6 +17,12 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../util/test/mock/wireEnvMock';
+
+import '../../../../test/vitest/reactActTestSetup';
+
 import {cleanup, renderHook} from '@testing-library/react';
 
 import {useWarningsState} from './warningsState';

@@ -17,6 +17,10 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../test/vitest/webappLegacyTestSetup';
+
 import {isHtmlElement, isUndefined} from '@sindresorhus/is';
 import {act, cleanup, render} from '@testing-library/react';
 

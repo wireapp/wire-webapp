@@ -1,3 +1,7 @@
+/** @vitest-environment jsdom */
+
+import '../../../util/test/mock/wireEnvMock';
+
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {BackgroundEffectsController} from './backgroundEffectsController';
 import {backgroundEffectsStore} from '../useBackgroundEffectsStore';

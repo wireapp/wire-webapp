@@ -16,6 +16,12 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../../test/vitest/reactCleanupTestSetup';
+
+import '../../../../../../test/vitest/webappLegacyTestSetup';
+
 import {describe, expect, it, vi} from 'vitest';
 import type {KeyboardEvent, MouseEvent} from 'react';
 

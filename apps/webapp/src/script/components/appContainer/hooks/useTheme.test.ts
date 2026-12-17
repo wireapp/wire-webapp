@@ -17,6 +17,10 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../test/vitest/reactTestSetup';
+
 import {renderHook} from '@testing-library/react';
 import {amplify} from 'amplify';
 

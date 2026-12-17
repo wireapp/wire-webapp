@@ -17,6 +17,8 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
 import * as UrlUtil from './urlUtil';
 import {describe, expect, it} from 'vitest';
 

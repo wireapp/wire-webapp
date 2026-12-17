@@ -16,6 +16,10 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../util/test/mock/wireEnvMock';
+
 import {$createParagraphNode, $createTextNode, $getRoot} from 'lexical';
 
 import {User} from '../../../../../repositories/entity/user/user';

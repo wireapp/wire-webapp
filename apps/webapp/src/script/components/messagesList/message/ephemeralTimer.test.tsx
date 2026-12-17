@@ -17,6 +17,12 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../util/test/mock/wireEnvMock';
+
+import '../../../../../test/vitest/reactTestSetup';
+
 import {render} from '@testing-library/react';
 
 import {Message} from '../../../repositories/entity/message/message';

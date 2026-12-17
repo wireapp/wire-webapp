@@ -17,6 +17,12 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import 'core-js/full/reflect';
+
+import '../../util/test/mock/wireEnvMock';
+
 import {objectHasOwn} from 'ts-extras';
 import {createFireAndForgetInvokerForTest} from '../../page/testSupport/rootContextTestSupport';
 

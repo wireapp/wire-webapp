@@ -17,6 +17,10 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../test/vitest/webappLegacyTestSetup';
+
 import {isUint8Array, isUndefined} from '@sindresorhus/is';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 

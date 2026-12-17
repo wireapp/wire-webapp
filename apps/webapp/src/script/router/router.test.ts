@@ -17,6 +17,10 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../test/vitest/reactTestSetup';
+
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {createClock} from '@enormora/clock/clock';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';

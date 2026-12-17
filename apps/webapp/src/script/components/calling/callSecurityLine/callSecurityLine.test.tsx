@@ -17,6 +17,14 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../test/vitest/testIdAttributeTestSetup';
+
+import '../../../util/test/mock/wireEnvMock';
+
+import '../../../../../test/vitest/reactTestSetup';
+
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {act, fireEvent, render} from '@testing-library/react';
 import {STATE as CALL_STATE, VIDEO_STATE} from '@wireapp/avs';

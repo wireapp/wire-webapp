@@ -17,6 +17,14 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../../../test/vitest/intersectionObserverTestSetup';
+
+import '../../../../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+
 import {openFolder} from './openFolder';
 import {beforeEach, describe, expect, it} from 'vitest';
 

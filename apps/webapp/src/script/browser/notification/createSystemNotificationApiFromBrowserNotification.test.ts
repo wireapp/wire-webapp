@@ -17,6 +17,8 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
 import {describe, expect, it, type Mock, vi} from 'vitest';
 import nodeAssert from 'node:assert';
 

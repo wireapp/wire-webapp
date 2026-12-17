@@ -17,6 +17,10 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../test/vitest/reactTestSetup';
+
 import type {FunctionComponent} from 'react';
 
 import {fireEvent, render} from '@testing-library/react';

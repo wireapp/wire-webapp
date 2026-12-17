@@ -17,6 +17,12 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../../../../test/vitest/reactCleanupTestSetup';
+
+import '../../../../../../../../test/vitest/webappLegacyTestSetup';
+
 import {beforeEach, describe, expect, it, type Mocked, vi} from 'vitest';
 
 import '../../../../../../../../test/runnerFixtures/multipartAssets.mocks';

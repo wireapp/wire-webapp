@@ -20,3 +20,11 @@ Located in `apps/webapp/src/script/core/`, the communication core provides:
 
 The webapp uses these modules for all backend communication. When making changes to core functionality:
 - Run unit tests: `npx just test`
+
+## Vitest tests
+
+Ordinary `*.test.*` and `*.spec.*` files are discovered automatically under `apps/server/`, `apps/webapp/{bin,src,test}/` and `tools/`. Adding a test there does not require a Vitest config edit. The `unit` project uses Node.js by default for every extension. Add `/** @vitest-environment jsdom */` after the license header only for suites that use DOM or browser APIs.
+
+Import only the test setup a suite needs. React Testing Library tests normally import `reactTestSetup` from `apps/webapp/test/vitest/`. It sets React's act environment and registers cleanup once per test. Suites with custom cleanup ordering import only `reactActTestSetup` and retain their local cleanup. Existing legacy suites that use shared React cleanup import `reactCleanupTestSetup` before `webappLegacyTestSetup`. The legacy setup supplies the act lifecycle. Import `@testing-library/jest-dom/vitest` for its matchers, `testIdAttributeTestSetup` for `data-uie-name` queries, and `intersectionObserverTestSetup` when a suite needs the observer stub. Import `core-js/full/reflect` before modules that need decorator metadata. Import `wireEnvMock` before modules that read runtime configuration. Import `teamStateTestSetup` when a suite resolves the TeamState token.
+
+Tests under `apps/webapp/src/script/core/` use the `core-lib` project and its Core Crypto fixture. Some existing application integration suites still import `webappLegacyTestSetup` for legacy services and singletons. New tests should avoid that bootstrap and use focused test fixtures unless they specifically test the legacy integration boundary.

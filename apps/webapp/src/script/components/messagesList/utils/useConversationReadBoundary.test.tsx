@@ -17,6 +17,16 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../test/vitest/intersectionObserverTestSetup';
+
+import '../../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+
+import '../../../../../test/vitest/reactTestSetup';
+
 import {act, renderHook} from '@testing-library/react';
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
 

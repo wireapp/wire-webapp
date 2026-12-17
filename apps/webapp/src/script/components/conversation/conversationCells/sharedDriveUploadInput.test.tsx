@@ -17,6 +17,10 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../test/vitest/reactTestSetup';
+
 import '@testing-library/jest-dom/vitest';
 import {describe, expect, it, type Mock, vi} from 'vitest';
 

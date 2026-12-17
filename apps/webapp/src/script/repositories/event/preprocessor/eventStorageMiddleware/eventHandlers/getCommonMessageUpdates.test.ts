@@ -17,6 +17,14 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../../../test/vitest/intersectionObserverTestSetup';
+
+import 'core-js/full/reflect';
+
+import '../../../../../util/test/mock/wireEnvMock';
+
 import {isUndefined} from '@sindresorhus/is';
 import {StatusType} from '../../../../../message/statusType';
 import {createMessageAddEvent, toSavedEvent} from '../../../../../../../test/helper/eventGenerator';

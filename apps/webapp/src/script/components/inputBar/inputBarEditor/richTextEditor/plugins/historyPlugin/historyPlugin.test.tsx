@@ -16,6 +16,10 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../../../../test/vitest/reactActTestSetup';
+
 import {describe, expect, it, vi} from 'vitest';
 
 import {LexicalComposer} from '@lexical/react/LexicalComposer';

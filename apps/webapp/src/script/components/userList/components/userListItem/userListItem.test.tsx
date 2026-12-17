@@ -17,6 +17,12 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../../test/vitest/reactCleanupTestSetup';
+
+import '../../../../../../test/vitest/webappLegacyTestSetup';
+
 import {render, type RenderResult} from '@testing-library/react';
 import {noop} from 'noop-esm';
 

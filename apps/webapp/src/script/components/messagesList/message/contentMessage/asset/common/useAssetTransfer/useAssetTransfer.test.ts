@@ -17,6 +17,12 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../../../../../test/vitest/reactCleanupTestSetup';
+
+import '../../../../../../../../../test/vitest/webappLegacyTestSetup';
+
 import {act, renderHook, waitFor} from '@testing-library/react';
 import {beforeAll, beforeEach, describe, expect, it, type Mocked, vi} from 'vitest';
 import ko from 'knockout';

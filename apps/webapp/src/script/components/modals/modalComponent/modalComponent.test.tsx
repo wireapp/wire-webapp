@@ -17,6 +17,10 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../test/vitest/reactTestSetup';
+
 import {fireEvent, render, waitFor, type RenderResult} from '@testing-library/react';
 import {describe, expect, it, vi} from 'vitest';
 

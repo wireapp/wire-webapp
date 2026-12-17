@@ -17,6 +17,10 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../test/vitest/webappLegacyTestSetup';
+
 import {GenericMessage} from '@wireapp/protocol-messaging';
 
 import {buildFileDataMessage} from '../../core/conversation/message/messageBuilder';

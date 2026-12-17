@@ -17,6 +17,14 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../test/vitest/intersectionObserverTestSetup';
+
+import 'core-js/full/reflect';
+
+import '../../util/test/mock/wireEnvMock';
+
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 
 import {preprocessConversations} from './recordPreprocessors';

@@ -17,6 +17,12 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../test/vitest/reactCleanupTestSetup';
+
+import '../../../../test/vitest/webappLegacyTestSetup';
+
 import '../../../../test/runnerFixtures/index.mocks';
 
 import {act, waitFor} from '@testing-library/react';

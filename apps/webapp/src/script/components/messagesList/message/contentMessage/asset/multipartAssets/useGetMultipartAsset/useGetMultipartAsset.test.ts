@@ -17,6 +17,10 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../../../../../test/vitest/reactActTestSetup';
+
 import {act, cleanup, renderHook} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, type Mocked, vi} from 'vitest';
 import {RestNode} from 'cells-sdk-ts';

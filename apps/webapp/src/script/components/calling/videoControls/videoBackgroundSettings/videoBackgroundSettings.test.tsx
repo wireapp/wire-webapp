@@ -17,6 +17,12 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../../test/vitest/reactCleanupTestSetup';
+
+import '../../../../../../test/vitest/webappLegacyTestSetup';
+
 import {fireEvent, render, type RenderResult} from '@testing-library/react';
 
 import {beforeEach, describe, expect, it, vi} from 'vitest';

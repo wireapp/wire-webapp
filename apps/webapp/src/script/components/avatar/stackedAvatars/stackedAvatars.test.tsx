@@ -17,6 +17,12 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../test/vitest/reactCleanupTestSetup';
+
+import '../../../../../test/vitest/webappLegacyTestSetup';
+
 import {render, screen, type RenderResult} from '@testing-library/react';
 
 import {User} from '../../../repositories/entity/user/user';

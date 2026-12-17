@@ -17,6 +17,10 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../util/test/mock/wireEnvMock';
+
 import nodeAssert from 'node:assert';
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';

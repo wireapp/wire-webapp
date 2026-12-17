@@ -17,6 +17,12 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../test/vitest/reactCleanupTestSetup';
+
+import '../../../../test/vitest/webappLegacyTestSetup';
+
 import {act} from '@testing-library/react';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {noop} from 'noop-esm';

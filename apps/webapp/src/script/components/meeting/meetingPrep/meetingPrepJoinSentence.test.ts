@@ -17,6 +17,10 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../test/vitest/webappLegacyTestSetup';
+
 import {getMeetingPrepJoinSentenceKey} from './meetingPrepJoinSentence';
 import {describe, expect, it} from 'vitest';
 

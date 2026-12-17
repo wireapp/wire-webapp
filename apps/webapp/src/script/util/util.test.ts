@@ -17,6 +17,14 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../test/vitest/intersectionObserverTestSetup';
+
+import 'core-js/full/reflect';
+
+import './test/mock/wireEnvMock';
+
 import {Conversation} from '../repositories/entity/conversation';
 import {
   arrayToBase64,

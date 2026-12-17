@@ -17,6 +17,17 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../../../test/vitest/intersectionObserverTestSetup';
+
+import 'core-js/full/reflect';
+
+import '../../../../../util/test/mock/wireEnvMock';
+
+import '../../../../../../../test/vitest/reactTestSetup';
+import '@testing-library/jest-dom/vitest';
+
 import {render} from '@testing-library/react';
 import {describe, expect, it, vi} from 'vitest';
 

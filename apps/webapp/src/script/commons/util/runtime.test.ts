@@ -17,6 +17,8 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
 import platform from 'platform';
 
 import {Runtime} from './runtime';

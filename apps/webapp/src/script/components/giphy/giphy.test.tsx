@@ -17,6 +17,10 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../test/vitest/reactTestSetup';
+
 import {act, fireEvent, render, waitFor, type RenderResult} from '@testing-library/react';
 import {toBeDisabled, toBeEnabled, toBeVisible} from '@testing-library/jest-dom/matchers';
 import type {ReactNode} from 'react';

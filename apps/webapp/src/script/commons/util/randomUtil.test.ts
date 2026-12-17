@@ -17,6 +17,8 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
 import * as RandomUtil from './randomUtil';
 import {describe, expect, it} from 'vitest';
 

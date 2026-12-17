@@ -17,6 +17,10 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../../../../../test/vitest/reactTestSetup';
+
 import {act, fireEvent, render} from '@testing-library/react';
 
 import {FileAsset} from '../../../../../../../repositories/entity/message/fileAsset';

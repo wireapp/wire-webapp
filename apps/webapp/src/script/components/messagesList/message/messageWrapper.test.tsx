@@ -17,6 +17,12 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../test/vitest/reactCleanupTestSetup';
+
+import '../../../../../test/vitest/webappLegacyTestSetup';
+
 import {fireEvent, render} from '@testing-library/react';
 import {afterEach, describe, expect, it, type MockedFunction, type MockInstance, vi} from 'vitest';
 import type {ComponentProps} from 'react';

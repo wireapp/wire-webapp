@@ -17,6 +17,10 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../test/vitest/webappLegacyTestSetup';
+
 import {afterEach, describe, expect, it, type Mocked, vi} from 'vitest';
 
 import {Conversation} from '../../entity/conversation';

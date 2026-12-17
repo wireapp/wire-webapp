@@ -17,6 +17,10 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../util/test/mock/wireEnvMock';
+
 import {InvitationActionCreator} from './creator/invitationActionCreator';
 
 import {mockStoreFactory} from '../../util/test/mockStoreFactory';

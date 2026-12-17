@@ -17,6 +17,10 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../util/test/mock/wireEnvMock';
+
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {UserAsset, UserAssetType} from '../../apiClient/user/userAsset';

@@ -17,6 +17,12 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../../test/vitest/reactCleanupTestSetup';
+
+import '../../../../../../test/vitest/webappLegacyTestSetup';
+
 import {describe, expect, it, vi} from 'vitest';
 
 import '../../../../../../test/runnerFixtures/systemMessage.mocks';

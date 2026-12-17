@@ -17,6 +17,8 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
 import {describe, expect, it, vi} from 'vitest';
 import {initializeStartupFeatureToggleUrl} from './initializeStartupFeatureToggleUrl';
 import {

@@ -17,6 +17,12 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../test/vitest/reactCleanupTestSetup';
+
+import '../../../../test/vitest/webappLegacyTestSetup';
+
 import {isUint8Array} from '@sindresorhus/is';
 import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import {waitFor} from '@testing-library/react';

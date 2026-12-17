@@ -8,6 +8,12 @@
  * (at your option) any later version.
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../test/vitest/reactCleanupTestSetup';
+
+import '../../../../test/vitest/webappLegacyTestSetup';
+
 import {afterEach, describe, expect, it, vi} from 'vitest';
 
 import {act, render, screen} from '@testing-library/react';

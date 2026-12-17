@@ -1,3 +1,8 @@
+/** @vitest-environment jsdom */
+
+import 'core-js/full/reflect';
+import '../../../util/test/mock/wireEnvMock';
+
 import {translateForTest} from '../../../util/test/translateForTest';
 
 import {getSharedDrivePermissionHint} from './utils';

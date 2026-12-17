@@ -8,6 +8,10 @@
  * (at your option) any later version.
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../../../test/vitest/reactTestSetup';
+
 import {describe, expect, it, type Mock, vi} from 'vitest';
 import {toBeInTheDocument, toHaveFocus} from '@testing-library/jest-dom/matchers';
 import {fireEvent, render, screen} from '@testing-library/react';

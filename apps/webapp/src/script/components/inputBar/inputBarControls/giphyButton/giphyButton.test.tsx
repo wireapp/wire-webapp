@@ -17,6 +17,13 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../util/test/mock/wireEnvMock';
+
+import '../../../../../../test/vitest/reactTestSetup';
+import '@testing-library/jest-dom/vitest';
+
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {act, fireEvent, render} from '@testing-library/react';

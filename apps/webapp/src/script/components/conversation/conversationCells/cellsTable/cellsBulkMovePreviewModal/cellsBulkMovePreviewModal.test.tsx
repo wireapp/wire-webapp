@@ -17,6 +17,10 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../../../test/vitest/reactActTestSetup';
+
 import {act, cleanup, render, screen, waitFor, within} from '@testing-library/react';
 import {toBeDisabled, toBeInTheDocument, toHaveValue} from '@testing-library/jest-dom/matchers';
 import userEvent from '@testing-library/user-event';

@@ -17,6 +17,10 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../util/test/mock/wireEnvMock';
+
 import {MemberMessage} from '../../../repositories/entity/message/memberMessage';
 import {ClientEvent} from '../../../repositories/event/client';
 import {translateForTest} from '../../../util/test/translateForTest';

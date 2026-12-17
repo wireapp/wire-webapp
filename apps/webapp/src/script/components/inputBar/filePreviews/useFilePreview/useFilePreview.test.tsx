@@ -1,3 +1,9 @@
+/** @vitest-environment jsdom */
+
+import '../../../../util/test/mock/wireEnvMock';
+
+import '../../../../../../test/vitest/reactActTestSetup';
+
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {act, cleanup, renderHook} from '@testing-library/react';

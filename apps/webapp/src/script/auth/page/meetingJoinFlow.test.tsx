@@ -17,6 +17,17 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../test/vitest/testIdAttributeTestSetup';
+
+import '../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+
+import '../../../../test/vitest/reactTestSetup';
+import '@testing-library/jest-dom/vitest';
+
 import {BackendError} from '../../apiClient/http/backendError';
 import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import '../../../../test/vitest/webappLegacyBrowserMocks';

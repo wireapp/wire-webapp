@@ -17,6 +17,10 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../util/test/mock/wireEnvMock';
+
 import {resolveApplicationLocale} from './localizer';
 import {describe, expect, it} from 'vitest';
 

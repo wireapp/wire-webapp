@@ -11,8 +11,10 @@ For licensing information, see the attached LICENSE file and the list of third-p
 ### Development
 
 ```bash
-rtk npx just test --project browser apps/webapp/src/script/uiKit
+rtk npx just test --project unit apps/webapp/src/script/uiKit
 ```
+
+Component tests that render into a DOM add `/** @vitest-environment jsdom */` after the license header. Tests that only exercise pure component logic stay in the default Node environment, including `.tsx` files. React Testing Library suites normally import `reactTestSetup` for the act lifecycle and cleanup. Suites with custom cleanup ordering import only `reactActTestSetup` and retain their local cleanup. Add the DOM matcher, test-ID or observer setup only when the suite needs it.
 
 ### Creating New Components
 

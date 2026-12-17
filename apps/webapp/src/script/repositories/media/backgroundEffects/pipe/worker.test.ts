@@ -17,6 +17,8 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
 import {beforeAll, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {defaultWorkerOpts} from './options';

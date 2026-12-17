@@ -24,7 +24,7 @@ import {configure} from '@testing-library/react';
 import {container} from 'tsyringe';
 
 import {teamStateToken} from '../../src/script/repositories/team/teamStateToken';
-import './browserTestSetup';
+import './reactActTestSetup';
 import '../../src/script/util/test/mock/wireEnvMock';
 
 configure({testIdAttribute: 'data-uie-name'});

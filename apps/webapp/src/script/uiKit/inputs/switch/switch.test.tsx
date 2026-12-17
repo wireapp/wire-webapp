@@ -17,6 +17,10 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../test/vitest/reactTestSetup';
+
 import type {ComponentProps} from 'react';
 
 import {render} from '@testing-library/react';

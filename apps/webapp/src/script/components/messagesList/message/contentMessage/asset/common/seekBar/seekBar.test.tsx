@@ -17,6 +17,10 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../../../../../test/vitest/reactTestSetup';
+
 import {act, render} from '@testing-library/react';
 
 import {SeekBar} from './seekBar';

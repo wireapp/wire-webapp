@@ -17,6 +17,12 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import 'core-js/full/reflect';
+
+import '../../util/test/mock/wireEnvMock';
+
 import {UserType} from '../../apiClient/user/user';
 
 import {randomUUID} from 'crypto';

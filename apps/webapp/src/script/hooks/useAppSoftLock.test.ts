@@ -17,6 +17,12 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../test/vitest/reactCleanupTestSetup';
+
+import '../../../test/vitest/webappLegacyTestSetup';
+
 import {renderHook, waitFor} from '@testing-library/react';
 import {beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 

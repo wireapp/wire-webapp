@@ -17,6 +17,10 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../test/vitest/reactActTestSetup';
+
 import {ReactElement} from 'react';
 
 import {cleanup, render, screen, fireEvent, type RenderResult} from '@testing-library/react';

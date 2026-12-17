@@ -17,6 +17,10 @@
  *
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../test/vitest/reactTestSetup';
+
 import type {JSX} from 'react';
 
 import '@testing-library/jest-dom/vitest';

@@ -16,6 +16,10 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
+/** @vitest-environment jsdom */
+
+import '../../../../../../test/vitest/reactTestSetup';
+
 import {render} from '@testing-library/react';
 import {toHaveAttribute, toHaveTextContent} from '@testing-library/jest-dom/matchers';
 import {isNull, isUndefined} from '@sindresorhus/is';

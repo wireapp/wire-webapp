@@ -1,3 +1,7 @@
+/** @vitest-environment jsdom */
+
+import '../../../../test/vitest/webappLegacyTestSetup';
+
 /*
  * Wire
  * Copyright (C) 2019 Wire Swiss GmbH
