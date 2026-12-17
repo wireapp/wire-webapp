@@ -45,7 +45,7 @@ type UserDefinition = {
   username: string;
 };
 type MinimalSearchRepository = Pick<SearchRepository, 'normalizeQuery' | 'searchUserInSet'>;
-type MinimalTeamRepository = Pick<TeamRepository, 'isSelfConnectedTo' | 'loadTeamAppsAndCollaborators'>;
+type MinimalTeamRepository = Pick<TeamRepository, 'isSelfConnectedTo'>;
 type MinimalConversationRepository = Pick<PeopleTabProps['conversationRepository'], never>;
 type MinimalUserRepository = Pick<PeopleTabProps['userRepository'], never>;
 
@@ -135,9 +135,6 @@ describe('PeopleTab', () => {
       isSelfConnectedTo: () => {
         return false;
       },
-      loadTeamAppsAndCollaborators: async () => {
-        return undefined;
-      },
     } satisfies MinimalTeamRepository;
     const conversationRepositoryDouble = {} satisfies MinimalConversationRepository;
     const userRepositoryDouble = {} satisfies MinimalUserRepository;
@@ -164,6 +161,7 @@ describe('PeopleTab', () => {
       searchQuery: '',
       searchRepository: searchRepositoryDouble as PeopleTabProps['searchRepository'],
       selfUser,
+      showApps: true,
       teamRepository: teamRepositoryDouble as unknown as PeopleTabProps['teamRepository'],
       teamState,
       userRepository: userRepositoryDouble as PeopleTabProps['userRepository'],
@@ -212,14 +210,10 @@ describe('PeopleTab', () => {
         return searchUsersByQuery(query, users);
       },
     } satisfies MinimalSearchRepository;
-    const loadTeamAppsAndCollaborators = vi.fn(async () => {
-      return undefined;
-    });
     const teamRepositoryDouble = {
       isSelfConnectedTo: () => {
         return false;
       },
-      loadTeamAppsAndCollaborators,
     } satisfies MinimalTeamRepository;
     const conversationRepositoryDouble = {} satisfies MinimalConversationRepository;
     const userRepositoryDouble = {} satisfies MinimalUserRepository;
@@ -247,6 +241,7 @@ describe('PeopleTab', () => {
       searchQuery: '',
       searchRepository: searchRepositoryDouble as PeopleTabProps['searchRepository'],
       selfUser,
+      showApps: true,
       teamRepository: teamRepositoryDouble as unknown as PeopleTabProps['teamRepository'],
       teamState,
       userRepository: userRepositoryDouble as PeopleTabProps['userRepository'],
@@ -256,11 +251,6 @@ describe('PeopleTab', () => {
     const {rerender} = render(
       withThemeAndRootContext(<PeopleTab {...properties} searchQuery="" />, rootProviderWrapper),
     );
-
-    // TeamRepository.loadTeamAppsAndCollaborators is triggered on mount so TeamState.teamApps gets populated
-    await waitFor(() => {
-      expect(loadTeamAppsAndCollaborators).toHaveBeenCalledWith('team-id', expect.any(AbortController));
-    });
 
     expect(screen.getByText('Emma App')).toBeInTheDocument();
     expect(screen.getByText('Olivia App')).toBeInTheDocument();
@@ -275,6 +265,15 @@ describe('PeopleTab', () => {
       expect(screen.queryByText('Emma App')).toBeNull();
       expect(screen.getByText('Olivia App')).toBeInTheDocument();
       expect(onSearchResults).toHaveBeenLastCalledWith({contacts: [], others: []});
+    });
+
+    rerender(
+      withThemeAndRootContext(<PeopleTab {...properties} searchQuery="" showApps={false} />, rootProviderWrapper),
+    );
+
+    await waitFor(() => {
+      expect(screen.queryByText('Emma App')).toBeNull();
+      expect(screen.queryByText('Olivia App')).toBeNull();
     });
   });
   it('shows the pending onboarding badge for federated search results that have not onboarded yet', async () => {
@@ -310,9 +309,6 @@ describe('PeopleTab', () => {
       isSelfConnectedTo: () => {
         return false;
       },
-      loadTeamAppsAndCollaborators: async () => {
-        return undefined;
-      },
     } satisfies MinimalTeamRepository & Pick<TeamRepository, 'filterExternals'>;
     const conversationRepositoryDouble = {} satisfies MinimalConversationRepository;
     const userRepositoryDouble = {} satisfies MinimalUserRepository;
@@ -341,6 +337,7 @@ describe('PeopleTab', () => {
       searchQuery: 'federated',
       searchRepository: searchRepositoryDouble as unknown as PeopleTabProps['searchRepository'],
       selfUser,
+      showApps: true,
       teamRepository: teamRepositoryDouble as unknown as PeopleTabProps['teamRepository'],
       teamState,
       userRepository: userRepositoryDouble as PeopleTabProps['userRepository'],

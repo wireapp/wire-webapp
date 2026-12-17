@@ -17,7 +17,7 @@
  *
  */
 
-import {useEffect, useRef, useState, type FunctionComponent} from 'react';
+import {useEffect, useMemo, useRef, useState, type FunctionComponent} from 'react';
 
 import {isNonEmptyString, isNullOrUndefined} from '@sindresorhus/is';
 import cx from 'classnames';
@@ -43,6 +43,8 @@ import {TeamState} from '../../../../repositories/team/teamState';
 import {generatePermissionHelpers} from '../../../../repositories/user/userPermission';
 import {UserRepository} from '../../../../repositories/user/userRepository';
 import {UserState} from '../../../../repositories/user/userState';
+import {useKoSubscribableChildren} from '../../../../util/componentUtil';
+import {getLogger} from '../../../../util/logger';
 import {MainViewModel} from '../../../../viewModel/mainViewModel';
 import {useApplicationContext} from '../../../rootProvider';
 import {SidebarTabs, useSidebarStore} from '../conversations/useSidebarStore';
@@ -61,6 +63,8 @@ type StartUIProps = {
   userRepository: UserRepository;
   userState?: UserState;
 };
+
+const logger = getLogger('StartUI');
 
 const enum Tabs {
   PEOPLE,
@@ -95,10 +99,47 @@ const StartUI: FunctionComponent<StartUIProps> = ({
   const isTeam = teamState.isTeam();
   const defaultProtocol = teamState.teamFeatures()?.mls?.config.defaultProtocol;
   const isProteus = defaultProtocol !== CONVERSATION_PROTOCOL.MLS;
+  const {isAppsEnabled, teamApps} = useKoSubscribableChildren(teamState, ['isAppsEnabled', 'teamApps']);
+  const teamId = teamState.team()?.id;
 
-  const showServiceTab = isTeam && canChatWithServices() && isProteus && teamState?.hasWhitelistedServices();
+  const showServiceTab =
+    isTeam && canChatWithServices() && (isProteus ? teamState.hasWhitelistedServices() : isAppsEnabled);
+  const showAppsInTab = showServiceTab && !isProteus;
+
+  useEffect(() => {
+    if (!isTeam || teamId === undefined) {
+      return undefined;
+    }
+
+    const abortController = new AbortController();
+
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await teamRepository.loadTeamAppsAndCollaborators(teamId, abortController).catch((error: unknown) => {
+        if (!abortController.signal.aborted) {
+          logger.error('Failed to load team apps and collaborators', {error});
+        }
+      });
+    });
+
+    return () => {
+      abortController.abort();
+    };
+  }, [fireAndForgetInvoker, isTeam, teamId, teamRepository]);
 
   const [searchQuery, setSearchQuery] = useState('');
+
+  const apps = useMemo(() => {
+    if (!showAppsInTab) {
+      return undefined;
+    }
+
+    return integrationRepository.filterServices(
+      teamApps.map(app => {
+        return integrationRepository.mapServiceFromUser(app);
+      }),
+      searchQuery,
+    );
+  }, [integrationRepository, searchQuery, showAppsInTab, teamApps]);
   const [activeTab, setActiveTab] = useState(Tabs.PEOPLE);
 
   const {setCurrentTab: setCurrentSidebarTab} = useSidebarStore();
@@ -216,6 +257,7 @@ const StartUI: FunctionComponent<StartUIProps> = ({
           conversationRepository={conversationRepository}
           canInviteTeamMembers={canInviteTeamMembers()}
           userRepository={userRepository}
+          showApps={!showAppsInTab}
           onClickApp={openApp}
           onClickContact={openContact}
           onClickUser={openOther}
@@ -226,6 +268,7 @@ const StartUI: FunctionComponent<StartUIProps> = ({
       </>
     ) : (
       <ServicesTab
+        apps={apps}
         searchQuery={searchQuery}
         canManageServices={canManageServices()}
         integrationRepository={integrationRepository}

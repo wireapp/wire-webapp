@@ -226,6 +226,7 @@ export const createTeam = async (
       mls?: boolean | Parameters<BrigRepositoryE2E['configureMLSFeature']>[1];
       cells?: boolean;
       sso?: boolean;
+      apps?: boolean;
     };
   },
 ): CreateTeamResult => {
@@ -292,6 +293,12 @@ export const createTeam = async (
       await api.brig.unlockCellsFeature(teamId);
       await api.brig.enableCells(teamId);
       await api.waitForFeatureToBeEnabled(FEATURE_KEY.CELLS, teamId, owner.token);
+    }
+
+    if (options.features.apps) {
+      await api.brig.unlockAppsFeature(teamId);
+      await api.brig.enableAppsFeature(teamId);
+      await api.waitForFeatureToBeEnabled(FEATURE_KEY.APPS, teamId, owner.token);
     }
 
     if (options.features.sso) {

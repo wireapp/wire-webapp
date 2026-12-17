@@ -76,6 +76,27 @@ export class TeamRepositoryE2E extends BackendClientE2E {
     );
   }
 
+  /** The backend requires the owner's password to confirm the action. */
+  async createApp(teamOwner: User, app: {name: string; description?: string}): Promise<{id: string}> {
+    const response = await this.axiosInstance.post(
+      `teams/${teamOwner.teamId}/apps`,
+      {
+        name: app.name,
+        category: 'other',
+        description: app.description ?? '',
+        password: teamOwner.password,
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${teamOwner.token}`,
+          'Content-Type': 'application/json',
+        },
+      },
+    );
+
+    return {id: response.data.user.id};
+  }
+
   async deleteTeam(user: User, teamId: string): Promise<void> {
     await this.axiosInstance.request({
       url: `teams/${teamId}`,

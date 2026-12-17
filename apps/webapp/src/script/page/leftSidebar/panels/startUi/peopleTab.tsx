@@ -64,6 +64,7 @@ export interface PeopleTabProps {
   onClickUser: (user: User) => void;
   onSearchResults: (results: SearchResultsData | undefined) => void;
   searchQuery: string;
+  showApps: boolean;
   searchRepository: SearchRepository;
   teamRepository: TeamRepository;
   teamState: TeamState;
@@ -90,6 +91,7 @@ export const PeopleTab: FunctionComponent<PeopleTabProps> = ({
   onClickContact,
   onClickUser,
   onSearchResults,
+  showApps,
 }: PeopleTabProps) => {
   const {fireAndForgetInvoker, translate} = useApplicationContext();
   const [topPeople, setTopPeople] = useState<User[]>([]);
@@ -100,29 +102,11 @@ export const PeopleTab: FunctionComponent<PeopleTabProps> = ({
   const inTeam = teamState.isInTeam(selfUser);
 
   const {teamApps} = useKoSubscribableChildren(teamState, ['teamApps']);
-  const teamId = teamState.team()?.id;
-
-  useEffect(() => {
-    if (!isTeam || teamId === undefined) {
-      return undefined;
-    }
-
-    const abortController = new AbortController();
-
-    fireAndForgetInvoker.fireAndForget(async () => {
-      await teamRepository.loadTeamAppsAndCollaborators(teamId, abortController).catch((error: unknown) => {
-        if (!abortController.signal.aborted) {
-          logger.error('Failed to load team apps and collaborators', {error});
-        }
-      });
-    });
-
-    return () => {
-      abortController.abort();
-    };
-  }, [fireAndForgetInvoker, isTeam, teamId, teamRepository]);
 
   const filteredApps = useMemo(() => {
+    if (!showApps) {
+      return [];
+    }
     const normalizedQuery = searchQuery.trim().toLowerCase();
     if (normalizedQuery === '') {
       return teamApps;
@@ -132,7 +116,7 @@ export const PeopleTab: FunctionComponent<PeopleTabProps> = ({
         app.name().toLowerCase().includes(normalizedQuery) || app.username().toLowerCase().includes(normalizedQuery)
       );
     });
-  }, [teamApps, searchQuery]);
+  }, [showApps, teamApps, searchQuery]);
 
   const getLocalUsers = (unfiltered?: boolean): User[] => {
     const connectedUsers = conversationState.connectedUsers();

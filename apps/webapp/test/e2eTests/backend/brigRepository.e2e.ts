@@ -90,6 +90,16 @@ export class BrigRepositoryE2E {
     await this.axiosInstance.put(`i/teams/${teamId}/features/meetings/unlocked`, {});
   }
 
+  public async unlockAppsFeature(teamId: string): Promise<void> {
+    await this.axiosInstance.put(`i/teams/${teamId}/features/apps/unlocked`, {});
+  }
+
+  public async enableAppsFeature(teamId: string): Promise<void> {
+    await this.axiosInstance.patch(`i/teams/${teamId}/features/apps`, {
+      status: 'enabled',
+    });
+  }
+
   public async configureMLSFeature(
     teamId: string,
     config: {
