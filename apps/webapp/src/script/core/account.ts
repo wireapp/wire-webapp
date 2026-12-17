@@ -1761,7 +1761,7 @@ export class Account extends TypedEventEmitter<Events> {
     if (!AccountLocalStorageStore.has(localStorageKey)) {
       this.logger.info('First missed notification detected, reloading to recover state');
       AccountLocalStorageStore.add(localStorageKey, 'true');
-      localStorage.setItem(LocalStorageKey.AUTH.SHOULD_FETCH_TEAM_MEMBERS, 'true');
+      localStorage.setItem(LocalStorageKey.AUTH.SHOULD_FETCH_TEAM_MEMBERS, JSON.stringify({data: true}));
       window.location.reload();
       return;
     }

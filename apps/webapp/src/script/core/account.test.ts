@@ -209,7 +209,7 @@ describe('Account', () => {
 
       account['reactToMissedNotification']();
 
-      expect(setItem).toHaveBeenCalledWith(LocalStorageKey.AUTH.SHOULD_FETCH_TEAM_MEMBERS, 'true');
+      expect(setItem).toHaveBeenCalledWith(LocalStorageKey.AUTH.SHOULD_FETCH_TEAM_MEMBERS, JSON.stringify({data: true}));
       expect(reload).toHaveBeenCalledTimes(1);
     });
   });

@@ -34,8 +34,8 @@ import {StorageService} from '../storage/storageService';
 
 const TEAM_MEMBER_ROLES_KEY = 'z.storage.StorageKey.TEAM.MEMBER_ROLES';
 
-export type StoredTeamMemberRoles = {
-  roles: Record<string, string>;
+export type StoredTeamMemberRoles<Role extends string = string> = {
+  roles: Record<string, Role>;
   inviters: Record<string, string>;
 };
 
@@ -113,8 +113,11 @@ export class UserService {
     await this.storageService.delete(this.USER_STORE_NAME, primaryKey);
   }
 
-  loadTeamMemberRolesFromDb(): Promise<StoredTeamMemberRoles | undefined> {
-    return this.storageService.load<StoredTeamMemberRoles>(StorageSchemata.OBJECT_STORE.AMPLIFY, TEAM_MEMBER_ROLES_KEY);
+  loadTeamMemberRolesFromDb<Role extends string>(): Promise<StoredTeamMemberRoles<Role> | undefined> {
+    return this.storageService.load<StoredTeamMemberRoles<Role>>(
+      StorageSchemata.OBJECT_STORE.AMPLIFY,
+      TEAM_MEMBER_ROLES_KEY,
+    );
   }
 
   async saveTeamMemberRolesInDb(teamMemberRoles: StoredTeamMemberRoles): Promise<void> {

@@ -218,14 +218,14 @@ export class UserRepository extends TypedEventEmitter<Events> {
     }
   };
 
-  loadTeamMemberRoles(): Task<Maybe<StoredTeamMemberRoles>, Error> {
+  loadTeamMemberRoles<Role extends string>(): Task<Maybe<StoredTeamMemberRoles<Role>>, Error> {
     return task
       .tryOrElse(
         error => {
           return isError(error) ? error : new Error('Failed to load the team member roles', {cause: error});
         },
         () => {
-          return this.userService.loadTeamMemberRolesFromDb();
+          return this.userService.loadTeamMemberRolesFromDb<Role>();
         },
       )
       .map(storedRoles => {

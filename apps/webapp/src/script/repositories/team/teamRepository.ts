@@ -416,13 +416,13 @@ export class TeamRepository extends TypedEventEmitter<Events> {
    * Used on regular app starts, the members are only fetched on login and full state synchronization.
    */
   async loadStoredTeamMembers(teamId: string): Promise<QualifiedId[]> {
-    const storedRoles = await this.userRepository.loadTeamMemberRoles();
+    const storedRoles = await this.userRepository.loadTeamMemberRoles<ROLE>();
 
     if (storedRoles.isErr) {
       this.logger.warn('Failed to restore the team member roles', {error: storedRoles.error});
     } else if (storedRoles.value.isJust) {
       const {roles, inviters} = storedRoles.value.value;
-      this.teamState.memberRoles({...(roles as Record<string, ROLE>), ...this.teamState.memberRoles()});
+      this.teamState.memberRoles({...roles, ...this.teamState.memberRoles()});
       this.teamState.memberInviters({...inviters, ...this.teamState.memberInviters()});
     }
 

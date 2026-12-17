@@ -35,6 +35,7 @@ import {startGuestCleanup} from './guestCleanup';
 import {loadAuthenticatedSelfUser} from './loadAuthenticatedSelfUser';
 import {isRetryableClientStartupFailure, loadLocalClient} from './loadLocalClient';
 import {reportStartupFailure} from './reportStartupFailure';
+import {isTeamMembersFetchRequested} from './teamMembersFetchRequest';
 
 import '../../style/default.less';
 import {Context} from '../apiClient/auth/context';
@@ -682,16 +683,23 @@ export class App {
 
       let teamFeatures: FeatureList = {};
       let fetchedTeamMembers: QualifiedId[] = [];
-      let storedTeamMembers: QualifiedId[] = [];
+      let storedOnlyTeamMembers: QualifiedId[] = [];
 
       if (isNonEmptyString(selfUser.teamId)) {
         const {features} = await teamRepository.initTeam(selfUser.teamId);
         teamFeatures = features;
-        if (localStorage.getItem(App.LOCAL_STORAGE_SHOULD_FETCH_TEAM_MEMBERS_KEY) !== null) {
+        const shouldFetchTeamMembers = isTeamMembersFetchRequested(
+          localStorage.getItem(App.LOCAL_STORAGE_SHOULD_FETCH_TEAM_MEMBERS_KEY),
+        );
+        const storedTeamMembers = await teamRepository.loadStoredTeamMembers(selfUser.teamId);
+        if (shouldFetchTeamMembers) {
           fetchedTeamMembers = await teamRepository.fetchInitialTeamMembers(selfUser.teamId);
-        } else {
-          storedTeamMembers = await teamRepository.loadStoredTeamMembers(selfUser.teamId);
         }
+        storedOnlyTeamMembers = storedTeamMembers.filter(storedTeamMember => {
+          return !fetchedTeamMembers.some(fetchedTeamMember => {
+            return matchQualifiedIds(fetchedTeamMember, storedTeamMember);
+          });
+        });
       } else {
         const commonFeatures = (await this.core.service?.team.getCommonFeatureConfig()) ?? {};
         teamFeatures = {
@@ -786,7 +794,7 @@ export class App {
 
       const {connections, deadConnections} = await connectionRepository.getConnections([
         ...fetchedTeamMembers,
-        ...storedTeamMembers,
+        ...storedOnlyTeamMembers,
       ]);
 
       telemetry.timeStep(AppInitTimingsStep.RECEIVED_USER_DATA);
@@ -801,7 +809,7 @@ export class App {
       eventLogger.log(AppInitializationStep.ConversationsLoaded);
       // We load all the users the self user is connected with
       await userRepository.loadUsers(selfUser, connections, conversations, fetchedTeamMembers);
-      await userRepository.restoreStoredUsers(storedTeamMembers);
+      await userRepository.restoreStoredUsers(storedOnlyTeamMembers);
       // Only cleared once the members and their profiles were fetched, so an interrupted start retries.
       localStorage.removeItem(App.LOCAL_STORAGE_SHOULD_FETCH_TEAM_MEMBERS_KEY);
 
