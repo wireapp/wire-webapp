@@ -19,59 +19,22 @@
 
 import {memo, type FunctionComponent} from 'react';
 
-import {
-  joinButtonContainerStyles,
-  joinButtonIconStyles,
-  joinButtonStyles,
-  participatingStatusIconStyles,
-  participatingStatusStyles,
-} from './meetingStatus.styles';
+import {MeetingStatusView, type MeetingStatusViewProps} from './meetingStatusView';
 
 import {useApplicationContext} from '../../../../../../page/rootProvider';
-import {CallIcon} from '../../../../../../uiKit/dataDisplay/icon/callIcon';
-import {Button, ButtonVariant} from '../../../../../../uiKit/inputs/button/button';
-import {MeetingTemporalStatuses} from '../../../../utils/meetingStatusUtil';
 
-export interface MeetingStatusProps {
-  temporalStatus: MeetingTemporalStatuses;
-  joinMeeting: () => void;
-  isJoinDisabled: boolean;
-  isCallActive: boolean;
-}
+export type MeetingStatusProps = Omit<MeetingStatusViewProps, 'joinLabel' | 'participatingLabel'>;
 
-const MeetingStatusComponent: FunctionComponent<MeetingStatusProps> = ({
-  temporalStatus,
-  joinMeeting,
-  isJoinDisabled,
-  isCallActive,
-}: MeetingStatusProps) => {
+const MeetingStatusComponent: FunctionComponent<MeetingStatusProps> = (props: MeetingStatusProps) => {
   const {translate} = useApplicationContext();
 
-  if (isCallActive) {
-    return (
-      <div css={participatingStatusStyles}>
-        <CallIcon css={participatingStatusIconStyles} /> {translate('meetings.meetingStatus.participating')}
-      </div>
-    );
-  }
-
-  if (temporalStatus === MeetingTemporalStatuses.ON_GOING) {
-    return (
-      <div css={joinButtonContainerStyles}>
-        <Button
-          css={joinButtonStyles}
-          variant={ButtonVariant.PRIMARY}
-          onClick={joinMeeting}
-          disabled={isJoinDisabled}
-          data-uie-name="join-meeting-call"
-        >
-          <CallIcon css={joinButtonIconStyles} /> {translate('callJoin')}
-        </Button>
-      </div>
-    );
-  }
-
-  return null;
+  return (
+    <MeetingStatusView
+      {...props}
+      joinLabel={translate('callJoin')}
+      participatingLabel={translate('meetings.meetingStatus.participating')}
+    />
+  );
 };
 
 export const MeetingStatus = memo(MeetingStatusComponent);

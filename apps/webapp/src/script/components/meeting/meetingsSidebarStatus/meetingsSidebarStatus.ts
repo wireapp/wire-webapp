@@ -82,6 +82,18 @@ export const getMeetingsSidebarInstances = (
     .toSorted(compareMeetingInstances);
 };
 
+/** In the meeting's call from ten minutes before its start on: the meeting is attended, not upcoming or live. */
+const isAttending = (
+  instance: MeetingInstance,
+  nowInMilliseconds: number,
+  isSelfInMeetingCall: MeetingsSidebarStatusInput['isSelfInMeetingCall'],
+): boolean => {
+  return (
+    instance.start.getTime() - nowInMilliseconds <= soonWindowInMilliseconds &&
+    isSelfInMeetingCall(instance.meetingSeries.qualified_conversation)
+  );
+};
+
 const isOngoing = (instance: MeetingInstance, nowInMilliseconds: number): boolean => {
   return (
     getMeetingTemporalStatusAt(new Date(nowInMilliseconds), instance.start, instance.end) ===
@@ -93,11 +105,8 @@ const isOngoing = (instance: MeetingInstance, nowInMilliseconds: number): boolea
 export const getMeetingsSidebarStatus = (input: MeetingsSidebarStatusInput): MeetingsSidebarStatus => {
   const {meetingInstances, nowInMilliseconds, isSelfInMeetingCall} = input;
   const startOfNextDay = getStartOfNextDay(nowInMilliseconds);
-  const isInCall = (instance: MeetingInstance): boolean => {
-    return isSelfInMeetingCall(instance.meetingSeries.qualified_conversation);
-  };
   const isJoinedEarly = (instance: MeetingInstance): boolean => {
-    return instance.start.getTime() - nowInMilliseconds <= soonWindowInMilliseconds && isInCall(instance);
+    return isAttending(instance, nowInMilliseconds, isSelfInMeetingCall);
   };
   const upcomingCount = meetingInstances.filter(instance => {
     const start = instance.start.getTime();
@@ -105,7 +114,7 @@ export const getMeetingsSidebarStatus = (input: MeetingsSidebarStatusInput): Mee
     return start > nowInMilliseconds && start < startOfNextDay && !isJoinedEarly(instance);
   }).length;
   const live = maybe.find(instance => {
-    return isOngoing(instance, nowInMilliseconds) && !isInCall(instance);
+    return isOngoing(instance, nowInMilliseconds) && !isJoinedEarly(instance);
   }, meetingInstances);
 
   if (maybe.isJust(live)) {
@@ -160,6 +169,104 @@ export const getMillisecondsUntilMeetingsSidebarStatusChange = (
   for (const instance of meetingInstances) {
     if (isOngoing(instance, nowInMilliseconds)) {
       candidates.push(instance.end.getTime() - nowInMilliseconds + 1);
+    }
+  }
+
+  return Math.min(...candidates);
+};
+
+/** Most meetings listed in the peek; the rest is summed up in a "+N more" line. */
+export const meetingsSidebarPeekMaximumRows = 4;
+
+/** One meeting listed in the peek: soon, upcoming, live (not in its call) or attending (in its call). */
+export type MeetingsSidebarPeekRowModel =
+  | {
+      readonly tone: 'soon' | 'upcoming';
+      readonly meetingInstance: MeetingInstance;
+      readonly minutesUntilStart: number;
+    }
+  | {readonly tone: 'live' | 'attending'; readonly meetingInstance: MeetingInstance};
+
+export interface MeetingsSidebarPeekSelection {
+  readonly earlierCount: number;
+  readonly rows: readonly MeetingsSidebarPeekRowModel[];
+  readonly moreCount: number;
+}
+
+/** Meetings that touch today: started today, or still running after midnight. */
+const getTodayInstances = (
+  meetingInstances: readonly MeetingInstance[],
+  nowInMilliseconds: number,
+): readonly MeetingInstance[] => {
+  const dayStart = startOfDay(new Date(nowInMilliseconds)).getTime();
+  const startOfNextDay = getStartOfNextDay(nowInMilliseconds);
+
+  return meetingInstances.filter(instance => {
+    return instance.start.getTime() < startOfNextDay && instance.end.getTime() > dayStart;
+  });
+};
+
+const toPeekRowModel = (
+  meetingInstance: MeetingInstance,
+  nowInMilliseconds: number,
+  isSelfInMeetingCall: MeetingsSidebarStatusInput['isSelfInMeetingCall'],
+): MeetingsSidebarPeekRowModel => {
+  if (isAttending(meetingInstance, nowInMilliseconds, isSelfInMeetingCall)) {
+    return {tone: 'attending', meetingInstance};
+  }
+
+  if (isOngoing(meetingInstance, nowInMilliseconds)) {
+    return {tone: 'live', meetingInstance};
+  }
+
+  const millisecondsUntilStart = meetingInstance.start.getTime() - nowInMilliseconds;
+
+  return {
+    tone: millisecondsUntilStart <= soonWindowInMilliseconds ? 'soon' : 'upcoming',
+    meetingInstance,
+    minutesUntilStart: Math.ceil(millisecondsUntilStart / millisecondsPerMinute),
+  };
+};
+
+/** Splits today's meetings into the finished ones, at most four listed in start order, and the rest. */
+export const getMeetingsSidebarPeekSelection = (input: MeetingsSidebarStatusInput): MeetingsSidebarPeekSelection => {
+  const {meetingInstances, nowInMilliseconds, isSelfInMeetingCall} = input;
+  let earlierCount = 0;
+  const listed: MeetingsSidebarPeekRowModel[] = [];
+
+  for (const meetingInstance of getTodayInstances(meetingInstances, nowInMilliseconds)) {
+    const isPast = meetingInstance.end.getTime() < nowInMilliseconds;
+
+    if (isPast && !isSelfInMeetingCall(meetingInstance.meetingSeries.qualified_conversation)) {
+      earlierCount += 1;
+      continue;
+    }
+
+    listed.push(toPeekRowModel(meetingInstance, nowInMilliseconds, isSelfInMeetingCall));
+  }
+
+  return {
+    earlierCount,
+    rows: listed.slice(0, meetingsSidebarPeekMaximumRows),
+    moreCount: Math.max(0, listed.length - meetingsSidebarPeekMaximumRows),
+  };
+};
+
+/** Milliseconds until a row of the open peek can change: a countdown minute, a start, an end, or midnight. */
+export const getMillisecondsUntilMeetingsSidebarPeekChange = (
+  meetingInstances: readonly MeetingInstance[],
+  nowInMilliseconds: number,
+): number => {
+  const candidates = [getStartOfNextDay(nowInMilliseconds) - nowInMilliseconds];
+
+  for (const instance of getTodayInstances(meetingInstances, nowInMilliseconds)) {
+    const millisecondsUntilStart = instance.start.getTime() - nowInMilliseconds;
+    const millisecondsUntilEnd = instance.end.getTime() - nowInMilliseconds;
+
+    if (millisecondsUntilStart > 0) {
+      candidates.push(((millisecondsUntilStart - 1) % millisecondsPerMinute) + 1);
+    } else if (millisecondsUntilEnd >= 0) {
+      candidates.push(millisecondsUntilEnd + 1);
     }
   }
 

@@ -54,6 +54,7 @@ import {
 } from 'date-fns/locale';
 
 import type {Translate} from './localizerUtil/translationTypes';
+import {getRegionalDateLocale} from './regionalDateLocale';
 import {zeroPadding} from './util';
 
 const millisecondsPerSecond = 1000;
@@ -118,9 +119,6 @@ const defaultDateFnsLocale = enUS;
 let dateFnsLocale = defaultDateFnsLocale;
 export type LocaleType = keyof typeof dateFnsLocales;
 
-const DEFAULT_REGIONAL_DATE_LOCALE = 'en-US';
-let regionalDateLocale = DEFAULT_REGIONAL_DATE_LOCALE;
-
 const numeralDateFormatOptions: Intl.DateTimeFormatOptions = {
   day: '2-digit',
   month: '2-digit',
@@ -143,39 +141,16 @@ function findDateFnsLocale(localeName: string): typeof enUS {
   return matchingLocale[1];
 }
 
-function resolveRegionalDateLocale(localeName: string): string {
-  try {
-    const supportedLocales = Intl.DateTimeFormat.supportedLocalesOf(localeName);
-    const firstSupportedLocale = supportedLocales[0];
-
-    if (isUndefined(firstSupportedLocale)) {
-      return DEFAULT_REGIONAL_DATE_LOCALE;
-    }
-
-    return firstSupportedLocale;
-  } catch {
-    return DEFAULT_REGIONAL_DATE_LOCALE;
-  }
-}
-
 export function setDateLocale(newLocale: string): void {
   dateFnsLocale = findDateFnsLocale(newLocale);
 }
-
-export function setRegionalDateLocale(newLocale: string): void {
-  regionalDateLocale = resolveRegionalDateLocale(newLocale);
-}
-
-export const getRegionalDateLocale = (): string => {
-  return regionalDateLocale;
-};
 
 export const formatLocale = (date: FnDate | string | number, formatString: string): string => {
   return format(new Date(date), formatString, {locale: dateFnsLocale});
 };
 
 function formatRegionalDate(date: FnDate | string | number, options: Intl.DateTimeFormatOptions): string {
-  return new Intl.DateTimeFormat(regionalDateLocale, options).format(new Date(date));
+  return new Intl.DateTimeFormat(getRegionalDateLocale(), options).format(new Date(date));
 }
 
 /**

@@ -18,7 +18,7 @@
  */
 
 import {formatMeetingTimeRange} from './formatMeetingTimeRange';
-import {getRegionalDateLocale, setRegionalDateLocale} from '../../../../../util/timeUtil';
+import {getRegionalDateLocale, setRegionalDateLocale} from '../../../../../util/regionalDateLocale';
 import {describe, expect, it} from 'vitest';
 
 describe('formatMeetingTimeRange', () => {

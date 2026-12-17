@@ -17,10 +17,10 @@
  *
  */
 
-import type {FunctionComponent} from 'react';
+import type {FunctionComponent, KeyboardEvent, PointerEvent, Ref} from 'react';
 
 import cx from 'classnames';
-import {maybe} from 'true-myth';
+import {type Maybe, maybe} from 'true-myth';
 
 import {
   labelStyles,
@@ -40,11 +40,22 @@ import type {MeetingsSidebarPill, MeetingsSidebarTabText} from './meetingsSideba
 
 import {CallIcon} from '../../../../../../uiKit/dataDisplay/icon/callIcon';
 
+export interface MeetingsSidebarTabPeek {
+  readonly id: string;
+  readonly isOpen: boolean;
+}
+
 export interface MeetingsSidebarTabProps {
   readonly text: MeetingsSidebarTabText;
   readonly isActive: boolean;
   readonly conversationTabIndex: number;
   readonly onOpen: () => void;
+  /** The peek this entry opens, when there is one: its id and whether it is open. */
+  readonly peek: Maybe<MeetingsSidebarTabPeek>;
+  readonly ref?: Ref<HTMLButtonElement>;
+  readonly onKeyDown?: (event: KeyboardEvent<HTMLButtonElement>) => void;
+  readonly onPointerEnter?: (event: PointerEvent<HTMLButtonElement>) => void;
+  readonly onPointerLeave?: (event: PointerEvent<HTMLButtonElement>) => void;
 }
 
 /** Meetings entry of the sidebar: the label, the count of meetings left today and the status pill. */
@@ -53,22 +64,40 @@ export const MeetingsSidebarTab: FunctionComponent<MeetingsSidebarTabProps> = ({
   isActive,
   conversationTabIndex,
   onOpen,
+  peek,
+  ref,
+  onKeyDown,
+  onPointerEnter,
+  onPointerLeave,
 }: MeetingsSidebarTabProps) => {
   const {countText, pill} = text;
+  const isPeekOpen = peek.mapOr(false, ({isOpen}): boolean => {
+    return isOpen;
+  });
+  const peekId = peek.mapOr(undefined, ({id}): string => {
+    return id;
+  });
   const pillKind = pill.map(({kind}): MeetingsSidebarPill['kind'] => {
     return kind;
   });
 
   return (
     <button
+      ref={ref}
       id={`tab-${conversationTabIndex}`}
       type="button"
       role="tab"
       className={cx('conversations-sidebar-btn', {active: isActive})}
       css={meetingsTabStyles}
       onClick={onOpen}
-      title={text.accessibleName}
+      onKeyDown={onKeyDown}
+      onPointerEnter={onPointerEnter}
+      onPointerLeave={onPointerLeave}
+      title={isPeekOpen ? undefined : text.accessibleName}
       aria-label={text.accessibleName}
+      aria-expanded={peek.isJust ? isPeekOpen : undefined}
+      aria-controls={isPeekOpen ? peekId : undefined}
+      aria-keyshortcuts={peek.isJust ? 'ArrowRight' : undefined}
       aria-selected={isActive}
       data-uie-name="go-meetings"
       data-uie-status={isActive ? 'active' : 'inactive'}

@@ -29,7 +29,7 @@ const activeTab = '.conversations-sidebar-btn.active &';
 const activeExpandedTab = '.conversations-sidebar-items[data-is-collapsed="false"] .conversations-sidebar-btn.active &';
 
 /** Shape shared by every pill: the transparent border keeps outlined and filled pills one size. */
-const pillShape: CSSObject = {
+export const pillShape: CSSObject = {
   display: 'inline-flex',
   flexShrink: 0,
   alignItems: 'center',
@@ -44,14 +44,14 @@ const pillShape: CSSObject = {
 };
 
 /** Outlined accent pill: a meeting starts within the countdown window. */
-const soonPillColors: CSSObject = {
+export const soonPillColors: CSSObject = {
   borderColor: 'var(--accent-color)',
   backgroundColor: 'var(--app-bg-secondary)',
   color: 'var(--accent-color)',
 };
 
-/** Quiet pill: the count of meetings left today. */
-const neutralPillColors: CSSObject = {
+/** Quiet pill: the count of meetings left today, and later starts in the peek. */
+export const neutralPillColors: CSSObject = {
   backgroundColor: 'var(--gray-40)',
   color: 'var(--main-color)',
   'body.theme-dark &': {

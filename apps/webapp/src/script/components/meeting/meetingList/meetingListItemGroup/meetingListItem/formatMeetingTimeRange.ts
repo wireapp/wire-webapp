@@ -17,7 +17,7 @@
  *
  */
 
-import {getRegionalDateLocale} from '../../../../../util/timeUtil';
+import {getRegionalDateLocale} from '../../../../../util/regionalDateLocale';
 
 const timeFormatterOptions: Intl.DateTimeFormatOptions = {
   hour: '2-digit',
