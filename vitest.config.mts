@@ -538,7 +538,6 @@ export default defineConfig({
   test: {
     globals: false,
     env: {TZ: 'UTC'},
-    maxWorkers: 2,
     pool: 'forks',
     exclude: [...configDefaults.exclude, '**/{__mocks__,fixtures}/**'],
     projects: [
