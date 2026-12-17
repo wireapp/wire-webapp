@@ -19,13 +19,14 @@
 
 import type {MeetingType} from '../../../apiClient/meetings/createMeeting';
 import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
-import type {ScheduleMeetingRecurrenceOption} from '../scheduleMeetingModal/scheduleMeetingTypes';
+/** How often a meeting series repeats. */
+export type MeetingRecurrenceOption = 'doesNotRepeat' | 'daily' | 'weekly' | 'everyTwoWeeks' | 'everyFourWeeks';
 
 export type MeetingSeries = {
   series_start_date: string;
   series_end_date: string;
   duration_ms: number;
-  recurrence: ScheduleMeetingRecurrenceOption;
+  recurrence: MeetingRecurrenceOption;
   recurrence_until?: string;
   conversation_id: string;
   qualified_conversation: QualifiedId;

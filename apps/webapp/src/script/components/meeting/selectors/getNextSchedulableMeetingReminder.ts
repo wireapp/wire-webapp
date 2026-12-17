@@ -18,15 +18,17 @@
  */
 
 import {isUndefined} from '@sindresorhus/is';
+import {minutesToMilliseconds} from 'date-fns';
 import {Maybe} from 'true-myth';
 
 import {getFirstMeetingInstanceOnOrAfter, getNextMeetingInstance} from './getMeetingInstancesInRange';
 
-import {TIME_IN_MILLIS} from '../../../util/timeUtil';
 import type {MeetingInstance} from '../types/meetingInstance';
 import type {MeetingSeries} from '../types/meetingSeries';
 
-export const MEETING_REMINDER_OFFSET_MS = TIME_IN_MILLIS.FIVE_MINUTES + TIME_IN_MILLIS.FIVE_MINUTES;
+const meetingReminderLeadTimeInMinutes = 10;
+
+export const MEETING_REMINDER_OFFSET_MS = minutesToMilliseconds(meetingReminderLeadTimeInMinutes);
 
 export type SchedulableMeetingReminder = {
   occurrenceStart: Date;

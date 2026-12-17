@@ -20,7 +20,7 @@
 import {STATE as CALL_STATE} from '@wireapp/avs';
 import {describe, expect, it} from 'vitest';
 
-import {isMeetingCallInProgress} from './isMeetingCallInProgress';
+import {isMeetingCallInProgress, isSelfInMeetingCall} from './isMeetingCallInProgress';
 
 const meetingConversation = {id: 'meeting-conversation', domain: 'wire.test'};
 const otherConversation = {id: 'other-conversation', domain: 'wire.test'};
@@ -52,5 +52,34 @@ describe('isMeetingCallInProgress', () => {
       ),
     ).toBe(false);
     expect(isMeetingCallInProgress([], meetingConversation)).toBe(false);
+  });
+});
+
+describe('isSelfInMeetingCall', () => {
+  it.each([CALL_STATE.OUTGOING, CALL_STATE.ANSWERED, CALL_STATE.MEDIA_ESTAB])(
+    'counts the self user in during state %s',
+    state => {
+      expect(isSelfInMeetingCall([{qualifiedConversationId: meetingConversation, state}], meetingConversation)).toBe(
+        true,
+      );
+    },
+  );
+
+  it.each([CALL_STATE.NONE, CALL_STATE.INCOMING, CALL_STATE.TERM_LOCAL, CALL_STATE.TERM_REMOTE, CALL_STATE.UNKNOWN])(
+    'counts the self user out during state %s',
+    state => {
+      expect(isSelfInMeetingCall([{qualifiedConversationId: meetingConversation, state}], meetingConversation)).toBe(
+        false,
+      );
+    },
+  );
+
+  it('ignores calls in other conversations', () => {
+    expect(
+      isSelfInMeetingCall(
+        [{qualifiedConversationId: otherConversation, state: CALL_STATE.MEDIA_ESTAB}],
+        meetingConversation,
+      ),
+    ).toBe(false);
   });
 });

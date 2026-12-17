@@ -21,9 +21,8 @@ import {TZDate} from '@date-fns/tz';
 import {isUndefined} from '@sindresorhus/is';
 import {addDays, startOfDay} from 'date-fns';
 
-import type {ScheduleMeetingRecurrenceOption} from '../scheduleMeetingModal/scheduleMeetingTypes';
 import type {MeetingInstance} from '../types/meetingInstance';
-import type {MeetingSeries} from '../types/meetingSeries';
+import type {MeetingRecurrenceOption, MeetingSeries} from '../types/meetingSeries';
 import {getMeetingTemporalStatusAt, MeetingTemporalStatuses} from '../utils/meetingStatusUtil';
 
 const daysPerWeek = 7;
@@ -56,7 +55,7 @@ const isAfterRecurrenceUntil = (start: Date, recurrenceUntil?: string): boolean 
   return recurrenceUntil !== undefined && start.getTime() > Date.parse(recurrenceUntil);
 };
 
-const advanceInstanceStart = (start: TZDate, recurrence: ScheduleMeetingRecurrenceOption): TZDate => {
+const advanceInstanceStart = (start: TZDate, recurrence: MeetingRecurrenceOption): TZDate => {
   switch (recurrence) {
     case 'doesNotRepeat':
       return start;
@@ -77,11 +76,7 @@ const advanceInstanceStart = (start: TZDate, recurrence: ScheduleMeetingRecurren
  * Repeating series often have an anchor in the past; the list only needs instances inside the visible window.
  * This advances by whole recurrence steps (one day, week, etc.) until the candidate start is >= `from`.
  */
-const advanceToFirstInstanceOnOrAfter = (
-  anchor: TZDate,
-  from: Date,
-  recurrence: ScheduleMeetingRecurrenceOption,
-): TZDate => {
+const advanceToFirstInstanceOnOrAfter = (anchor: TZDate, from: Date, recurrence: MeetingRecurrenceOption): TZDate => {
   let current = anchor;
 
   // Step by whole recurrence periods (day/week/month), not by milliseconds.

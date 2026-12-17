@@ -19,10 +19,12 @@
 
 import type {FunctionComponent} from 'react';
 
+import {getMeetingsSidebarTabText} from './meetingsSidebarTab/getMeetingsSidebarTabText';
+import {MeetingsSidebarTab} from './meetingsSidebarTab/meetingsSidebarTab';
+
+import {useMeetingsSidebarStatus} from '../../../../../components/meeting/meetingsSidebarStatus/useMeetingsSidebarStatus';
 import {useMeetingStore} from '../../../../../components/meeting/meetingStore/meetingStoreProvider';
-import {CallIcon} from '../../../../../uiKit/dataDisplay/icon/callIcon';
 import {useApplicationContext} from '../../../../rootProvider';
-import {ConversationTab} from '../conversationTab/conversationTab';
 import {SidebarTabs} from '../useSidebarStore';
 
 type MeetingsConversationTabProps = {
@@ -36,9 +38,21 @@ export const MeetingsConversationTab: FunctionComponent<MeetingsConversationTabP
   isActive,
   onChangeTab,
 }: MeetingsConversationTabProps) => {
-  const {fireAndForgetInvoker, translate} = useApplicationContext();
+  const {clock, fireAndForgetInvoker, mainViewModel, translate} = useApplicationContext();
   const loadMeetings = useMeetingStore(state => {
     return state.loadMeetings;
+  });
+  const meetingSeries = useMeetingStore(state => {
+    return state.meetingSeries;
+  });
+  const hasMeetingsLoadError = useMeetingStore(state => {
+    return state.hasLoadError;
+  });
+  const status = useMeetingsSidebarStatus({
+    clock,
+    meetingSeries,
+    hasLoadError: hasMeetingsLoadError,
+    calls: mainViewModel.calling.callState.calls,
   });
 
   const openMeetings = (): void => {
@@ -50,15 +64,11 @@ export const MeetingsConversationTab: FunctionComponent<MeetingsConversationTabP
   };
 
   return (
-    <ConversationTab
-      title={translate('meetings.navigation.title')}
-      label={translate('meetings.navigation.label')}
-      type={SidebarTabs.MEETINGS}
-      Icon={<CallIcon />}
-      onChangeTab={openMeetings}
-      conversationTabIndex={conversationTabIndex}
-      dataUieName="go-meetings"
+    <MeetingsSidebarTab
+      text={getMeetingsSidebarTabText(status, translate)}
       isActive={isActive}
+      conversationTabIndex={conversationTabIndex}
+      onOpen={openMeetings}
     />
   );
 };
