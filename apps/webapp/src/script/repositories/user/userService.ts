@@ -113,10 +113,6 @@ export class UserService {
     await this.storageService.delete(this.USER_STORE_NAME, primaryKey);
   }
 
-  /**
-   * Saves a user entity in the local database.
-   * @returns Resolves with the conversation entity
-   */
   loadTeamMemberRolesFromDb(): Promise<StoredTeamMemberRoles | undefined> {
     return this.storageService.load<StoredTeamMemberRoles>(StorageSchemata.OBJECT_STORE.AMPLIFY, TEAM_MEMBER_ROLES_KEY);
   }
@@ -125,6 +121,10 @@ export class UserService {
     await this.storageService.save(StorageSchemata.OBJECT_STORE.AMPLIFY, TEAM_MEMBER_ROLES_KEY, teamMemberRoles);
   }
 
+  /**
+   * Saves a user entity in the local database.
+   * @returns Resolves with the conversation entity
+   */
   async saveUserInDb(user: UserRecord): Promise<void> {
     const primaryKey = constructUserPrimaryKey(user.qualified_id);
 

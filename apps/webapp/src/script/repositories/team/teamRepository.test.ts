@@ -29,6 +29,7 @@ import {UserType} from '../../apiClient/user/user';
 import {amplify} from 'amplify';
 
 import {randomUUID} from 'crypto';
+import {Maybe, task} from 'true-myth';
 
 import {AssetRepository} from '../assets/assetRepository';
 import {User} from '../entity/user/user';
@@ -233,35 +234,58 @@ describe('TeamRepository', () => {
         .spyOn(teamService, 'getAllTeamMembers')
         .mockResolvedValue({members: [], hasMore: true, pagingState: 'next-page'});
 
-      const {membersSource} = await teamRepo.initTeam(team_metadata.id);
+      await teamRepo.fetchInitialTeamMembers(team_metadata.id);
 
       expect(getAllTeamMembers).toHaveBeenCalledTimes(1);
       expect(getAllTeamMembers).toHaveBeenCalledWith(team_metadata.id, 100);
-      expect(membersSource).toBe('backend');
     });
 
-    it('restores the stored team members and roles without fetching them when not required', async () => {
-      const [teamRepo, {teamService, teamState, userRepository}] = buildConnectionRepository();
+    it('does not fetch the team members', async () => {
+      const [teamRepo, {teamService}] = buildConnectionRepository();
       vi.spyOn(teamService, 'getTeamById').mockResolvedValue(team_metadata);
       vi.spyOn(teamService, 'getWhitelistedServices').mockResolvedValue(services_data);
       vi.spyOn(teamService, 'getAllTeamFeatures').mockResolvedValue({} as FeatureList);
       vi.spyOn(teamRepo, 'getSelfMember').mockResolvedValue(new TeamMemberEntity(randomUUID()));
       const getAllTeamMembers = vi.spyOn(teamService, 'getAllTeamMembers');
-      userRepository.loadTeamMemberRoles = vi.fn().mockResolvedValue({
-        roles: {'partner-id': ROLE.PARTNER},
-        inviters: {'partner-id': 'inviter-id'},
-      });
+
+      await teamRepo.initTeam(team_metadata.id);
+
+      expect(getAllTeamMembers).not.toHaveBeenCalled();
+    });
+
+    it('loads the stored team members and roles without fetching them', async () => {
+      const [teamRepo, {teamService, teamState, userRepository}] = buildConnectionRepository();
+      const getAllTeamMembers = vi.spyOn(teamService, 'getAllTeamMembers');
+      userRepository.loadTeamMemberRoles = vi.fn().mockReturnValue(
+        task.resolve(
+          Maybe.just({
+            roles: {'partner-id': ROLE.PARTNER},
+            inviters: {'partner-id': 'inviter-id'},
+          }),
+        ),
+      );
       const storedMemberIds: QualifiedId[] = [{id: 'partner-id', domain: 'self-domain'}];
       userRepository.getStoredTeamMemberIds = vi.fn().mockResolvedValue(storedMemberIds);
 
-      const {members, membersSource} = await teamRepo.initTeam(team_metadata.id, {shouldFetchMembers: false});
+      const members = await teamRepo.loadStoredTeamMembers(team_metadata.id);
 
       expect(getAllTeamMembers).not.toHaveBeenCalled();
       expect(userRepository.getStoredTeamMemberIds).toHaveBeenCalledWith(team_metadata.id);
       expect(members).toEqual(storedMemberIds);
-      expect(membersSource).toBe('database');
       expect(teamState.isExternal('partner-id')).toBe(true);
       expect(teamState.memberInviters()).toEqual({'partner-id': 'inviter-id'});
+    });
+
+    it('still loads the stored team members when the stored roles cannot be read', async () => {
+      const [teamRepo, {teamState, userRepository}] = buildConnectionRepository();
+      userRepository.loadTeamMemberRoles = vi.fn().mockReturnValue(task.reject(new Error('db failure')));
+      const storedMemberIds: QualifiedId[] = [{id: 'member-id', domain: 'self-domain'}];
+      userRepository.getStoredTeamMemberIds = vi.fn().mockResolvedValue(storedMemberIds);
+
+      const members = await teamRepo.loadStoredTeamMembers(team_metadata.id);
+
+      expect(members).toEqual(storedMemberIds);
+      expect(teamState.memberRoles()).toEqual({});
     });
 
     it('stores the self role even when the self member is not part of the first page', async () => {
@@ -275,7 +299,6 @@ describe('TeamRepository', () => {
       });
       const saveTeamMemberRoles = vi.fn().mockResolvedValue(undefined);
       userRepository.saveTeamMemberRoles = saveTeamMemberRoles;
-      vi.spyOn(teamService, 'getAllTeamMembers').mockResolvedValue({members: [], hasMore: true, pagingState: 'x'});
 
       await teamRepo.initTeam(team_metadata.id);
 

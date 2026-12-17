@@ -110,6 +110,7 @@ import {type WebSocketReconnectContext, WEBSOCKET_STATE} from '../apiClient/tcp/
 import {WebSocketClient} from '../apiClient/tcp/webSocketClient';
 import {FEATURE_KEY, FEATURE_STATUS} from '../apiClient/team/feature/featureList.types';
 import {QualifiedId} from '../apiClient/user/qualifiedId';
+import {LocalStorageKey} from '../auth/module/action/localStorageKeys';
 import {TypedEventEmitter} from '../commons/typedEventEmitter/typedEventEmitter';
 import {TimeInMillis} from '../commons/util/timeUtil';
 import {getLogger} from '../logger/getLogger';
@@ -232,15 +233,6 @@ type Events = {
 };
 
 export const AccountLocalStorageStore = LocalStorageStore('core_account');
-const MISSED_NOTIFICATION_LOCAL_STORAGE_KEY = 'has_missing_notification';
-
-/**
- * Whether the app was reloaded to recover from missed notifications, i.e. the full state has to be re-synchronized.
- * The flag is removed once the missed notification is acknowledged on the websocket.
- */
-export function isRecoveringFromMissedNotifications(): boolean {
-  return AccountLocalStorageStore.has(MISSED_NOTIFICATION_LOCAL_STORAGE_KEY);
-}
 
 export class Account extends TypedEventEmitter<Events> {
   private readonly apiClient: APIClient;
@@ -1753,7 +1745,7 @@ export class Account extends TypedEventEmitter<Events> {
    *
    * On first detection of the missed notification:
    * - We set a local storage flag (`has_missing_notification`) to mark that we've
-   *   entered this state.
+   *   entered this state, and mark the team members to be fetched again.
    * - We reload the application so the state can be re-fetched from scratch.
    *
    * On the next load:
@@ -1763,12 +1755,13 @@ export class Account extends TypedEventEmitter<Events> {
    */
   private readonly reactToMissedNotification = (): void => {
     this.logger.info('Reacting to missed notification from consumable async websocket');
-    const localStorageKey = MISSED_NOTIFICATION_LOCAL_STORAGE_KEY;
+    const localStorageKey = 'has_missing_notification';
 
     // First-time handling: set flag and reload to trigger full re-fetch of state.
     if (!AccountLocalStorageStore.has(localStorageKey)) {
       this.logger.info('First missed notification detected, reloading to recover state');
       AccountLocalStorageStore.add(localStorageKey, 'true');
+      localStorage.setItem(LocalStorageKey.AUTH.SHOULD_FETCH_TEAM_MEMBERS, 'true');
       window.location.reload();
       return;
     }

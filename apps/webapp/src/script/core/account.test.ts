@@ -51,6 +51,7 @@ import {isUUIDv4} from '../commons/util/validationUtil';
 import {GenericMessage, Text} from '@wireapp/protocol-messaging';
 
 import {Account, EVENTS} from './account';
+import {LocalStorageKey} from '../auth/module/action/localStorageKeys';
 import {Maybe, result, task} from 'true-myth';
 import type {MetaClient} from './client/clientService';
 import {ConnectionState} from './connectionState/connectionState';
@@ -177,6 +178,40 @@ describe('Account', () => {
     expect(() => {
       account['handleNotificationQueueError']('unexpected rejection');
     }).not.toThrow();
+  });
+
+  describe('reactToMissedNotification', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('marks the team members to be fetched again before reloading', () => {
+      using apiClient = new APIClient({
+        platform: nodePlatform,
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
+      });
+      const account = createAccountForTest(apiClient);
+      const storage = new Map<string, string>();
+      const setItem = vi.fn((key: string, value: string) => {
+        storage.set(key, value);
+      });
+      const reload = vi.fn();
+      vi.stubGlobal('localStorage', {
+        getItem: (key: string) => {
+          return storage.get(key) ?? null;
+        },
+        setItem,
+        removeItem: (key: string) => {
+          storage.delete(key);
+        },
+      });
+      vi.stubGlobal('window', {location: {reload}});
+
+      account['reactToMissedNotification']();
+
+      expect(setItem).toHaveBeenCalledWith(LocalStorageKey.AUTH.SHOULD_FETCH_TEAM_MEMBERS, 'true');
+      expect(reload).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('getLocalClient', () => {

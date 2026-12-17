@@ -487,20 +487,39 @@ describe('UserRepository', () => {
         expect(userWithAvailability).toHaveLength(partialUsers.length);
       });
 
-      it('restores stored users from the DB without fetching them', async () => {
-        const [connectedUser, ...storedUsers] = localUsers;
-        const connections = createConnections([connectedUser]);
-        const fetchUserSpy = vi.spyOn(userService, 'getUsers').mockResolvedValue({found: [connectedUser]});
-        const storedUserIds = storedUsers.map(user => {
+    });
+
+    describe('restoreStoredUsers', () => {
+      const localUsers = [
+        generateAPIUser(undefined, {assets: []}),
+        generateAPIUser(undefined, {assets: []}),
+        generateAPIUser(undefined, {assets: []}),
+      ];
+      let userRepository: UserRepository;
+      let userState: UserState;
+      let userService: UserService;
+
+      beforeEach(async () => {
+        [userRepository, {userState, userService}] = await buildUserRepository(translateForTest);
+        vi.resetAllMocks();
+        vi.spyOn(userService, 'loadUsersFromDb').mockResolvedValue(localUsers);
+        const selfUser = new User('self', '', translateForTest);
+        selfUser.isMe = true;
+        userState.self(selfUser);
+        userState.users([selfUser]);
+      });
+
+      it('adds the stored users from the DB without fetching them', async () => {
+        const fetchUserSpy = vi.spyOn(userService, 'getUsers');
+        const storedUserIds = localUsers.map(user => {
           return requireValueForTest(user.qualified_id);
         });
 
-        await userRepository.loadUsers(new User('self', '', translateForTest), connections, [], [], storedUserIds);
+        await userRepository.restoreStoredUsers(storedUserIds);
 
-        expect(fetchUserSpy).toHaveBeenCalledTimes(1);
-        expect(fetchUserSpy).toHaveBeenCalledWith([requireValueForTest(connectedUser.qualified_id)]);
+        expect(fetchUserSpy).not.toHaveBeenCalled();
         expect(userState.users()).toHaveLength(localUsers.length + 1);
-        storedUsers.forEach(storedUser => {
+        localUsers.forEach(storedUser => {
           const restoredUser = userState.users().find(user => {
             return matchQualifiedIds(user.qualifiedId, storedUser.qualified_id);
           });
@@ -508,17 +527,31 @@ describe('UserRepository', () => {
         });
       });
 
-      it('fetches stored users that are also referenced by a connection only once', async () => {
-        const connections = createConnections(localUsers);
-        const fetchUserSpy = vi.spyOn(userService, 'getUsers').mockResolvedValue({found: localUsers});
-        const userIds = localUsers.map(user => {
-          return requireValueForTest(user.qualified_id);
+      it('keeps users that are already known', async () => {
+        const [loadedUser, ...storedUsers] = localUsers;
+        vi.spyOn(userService, 'getUsers').mockResolvedValue({found: [loadedUser]});
+        await userRepository.loadUsers(
+          new User('self', '', translateForTest),
+          createConnections([loadedUser]),
+          [],
+          [],
+        );
+        const knownUser = userState.users().find(user => {
+          return matchQualifiedIds(user.qualifiedId, loadedUser.qualified_id);
         });
 
-        await userRepository.loadUsers(new User('self', '', translateForTest), connections, [], [], userIds);
+        await userRepository.restoreStoredUsers(
+          [loadedUser, ...storedUsers].map(user => {
+            return requireValueForTest(user.qualified_id);
+          }),
+        );
 
-        expect(fetchUserSpy).toHaveBeenCalledWith(userIds);
         expect(userState.users()).toHaveLength(localUsers.length + 1);
+        expect(
+          userState.users().find(user => {
+            return matchQualifiedIds(user.qualifiedId, loadedUser.qualified_id);
+          }),
+        ).toBe(knownUser);
       });
     });
 
