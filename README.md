@@ -134,19 +134,19 @@ After packaging, `npx just verify-server-package` extracts the ZIP outside the r
 
 All Vitest APIs must be explicitly imported directly from `vitest`. Implicit test runner globals, ambient test runner declarations and automatic imports are prohibited.
 
-Ordinary tests are discovered by convention under `apps/server/`, `apps/webapp/{bin,src,test}/` and `tools/` using the `*.test.*` and `*.spec.*` filename patterns. Adding a test in these locations does not require a configuration change. The `unit` project uses Node.js by default for every extension, including `.tsx` files that do not use browser APIs.
+Ordinary tests are discovered by convention under `apps/server/`, `apps/webapp/{bin,src,test}/` and `tools/` using the `*.test.*` and `*.spec.*` filename patterns. Adding a test in these locations does not require a configuration change. Vitest selects the environment from the project directory, not the test file extension.
 
-Add the jsdom environment directive after the license header only when a suite needs DOM or browser APIs.
+The `node` project runs tests under `apps/server/`, `tools/`, `apps/webapp/bin/` and the platform-independent `apps/webapp/src/script/{apiClient,logger,outbox}/` directories in Node.js. The `webapp` project uses jsdom for tests under `apps/webapp/src/` and `apps/webapp/test/`, excluding those Node directories and `apps/webapp/src/script/core/`. The `core-lib` project keeps the specialized Core Crypto test boundary. Webapp tests use jsdom by default, including tests of pure functions colocated with browser code. Add a `/** @vitest-environment node */` directive only when a test inside the webapp project depends on Node runtime behavior that fails under jsdom.
 
 ```typescript
-/** @vitest-environment jsdom */
+/** @vitest-environment node */
 ```
 
 Import only the setup each suite needs. React Testing Library suites normally import `reactTestSetup` from `apps/webapp/test/vitest/`. It sets React's act environment and registers cleanup once per test. Suites that need custom cleanup ordering import only `reactActTestSetup` and retain their local cleanup. Existing legacy suites that use shared React cleanup import `reactCleanupTestSetup` before `webappLegacyTestSetup`. The legacy setup supplies the act lifecycle. Import `@testing-library/jest-dom/vitest` for DOM matchers, `testIdAttributeTestSetup` when querying `data-uie-name`, and `intersectionObserverTestSetup` when a suite needs the observer stub. Import `core-js/full/reflect` before modules that need decorator metadata. Import the existing `wireEnvMock` before modules that read runtime configuration. Suites that resolve the TeamState token can import the focused `teamStateTestSetup` fixture from `apps/webapp/test/vitest/`.
 
 The existing Core Crypto boundary remains the `core-lib` project. A temporary set of tests still imports `webappLegacyTestSetup` because it relies on legacy application services and singletons. New tests should use focused fixtures and avoid that bootstrap unless the test specifically covers legacy application integration.
 
-Configuration tests live alongside the generators and metadata functions in `apps/server/configuration/`. Run `npx just test --project unit apps/server/configuration` to check them.
+Configuration tests live alongside the generators and metadata functions in `apps/server/configuration/`. Run `npx just test --project node apps/server/configuration` to check them.
 
 Run all unit tests:
 
@@ -158,9 +158,9 @@ Run `npx just test-ci` for unified coverage with thresholds for the webapp, serv
 
 Core tests run in the `core-lib` Node project with shared IndexedDB and localStorage setup. Run them with `npx just test --project core-lib`. Core coverage thresholds are 49% branches, 53% functions, and 62% lines and statements. Explicit service fixtures live in `src/script/util/test/createCoreTestFixture.ts`.
 
-API-client source lives in `apps/webapp/src/script/apiClient/` and is compiled and watched directly by Rspack. Import individual source modules using relative paths. Browser adapters are passed at the webapp construction boundaries. Node tests pass the Node adapters explicitly and run with `npx just test --project unit apps/webapp/src/script/apiClient`. Coverage thresholds are 50% branches, 40% functions, and 53% lines and statements. `tsconfig.api-client.json` preserves the source's stricter checks without emitting a separate library build. `APIClient.VERSION` retains the final standalone SDK version, `27.96.0`, independently of the webapp release version.
+API-client source lives in `apps/webapp/src/script/apiClient/` and is compiled and watched directly by Rspack. Import individual source modules using relative paths. Browser adapters are passed at the webapp construction boundaries. Node tests pass the Node adapters explicitly and run with `npx just test --project node apps/webapp/src/script/apiClient`. Coverage thresholds are 50% branches, 40% functions, and 53% lines and statements. `tsconfig.api-client.json` preserves the source's stricter checks without emitting a separate library build. `APIClient.VERSION` retains the final standalone SDK version, `27.96.0`, independently of the webapp release version.
 
-UI-kit components live in `apps/webapp/src/script/uiKit/` and are compiled and watched directly by Rspack. Import individual source modules using relative paths. Tests that render components opt into jsdom with the file directive and import the focused React setup they need. Pure component logic stays in Node even when its test uses `.tsx`. Run the tests with `npx just test --project unit apps/webapp/src/script/uiKit`. The Emotion theme augmentation lives beside the components in `emotion.d.ts` and is included by the webapp TypeScript configurations.
+UI-kit components live in `apps/webapp/src/script/uiKit/` and are compiled and watched directly by Rspack. Import individual source modules using relative paths. Tests run in jsdom and import the focused React setup they need when they render components. Pure component logic colocated with UI-kit components also runs in jsdom. Run the tests with `npx just test --project webapp apps/webapp/src/script/uiKit`. The Emotion theme augmentation lives beside the components in `emotion.d.ts` and is included by the webapp TypeScript configurations.
 
 Asset encryption uses the browser crypto implementation explicitly. Node asset tests pass the Node implementation through the existing asset functions and `AssetService` constructor. Core source changes are compiled and watched directly by Rspack, without a separate library build or watcher.
 

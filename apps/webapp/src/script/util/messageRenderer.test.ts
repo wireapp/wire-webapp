@@ -17,8 +17,6 @@
  *
  */
 
-/** @vitest-environment jsdom */
-
 import './test/mock/wireEnvMock';
 
 import {renderMessage, getRenderedTextContent} from './messageRenderer';

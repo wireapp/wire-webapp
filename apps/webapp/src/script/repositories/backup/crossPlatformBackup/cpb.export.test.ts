@@ -17,8 +17,6 @@
  *
  */
 
-/** @vitest-environment jsdom */
-
 import '../../../../../test/vitest/webappLegacyTestSetup';
 
 import {maybe as Maybe} from 'true-myth';

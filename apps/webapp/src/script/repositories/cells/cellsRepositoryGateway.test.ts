@@ -8,8 +8,6 @@
  * (at your option) any later version.
  */
 
-/** @vitest-environment jsdom */
-
 import {describe, expect, it, type Mocked, vi} from 'vitest';
 import {createCellsRepositoryGateway} from './cellsRepositoryGateway';
 import type {DraftIdentity, UploadSource} from './upload/identity';

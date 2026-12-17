@@ -8,8 +8,6 @@
  * (at your option) any later version.
  */
 
-/** @vitest-environment jsdom */
-
 import '../../../../../../../test/vitest/reactTestSetup';
 
 import {describe, expect, it, type Mock, vi} from 'vitest';

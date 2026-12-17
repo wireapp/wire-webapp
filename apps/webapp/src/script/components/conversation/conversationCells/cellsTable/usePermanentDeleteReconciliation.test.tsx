@@ -17,8 +17,6 @@
  *
  */
 
-/** @vitest-environment jsdom */
-
 import '../../../../../../test/vitest/reactTestSetup';
 
 import {describe, expect, it, type Mock, vi} from 'vitest';

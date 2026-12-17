@@ -17,8 +17,6 @@
  *
  */
 
-/** @vitest-environment jsdom */
-
 import '../../../../../test/vitest/reactActTestSetup';
 
 import {ReactElement} from 'react';

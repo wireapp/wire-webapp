@@ -17,8 +17,6 @@
  *
  */
 
-/** @vitest-environment jsdom */
-
 import '../../../../../../test/vitest/webappLegacyTestSetup';
 
 import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';

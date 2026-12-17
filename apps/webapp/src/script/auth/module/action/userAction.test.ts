@@ -17,8 +17,6 @@
  *
  */
 
-/** @vitest-environment jsdom */
-
 import '../../../util/test/mock/wireEnvMock';
 
 import {UserActionCreator} from './creator/userActionCreator';

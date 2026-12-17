@@ -17,8 +17,6 @@
  *
  */
 
-/** @vitest-environment jsdom */
-
 import '../../../../test/vitest/testIdAttributeTestSetup';
 
 import '../../../../test/vitest/intersectionObserverTestSetup';

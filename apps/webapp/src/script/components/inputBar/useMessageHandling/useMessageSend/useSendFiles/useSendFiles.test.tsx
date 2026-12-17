@@ -8,8 +8,6 @@
  * (at your option) any later version.
  */
 
-/** @vitest-environment jsdom */
-
 import '../../../../../../../test/vitest/webappLegacyTestSetup';
 
 import {act, cleanup, renderHook} from '@testing-library/react';

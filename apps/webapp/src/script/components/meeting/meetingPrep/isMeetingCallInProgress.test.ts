@@ -17,8 +17,6 @@
  *
  */
 
-/** @vitest-environment jsdom */
-
 import '../../../../../test/vitest/webappLegacyTestSetup';
 
 import {STATE as CALL_STATE} from '@wireapp/avs';

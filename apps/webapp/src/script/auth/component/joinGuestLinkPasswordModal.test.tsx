@@ -17,8 +17,6 @@
  *
  */
 
-/** @vitest-environment jsdom */
-
 import '@testing-library/jest-dom/vitest';
 
 import '../../../../test/vitest/intersectionObserverTestSetup';

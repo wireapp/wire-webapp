@@ -17,8 +17,6 @@
  *
  */
 
-/** @vitest-environment jsdom */
-
 import {noop} from 'noop-esm';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 

@@ -1,5 +1,3 @@
-/** @vitest-environment jsdom */
-
 import '../../../util/test/mock/wireEnvMock';
 
 import {beforeEach, describe, expect, it, vi} from 'vitest';

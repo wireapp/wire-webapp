@@ -17,8 +17,6 @@
  *
  */
 
-/** @vitest-environment jsdom */
-
 import '../../../../../../../test/vitest/reactTestSetup';
 
 import {act, renderHook, waitFor} from '@testing-library/react';

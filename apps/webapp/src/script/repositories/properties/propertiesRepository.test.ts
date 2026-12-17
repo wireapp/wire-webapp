@@ -17,8 +17,6 @@
  *
  */
 
-/** @vitest-environment jsdom */
-
 import 'core-js/full/reflect';
 
 import '../../util/test/mock/wireEnvMock';

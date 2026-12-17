@@ -1,5 +1,3 @@
-/** @vitest-environment jsdom */
-
 import '../../../../test/vitest/reactTestSetup';
 
 import {afterEach, describe, expect, it, vi} from 'vitest';

@@ -17,8 +17,6 @@
  *
  */
 
-/** @vitest-environment jsdom */
-
 import '../../../util/test/mock/wireEnvMock';
 
 import type {ConversationEvent} from '../../../apiClient/event/conversationEvent';

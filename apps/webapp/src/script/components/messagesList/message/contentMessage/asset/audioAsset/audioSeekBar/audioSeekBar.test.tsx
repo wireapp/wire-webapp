@@ -17,8 +17,6 @@
  *
  */
 
-/** @vitest-environment jsdom */
-
 import '../../../../../../../../../test/vitest/reactTestSetup';
 
 import {act, fireEvent, render} from '@testing-library/react';

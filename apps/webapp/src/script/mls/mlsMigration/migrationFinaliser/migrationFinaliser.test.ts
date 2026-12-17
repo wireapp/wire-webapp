@@ -17,8 +17,6 @@
  *
  */
 
-/** @vitest-environment jsdom */
-
 import '../../../../../test/vitest/webappLegacyTestSetup';
 
 import {afterAll, describe, expect, it, vi} from 'vitest';

@@ -17,8 +17,6 @@
  *
  */
 
-/** @vitest-environment jsdom */
-
 import {getConnectionQualityHander} from './connectionQualityHandler';
 import {requireValueForTest} from '../../page/testSupport/rootContextTestSupport';
 import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';

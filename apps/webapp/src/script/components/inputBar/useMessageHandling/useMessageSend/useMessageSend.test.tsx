@@ -8,8 +8,6 @@
  * (at your option) any later version.
  */
 
-/** @vitest-environment jsdom */
-
 import '../../../../util/test/mock/wireEnvMock';
 
 import '../../../../../../test/vitest/reactActTestSetup';

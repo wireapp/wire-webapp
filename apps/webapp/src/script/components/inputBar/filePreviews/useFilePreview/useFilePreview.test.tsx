@@ -1,5 +1,3 @@
-/** @vitest-environment jsdom */
-
 import '../../../../util/test/mock/wireEnvMock';
 
 import '../../../../../../test/vitest/reactActTestSetup';

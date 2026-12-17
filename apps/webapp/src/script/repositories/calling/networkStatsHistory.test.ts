@@ -1,5 +1,3 @@
-/** @vitest-environment jsdom */
-
 import '../../../../test/vitest/webappLegacyTestSetup';
 
 import {createDeterministicClock, type DeterministicClock} from '@enormora/clock/deterministic-clock';

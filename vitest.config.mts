@@ -27,7 +27,8 @@ const coreTestDirectory = 'apps/webapp/test/core';
 const serverCoverage = 'apps/server/{*,configuration/**/*,routes/**/*,util/**/*}.{js,ts}';
 const testFilePattern = '*.{test,spec}.{js,jsx,ts,tsx,mjs,cjs,mts,cts}';
 
-const coreTestFiles = [`${webappSource}/core/**/${testFilePattern}`];
+const coreTests = `${webappSource}/core/**/${testFilePattern}`;
+const platformIndependentTests = `${webappSource}/{apiClient,logger,outbox}/**/${testFilePattern}`;
 
 export default defineConfig({
   root: repositoryRoot,
@@ -37,14 +38,21 @@ export default defineConfig({
     globals: false,
     env: {TZ: 'UTC'},
     pool: 'forks',
-    exclude: [...configDefaults.exclude, '**/{__mocks__,fixtures}/**'],
+    exclude: [...configDefaults.exclude, '**/{__mocks__,build,dist,fixtures}/**', 'apps/webapp/test/e2eTests/**'],
     projects: [
       {
         test: {
-          name: 'unit',
+          name: 'node',
           environment: 'node',
-          include: [`{apps/server,apps/webapp/{bin,src,test},tools}/**/${testFilePattern}`],
-          exclude: ['**/dist/**', '**/build/**', 'apps/webapp/test/e2eTests/**', `${webappSource}/core/**`],
+          include: [`{apps/server,apps/webapp/bin,tools}/**/${testFilePattern}`, platformIndependentTests],
+        },
+      },
+      {
+        test: {
+          name: 'webapp',
+          environment: 'jsdom',
+          include: [`apps/webapp/{src,test}/**/${testFilePattern}`],
+          exclude: [platformIndependentTests, coreTests],
         },
       },
       {
@@ -59,7 +67,7 @@ export default defineConfig({
             },
           ],
           setupFiles: [`${coreTestDirectory}/coreTestSetup.ts`],
-          include: coreTestFiles,
+          include: [coreTests],
         },
       },
     ],
