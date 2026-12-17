@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../util/test/mock/wireEnvMock';
+
 import {describe, expect, it} from 'vitest';
 
 import {StatusType} from '../../../message/statusType';

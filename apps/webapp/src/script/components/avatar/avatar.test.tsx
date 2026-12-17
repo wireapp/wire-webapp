@@ -17,6 +17,10 @@
  *
  */
 
+import '../../../../test/vitest/reactCleanupTestSetup';
+
+import '../../../../test/vitest/webappLegacyTestSetup';
+
 import {act, fireEvent, render} from '@testing-library/react';
 
 import {describe, expect, it, vi} from 'vitest';

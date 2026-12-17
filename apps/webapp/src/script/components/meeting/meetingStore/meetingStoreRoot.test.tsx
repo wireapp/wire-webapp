@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../../test/vitest/webappLegacyTestSetup';
+
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {afterEach, describe, expect, it, type Mock, vi} from 'vitest';

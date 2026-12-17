@@ -1,4 +1,5 @@
 /** @vitest-environment node */
+// The plain Buffer case is registered only when Window is undefined.
 
 /*
  * Wire

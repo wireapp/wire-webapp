@@ -17,6 +17,10 @@
  *
  */
 
+import '../../../../test/vitest/reactCleanupTestSetup';
+
+import '../../../../test/vitest/webappLegacyTestSetup';
+
 import {afterEach, beforeAll, beforeEach, describe, expect, it, type Mock, type MockInstance, vi} from 'vitest';
 
 import {initializeConversationWelcomeCryptoTypesForTest} from '../../../../test/runnerFixtures/conversationRepositoryMlsWelcome.mocks';

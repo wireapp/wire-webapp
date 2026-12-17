@@ -17,6 +17,16 @@
  *
  */
 
+import '../../../../../test/vitest/intersectionObserverTestSetup';
+
+import 'core-js/full/reflect';
+
+import '../../../util/test/mock/wireEnvMock';
+import '../../../../../test/vitest/teamStateTestSetup';
+
+import '../../../../../test/vitest/reactTestSetup';
+import '@testing-library/jest-dom/vitest';
+
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {task} from 'true-myth';

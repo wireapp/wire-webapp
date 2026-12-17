@@ -1,3 +1,5 @@
+import '../../../../test/vitest/reactTestSetup';
+
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {toBeInTheDocument, toHaveAttribute, toHaveTextContent} from '@testing-library/jest-dom/matchers';
 import {fireEvent, render, screen} from '@testing-library/react';

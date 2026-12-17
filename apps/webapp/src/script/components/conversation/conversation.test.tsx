@@ -16,6 +16,8 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
+import '../../../../test/vitest/webappLegacyTestSetup';
+
 import {memo, useEffect, type ComponentProps, type ReactElement} from 'react';
 
 import {act, cleanup, fireEvent, render, within, type RenderResult} from '@testing-library/react';

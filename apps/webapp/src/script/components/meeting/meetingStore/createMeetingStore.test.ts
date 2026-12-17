@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../../test/vitest/webappLegacyTestSetup';
+
 import {describe, expect, it, type Mock, vi} from 'vitest';
 import nodeAssert from 'node:assert';
 

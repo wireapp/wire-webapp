@@ -17,6 +17,8 @@
  *
  */
 
+import '../../util/test/mock/wireEnvMock';
+
 import {clearMeetingJoinParameters, getJoinLink} from './joinLink';
 import {getSearchParams} from './urlUtil';
 import {afterEach, describe, expect, it} from 'vitest';

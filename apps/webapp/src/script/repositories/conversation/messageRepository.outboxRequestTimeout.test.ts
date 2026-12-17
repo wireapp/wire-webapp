@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../test/vitest/webappLegacyTestSetup';
+
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {amplify} from 'amplify';
 

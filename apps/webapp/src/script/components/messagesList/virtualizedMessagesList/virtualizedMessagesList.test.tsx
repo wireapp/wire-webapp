@@ -17,6 +17,10 @@
  *
  */
 
+import '../../../../../test/vitest/reactCleanupTestSetup';
+
+import '../../../../../test/vitest/webappLegacyTestSetup';
+
 import './virtualizedMessagesList.mock';
 
 import {afterEach, describe, expect, it, type MockInstance, vi} from 'vitest';

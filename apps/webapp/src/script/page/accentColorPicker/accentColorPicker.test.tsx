@@ -17,6 +17,10 @@
  *
  */
 
+import '../../util/test/mock/wireEnvMock';
+
+import '../../../../test/vitest/reactTestSetup';
+
 import {describe, expect, it, vi} from 'vitest';
 
 import {act, render} from '@testing-library/react';

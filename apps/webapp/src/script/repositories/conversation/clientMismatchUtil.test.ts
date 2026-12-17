@@ -17,6 +17,8 @@
  *
  */
 
+import '../../util/test/mock/wireEnvMock';
+
 import {ClientEntity} from '../client/clientEntity';
 import {User} from '../entity/user/user';
 

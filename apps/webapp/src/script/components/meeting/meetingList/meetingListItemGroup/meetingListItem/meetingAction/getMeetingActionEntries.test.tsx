@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../../../util/test/mock/wireEnvMock';
+
 import {describe, expect, it, vi} from 'vitest';
 import {maybe as Maybe, type Maybe as MaybeType} from 'true-myth';
 

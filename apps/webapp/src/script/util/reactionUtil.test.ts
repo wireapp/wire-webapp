@@ -17,6 +17,8 @@
  *
  */
 
+import './test/mock/wireEnvMock';
+
 import type {ReactionMap} from '../repositories/storage/record/eventRecord';
 import {generateQualifiedId} from '../../../test/helper/userGenerator';
 

@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../test/vitest/webappLegacyTestSetup';
+
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import {amplify} from 'amplify';

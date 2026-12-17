@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../test/vitest/webappLegacyTestSetup';
+
 import {
   afterAll,
   afterEach,

@@ -1,3 +1,8 @@
+import '../../util/test/mock/wireEnvMock';
+
+import '../../../../test/vitest/reactTestSetup';
+import '@testing-library/jest-dom/vitest';
+
 import {act, render, screen} from '@testing-library/react';
 import type {ReactNode} from 'react';
 

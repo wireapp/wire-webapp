@@ -17,6 +17,8 @@
  *
  */
 
+import '../../util/test/mock/wireEnvMock';
+
 import {describe, expect, it, vi} from 'vitest';
 import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {noop} from 'noop-esm';

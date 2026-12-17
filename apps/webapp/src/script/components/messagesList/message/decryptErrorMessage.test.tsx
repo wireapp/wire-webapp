@@ -17,6 +17,10 @@
  *
  */
 
+import '../../../util/test/mock/wireEnvMock';
+
+import '../../../../../test/vitest/reactActTestSetup';
+
 import {act} from 'react';
 import {cleanup, render, fireEvent} from '@testing-library/react';
 import {isNull} from '@sindresorhus/is';

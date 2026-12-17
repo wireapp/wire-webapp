@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../../../test/vitest/webappLegacyTestSetup';
+
 import {afterAll, afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {ClientEntity} from '../../../client/clientEntity';

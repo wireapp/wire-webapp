@@ -17,6 +17,10 @@
  *
  */
 
+import '../../../../../test/vitest/reactCleanupTestSetup';
+
+import '../../../../../test/vitest/webappLegacyTestSetup';
+
 import {afterEach, describe, expect, it, vi} from 'vitest';
 
 import '../../../../../test/runnerFixtures/leaveGroupAdminModal.mocks';

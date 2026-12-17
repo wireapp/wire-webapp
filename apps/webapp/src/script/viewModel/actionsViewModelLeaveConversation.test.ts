@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../test/vitest/webappLegacyTestSetup';
+
 import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import ko from 'knockout';
 import {DefaultConversationRoleName} from '../apiClient/conversation/conversationRole';

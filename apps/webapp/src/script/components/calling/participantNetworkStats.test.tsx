@@ -1,3 +1,7 @@
+import '../../../../test/vitest/reactCleanupTestSetup';
+
+import '../../../../test/vitest/webappLegacyTestSetup';
+
 import {describe, expect, it, vi} from 'vitest';
 
 import {act, render, screen, within} from '@testing-library/react';

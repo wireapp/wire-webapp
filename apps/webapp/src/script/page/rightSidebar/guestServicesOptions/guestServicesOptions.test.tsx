@@ -17,6 +17,10 @@
  *
  */
 
+import '../../../../../test/vitest/reactCleanupTestSetup';
+
+import '../../../../../test/vitest/webappLegacyTestSetup';
+
 import {act, render, waitFor} from '@testing-library/react';
 import {afterAll, beforeAll, describe, expect, it, type Mock, vi} from 'vitest';
 import ko from 'knockout';

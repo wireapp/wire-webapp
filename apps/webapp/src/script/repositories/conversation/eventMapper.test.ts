@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../test/vitest/webappLegacyTestSetup';
+
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {assertNotNullOrUndefined} from '@sindresorhus/is';
 import {beforeEach, describe, expect, it, vi} from 'vitest';

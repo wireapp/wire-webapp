@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../test/vitest/reactTestSetup';
+
 import {fireEvent, render} from '@testing-library/react';
 
 import {BaseToggle} from './baseToggle';

@@ -17,6 +17,12 @@
  *
  */
 
+import '../../../../test/vitest/intersectionObserverTestSetup';
+
+import 'core-js/full/reflect';
+
+import '../../util/test/mock/wireEnvMock';
+
 import {
   CONVERSATION_ACCESS,
   CONVERSATION_LEGACY_ACCESS_ROLE,

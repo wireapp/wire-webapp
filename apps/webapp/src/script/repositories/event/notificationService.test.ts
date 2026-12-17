@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../test/vitest/webappLegacyTestSetup';
+
 import {MemoryEngine} from '../../core/storage/engine/memoryEngine';
 
 import {StorageService} from '../storage/storageService';

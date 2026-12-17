@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../test/vitest/webappLegacyTestSetup';
+
 import {describe, expect, it, type Mock, vi} from 'vitest';
 
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';

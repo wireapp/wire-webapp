@@ -25,7 +25,7 @@ import {vi} from 'vitest';
 import '../../src/script/util/test/mock/cryptoMock';
 import '../../src/script/util/test/mock/resizeObserver.mock';
 import '../../src/script/util/test/mock/webRtcMock';
-import './browserTestSetup';
+import './intersectionObserverTestSetup';
 
 type BrowserTextEncoderResult = {
   readonly encoding: string;

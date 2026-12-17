@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../util/test/mock/wireEnvMock';
+
 import {validateFiles} from './fileValidation';
 import {describe, expect, it} from 'vitest';
 

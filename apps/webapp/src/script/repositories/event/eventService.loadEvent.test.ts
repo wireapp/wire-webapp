@@ -17,6 +17,9 @@
  *
  */
 
+import 'core-js/full/reflect';
+import '../../util/test/mock/wireEnvMock';
+
 import 'core-js/stable/structured-clone';
 import 'fake-indexeddb/auto';
 

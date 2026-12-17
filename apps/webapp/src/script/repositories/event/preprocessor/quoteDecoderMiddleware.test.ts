@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../../test/vitest/webappLegacyTestSetup';
+
 import {describe, expect, it, type Mocked, vi} from 'vitest';
 import {Quote} from '@wireapp/protocol-messaging';
 

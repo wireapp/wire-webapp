@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../test/vitest/webappLegacyTestSetup';
+
 import {afterAll, afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {DefaultConversationRoleName as DefaultRole} from '../../apiClient/conversation/conversationRole';

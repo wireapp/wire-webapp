@@ -16,6 +16,10 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
+import '../../../../../test/vitest/reactCleanupTestSetup';
+
+import '../../../../../test/vitest/webappLegacyTestSetup';
+
 import {act, fireEvent, render} from '@testing-library/react';
 import {isNull} from '@sindresorhus/is';
 import {describe, expect, it, type MockInstance, vi} from 'vitest';

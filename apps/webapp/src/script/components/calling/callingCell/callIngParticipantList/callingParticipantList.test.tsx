@@ -1,3 +1,7 @@
+import '../../../../../../test/vitest/reactCleanupTestSetup';
+
+import '../../../../../../test/vitest/webappLegacyTestSetup';
+
 import {noop} from 'noop-esm';
 import {render, screen} from '@testing-library/react';
 import {VIDEO_STATE} from '@wireapp/avs';

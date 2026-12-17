@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../test/vitest/webappLegacyTestSetup';
+
 import '../../../../test/runnerFixtures/teamMemberLeave.mocks';
 
 import {afterEach, describe, expect, it, type Mocked, type MockInstance, vi} from 'vitest';

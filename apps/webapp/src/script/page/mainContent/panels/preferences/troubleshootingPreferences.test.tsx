@@ -17,6 +17,10 @@
  *
  */
 
+import '../../../../../../test/vitest/reactCleanupTestSetup';
+
+import '../../../../../../test/vitest/webappLegacyTestSetup';
+
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {act, fireEvent, render, screen, type RenderResult} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';

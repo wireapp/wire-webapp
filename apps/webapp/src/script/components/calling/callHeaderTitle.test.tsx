@@ -17,6 +17,16 @@
  *
  */
 
+import '../../../../test/vitest/intersectionObserverTestSetup';
+
+import '../../util/test/mock/wireEnvMock';
+import 'core-js/full/reflect';
+import '../../../../test/vitest/teamStateTestSetup';
+
+import '../../../../test/vitest/reactTestSetup';
+import '@testing-library/jest-dom/vitest';
+import '../../../../test/vitest/testIdAttributeTestSetup';
+
 import {type ReactElement, useState} from 'react';
 import {describe, expect, it, type Mock, vi} from 'vitest';
 import {createPortal} from 'react-dom';

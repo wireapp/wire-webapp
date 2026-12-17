@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../../../../../test/vitest/reactTestSetup';
+
 import {toBeDisabled, toHaveAttribute, toHaveFocus} from '@testing-library/jest-dom/matchers';
 import {fireEvent, render} from '@testing-library/react';
 import type {ComponentProps} from 'react';

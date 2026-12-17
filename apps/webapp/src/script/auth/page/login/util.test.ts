@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../util/test/mock/wireEnvMock';
+
 import {DomainRedirect} from '../../../apiClient/account/domainRedirect';
 import {ClientType} from '../../../apiClient/client/clientType';
 import {BackendError} from '../../../apiClient/http/backendError';

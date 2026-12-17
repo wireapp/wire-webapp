@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../../../test/vitest/reactTestSetup';
+
 import {renderHook, act} from '@testing-library/react';
 
 import {useFileHistoryModal} from './useFileHistoryModal';

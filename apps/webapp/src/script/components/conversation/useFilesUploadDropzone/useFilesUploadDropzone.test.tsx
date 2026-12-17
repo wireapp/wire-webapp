@@ -1,3 +1,5 @@
+import '../../../../../test/vitest/webappLegacyTestSetup';
+
 import {isUndefined} from '@sindresorhus/is';
 import {act, cleanup, renderHook, waitFor} from '@testing-library/react';
 

@@ -17,6 +17,8 @@
  *
  */
 
+import './test/mock/wireEnvMock';
+
 import {describe, expect, it, vi} from 'vitest';
 import {User} from '../repositories/entity/user/user';
 import {assertNotNullOrUndefined} from '@sindresorhus/is';

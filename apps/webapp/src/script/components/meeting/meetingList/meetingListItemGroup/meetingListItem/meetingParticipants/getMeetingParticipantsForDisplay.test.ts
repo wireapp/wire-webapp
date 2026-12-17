@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../../../util/test/mock/wireEnvMock';
+
 import {User} from '../../../../../../repositories/entity/user/user';
 import {translateForTest} from '../../../../../../util/test/translateForTest';
 

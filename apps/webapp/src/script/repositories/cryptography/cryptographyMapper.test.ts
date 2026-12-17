@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../test/vitest/webappLegacyTestSetup';
+
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {CONVERSATION_EVENT} from '../../apiClient/event/conversationEvent';

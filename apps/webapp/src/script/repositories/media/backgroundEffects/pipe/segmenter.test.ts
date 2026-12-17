@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../../../test/vitest/webappLegacyTestSetup';
+
 import {afterEach, beforeEach, describe, expect, it, type Mock, type MockedFunction, vi} from 'vitest';
 
 import '../../../../../../test/runnerFixtures/segmenter.mocks';

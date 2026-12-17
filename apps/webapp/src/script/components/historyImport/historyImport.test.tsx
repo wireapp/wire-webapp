@@ -17,6 +17,10 @@
  *
  */
 
+import '../../../../test/vitest/reactCleanupTestSetup';
+
+import '../../../../test/vitest/webappLegacyTestSetup';
+
 import {isArray, isFunction} from '@sindresorhus/is';
 import {
   act,

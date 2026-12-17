@@ -1,3 +1,5 @@
+import '../../util/test/mock/wireEnvMock';
+
 import {describe, expect, it, vi} from 'vitest';
 
 import {createCallNetworkStatsReport, downloadCallNetworkStatsReport} from './callNetworkStatsReport';

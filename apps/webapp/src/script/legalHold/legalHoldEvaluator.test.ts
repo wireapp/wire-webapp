@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../test/vitest/webappLegacyTestSetup';
+
 import {GenericMessageType} from '../core/conversation/genericMessageType';
 
 import {GenericMessage, LegalHoldStatus, Text} from '@wireapp/protocol-messaging';

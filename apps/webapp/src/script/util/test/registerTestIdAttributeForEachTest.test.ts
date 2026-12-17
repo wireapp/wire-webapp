@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../test/vitest/reactTestSetup';
+
 import {createElement} from 'react';
 
 import {configure, getConfig} from '@testing-library/dom';

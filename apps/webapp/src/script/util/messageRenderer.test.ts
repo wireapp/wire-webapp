@@ -17,6 +17,8 @@
  *
  */
 
+import './test/mock/wireEnvMock';
+
 import {renderMessage, getRenderedTextContent} from './messageRenderer';
 
 import {MentionEntity} from '../message/mentionEntity';

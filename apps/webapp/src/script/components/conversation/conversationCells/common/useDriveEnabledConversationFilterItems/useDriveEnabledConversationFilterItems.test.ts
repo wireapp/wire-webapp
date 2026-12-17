@@ -17,6 +17,9 @@
  *
  */
 
+import 'core-js/full/reflect';
+import '../../../../../util/test/mock/wireEnvMock';
+
 import type {ConversationRepository} from '../../../../../repositories/conversation/conversationRepository';
 import type {Conversation} from '../../../../../repositories/entity/conversation';
 

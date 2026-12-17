@@ -17,6 +17,16 @@
  *
  */
 
+import '../../../../test/vitest/testIdAttributeTestSetup';
+
+import '../../../../test/vitest/intersectionObserverTestSetup';
+
+import 'core-js/full/reflect';
+
+import '../../util/test/mock/wireEnvMock';
+
+import '../../../../test/vitest/reactTestSetup';
+
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {fireEvent, waitFor} from '@testing-library/react';
 import {ClientClassification} from '../../apiClient/client/clientClassification';

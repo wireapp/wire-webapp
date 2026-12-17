@@ -17,6 +17,10 @@
  *
  */
 
+import '../../../../../test/vitest/reactCleanupTestSetup';
+
+import '../../../../../test/vitest/webappLegacyTestSetup';
+
 import {act, fireEvent, render, screen} from '@testing-library/react';
 import {describe, expect, it, type Mock, vi} from 'vitest';
 import {Maybe, task} from 'true-myth';

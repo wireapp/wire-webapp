@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../util/test/mock/wireEnvMock';
+
 import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {task} from 'true-myth';

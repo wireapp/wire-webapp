@@ -8,6 +8,10 @@
  * (at your option) any later version.
  */
 
+import '../../../../../../../../../../../test/vitest/reactCleanupTestSetup';
+
+import '../../../../../../../../../../../test/vitest/webappLegacyTestSetup';
+
 import {render, screen, type RenderResult} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {container} from 'tsyringe';

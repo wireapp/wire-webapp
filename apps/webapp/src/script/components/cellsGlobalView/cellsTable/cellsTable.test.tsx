@@ -17,6 +17,10 @@
  *
  */
 
+import '../../../../../test/vitest/reactCleanupTestSetup';
+
+import '../../../../../test/vitest/webappLegacyTestSetup';
+
 import {ReadableStream as NodeReadableStream} from 'node:stream/web';
 
 import {render, screen, waitFor, type RenderResult} from '@testing-library/react';

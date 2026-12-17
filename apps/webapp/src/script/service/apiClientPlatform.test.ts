@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../test/vitest/webappLegacyTestSetup';
+
 import {afterEach, describe, expect, it, vi} from 'vitest';
 
 import {APIClient} from '../apiClient/apiClient';

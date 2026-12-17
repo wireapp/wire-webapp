@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../../../../test/vitest/reactTestSetup';
+
 import {renderHook} from '@testing-library/react';
 
 import {CellsDriveOffboardingProvider} from './cellsDriveOffboardingContext';

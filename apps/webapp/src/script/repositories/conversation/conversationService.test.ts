@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../test/vitest/webappLegacyTestSetup';
+
 import {afterEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import type {Conversation as BackendConversation} from '../../apiClient/conversation/conversation';

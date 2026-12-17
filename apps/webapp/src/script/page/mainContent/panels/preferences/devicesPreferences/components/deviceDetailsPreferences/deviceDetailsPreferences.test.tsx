@@ -17,6 +17,10 @@
  *
  */
 
+import '../../../../../../../../../test/vitest/reactCleanupTestSetup';
+
+import '../../../../../../../../../test/vitest/webappLegacyTestSetup';
+
 import {act, render, waitFor} from '@testing-library/react';
 import {assertNotNullOrUndefined} from '@sindresorhus/is';
 

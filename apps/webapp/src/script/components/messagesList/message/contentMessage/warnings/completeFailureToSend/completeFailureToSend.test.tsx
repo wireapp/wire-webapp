@@ -17,6 +17,10 @@
  *
  */
 
+import '../../../../../../util/test/mock/wireEnvMock';
+
+import '../../../../../../../../test/vitest/reactTestSetup';
+
 import {render} from '@testing-library/react';
 import {toHaveTextContent} from '@testing-library/jest-dom/matchers';
 import {isNull} from '@sindresorhus/is';

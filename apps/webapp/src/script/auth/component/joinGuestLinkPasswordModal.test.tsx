@@ -17,6 +17,17 @@
  *
  */
 
+import '@testing-library/jest-dom/vitest';
+
+import '../../../../test/vitest/intersectionObserverTestSetup';
+
+import '../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+
+import '../../../../test/vitest/reactTestSetup';
+import '../../../../test/vitest/testIdAttributeTestSetup';
+
 import {fireEvent, render} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {toBeDisabled, toBeVisible, toHaveAttribute, toHaveValue} from '@testing-library/jest-dom/matchers';

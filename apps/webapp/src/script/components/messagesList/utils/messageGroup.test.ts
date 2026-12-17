@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../../test/vitest/webappLegacyTestSetup';
+
 import {isNumber, isUndefined} from '@sindresorhus/is';
 import {maybe as Maybe} from 'true-myth';
 import {TimeInMillis} from '../../../commons/util/timeUtil';

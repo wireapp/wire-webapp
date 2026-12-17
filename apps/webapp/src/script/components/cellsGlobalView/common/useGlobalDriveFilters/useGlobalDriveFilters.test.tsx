@@ -17,6 +17,14 @@
  *
  */
 
+import '../../../../../../test/vitest/intersectionObserverTestSetup';
+
+import '../../../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+
+import '../../../../../../test/vitest/reactTestSetup';
+
 import {renderHook} from '@testing-library/react';
 import ko from 'knockout';
 import {container} from 'tsyringe';

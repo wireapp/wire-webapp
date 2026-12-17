@@ -17,6 +17,8 @@
  *
  */
 
+import '../../src/script/util/test/mock/wireEnvMock';
+
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {isNullOrUndefined} from '@sindresorhus/is';
 import ko from 'knockout';

@@ -17,6 +17,10 @@
  *
  */
 
+import '../../../../../../../test/vitest/reactCleanupTestSetup';
+
+import '../../../../../../../test/vitest/webappLegacyTestSetup';
+
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {task} from 'true-myth';

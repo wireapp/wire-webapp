@@ -17,6 +17,10 @@
  *
  */
 
+import '../../../../../test/vitest/reactCleanupTestSetup';
+
+import '../../../../../test/vitest/webappLegacyTestSetup';
+
 import {render, screen} from '@testing-library/react';
 
 import '../../../../../test/runnerFixtures/filePreviews.mocks';

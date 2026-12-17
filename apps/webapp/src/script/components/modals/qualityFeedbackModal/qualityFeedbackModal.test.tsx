@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../../test/vitest/webappLegacyTestSetup';
+
 import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import '../../../../../test/runnerFixtures/qualityFeedbackModal.mocks';

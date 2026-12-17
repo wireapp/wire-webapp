@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../util/test/mock/wireEnvMock';
+
 import type {ConversationEvent} from '../../../apiClient/event/conversationEvent';
 
 import {ConversationActionCreator} from './creator/conversationActionCreator';

@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../util/test/mock/wireEnvMock';
+
 import {VerificationActionType} from '../../../apiClient/auth/verificationActionType';
 import {Maybe, task, type Task} from 'true-myth';
 import {asyncNoop} from 'noop-esm';

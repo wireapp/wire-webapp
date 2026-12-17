@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../../../../test/vitest/reactTestSetup';
+
 import {describe, expect, it, vi} from 'vitest';
 import {toBeDisabled, toBeEnabled, toBeInTheDocument, toHaveTextContent} from '@testing-library/jest-dom/matchers';
 import type {ReactElement} from 'react';

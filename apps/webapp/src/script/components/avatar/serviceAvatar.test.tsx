@@ -17,6 +17,10 @@
  *
  */
 
+import '../../../../test/vitest/reactCleanupTestSetup';
+
+import '../../../../test/vitest/webappLegacyTestSetup';
+
 import {render} from '@testing-library/react';
 
 import {AVATAR_SIZE} from './avatar';

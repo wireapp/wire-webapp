@@ -17,8 +17,6 @@
  *
  */
 
-/** @vitest-environment node */
-
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import 'core-js/stable/structured-clone';
 import 'fake-indexeddb/auto';

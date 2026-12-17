@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../../../test/vitest/reactTestSetup';
+
 import nodeAssert from 'node:assert';
 import '@testing-library/jest-dom/vitest';
 

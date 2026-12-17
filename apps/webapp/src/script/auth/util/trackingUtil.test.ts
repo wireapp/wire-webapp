@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../test/vitest/webappLegacyTestSetup';
+
 import '../../../../test/runnerFixtures/trackingUtil.mocks';
 
 import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';

@@ -17,6 +17,10 @@
  *
  */
 
+import '../../../../../../../../../test/vitest/reactCleanupTestSetup';
+
+import '../../../../../../../../../test/vitest/webappLegacyTestSetup';
+
 import {beforeEach, describe, expect, it, type Mock, type Mocked, vi} from 'vitest';
 import {ReactNode} from 'react';
 

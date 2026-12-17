@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../../util/test/mock/wireEnvMock';
+
 import type {Conversation} from '../../../../../repositories/entity/conversation';
 import {StorageKey} from '../../../../../repositories/storage/storageKey';
 

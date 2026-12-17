@@ -17,6 +17,16 @@
  *
  */
 
+import '../../../../../../test/vitest/testIdAttributeTestSetup';
+
+import '../../../../../../test/vitest/intersectionObserverTestSetup';
+
+import '../../../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+
+import '../../../../../../test/vitest/reactTestSetup';
+
 import {render} from '@testing-library/react';
 
 import {withTheme} from '../../../../auth/util/test/testUtil';

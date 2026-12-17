@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../../../../test/vitest/reactTestSetup';
+
 import {describe, expect, it, type Mock, vi} from 'vitest';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {waitFor} from '@testing-library/react';

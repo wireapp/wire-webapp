@@ -17,6 +17,10 @@
  *
  */
 
+import '../../../test/vitest/reactCleanupTestSetup';
+
+import '../../../test/vitest/webappLegacyTestSetup';
+
 import {waitFor} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, type MockInstance, vi} from 'vitest';
 import {CredentialType} from '@wireapp/core-crypto';

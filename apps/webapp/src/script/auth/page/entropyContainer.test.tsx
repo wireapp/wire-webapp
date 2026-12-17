@@ -17,6 +17,10 @@
  *
  */
 
+import '../../../../test/vitest/reactCleanupTestSetup';
+
+import '../../../../test/vitest/webappLegacyTestSetup';
+
 import '../../../../test/runnerFixtures/entropyContainer.mocks';
 
 import {fireEvent, render, screen} from '@testing-library/react';

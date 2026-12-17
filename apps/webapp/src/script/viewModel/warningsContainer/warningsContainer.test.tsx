@@ -17,6 +17,10 @@
  *
  */
 
+import '../../util/test/mock/wireEnvMock';
+
+import '../../../../test/vitest/reactActTestSetup';
+
 import '@testing-library/jest-dom/vitest';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 

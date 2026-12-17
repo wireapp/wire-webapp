@@ -1,3 +1,5 @@
+import '../../../../test/vitest/webappLegacyTestSetup';
+
 import {createDeterministicClock, type DeterministicClock} from '@enormora/clock/deterministic-clock';
 
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';

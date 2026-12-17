@@ -17,6 +17,8 @@
  *
  */
 
+import '../vitest/webappLegacyTestSetup';
+
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {Cookie} from '../../src/script/apiClient/auth/cookie';

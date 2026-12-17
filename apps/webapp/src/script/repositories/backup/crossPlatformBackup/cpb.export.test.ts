@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../../test/vitest/webappLegacyTestSetup';
+
 import {maybe as Maybe} from 'true-myth';
 
 import {User} from '../../entity/user/user';

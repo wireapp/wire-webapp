@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../test/vitest/webappLegacyTestSetup';
+
 import {describe, expect, it, vi} from 'vitest';
 import {container} from 'tsyringe';
 
