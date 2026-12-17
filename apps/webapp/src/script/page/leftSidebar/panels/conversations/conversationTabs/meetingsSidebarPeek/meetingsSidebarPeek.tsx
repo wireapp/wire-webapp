@@ -51,7 +51,7 @@ import {
   metaStyles,
   titleStyles,
 } from '../../../../../../components/meeting/meetingList/meetingListItemGroup/meetingListItem/meetingListItem.styles';
-import {MeetingStatus} from '../../../../../../components/meeting/meetingList/meetingListItemGroup/meetingListItem/meetingStatus/meetingStatus';
+import {MeetingStatusView} from '../../../../../../components/meeting/meetingList/meetingListItemGroup/meetingListItem/meetingStatus/meetingStatusView';
 import {MeetingTemporalStatuses} from '../../../../../../components/meeting/utils/meetingStatusUtil';
 import {CalendarIcon} from '../../../../../../uiKit/dataDisplay/icon/calendarIcon';
 
@@ -122,7 +122,7 @@ export const MeetingsSidebarPeek: FunctionComponent<MeetingsSidebarPeekProps> = 
       })
       .with({tone: 'live'}, {tone: 'attending'}, ({key, tone}): ReactElement => {
         return (
-          <MeetingStatus
+          <MeetingStatusView
             temporalStatus={MeetingTemporalStatuses.ON_GOING}
             joinMeeting={() => {
               onJoin(key);
@@ -130,6 +130,8 @@ export const MeetingsSidebarPeek: FunctionComponent<MeetingsSidebarPeekProps> = 
             isJoinDisabled={false}
             isCallActive={tone === 'attending'}
             joinDescribedBy={titleId}
+            joinLabel={text.join}
+            participatingLabel={text.participating}
           />
         );
       })

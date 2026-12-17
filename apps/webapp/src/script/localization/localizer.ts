@@ -47,8 +47,9 @@ import {URLParameter} from '../auth/urlParameter';
 import {Config} from '../config';
 import {StorageKey} from '../repositories/storage/storageKey';
 import {DEFAULT_LOCALE, setLocale, setStrings} from '../util/localizerUtil/translate';
+import {setRegionalDateLocale} from '../util/regionalDateLocale';
 import {loadValue, storeValue} from '../util/storageUtil';
-import {setDateLocale, setRegionalDateLocale} from '../util/timeUtil';
+import {setDateLocale} from '../util/timeUtil';
 import {getParameter} from '../util/urlUtil';
 
 const strings = {

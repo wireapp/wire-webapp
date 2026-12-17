@@ -89,6 +89,8 @@ export const getMeetingsSidebarPeekText = (
     heading: translate('meetings.list.today'),
     openMeetings: translate('meetings.sidebar.peek.openMeetings'),
     live: translate('meetings.sidebar.livePill'),
+    join: translate('callJoin'),
+    participating: translate('meetings.meetingStatus.participating'),
     earlier:
       earlierCount === 0
         ? Maybe.nothing()

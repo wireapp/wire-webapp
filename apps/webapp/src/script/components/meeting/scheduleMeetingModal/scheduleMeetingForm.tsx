@@ -46,7 +46,7 @@ import {Select} from '../../../uiKit/inputs/select/select';
 import {TimePickerField} from '../../../uiKit/inputs/timePickerField/timePickerField';
 import {nearestTimeOptionFromDate, TIME_INTERVAL_MINUTES} from '../../../uiKit/inputs/timePickerField/timePickerUtils';
 import {getOverlayPortalContainer} from '../../../uiKit/utils/overlayPortal';
-import {getRegionalDateLocale} from '../../../util/timeUtil';
+import {getRegionalDateLocale} from '../../../util/regionalDateLocale';
 import {useMeetingsPremiumFeatureFlag} from '../../../util/useMeetingsPremiumFeatureFlag';
 import {MeetingParticipantsPicker} from '../meetingParticipantsPicker/meetingParticipantsPicker';
 import {MeetingLinkForm} from '../shared/meetingLinkForm/meetingLinkForm';

@@ -26,12 +26,7 @@ import {describe, expect, it, type Mock, vi} from 'vitest';
 import {MeetingsSidebarPeek} from './meetingsSidebarPeek';
 import type {MeetingsSidebarPeekRowText, MeetingsSidebarPeekText} from './meetingsSidebarPeek.types';
 
-import {withThemeAndRootContext} from '../../../../../../auth/util/test/testUtil';
-import {translateForTest} from '../../../../../../util/test/translateForTest';
-import {
-  createRootContextValueForTest,
-  createRootProviderWrapperForTest,
-} from '../../../../../testSupport/rootContextTestSupport';
+import {withTheme} from '../../../../../../auth/util/test/testUtil';
 
 const liveRow: MeetingsSidebarPeekRowText = {
   key: 'live-key',
@@ -53,6 +48,8 @@ const baseText: MeetingsSidebarPeekText = {
   heading: 'Today',
   openMeetings: 'Open Meetings',
   live: 'Live',
+  join: 'Join',
+  participating: 'Participating',
   earlier: Maybe.nothing(),
   empty: Maybe.nothing(),
   more: Maybe.nothing(),
@@ -68,7 +65,7 @@ const setUp = (
   const onRefresh = vi.fn();
 
   render(
-    withThemeAndRootContext(
+    withTheme(
       <MeetingsSidebarPeek
         id="meetings-peek"
         text={{...baseText, ...text}}
@@ -78,7 +75,6 @@ const setUp = (
         onRefresh={onRefresh}
         onJoin={onJoin}
       />,
-      createRootProviderWrapperForTest(createRootContextValueForTest({translate: translateForTest})),
     ),
   );
 
@@ -118,7 +114,7 @@ describe('MeetingsSidebarPeek', () => {
     expect(screen.getAllByRole('listitem')).toHaveLength(2);
     expect(screen.getByText('in 8 min')).toBeInTheDocument();
 
-    const join = screen.getByRole('button', {name: 'callJoin'});
+    const join = screen.getByRole('button', {name: 'Join'});
     expect(join).toHaveAccessibleDescription('Standup');
     fireEvent.click(join);
     expect(onJoin).toHaveBeenCalledWith('live-key');
@@ -127,7 +123,7 @@ describe('MeetingsSidebarPeek', () => {
   it('shows the Attending indicator instead of Join for the meeting the self user is in', () => {
     setUp({rows: [attendingRow]});
 
-    expect(screen.queryByRole('button', {name: 'callJoin'})).not.toBeInTheDocument();
-    expect(screen.getByText('meetings.meetingStatus.participating')).toBeInTheDocument();
+    expect(screen.queryByRole('button', {name: 'Join'})).not.toBeInTheDocument();
+    expect(screen.getByText('Participating')).toBeInTheDocument();
   });
 });

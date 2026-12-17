@@ -40,6 +40,8 @@ export interface MeetingsSidebarPeekText {
   readonly heading: string;
   readonly openMeetings: string;
   readonly live: string;
+  readonly join: string;
+  readonly participating: string;
   readonly earlier: Maybe<string>;
   readonly empty: Maybe<string>;
   readonly more: Maybe<string>;
