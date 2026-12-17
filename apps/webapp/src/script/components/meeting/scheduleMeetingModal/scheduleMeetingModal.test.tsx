@@ -19,6 +19,7 @@
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import ko from 'knockout';
 import {container} from 'tsyringe';
@@ -174,6 +175,32 @@ const renderModal = (
 };
 
 describe('ScheduleMeetingModal', () => {
+  it('moves focus through the date segments, calendar button and start-time control in both directions', async () => {
+    const user = userEvent.setup();
+    renderModal();
+    const segments = screen.getAllByRole('spinbutton');
+    const firstSegment = segments[0];
+    act(() => {
+      firstSegment.focus();
+    });
+    for (const segment of segments.slice(1)) {
+      await user.tab();
+      expect(segment).toHaveFocus();
+    }
+    await user.tab();
+    const calendarButton = screen.getByRole('button', {name: /openCalendarAriaLabel/});
+    expect(calendarButton).toHaveFocus();
+    await user.tab();
+    expect(
+      document.activeElement?.contains(screen.getByRole('combobox', {name: 'meetings.scheduleModal.startsLabel'})),
+    ).toBe(true);
+    await user.tab({shift: true});
+    expect(calendarButton).toHaveFocus();
+    for (const segment of segments.toReversed()) {
+      await user.tab({shift: true});
+      expect(segment).toHaveFocus();
+    }
+  });
   it('requires confirmation after submit and clears the error when it matches', () => {
     useScheduleMeetingModal.getState().openCreate(clock);
     useScheduleMeetingModal.getState().setPassword('ValidPassword1!');
