@@ -1290,6 +1290,7 @@ describe('MessageRepository routes changes through the outbox', () => {
       replyId();
       await react(createMessage(parts, 'message-1', 'old', StatusType.FAILED), '❤️');
       await parts.clock.advance(1_000);
+      await parts.kit.dependencies.fireAndForgetInvoker.waitUntilAllSettled();
     });
 
     function react(message: ContentMessage, reaction: string): Promise<unknown> | null {
@@ -1325,6 +1326,7 @@ describe('MessageRepository routes changes through the outbox', () => {
         messageId: 'message-1',
       });
       await parts.clock.advance(1_000);
+      await parts.kit.dependencies.fireAndForgetInvoker.waitUntilAllSettled();
 
       expect(sentIds()).toEqual(['message-1', 'reaction:message-1']);
     });

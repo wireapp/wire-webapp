@@ -602,7 +602,8 @@ describe('MessageRepository routing sends through the outbox', () => {
       await startOutbox(parts);
 
       // jsdom has no audio context to read the duration of an audio file with
-      await sendAsset(new File(['bytes'], 'song.mp3', {type: 'audio/mpeg'}));
+      parts.repository.uploadFiles(parts.conversation, [new File(['bytes'], 'song.mp3', {type: 'audio/mpeg'})], false);
+      await parts.invoker.waitUntilAllSettled();
 
       expect(parts.store.operationIds()).toEqual([]);
       expect(parts.injectEvent).not.toHaveBeenCalled();
