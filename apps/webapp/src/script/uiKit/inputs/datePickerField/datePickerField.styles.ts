@@ -55,6 +55,7 @@ export const datePickerGroupStyles = (theme: Theme): CSSObject => {
     borderRadius: '14px',
     border: `1px solid ${theme.Select.borderColor}`,
     backgroundColor: theme.Input.backgroundColor,
+    cursor: 'pointer',
   };
 };
 
@@ -100,6 +101,7 @@ export const dateSegmentStyles = (theme: Theme): CSSObject => {
     padding: '2px 0',
     borderRadius: '6px',
     margin: 0,
+    cursor: 'inherit',
     '&[data-type="literal"]': {
       padding: 0,
       margin: 0,
