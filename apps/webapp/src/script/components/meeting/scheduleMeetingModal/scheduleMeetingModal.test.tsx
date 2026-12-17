@@ -175,6 +175,44 @@ const renderModal = (
 };
 
 describe('ScheduleMeetingModal', () => {
+  it('preserves the date and selected times while replacing the year one digit at a time', async () => {
+    const user = userEvent.setup();
+    renderModal();
+    const initialStart = new Date(2026, 7, 12, 13, 30);
+    const initialEnd = new Date(2026, 7, 12, 15, 0);
+    act(() => {
+      useScheduleMeetingModal.getState().setStart(maybe.just(initialStart));
+      useScheduleMeetingModal.getState().setEnd(maybe.just(initialEnd));
+    });
+    const yearSegment = screen.getByRole('spinbutton', {name: /year/i});
+    act(() => {
+      yearSegment.focus();
+    });
+
+    for (const [digit, year] of [
+      ['2', 2],
+      ['0', 20],
+      ['2', 202],
+      ['7', 2027],
+    ] as const) {
+      await user.keyboard(digit);
+      expect(screen.getByRole('spinbutton', {name: /month/i})).toHaveAttribute('aria-valuenow', '8');
+      expect(screen.getByRole('spinbutton', {name: /day/i})).toHaveAttribute('aria-valuenow', '12');
+      expect(yearSegment).toHaveAttribute('aria-valuenow', String(year));
+      const {start, end} = useScheduleMeetingModal.getState().formState;
+      expect(start.isJust).toBe(true);
+      expect(end.isJust).toBe(true);
+      const startDate = start.unwrapOr(initialStart);
+      const endDate = end.unwrapOr(initialEnd);
+      expect(startDate.getFullYear()).toBe(year);
+      expect(startDate.getMonth()).toBe(7);
+      expect(startDate.getDate()).toBe(12);
+      expect([startDate.getHours(), startDate.getMinutes()]).toEqual([13, 30]);
+      expect([endDate.getHours(), endDate.getMinutes()]).toEqual([15, 0]);
+      expect(endDate.getTime() - startDate.getTime()).toBe(initialEnd.getTime() - initialStart.getTime());
+    }
+  });
+
   it('moves focus through the date segments, calendar button and start-time control in both directions', async () => {
     const user = userEvent.setup();
     renderModal();
