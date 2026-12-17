@@ -486,7 +486,6 @@ describe('UserRepository', () => {
         });
         expect(userWithAvailability).toHaveLength(partialUsers.length);
       });
-
     });
 
     describe('restoreStoredUsers', () => {
@@ -528,12 +527,7 @@ describe('UserRepository', () => {
       it('keeps users that are already known', async () => {
         const [loadedUser, ...storedUsers] = localUsers;
         vi.spyOn(userService, 'getUsers').mockResolvedValue({found: [loadedUser]});
-        await userRepository.loadUsers(
-          new User('self', '', translateForTest),
-          createConnections([loadedUser]),
-          [],
-          [],
-        );
+        await userRepository.loadUsers(new User('self', '', translateForTest), createConnections([loadedUser]), [], []);
         const knownUser = userState.users().find(user => {
           return matchQualifiedIds(user.qualifiedId, loadedUser.qualified_id);
         });
