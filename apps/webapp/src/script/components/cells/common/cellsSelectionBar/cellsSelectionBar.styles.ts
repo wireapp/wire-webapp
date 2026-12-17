@@ -84,7 +84,7 @@ export const clearSelectionButtonStyles: CSSObject = {
   },
 
   '&:focus-visible': {
-    outline: '2px solid currentColor',
+    outline: '2px solid var(--accent-color-focus)',
     outlineOffset: '2px',
   },
 };
@@ -116,7 +116,7 @@ export const bulkActionButtonStyles: CSSObject = {
   },
 
   '&:focus-visible': {
-    outline: '2px solid currentColor',
+    outline: '2px solid var(--accent-color-focus)',
     outlineOffset: '2px',
   },
 
