@@ -17,7 +17,7 @@
  *
  */
 
-import {useId, useState, type FunctionComponent} from 'react';
+import {useId, useRef, useState, type FunctionComponent} from 'react';
 
 import {isNonEmptyString} from '@sindresorhus/is';
 import {flexRender, getCoreRowModel, type Header, useReactTable} from '@tanstack/react-table';
@@ -108,6 +108,7 @@ export const CellsTable: FunctionComponent<CellsTableProps> = ({
   const {fireAndForgetInvoker, translate, isFeatureToggleEnabled} = useApplicationContext();
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
   const descriptionId = useId();
+  const selectAllCheckboxRef = useRef<HTMLInputElement>(null);
   const isSelectionEnabled = selectionEnabled && isFeatureToggleEnabled(driveBulkDownloadFeatureToggleName);
   const selectedNodes = nodes.filter(node => {
     return selectedIds.has(node.id);
@@ -173,6 +174,7 @@ export const CellsTable: FunctionComponent<CellsTableProps> = ({
               selectedCount={selectedIds.size}
               selectedLabel={translate('cells.selection.selectedCount', {count: selectedIds.size})}
               onClear={() => {
+                selectAllCheckboxRef.current?.focus();
                 return setSelectedIds(new Set());
               }}
             >
@@ -208,6 +210,7 @@ export const CellsTable: FunctionComponent<CellsTableProps> = ({
                       <Checkbox
                         id="global-files-select-all"
                         checkboxSize="small"
+                        ref={selectAllCheckboxRef}
                         aria-label={translate('cells.selection.allItemsOnPage')}
                         checked={
                           nodes.length > 0 &&

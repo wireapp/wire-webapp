@@ -184,8 +184,25 @@ describe('global Files bulk download', () => {
       abortController: expect.any(AbortController),
     });
     expect(screen.getByRole('button', {name: 'cells.bulkDownload.button'})).toBeEnabled();
+    const selectAllCheckbox = screen.getByRole('checkbox', {name: 'cells.selection.allItemsOnPage'});
     await user.click(screen.getByRole('button', {name: 'cells.selection.clear'}));
     expect(screen.queryByRole('button', {name: 'cells.bulkDownload.button'})).not.toBeInTheDocument();
+    expect(selectAllCheckbox).toHaveFocus();
+  });
+
+  it('returns focus to select all when clearing the selection with the keyboard', async () => {
+    const user = userEvent.setup();
+    renderCellsTable();
+
+    await user.click(screen.getByRole('checkbox', {name: 'Select report name'}));
+
+    const clearSelectionButton = screen.getByRole('button', {name: 'cells.selection.clear'});
+    const selectAllCheckbox = screen.getByRole('checkbox', {name: 'cells.selection.allItemsOnPage'});
+    clearSelectionButton.focus();
+    await user.keyboard('[Enter]');
+
+    expect(screen.queryByRole('button', {name: 'cells.selection.clear'})).not.toBeInTheDocument();
+    expect(selectAllCheckbox).toHaveFocus();
   });
 
   it.each(['permissions', 'missing-path'] as const)('explains unavailable download for %s', async reason => {
