@@ -121,6 +121,86 @@ describe('TeamRepository', () => {
     });
   });
 
+  describe('team members', () => {
+    it('fetches only the first page of 100 team members', async () => {
+      const [teamRepo, {teamService, userRepository}] = buildConnectionRepository();
+      userRepository.saveTeamMemberRoles = jest.fn().mockResolvedValue(undefined);
+      const getAllTeamMembers = jest
+        .spyOn(teamService, 'getAllTeamMembers')
+        .mockResolvedValue({members: [], hasMore: true, pagingState: 'next-page'});
+
+      await teamRepo.fetchInitialTeamMembers(team_metadata.id);
+
+      expect(getAllTeamMembers).toHaveBeenCalledTimes(1);
+      expect(getAllTeamMembers).toHaveBeenCalledWith(team_metadata.id, 100);
+    });
+
+    it('does not fetch the team members when initializing the team', async () => {
+      const [teamRepo, {teamService}] = buildConnectionRepository();
+      jest.spyOn(teamService, 'getTeamById').mockResolvedValue(team_metadata);
+      jest.spyOn(teamService, 'getAllTeamFeatures').mockResolvedValue({} as FeatureList);
+      jest.spyOn(teamRepo, 'getSelfMember').mockResolvedValue(new TeamMemberEntity(randomUUID()));
+      const getAllTeamMembers = jest.spyOn(teamService, 'getAllTeamMembers');
+
+      await teamRepo.initTeam(team_metadata.id);
+
+      expect(getAllTeamMembers).not.toHaveBeenCalled();
+    });
+
+    it('restores the stored roles and inviters without fetching the team members', async () => {
+      const [teamRepo, {teamService, teamState, userRepository}] = buildConnectionRepository();
+      const getAllTeamMembers = jest.spyOn(teamService, 'getAllTeamMembers');
+      userRepository.loadTeamMemberRoles = jest.fn().mockResolvedValue({
+        roles: {'partner-id': ROLE.PARTNER},
+        inviters: {'partner-id': 'inviter-id'},
+      });
+
+      const hasStoredRoles = await teamRepo.restoreStoredTeamMemberRoles();
+
+      expect(hasStoredRoles).toBe(true);
+      expect(getAllTeamMembers).not.toHaveBeenCalled();
+      expect(teamState.isExternal('partner-id')).toBe(true);
+      expect(teamState.memberInviters()).toEqual({'partner-id': 'inviter-id'});
+    });
+
+    it('reports that no roles were restored when none are stored', async () => {
+      const [teamRepo, {userRepository}] = buildConnectionRepository();
+      userRepository.loadTeamMemberRoles = jest.fn().mockResolvedValue(undefined);
+
+      expect(await teamRepo.restoreStoredTeamMemberRoles()).toBe(false);
+    });
+
+    it('reports that no roles were restored when the stored roles cannot be read', async () => {
+      const [teamRepo, {teamState, userRepository}] = buildConnectionRepository();
+      userRepository.loadTeamMemberRoles = jest.fn().mockRejectedValue(new Error('db failure'));
+
+      expect(await teamRepo.restoreStoredTeamMemberRoles()).toBe(false);
+      expect(teamState.memberRoles()).toEqual({});
+    });
+
+    it('keeps the stored roles when the team is initialized after restoring them', async () => {
+      const [teamRepo, {teamService, teamState, userState, userRepository}] = buildConnectionRepository();
+      let storedRoles = {roles: {'partner-id': ROLE.PARTNER}, inviters: {'partner-id': 'inviter-id'}};
+      userRepository.loadTeamMemberRoles = jest.fn().mockImplementation(async () => storedRoles);
+      userRepository.saveTeamMemberRoles = jest.fn().mockImplementation(async roles => {
+        storedRoles = roles;
+      });
+      jest.spyOn(teamService, 'getTeamById').mockResolvedValue(team_metadata);
+      jest.spyOn(teamService, 'getAllTeamFeatures').mockResolvedValue({} as FeatureList);
+      jest.spyOn(teamService, 'getTeamMember').mockResolvedValue({
+        user: userState.self().id,
+        permissions: {copy: 1587, self: 1587},
+      });
+
+      await teamRepo.restoreStoredTeamMemberRoles();
+      await teamRepo.initTeam(team_metadata.id);
+
+      expect(storedRoles.roles).toEqual({'partner-id': ROLE.PARTNER, [userState.self().id]: ROLE.MEMBER});
+      expect(storedRoles.inviters).toEqual({'partner-id': 'inviter-id'});
+      expect(teamState.isExternal('partner-id')).toBe(true);
+    });
+  });
+
   describe('sendAccountInfo', () => {
     it('does not crash when there is no team logo', async () => {
       const [teamRepo] = buildConnectionRepository();

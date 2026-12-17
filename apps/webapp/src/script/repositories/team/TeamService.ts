@@ -52,8 +52,8 @@ export class TeamService {
     return this.apiClient.api.teams.legalhold.putMemberApproveLegalHold(teamId, userId, password);
   }
 
-  getAllTeamMembers(teamId: string): Promise<Members> {
-    return this.apiClient.api.teams.member.getAllMembers(teamId);
+  getAllTeamMembers(teamId: string, maxResults?: number): Promise<Members> {
+    return this.apiClient.api.teams.member.getAllMembers(teamId, maxResults);
   }
 
   getTeamMembersByIds(teamId: string, userIds: string[]): Promise<MemberData[]> {

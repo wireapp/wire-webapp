@@ -57,6 +57,7 @@ jest.mock('./conversation', () => {
   };
 });
 
+import {isTeamMembersFetchRequested} from './util/teamMembersFetchRequest';
 import {Account, ConnectionState} from './Account';
 import {HandledEventPayload, NotificationSource} from './notification';
 
@@ -106,10 +107,18 @@ async function flushNotificationCallbacks(): Promise<void> {
   }
 }
 
-async function createAccount(): Promise<{account: Account; apiClient: APIClient}> {
+type AccountOptionsForTest = Partial<NonNullable<ConstructorParameters<typeof Account>[1]>>;
+
+async function createAccount(
+  accountOptions: AccountOptionsForTest = {},
+): Promise<{account: Account; apiClient: APIClient}> {
   const apiClient = new APIClient({urls: MOCK_BACKEND});
   apiClients.push(apiClient);
-  const account = new Account(apiClient);
+  const account = new Account(apiClient, {
+    nbPrekeys: 100,
+    coreCryptoConfig: {wasmFilePath: '', enabled: false},
+    ...accountOptions,
+  });
   await account['initServices']({
     clientType: ClientType.TEMPORARY,
     userId: '',
@@ -138,6 +147,34 @@ const waitFor = (assertion: () => void) => {
 };
 
 /* eslint-disable jest/no-conditional-expect */
+
+class MemoryStorage implements Storage {
+  private readonly values = new Map<string, string>();
+
+  get length(): number {
+    return this.values.size;
+  }
+
+  clear(): void {
+    this.values.clear();
+  }
+
+  getItem(key: string): string | null {
+    return this.values.get(key) ?? null;
+  }
+
+  key(index: number): string | null {
+    return [...this.values.keys()][index] ?? null;
+  }
+
+  removeItem(key: string): void {
+    this.values.delete(key);
+  }
+
+  setItem(key: string, value: string): void {
+    this.values.set(key, value);
+  }
+}
 
 describe('Account', () => {
   const CLIENT_ID = '4e37b32f57f6da55';
@@ -330,6 +367,7 @@ describe('Account', () => {
     let dependencies: {account: Account; apiClient: APIClient};
     let server: WS;
     let synchronizeOnConnect = true;
+    let accountOptions: AccountOptionsForTest = {};
 
     const mockNotifications = (size: number) => {
       const notifications = Array.from(new Array(size)).map(() => ({
@@ -362,7 +400,7 @@ describe('Account', () => {
       server = new WS(websocketServerAddress); // isolate per test
       synchronizeOnConnect = true;
 
-      dependencies = await createAccount();
+      dependencies = await createAccount(accountOptions);
       dependencies.apiClient.transport.http.accessTokenStore.markerToken = markerId;
       server.on('connection', socket => {
         if (dependencies.apiClient.transport.ws['useLegacySocket'] === true || synchronizeOnConnect === false) {
@@ -398,6 +436,40 @@ describe('Account', () => {
     afterEach(() => {
       server.close(); // ensure server shutdown
       WS.clean();
+    });
+
+    describe('missed notifications', () => {
+      const storage = new MemoryStorage();
+      const reloadApplication = jest.fn();
+
+      beforeAll(() => {
+        accountOptions = {storage, reloadApplication};
+      });
+
+      afterAll(() => {
+        accountOptions = {};
+      });
+
+      it('requests the team members to be fetched again before reloading', async () => {
+        jest
+          .spyOn(dependencies.account, 'getClientCapabilities')
+          .mockReturnValue([ClientCapability.CONSUMABLE_NOTIFICATIONS]);
+        mockNotifications(0);
+
+        await new Promise<void>(async resolve => {
+          await dependencies.account.listen({
+            useLegacy: false,
+            onConnectionStateChanged: callWhen(ConnectionState.LIVE, async () => {
+              await server.connected;
+              server.send(JSON.stringify({type: ConsumableEvent.MISSED}));
+
+              await waitFor(() => expect(reloadApplication).toHaveBeenCalledTimes(1));
+              expect(isTeamMembersFetchRequested(storage)).toBe(true);
+              resolve();
+            }),
+          });
+        });
+      });
     });
 
     describe('listen', () => {

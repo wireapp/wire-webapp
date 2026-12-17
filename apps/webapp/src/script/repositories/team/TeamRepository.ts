@@ -17,6 +17,7 @@
  *
  */
 
+import is from '@sindresorhus/is';
 import {ConversationRolesList} from '@wireapp/api-client/lib/conversation';
 import type {
   TeamConversationDeleteEvent,
@@ -46,6 +47,7 @@ import {IntegrationMapper} from 'Repositories/integration/IntegrationMapper';
 import {ServiceEntity} from 'Repositories/integration/ServiceEntity';
 import {ROLE, ROLE as TEAM_ROLE, roleFromTeamPermissions} from 'Repositories/user/UserPermission';
 import {UserRepository} from 'Repositories/user/UserRepository';
+import type {StoredTeamMemberRoles} from 'Repositories/user/UserService';
 import {UserState} from 'Repositories/user/UserState';
 import {Config} from 'src/script/Config';
 import {Environment} from 'Util/Environment';
@@ -65,6 +67,7 @@ import {getMLSMigrationStatus, MLSMigrationStatus} from '../../mls/MLSMigration/
 import {APIClient} from '../../service/APIClientSingleton';
 
 export const HAS_PERSISTED_SUPPORTED_PROTOCOLS = 'HAS_PERSISTED_SUPPORTED_PROTOCOLS';
+export const INITIAL_TEAM_MEMBERS_PAGE_SIZE = 100;
 
 interface AccountInfo {
   accentID: number;
@@ -134,9 +137,7 @@ export class TeamRepository extends TypedEventEmitter<Events> {
    * @param teamId the Id of the team to init
    * @param contacts all the contacts the self user has, team members will be deduced from it.
    */
-  async initTeam(
-    teamId?: string,
-  ): Promise<{team: TeamEntity | undefined; features: FeatureList; members: QualifiedId[]}> {
+  async initTeam(teamId?: string): Promise<{team: TeamEntity | undefined; features: FeatureList}> {
     const team = await this.getTeam();
     // get the fresh feature config from backend
     const newFeatureList = await this.teamService.getAllTeamFeatures();
@@ -155,7 +156,7 @@ export class TeamRepository extends TypedEventEmitter<Events> {
     }
 
     if (!teamId) {
-      return {team: undefined, features: {}, members: []};
+      return {team: undefined, features: {}};
     }
     // Subscribe to team members change and update the user role and guest status
     this.teamState.teamMembers.subscribe(members => {
@@ -168,9 +169,8 @@ export class TeamRepository extends TypedEventEmitter<Events> {
       });
     });
 
-    const members = await this.loadInitialTeamMembers(teamId);
     await this.scheduleTeamRefresh();
-    return {team, features: newFeatureList, members};
+    return {team, features: newFeatureList};
   }
 
   private async updateFeatureConfig(): Promise<{newFeatureList: FeatureList; prevFeatureList?: FeatureList}> {
@@ -256,24 +256,44 @@ export class TeamRepository extends TypedEventEmitter<Events> {
   };
 
   private async getInitialTeamMembers(teamId: string): Promise<TeamMemberEntity[]> {
-    const {members} = await this.teamService.getAllTeamMembers(teamId);
+    const {members} = await this.teamService.getAllTeamMembers(teamId, INITIAL_TEAM_MEMBERS_PAGE_SIZE);
     return this.teamMapper.mapMembers(members);
   }
 
   /**
-   * will load the first 2000 team members in order to fill the initial state of the team
+   * will load the first page of team members in order to fill the initial state of the team
    * This way a new user won't end up with an empty list of team members
    * @param teamId
    */
-  private async loadInitialTeamMembers(teamId: string): Promise<QualifiedId[]> {
+  async fetchInitialTeamMembers(teamId: string): Promise<QualifiedId[]> {
     const teamMembers = await this.getInitialTeamMembers(teamId);
-    this.teamState.memberRoles({});
-    this.teamState.memberInviters({});
 
     this.updateMemberRoles(teamMembers);
     return teamMembers
       .filter(({userId}) => userId !== this.userState.self().id)
       .map(memberEntity => ({domain: this.teamState.teamDomain() ?? '', id: memberEntity.userId}));
+  }
+
+  /**
+   * Restores the team member roles and inviters stored in previous sessions, without contacting the backend.
+   * Has to run before `initTeam`, which stores the self role and would otherwise replace the stored roles.
+   * @returns whether stored roles were found
+   */
+  async restoreStoredTeamMemberRoles(): Promise<boolean> {
+    let storedRoles: StoredTeamMemberRoles<ROLE> | undefined;
+    try {
+      storedRoles = await this.userRepository.loadTeamMemberRoles<ROLE>();
+    } catch (error) {
+      this.logger.warn('Failed to restore the team member roles', error);
+      return false;
+    }
+    if (is.undefined(storedRoles)) {
+      return false;
+    }
+
+    this.teamState.memberRoles({...storedRoles.roles, ...this.teamState.memberRoles()});
+    this.teamState.memberInviters({...storedRoles.inviters, ...this.teamState.memberInviters()});
+    return true;
   }
 
   async getTeam(): Promise<TeamEntity> {
@@ -298,6 +318,8 @@ export class TeamRepository extends TypedEventEmitter<Events> {
   async getSelfMember(teamId: string): Promise<TeamMemberEntity> {
     const memberEntity = await this.getTeamMember(teamId, this.userState.self().id);
     this.updateUserRole(this.userState.self(), memberEntity.permissions);
+    // The self member is not necessarily part of the first page of team members.
+    this.updateMemberRoles([memberEntity]);
     return memberEntity;
   }
 
@@ -539,6 +561,10 @@ export class TeamRepository extends TypedEventEmitter<Events> {
     this.teamState.supportsLegalHold(supportsLegalHold);
     this.teamState.memberRoles(memberRoles);
     this.teamState.memberInviters(memberInvites);
+
+    this.userRepository.saveTeamMemberRoles({roles: memberRoles, inviters: memberInvites}).catch(error => {
+      this.logger.warn('Failed to store the team member roles', error);
+    });
   }
 
   private onUnhandled(eventJson: TeamEvent): void {
