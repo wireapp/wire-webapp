@@ -340,7 +340,9 @@ describe('UserRepository', () => {
         expect(userService.loadUsersFromDb).not.toHaveBeenCalled();
         expect(userState.users()).toHaveLength(localUsers.length + 1);
         localUsers.forEach(storedUser => {
-          const restoredUser = userState.users().find(user => matchQualifiedIds(user.qualifiedId, storedUser.qualified_id));
+          const restoredUser = userState
+            .users()
+            .find(user => matchQualifiedIds(user.qualifiedId, storedUser.qualified_id));
           expect(restoredUser?.name()).toBe(storedUser.name);
         });
       });

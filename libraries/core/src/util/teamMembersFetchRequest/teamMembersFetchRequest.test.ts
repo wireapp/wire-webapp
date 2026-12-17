@@ -17,7 +17,6 @@
  *
  */
 
-
 import {
   clearTeamMembersFetchRequest,
   isTeamMembersFetchRequested,
