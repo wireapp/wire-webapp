@@ -17,7 +17,34 @@
  *
  */
 
+import {isPlainObject} from '@sindresorhus/is';
 import zod from 'zod';
+
+const minimumSignedByte = -128;
+const maximumUnsignedByte = 255;
+
+function isDenseNumericIndexRecord(value: unknown): value is Record<string, unknown> {
+  if (!isPlainObject(value)) {
+    return false;
+  }
+  return Object.keys(value).every((recordKey, expectedByteIndex) => {
+    return recordKey === String(expectedByteIndex);
+  });
+}
+
+const NumericByteRecordSchema = zod
+  .custom<Record<string, unknown>>(isDenseNumericIndexRecord)
+  .pipe(zod.record(zod.string(), zod.number().int().min(minimumSignedByte).max(maximumUnsignedByte)))
+  .transform(record => {
+    return Int8Array.from(Object.values(record));
+  });
+
+const BinaryAssetBytesSchema = zod.union([
+  zod.instanceof(Uint8Array).transform(bytes => {
+    return new Int8Array(bytes);
+  }),
+  NumericByteRecordSchema,
+]);
 
 export const QualifiedIdSchema = zod.object({
   domain: zod.string(),
@@ -70,8 +97,8 @@ export const AssetContentSchema = zod.object({
   info: zod.any().optional(),
   key: zod.string(),
   meta: zod.any().optional(),
-  otr_key: zod.record(zod.string(), zod.number()),
-  sha256: zod.record(zod.string(), zod.number()),
+  otr_key: BinaryAssetBytesSchema,
+  sha256: BinaryAssetBytesSchema,
   token: zod.string().optional(),
 });
 

@@ -22,8 +22,8 @@ import * as React from 'react';
 import {CSSObject} from '@emotion/react';
 import type {Property} from 'csstype';
 
-import {COLOR} from '../../identity';
-import {Theme} from '../../identity/theme';
+import {COLOR} from '../../identity/colors/colors';
+import type {Theme} from '../../identity/theme/theme';
 import {filterProps} from '../../utils/util';
 
 const boldTextFontWeight = 600;

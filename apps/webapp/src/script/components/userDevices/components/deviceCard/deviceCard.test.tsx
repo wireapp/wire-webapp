@@ -18,10 +18,12 @@
  */
 
 import {render} from '@testing-library/react';
+import {describe, expect, it, vi} from 'vitest';
+
 import {ClientClassification} from '../../../../apiClient/client/clientClassification';
 import ko from 'knockout';
 
-import type {ClientEntity} from '../../../../repositories/client/ClientEntity';
+import type {ClientEntity} from '../../../../repositories/client/clientEntity';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -49,7 +51,7 @@ describe('DeviceCard', () => {
 
   it('shows disclose icon when component is clickable', async () => {
     const props = {
-      click: jest.fn(),
+      click: vi.fn(),
       device: createClientEntity({
         class: ClientClassification.PHONE,
         meta: {

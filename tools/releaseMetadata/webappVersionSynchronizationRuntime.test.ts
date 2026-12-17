@@ -17,9 +17,10 @@
  *
  */
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 
 import {readSynchronizationRuntimeEnvironment} from './webappVersionSynchronizationRuntime.ts';
+import {describe, expect, it} from 'vitest';
 
 function createRuntimeEnvironment(overrides: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
   return {
@@ -36,14 +37,14 @@ describe('WebApp version synchronization runtime environment', () => {
       createRuntimeEnvironment({OTTO_THE_BOT_GH_TOKEN: 'otto-write-token'}),
     );
 
-    assert(actualResult.isOk);
+    nodeAssert(actualResult.isOk);
     expect(actualResult.value.ottoTheBotGitHubToken).toBe('otto-write-token');
   });
 
   it('requires the Otto token for synchronization', () => {
     const actualResult = readSynchronizationRuntimeEnvironment(createRuntimeEnvironment());
 
-    assert(actualResult.isErr);
+    nodeAssert(actualResult.isErr);
     expect(actualResult.error.message).toContain('OTTO_THE_BOT_GH_TOKEN');
   });
 
@@ -52,7 +53,7 @@ describe('WebApp version synchronization runtime environment', () => {
       createRuntimeEnvironment({GITHUB_API_URL: 'not-a-url', OTTO_THE_BOT_GH_TOKEN: 'otto-write-token'}),
     );
 
-    assert(actualResult.isErr);
+    nodeAssert(actualResult.isErr);
     expect(actualResult.error.message).not.toContain('otto-write-token');
   });
 });

@@ -19,8 +19,8 @@
 
 import {PrekeysTrackerStore} from './prekeysTracker.store';
 
-import {CryptoClient} from '../..';
 import {PreKey} from '../../../../../../../apiClient/auth/preKey';
+import type {CryptoClient} from '../../cryptoClient.types';
 
 const prekeyReplenishmentDivisor = 2;
 

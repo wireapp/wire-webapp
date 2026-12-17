@@ -24,28 +24,28 @@ import cx from 'classnames';
 import {CSSTransition, SwitchTransition} from 'react-transition-group';
 import {container} from 'tsyringe';
 
-import {Collection} from './panels/collection';
+import {Collection} from './panels/collection/collection';
 import {AboutPreferences} from './panels/preferences/aboutPreferences';
 import {AccountPreferences} from './panels/preferences/accountPreferences';
 import {AVPreferences} from './panels/preferences/avPreferences';
-import {DevicesPreferences} from './panels/preferences/devicesPreferences';
+import {DevicesPreferences} from './panels/preferences/devicesPreferences/devicesPreference';
 import {OptionPreferences} from './panels/preferences/optionPreferences';
 import {TroubleshootingPreferences} from './panels/preferences/troubleshootingPreferences';
 
 import {CellsGlobalView} from '../../components/cellsGlobalView/cellsGlobalView';
-import {ConnectRequests} from '../../components/connectRequests';
-import {Conversation} from '../../components/conversation';
-import {HistoryExport} from '../../components/historyExport';
-import {HistoryImport} from '../../components/historyImport';
+import {ConnectRequests} from '../../components/connectRequests/connectionRequests';
+import {Conversation} from '../../components/conversation/conversation';
+import {HistoryExport} from '../../components/historyExport/historyExport';
+import {HistoryImport} from '../../components/historyImport/historyImport';
 import * as Icon from '../../components/icon';
 import {Meetings} from '../../components/meeting/meetings';
-import {useLegalHoldModalState} from '../../components/Modals/LegalHoldModal/LegalHoldModal.state';
-import {ClientState} from '../../repositories/client/ClientState';
-import {ConversationState} from '../../repositories/conversation/ConversationState';
-import {User} from '../../repositories/entity/User';
-import {MediaDeviceType} from '../../repositories/media/MediaDeviceType';
+import {useLegalHoldModalState} from '../../components/modals/legalHoldModal/legalHoldModal.state';
+import {ClientState} from '../../repositories/client/clientState';
+import {ConversationState} from '../../repositories/conversation/conversationState';
+import {User} from '../../repositories/entity/user/user';
+import {MediaDeviceType} from '../../repositories/media/mediaDeviceType';
 import {useMediaDevicesStore} from '../../repositories/media/useMediaDevicesStore';
-import {TeamState} from '../../repositories/team/TeamState';
+import {TeamState} from '../../repositories/team/teamState';
 import {createTroubleshooterRepository} from '../../repositories/troubleshooter/troubleshooterRepository';
 import {createAvsTroubleshooterService} from '../../repositories/troubleshooter/troubleshooterService';
 import {AppLockRepository} from '../../repositories/user/appLockRepository';
@@ -54,7 +54,7 @@ import {useKoSubscribableChildren} from '../../util/componentUtil';
 import {useMeetingsFeatureFlag} from '../../util/useMeetingsFeatureFlag';
 import {incomingCssClass, removeAnimationsClass} from '../../util/util';
 import {RightSidebarParams} from '../appMain';
-import {PanelState} from '../rightSidebar';
+import {PanelState} from '../rightSidebar/rightSidebar';
 import {useApplicationContext} from '../rootProvider';
 import {ContentState, useAppState} from '../useAppState';
 
@@ -100,7 +100,7 @@ const MainContent: FunctionComponent<MainContentProps> = ({
   const userState = container.resolve(UserState);
   const teamState = container.resolve(TeamState);
   const {showRequestModal} = useLegalHoldModalState();
-  const {isMeetingsEnabled} = useMeetingsFeatureFlag();
+  const {canViewMeetings} = useMeetingsFeatureFlag();
 
   const {isActivatedAccount} = useKoSubscribableChildren(selfUser, ['isActivatedAccount']);
 
@@ -136,11 +136,21 @@ const MainContent: FunctionComponent<MainContentProps> = ({
     return createTroubleshooterRepository(service, clock);
   }, [callingRepository, clock]);
 
-  const {audioInputSupported, audioOutputSupported, videoInputSupported} = useMediaDevicesStore(state => {
+  const {
+    audioInputSupported,
+    audioOutputSupported,
+    videoInputSupported,
+    videoInputDevices,
+    videoInputDeviceId,
+    setVideoInputDeviceId,
+  } = useMediaDevicesStore(state => {
     return {
       audioInputSupported: state.audio.input.supported,
       audioOutputSupported: state.audio.output.supported,
       videoInputSupported: state.video.input.supported,
+      videoInputDevices: state.video.input.devices,
+      videoInputDeviceId: state.video.input.activeId,
+      setVideoInputDeviceId: state.setVideoInputDeviceId,
     };
   });
   const deviceSupport = {
@@ -233,6 +243,9 @@ const MainContent: FunctionComponent<MainContentProps> = ({
                   callingRepository={repositories.calling}
                   propertiesRepository={repositories.properties}
                   deviceSupport={deviceSupport}
+                  videoInputDevices={videoInputDevices}
+                  videoInputDeviceId={videoInputDeviceId}
+                  setVideoInputDeviceId={setVideoInputDeviceId}
                 />
               </div>
             )}
@@ -325,7 +338,7 @@ const MainContent: FunctionComponent<MainContentProps> = ({
               />
             )}
 
-            {contentState === ContentState.MEETINGS && isMeetingsEnabled && <Meetings />}
+            {contentState === ContentState.MEETINGS && canViewMeetings && <Meetings />}
           </>
         </Animated>
       </SwitchTransition>

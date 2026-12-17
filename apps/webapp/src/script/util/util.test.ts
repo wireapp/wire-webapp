@@ -17,7 +17,7 @@
  *
  */
 
-import {Conversation} from '../repositories/entity/Conversation';
+import {Conversation} from '../repositories/entity/conversation';
 import {
   arrayToBase64,
   base64ToArray,
@@ -37,6 +37,7 @@ import {
 import {createUuid} from './uuid';
 import {translateForTest} from './test/translateForTest';
 import {CONVERSATION_PROTOCOL} from '../apiClient/team/feature/featureList.types';
+import {describe, expect, it} from 'vitest';
 
 describe('base64ToBlob', () => {
   it('encodes Base64 data URI to blob', () => {

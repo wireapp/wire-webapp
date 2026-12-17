@@ -21,11 +21,12 @@ import {FC, ReactNode} from 'react';
 
 import {CSSObject} from '@emotion/react';
 
-import {COLOR_V2} from '../../identity';
-import {Theme} from '../../identity/theme';
+import {COLOR_V2} from '../../identity/colorsV2/colorsV2';
+import type {Theme} from '../../identity/theme/theme';
 
 export interface InputLabelProps {
   children: ReactNode | string;
+  className?: string;
   htmlFor?: string;
   id?: string;
   markInvalid?: boolean;

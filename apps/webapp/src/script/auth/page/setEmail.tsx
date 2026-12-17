@@ -22,7 +22,7 @@ import React, {useRef, useState, type FunctionComponent} from 'react';
 import {isEmptyString, isNull} from '@sindresorhus/is';
 import {connect} from 'react-redux';
 import {Navigate, useNavigate} from 'react-router';
-import {AnyAction, Dispatch} from 'redux';
+import {bindActionCreators, type AnyAction, type Dispatch} from 'redux';
 
 import {Page} from './page';
 
@@ -36,7 +36,7 @@ import {toError} from '../../util/toError';
 import {Exception} from '../component/exception';
 import {actionRoot} from '../module/action';
 import {ValidationError} from '../module/action/validationError';
-import {RootState, bindActionCreators, type ThunkAction} from '../module/reducer';
+import {RootState, type ThunkAction} from '../module/reducer';
 import * as SelfSelector from '../module/selector/selfSelector';
 import {ROUTE} from '../route';
 

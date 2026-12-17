@@ -22,6 +22,7 @@ import {StatusCodes} from 'http-status-codes';
 import {getSafeNotificationErrorDetails} from './getSafeNotificationErrorDetails';
 
 import {BackendError} from '../apiClient/http/backendError';
+import {describe, expect, it} from 'vitest';
 
 describe('getSafeNotificationErrorDetails', () => {
   it.each(['Services are not set.', 'Button action message has no button action content', 'Network Error'])(

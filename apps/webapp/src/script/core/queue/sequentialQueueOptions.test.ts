@@ -18,6 +18,7 @@
  */
 
 import {sequentialQueueOptions} from './sequentialQueueOptions';
+import {describe, expect, it} from 'vitest';
 
 describe('sequentialQueueOptions', () => {
   it('limits queues to one task with a one-minute timeout', () => {

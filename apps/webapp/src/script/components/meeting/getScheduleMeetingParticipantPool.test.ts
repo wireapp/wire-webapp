@@ -17,25 +17,26 @@
  *
  */
 
-import {User} from '../../repositories/entity/User';
-import type {TeamState} from '../../repositories/team/TeamState';
+import {User} from '../../repositories/entity/user/user';
+import type {TeamState} from '../../repositories/team/teamState';
 import type {UserState} from '../../repositories/user/userState';
-import {generateQualifiedIds} from '../../auth/util/test/testUtil';
+import type {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {translateForTest} from '../../util/test/translateForTest';
 
 import {getScheduleMeetingParticipantPool} from './getScheduleMeetingParticipantPool';
+import {describe, expect, it} from 'vitest';
 
-const createUser = (qualifiedId: {id: string; domain: string}, name: string): User => {
+function createUser(qualifiedId: QualifiedId, name: string): User {
   const user = new User(qualifiedId.id, qualifiedId.domain, translateForTest);
   user.name(name);
+
   return user;
-};
+}
 
 describe('getScheduleMeetingParticipantPool', () => {
   it('returns only team members when the host is on a team', () => {
-    const [teamMemberId, connectedContactId] = generateQualifiedIds(2, 'wire.example');
-    const teamMember = createUser(teamMemberId, 'Team Member');
-    const connectedContact = createUser(connectedContactId, 'External Contact');
+    const teamMember = createUser({id: 'team-member', domain: 'wire.example'}, 'Team Member');
+    const connectedContact = createUser({id: 'connected-contact', domain: 'wire.example'}, 'External Contact');
 
     const teamState = {
       isTeam: () => {
@@ -61,8 +62,7 @@ describe('getScheduleMeetingParticipantPool', () => {
   });
 
   it('returns connected users when the host is not on a team', () => {
-    const [connectedContactId] = generateQualifiedIds(1, 'wire.example');
-    const connectedContact = createUser(connectedContactId, 'Connected Contact');
+    const connectedContact = createUser({id: 'connected-contact', domain: 'wire.example'}, 'Connected Contact');
 
     const teamState = {
       isTeam: () => {

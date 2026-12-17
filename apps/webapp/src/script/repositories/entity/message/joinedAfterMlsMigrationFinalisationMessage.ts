@@ -20,12 +20,13 @@
 import {SystemMessage} from './systemMessage';
 
 import {SystemMessageType} from '../../../message/systemMessageType';
-import {type Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 
 export class JoinedAfterMLSMigrationFinalisationMessage extends SystemMessage {
   constructor(translate: Translate) {
     super(translate);
     this.system_message_type = SystemMessageType.JOINED_AFTER_MLS_MIGRATION;
     this.caption = this.translate('conversationJoinedAfterMLSMigrationFinalisation');
+    this.affect_order(false);
   }
 }

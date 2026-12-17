@@ -18,7 +18,7 @@
  */
 
 import {useMeetNowModal} from './meetNowModal/useMeetNowModal';
-import {useScheduleMeetingModal} from './scheduleMeetingModal';
+import {useScheduleMeetingModal} from './scheduleMeetingModal/useScheduleMeetingModal';
 
 import {useApplicationContext} from '../../page/rootProvider';
 

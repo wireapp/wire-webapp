@@ -20,6 +20,7 @@
 import {act, renderHook} from '@testing-library/react';
 
 import {useToggleState} from './useToggleState';
+import {describe, expect, it} from 'vitest';
 
 describe('useToggleState', () => {
   it('should toggle the state', () => {

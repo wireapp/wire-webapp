@@ -21,8 +21,8 @@ import {useCallback} from 'react';
 
 import {styles} from './useNoInternetCallGuard.styles';
 
-import {PrimaryModal} from '../../components/Modals/PrimaryModal';
-import type {Translate} from '../../util/localizerUtil';
+import {PrimaryModal} from '../../components/modals/primaryModal';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
 import {useWarningsState} from '../../viewModel/warningsContainer/warningsState';
 import {TYPE} from '../../viewModel/warningsContainer/warningsTypes';
 

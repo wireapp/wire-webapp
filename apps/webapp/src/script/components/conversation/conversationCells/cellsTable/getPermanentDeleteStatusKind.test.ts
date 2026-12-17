@@ -20,6 +20,7 @@
 import {Maybe} from 'true-myth';
 
 import {getPermanentDeleteStatusKind} from './getPermanentDeleteStatusKind';
+import {describe, expect, it} from 'vitest';
 
 const idle = {isPending: false, isRejected: false, isUnresolved: false, isReconciling: false, reviewReason: null};
 

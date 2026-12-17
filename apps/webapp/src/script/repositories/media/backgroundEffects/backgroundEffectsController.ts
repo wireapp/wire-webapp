@@ -17,6 +17,7 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNan, isNullOrUndefined} from '@sindresorhus/is';
 
 import {type CapabilityInfo, type EffectMode, type Metrics, Mode} from './backgroundEffectsWorkerTypes';
@@ -43,9 +44,10 @@ import {
 import {QUALITY_TIERS, QualityController} from './quality/qualityController';
 import {qualityTierFromModel} from './qualityTierMapping';
 
-import {getLogger, Logger} from '../../../util/logger';
+import type {Logger} from '../../../logger/logger';
+import {getLogger} from '../../../util/logger';
 import {backgroundEffectsStore} from '../useBackgroundEffectsStore';
-import {BackgroundSource} from '../VideoBackgroundEffects';
+import {BackgroundSource} from '../videoBackgroundEffects';
 
 // Blur strength (0–1) maps to Gaussian sigma in pixel units for the shader.
 // The shader's blur radius is 30 px, so a sigma in the ~10–20 px range gives
@@ -88,7 +90,7 @@ export class BackgroundEffectsController {
    *
    * Initializes the logger. All other components are initialized when start() is called.
    */
-  constructor() {
+  constructor(private readonly fireAndForgetInvoker: FireAndForgetInvoker) {
     this.logger = getLogger('BackgroundEffectsController');
     this.capabilityInfo = detectCapabilities();
   }
@@ -175,17 +177,18 @@ export class BackgroundEffectsController {
       this.worker.addEventListener('message', onWorkerMessage);
     } else {
       const {options: workerOptions} = getWorkerOptions(resolved);
-      await runSegmenter(
-        offscreen,
+      await runSegmenter({
+        canvas: offscreen,
         readable,
         workerOptions,
-        stats => {
+        fireAndForgetInvoker: this.fireAndForgetInvoker,
+        onMetrics: stats => {
           return this.onMetrics?.(stats);
         },
-        (sample: PerformanceSample, mode: Mode) => {
+        onPerformanceSample: (sample: PerformanceSample, mode: Mode) => {
           this.enqueuePerformanceSample(sample, mode);
         },
-      );
+      });
     }
 
     outputTrack.stop = () => {

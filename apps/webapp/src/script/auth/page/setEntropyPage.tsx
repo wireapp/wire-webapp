@@ -21,14 +21,14 @@ import React, {type FunctionComponent} from 'react';
 
 import {connect} from 'react-redux';
 import {useNavigate} from 'react-router';
-import {AnyAction, Dispatch} from 'redux';
+import {bindActionCreators, type AnyAction, type Dispatch} from 'redux';
 
 import {EntropyContainer} from './entropyContainer';
 import {Page} from './page';
 
 import {AccountRegistrationLayout} from '../component/accountRegistrationLayout';
 import {actionRoot as ROOT_ACTIONS} from '../module/action';
-import {bindActionCreators, type ThunkAction} from '../module/reducer';
+import type {ThunkAction} from '../module/reducer';
 import {ROUTE} from '../route';
 
 type Props = React.HTMLProps<HTMLDivElement>;

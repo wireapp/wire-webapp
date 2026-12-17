@@ -17,7 +17,7 @@
  *
  */
 
-import {HandledEventPayload} from '../notification';
+import type {HandledEventPayload} from '../notification/notificationService';
 
 export type EventHandlerResult = Promise<HandledEventPayload | void>;
 

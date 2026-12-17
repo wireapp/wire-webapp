@@ -21,10 +21,10 @@ import {MouseEvent, KeyboardEvent, type FunctionComponent} from 'react';
 
 import {isNonEmptyString} from '@sindresorhus/is';
 
-import {DeviceVerificationBadges} from '../../../../../../../components/badge';
+import {DeviceVerificationBadges} from '../../../../../../../components/badge/components/verificationBadges/verificationBadges';
 import * as Icon from '../../../../../../../components/icon';
-import {WireIdentity} from '../../../../../../../e2eIdentity';
-import {ClientEntity} from '../../../../../../../repositories/client';
+import type {WireIdentity} from '../../../../../../../e2eIdentity/e2eIdentityVerification';
+import {ClientEntity} from '../../../../../../../repositories/client/clientEntity';
 import {TabIndex} from '../../../../../../../uiKit/utils/enums';
 import {useKoSubscribableChildren} from '../../../../../../../util/componentUtil';
 import {handleKeyDown, KEY} from '../../../../../../../util/keyboardUtil';

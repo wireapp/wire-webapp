@@ -14,6 +14,7 @@ import {
 } from './webappVersionSynchronizationCli.ts';
 import type {WebAppVersionSynchronizationResult} from './webappVersionSynchronizationOrchestration.ts';
 import {validateWebAppVersion} from './webappVersion.ts';
+import {describe, expect, it} from 'vitest';
 
 const webAppVersionResult = validateWebAppVersion('1.1.0');
 if (webAppVersionResult.isErr) {

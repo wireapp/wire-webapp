@@ -20,7 +20,7 @@
 import {QualifiedUserClients} from '../../../../apiClient/conversation/qualifiedUserClients';
 import {UserClients} from '../../../../apiClient/conversation/userClients';
 import {QualifiedId} from '../../../../apiClient/user/qualifiedId';
-import {isUserClients, isQualifiedUserClients} from '../../../util';
+import {isUserClients, isQualifiedUserClients} from '../../../util/typePredicateUtil';
 
 interface ExtractUserIdsParams {
   userIds?: string[] | UserClients;

@@ -17,15 +17,17 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
+
 import {PrekeyTracker} from './prekeysTracker';
 
 describe('PrekeysGenerator', () => {
   const baseConfig = {
     nbPrekeys: 10,
-    onNewPrekeys: jest.fn(),
+    onNewPrekeys: vi.fn(),
   };
   const mockPrekeyTracker = {
-    newPrekey: jest.fn().mockResolvedValue(Uint8Array.from([])),
+    newPrekey: vi.fn().mockResolvedValue(Uint8Array.from([])),
   };
 
   it('triggers the threshold callback when number of prekeys hits the limit', async () => {

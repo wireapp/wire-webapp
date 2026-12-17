@@ -23,7 +23,7 @@ import {QualifiedUserClients} from '../../../../apiClient/conversation/qualified
 import {QualifiedId} from '../../../../apiClient/user/qualifiedId';
 import {getConversationQualifiedMembers} from '../../../conversation/conversationService/utility/getConversationQualifiedMembers';
 import {flattenUserMap, nestUsersList} from '../../../conversation/message/userClientsUtil';
-import {isQualifiedUserClients} from '../../../util';
+import {isQualifiedUserClients} from '../../../util/typePredicateUtil';
 
 function toQualifiedUserClients(publicClients: QualifiedUserClientMap): QualifiedUserClients {
   const userList = flattenUserMap(publicClients).map(({userId, data: clientInfo}) => {

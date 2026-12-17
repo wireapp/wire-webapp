@@ -16,6 +16,7 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
+import {describe, expect, it, type Mock, vi} from 'vitest';
 import {ContentEditable} from '@lexical/react/LexicalContentEditable';
 import {LexicalComposer} from '@lexical/react/LexicalComposer';
 import {useLexicalComposerContext} from '@lexical/react/LexicalComposerContext';
@@ -36,10 +37,10 @@ type EditorCapturePluginProps = {
 
 type GlobalEventsPluginTestFixture = {
   readonly editor: LexicalEditor;
-  readonly onShiftTab: jest.Mock<void, []>;
-  readonly onEscape: jest.Mock<void, []>;
-  readonly onArrowUp: jest.Mock<void, []>;
-  readonly onBlur: jest.Mock<void, []>;
+  readonly onShiftTab: Mock<(...mockArguments: []) => void>;
+  readonly onEscape: Mock<(...mockArguments: []) => void>;
+  readonly onArrowUp: Mock<(...mockArguments: []) => void>;
+  readonly onBlur: Mock<(...mockArguments: []) => void>;
 };
 
 type ShiftTabCharacterizationTestCase = {
@@ -86,10 +87,10 @@ const EditorCapturePlugin: FunctionComponent<EditorCapturePluginProps> = props =
 };
 
 function renderGlobalEventsPlugin(): Result<GlobalEventsPluginTestFixture, Error> {
-  const onShiftTab = jest.fn<void, []>();
-  const onEscape = jest.fn<void, []>();
-  const onArrowUp = jest.fn<void, []>();
-  const onBlur = jest.fn<void, []>();
+  const onShiftTab = vi.fn<(...mockArguments: []) => void>();
+  const onEscape = vi.fn<(...mockArguments: []) => void>();
+  const onArrowUp = vi.fn<(...mockArguments: []) => void>();
+  const onBlur = vi.fn<(...mockArguments: []) => void>();
   let capturedEditor: Maybe<LexicalEditor> = Maybe.nothing();
 
   function captureEditor(editor: LexicalEditor): void {

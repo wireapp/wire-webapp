@@ -17,6 +17,8 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
+import {toBeDisabled, toBeEnabled, toBeInTheDocument, toHaveTextContent} from '@testing-library/jest-dom/matchers';
 import type {ReactElement} from 'react';
 
 import {act, render, screen, waitFor, type RenderResult} from '@testing-library/react';
@@ -33,6 +35,7 @@ import {
   CELLS_SELF_USER_DRIVE_ROLE,
 } from '../../common/cellsSelfUserDriveRole/cellsSelfUserDriveRoleContext';
 import type {CellsRepository} from '../../../../../repositories/cells/cellsRepository';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../commons/util/testUtils';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -60,13 +63,13 @@ const conversationQualifiedId = {id: 'shared-drive', domain: 'wire.com'};
 
 const createRepository = (overrides: Partial<CellsRepository> = {}): CellsRepository => {
   return {
-    lookupNodeByPath: jest.fn().mockResolvedValue({
+    lookupNodeByPath: vi.fn().mockResolvedValue({
       Path: 'shared-drive@wire.com/recycle_bin',
       Type: 'COLLECTION',
       Uuid: 'bin-folder-uuid',
     }),
-    deleteNodes: jest.fn().mockResolvedValue({Status: 'Performed'}),
-    getBackgroundActionInfo: jest.fn(),
+    deleteNodes: vi.fn().mockResolvedValue({Status: 'Performed'}),
+    getBackgroundActionInfo: vi.fn(),
     ...overrides,
   } as unknown as CellsRepository;
 };
@@ -124,9 +127,9 @@ const renderEmptyBinAction = (
     getCurrentCellsPath = () => {
       return 'recycle_bin';
     },
-    onRefreshAfterEmptyBinOutcome = jest.fn().mockResolvedValue(true),
-    onEmptyBinSubmitted = jest.fn(),
-    onInProgressChange = jest.fn(),
+    onRefreshAfterEmptyBinOutcome = vi.fn().mockResolvedValue(true),
+    onEmptyBinSubmitted = vi.fn(),
+    onInProgressChange = vi.fn(),
   }: {
     role?: typeof CELLS_SELF_USER_DRIVE_ROLE.EDITOR | typeof CELLS_SELF_USER_DRIVE_ROLE.VIEWER;
     clock?: ReturnType<typeof createDeterministicClock>;
@@ -137,6 +140,7 @@ const renderEmptyBinAction = (
   } = {},
 ): RenderResult => {
   const rootContext = createRootContextValueForTest({
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
     translate: translateForTest,
     clock,
   });
@@ -155,12 +159,16 @@ const renderEmptyBinAction = (
   );
 };
 
+expect.extend({toBeDisabled, toBeEnabled, toBeInTheDocument, toHaveTextContent} as unknown as Parameters<
+  typeof expect.extend
+>[0]);
+
 describe('CellsEmptyBinAction', () => {
   it('shows confirmation without a startup feature opt-in and cancel sends no request', async () => {
     const user = userEvent.setup();
     const cellsRepository = createRepository();
-    const onRefreshAfterEmptyBinOutcome = jest.fn().mockResolvedValue(true);
-    const onEmptyBinSubmitted = jest.fn();
+    const onRefreshAfterEmptyBinOutcome = vi.fn().mockResolvedValue(true);
+    const onEmptyBinSubmitted = vi.fn();
     renderEmptyBinAction(cellsRepository, {onRefreshAfterEmptyBinOutcome, onEmptyBinSubmitted});
 
     await user.click(screen.getByRole('button', {name: 'cells.emptyBin.button'}));
@@ -178,8 +186,8 @@ describe('CellsEmptyBinAction', () => {
   it('resolves the current Bin root and permanently deletes it once on confirmation', async () => {
     const user = userEvent.setup();
     const cellsRepository = createRepository();
-    const onRefreshAfterEmptyBinOutcome = jest.fn().mockResolvedValue(true);
-    const onEmptyBinSubmitted = jest.fn();
+    const onRefreshAfterEmptyBinOutcome = vi.fn().mockResolvedValue(true);
+    const onEmptyBinSubmitted = vi.fn();
     renderEmptyBinAction(cellsRepository, {onRefreshAfterEmptyBinOutcome, onEmptyBinSubmitted});
 
     await user.click(screen.getByRole('button', {name: 'cells.emptyBin.button'}));
@@ -207,7 +215,7 @@ describe('CellsEmptyBinAction', () => {
       return undefined;
     };
     const cellsRepository = createRepository({
-      deleteNodes: jest.fn().mockReturnValue(
+      deleteNodes: vi.fn().mockReturnValue(
         new Promise<{Status: string}>(resolve => {
           resolveDelete = resolve;
         }),
@@ -230,18 +238,18 @@ describe('CellsEmptyBinAction', () => {
   it('completes background deletion after leaving the Bin view', async () => {
     const user = userEvent.setup();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const getBackgroundActionInfo = jest
+    const getBackgroundActionInfo = vi
       .fn()
       .mockResolvedValueOnce({Status: JobsTaskStatus.Running})
       .mockResolvedValueOnce({Status: JobsTaskStatus.Finished});
     const cellsRepository = createRepository({
-      deleteNodes: jest.fn().mockResolvedValue({
+      deleteNodes: vi.fn().mockResolvedValue({
         Status: 'Background',
         BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job'}],
       }),
       getBackgroundActionInfo,
     });
-    const onRefreshAfterEmptyBinOutcome = jest.fn().mockResolvedValue(true);
+    const onRefreshAfterEmptyBinOutcome = vi.fn().mockResolvedValue(true);
     const rendered = renderEmptyBinAction(cellsRepository, {clock, onRefreshAfterEmptyBinOutcome});
 
     await user.click(screen.getByRole('button', {name: 'cells.emptyBin.button'}));
@@ -258,8 +266,8 @@ describe('CellsEmptyBinAction', () => {
           return 'recycle_bin';
         },
         onRefreshAfterEmptyBinOutcome,
-        onEmptyBinSubmitted: jest.fn(),
-        onInProgressChange: jest.fn(),
+        onEmptyBinSubmitted: vi.fn(),
+        onInProgressChange: vi.fn(),
       }),
     );
 
@@ -280,8 +288,8 @@ describe('CellsEmptyBinAction', () => {
           return 'recycle_bin';
         },
         onRefreshAfterEmptyBinOutcome,
-        onEmptyBinSubmitted: jest.fn(),
-        onInProgressChange: jest.fn(),
+        onEmptyBinSubmitted: vi.fn(),
+        onInProgressChange: vi.fn(),
       }),
     );
     await waitFor(() => {
@@ -292,18 +300,18 @@ describe('CellsEmptyBinAction', () => {
   it('refreshes a newly mounted Bin view when a background deletion finishes', async () => {
     const user = userEvent.setup();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const getBackgroundActionInfo = jest
+    const getBackgroundActionInfo = vi
       .fn()
       .mockResolvedValueOnce({Status: JobsTaskStatus.Running})
       .mockResolvedValueOnce({Status: JobsTaskStatus.Finished});
     const cellsRepository = createRepository({
-      deleteNodes: jest.fn().mockResolvedValue({
+      deleteNodes: vi.fn().mockResolvedValue({
         Status: 'Background',
         BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job'}],
       }),
       getBackgroundActionInfo,
     });
-    const onRefreshAfterEmptyBinOutcome = jest.fn().mockResolvedValue(true);
+    const onRefreshAfterEmptyBinOutcome = vi.fn().mockResolvedValue(true);
     const rendered = renderEmptyBinAction(cellsRepository, {clock, onRefreshAfterEmptyBinOutcome});
 
     await user.click(screen.getByRole('button', {name: 'cells.emptyBin.button'}));
@@ -320,8 +328,8 @@ describe('CellsEmptyBinAction', () => {
           return 'recycle_bin';
         },
         onRefreshAfterEmptyBinOutcome,
-        onEmptyBinSubmitted: jest.fn(),
-        onInProgressChange: jest.fn(),
+        onEmptyBinSubmitted: vi.fn(),
+        onInProgressChange: vi.fn(),
       }),
     );
     rendered.rerender(
@@ -332,8 +340,8 @@ describe('CellsEmptyBinAction', () => {
           return 'recycle_bin';
         },
         onRefreshAfterEmptyBinOutcome,
-        onEmptyBinSubmitted: jest.fn(),
-        onInProgressChange: jest.fn(),
+        onEmptyBinSubmitted: vi.fn(),
+        onInProgressChange: vi.fn(),
       }),
     );
 
@@ -347,7 +355,7 @@ describe('CellsEmptyBinAction', () => {
 
   it('signals that it is in progress from submission until the Bin is emptied', async () => {
     const user = userEvent.setup();
-    const onInProgressChange = jest.fn();
+    const onInProgressChange = vi.fn();
     renderEmptyBinAction(createRepository(), {onInProgressChange});
     expect(onInProgressChange).toHaveBeenLastCalledWith(false);
 
@@ -364,9 +372,9 @@ describe('CellsEmptyBinAction', () => {
 
   it('keeps signalling in progress while the outcome needs review, until the Bin is refreshed', async () => {
     const user = userEvent.setup();
-    const onInProgressChange = jest.fn();
+    const onInProgressChange = vi.fn();
     const cellsRepository = createRepository({
-      deleteNodes: jest.fn().mockResolvedValue({Status: 'Background'}) as unknown as CellsRepository['deleteNodes'],
+      deleteNodes: vi.fn().mockResolvedValue({Status: 'Background'}) as unknown as CellsRepository['deleteNodes'],
     });
     renderEmptyBinAction(cellsRepository, {onInProgressChange});
 
@@ -384,9 +392,9 @@ describe('CellsEmptyBinAction', () => {
 
   it('releases the in-progress signal when the Bin view is left while the outcome is unresolved', async () => {
     const user = userEvent.setup();
-    const onInProgressChange = jest.fn();
+    const onInProgressChange = vi.fn();
     const cellsRepository = createRepository({
-      deleteNodes: jest.fn().mockResolvedValue({Status: 'Background'}) as unknown as CellsRepository['deleteNodes'],
+      deleteNodes: vi.fn().mockResolvedValue({Status: 'Background'}) as unknown as CellsRepository['deleteNodes'],
     });
     const rendered = renderEmptyBinAction(cellsRepository, {onInProgressChange});
 
@@ -427,13 +435,13 @@ describe('CellsEmptyBinAction', () => {
     let resolveLookup: (node: RestNode) => void = () => {
       return undefined;
     };
-    const lookupNodeByPath = jest.fn().mockImplementation(() => {
+    const lookupNodeByPath = vi.fn().mockImplementation(() => {
       return new Promise<RestNode>(resolve => {
         resolveLookup = resolve;
       });
     });
     const cellsRepository = createRepository({lookupNodeByPath});
-    const onEmptyBinSubmitted = jest.fn();
+    const onEmptyBinSubmitted = vi.fn();
     renderEmptyBinAction(cellsRepository, {getCurrentCellsPath, onEmptyBinSubmitted});
 
     await user.click(screen.getByRole('button', {name: 'cells.emptyBin.button'}));
@@ -458,14 +466,14 @@ describe('CellsEmptyBinAction', () => {
     let resolveLookup: (node: RestNode) => void = () => {
       return undefined;
     };
-    const lookupNodeByPath = jest.fn().mockImplementation(() => {
+    const lookupNodeByPath = vi.fn().mockImplementation(() => {
       return new Promise<RestNode>(resolve => {
         resolveLookup = resolve;
       });
     });
     const cellsRepository = createRepository({lookupNodeByPath});
-    const onEmptyBinSubmitted = jest.fn();
-    const onRefreshAfterEmptyBinOutcome = jest.fn().mockResolvedValue(true);
+    const onEmptyBinSubmitted = vi.fn();
+    const onRefreshAfterEmptyBinOutcome = vi.fn().mockResolvedValue(true);
     const rendered = renderEmptyBinAction(cellsRepository, {onEmptyBinSubmitted, onRefreshAfterEmptyBinOutcome});
 
     await user.click(screen.getByRole('button', {name: 'cells.emptyBin.button'}));
@@ -480,7 +488,7 @@ describe('CellsEmptyBinAction', () => {
         },
         onRefreshAfterEmptyBinOutcome,
         onEmptyBinSubmitted,
-        onInProgressChange: jest.fn(),
+        onInProgressChange: vi.fn(),
       }),
     );
     await act(async () => {
@@ -498,7 +506,7 @@ describe('CellsEmptyBinAction', () => {
   it('reports an unavailable Bin lookup without issuing a delete', async () => {
     const user = userEvent.setup();
     const cellsRepository = createRepository({
-      lookupNodeByPath: jest.fn().mockRejectedValue(new Error('File not found')),
+      lookupNodeByPath: vi.fn().mockRejectedValue(new Error('File not found')),
     });
     renderEmptyBinAction(cellsRepository);
 
@@ -512,9 +520,9 @@ describe('CellsEmptyBinAction', () => {
   it('does not automatically retry an uncertain delete request', async () => {
     const user = userEvent.setup();
     const cellsRepository = createRepository({
-      deleteNodes: jest.fn().mockRejectedValue(new Error('Connection lost')),
+      deleteNodes: vi.fn().mockRejectedValue(new Error('Connection lost')),
     });
-    const onRefreshAfterEmptyBinOutcome = jest.fn().mockResolvedValue(true);
+    const onRefreshAfterEmptyBinOutcome = vi.fn().mockResolvedValue(true);
     renderEmptyBinAction(cellsRepository, {onRefreshAfterEmptyBinOutcome});
 
     await user.click(screen.getByRole('button', {name: 'cells.emptyBin.button'}));
@@ -540,19 +548,19 @@ describe('CellsEmptyBinAction', () => {
     const getCurrentCellsPath = (): string => {
       return currentPath;
     };
-    const getBackgroundActionInfo = jest
+    const getBackgroundActionInfo = vi
       .fn()
       .mockResolvedValueOnce({Status: JobsTaskStatus.Running})
       .mockResolvedValueOnce({Status: JobsTaskStatus.Finished});
     const cellsRepository = createRepository({
-      deleteNodes: jest.fn().mockResolvedValue({
+      deleteNodes: vi.fn().mockResolvedValue({
         Status: 'Background',
         BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job'}],
       }),
       getBackgroundActionInfo,
     });
-    const onRefreshAfterEmptyBinOutcome = jest.fn().mockResolvedValue(true);
-    const onEmptyBinSubmitted = jest.fn();
+    const onRefreshAfterEmptyBinOutcome = vi.fn().mockResolvedValue(true);
+    const onEmptyBinSubmitted = vi.fn();
     const rendered = renderEmptyBinAction(cellsRepository, {
       clock,
       getCurrentCellsPath,
@@ -567,7 +575,7 @@ describe('CellsEmptyBinAction', () => {
           getCurrentCellsPath: getCurrentCellsPath,
           onRefreshAfterEmptyBinOutcome,
           onEmptyBinSubmitted,
-          onInProgressChange: jest.fn(),
+          onInProgressChange: vi.fn(),
         }),
       );
     };
@@ -601,19 +609,19 @@ describe('CellsEmptyBinAction', () => {
   it('retries a failed status lookup without repeating the delete request', async () => {
     const user = userEvent.setup();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-    const getBackgroundActionInfo = jest
+    const getBackgroundActionInfo = vi
       .fn()
       .mockRejectedValueOnce(new Error('temporary status lookup failure'))
       .mockResolvedValueOnce({Status: JobsTaskStatus.Finished});
     const cellsRepository = createRepository({
-      deleteNodes: jest.fn().mockResolvedValue({
+      deleteNodes: vi.fn().mockResolvedValue({
         Status: 'Background',
         BackgroundActions: [{Name: 'delete', JobUuid: 'delete-job'}],
       }),
       getBackgroundActionInfo,
     });
-    const onEmptyBinSubmitted = jest.fn();
-    const onRefreshAfterEmptyBinOutcome = jest.fn().mockResolvedValue(true);
+    const onEmptyBinSubmitted = vi.fn();
+    const onRefreshAfterEmptyBinOutcome = vi.fn().mockResolvedValue(true);
     renderEmptyBinAction(cellsRepository, {clock, onEmptyBinSubmitted, onRefreshAfterEmptyBinOutcome});
 
     await user.click(screen.getByRole('button', {name: 'cells.emptyBin.button'}));
@@ -645,19 +653,19 @@ describe('CellsEmptyBinAction', () => {
   it('reports partial background failure, refreshes the Bin, and requires review before another action', async () => {
     const user = userEvent.setup();
     const cellsRepository = createRepository({
-      deleteNodes: jest.fn().mockResolvedValue({
+      deleteNodes: vi.fn().mockResolvedValue({
         Status: 'Background',
         BackgroundActions: [
           {Name: 'delete', JobUuid: 'delete-job-1'},
           {Name: 'delete', JobUuid: 'delete-job-2'},
         ],
       }),
-      getBackgroundActionInfo: jest
+      getBackgroundActionInfo: vi
         .fn()
         .mockResolvedValueOnce({Status: JobsTaskStatus.Finished})
         .mockResolvedValueOnce({Status: JobsTaskStatus.Error}),
     });
-    const onRefreshAfterEmptyBinOutcome = jest.fn().mockResolvedValue(true);
+    const onRefreshAfterEmptyBinOutcome = vi.fn().mockResolvedValue(true);
     renderEmptyBinAction(cellsRepository, {onRefreshAfterEmptyBinOutcome});
 
     await user.click(screen.getByRole('button', {name: 'cells.emptyBin.button'}));

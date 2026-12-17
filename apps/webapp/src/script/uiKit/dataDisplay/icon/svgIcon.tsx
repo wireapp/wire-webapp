@@ -23,7 +23,7 @@ import {type FunctionComponent} from 'react';
 import {CSSObject} from '@emotion/react';
 import {isUndefined} from '@sindresorhus/is';
 
-import {Theme} from '../../identity/theme';
+import type {Theme} from '../../identity/theme/theme';
 
 export interface InternalSVGIconProps<T = SVGSVGElement> extends SVGIconProps<T> {
   realHeight: number;

@@ -18,6 +18,7 @@
  */
 
 import {validateFiles} from './fileValidation';
+import {describe, expect, it} from 'vitest';
 
 const translate = (key: string): string => {
   return key;

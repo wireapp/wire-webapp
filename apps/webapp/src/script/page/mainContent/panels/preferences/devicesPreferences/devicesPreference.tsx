@@ -23,17 +23,17 @@ import {isNullOrUndefined} from '@sindresorhus/is';
 import {container} from 'tsyringe';
 
 import {DetailedDevice} from './components/detailedDevice';
-import {Device} from './components/device';
-import {DeviceDetailsPreferences} from './components/deviceDetailsPreferences';
+import {Device} from './components/device/device';
+import {DeviceDetailsPreferences} from './components/deviceDetailsPreferences/deviceDetailsPreferences';
 
 import {QualifiedId} from '../../../../../apiClient/user/qualifiedId';
 import {useUserIdentity} from '../../../../../hooks/useDeviceIdentities';
-import {ClientEntity} from '../../../../../repositories/client/ClientEntity';
-import {ClientState} from '../../../../../repositories/client/ClientState';
-import {ConversationState} from '../../../../../repositories/conversation/ConversationState';
-import {CryptographyRepository} from '../../../../../repositories/cryptography/CryptographyRepository';
-import {Conversation} from '../../../../../repositories/entity/Conversation';
-import {User} from '../../../../../repositories/entity/User';
+import {ClientEntity} from '../../../../../repositories/client/clientEntity';
+import {ClientState} from '../../../../../repositories/client/clientState';
+import {ConversationState} from '../../../../../repositories/conversation/conversationState';
+import {CryptographyRepository} from '../../../../../repositories/cryptography/cryptographyRepository';
+import {Conversation} from '../../../../../repositories/entity/conversation';
+import {User} from '../../../../../repositories/entity/user/user';
 import {useKoSubscribableChildren} from '../../../../../util/componentUtil';
 import {useApplicationContext} from '../../../../rootProvider';
 import {PreferencesPage} from '../components/preferencesPage';
@@ -57,16 +57,17 @@ export const DevicesPreferences: FunctionComponent<DevicesPreferencesProps> = ({
   verifyDevice,
   resetSession,
 }: DevicesPreferencesProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const [selectedDevice, setSelectedDevice] = useState<ClientEntity | undefined>();
   const [localFingerprint, setLocalFingerprint] = useState('');
 
   const {devices} = useKoSubscribableChildren(selfUser, ['devices']);
-  const {getDeviceIdentity} = useUserIdentity(
-    selfUser.qualifiedId,
-    conversationState.selfMLSConversation()?.groupId,
-    true,
-  );
+  const {getDeviceIdentity} = useUserIdentity({
+    userId: selfUser.qualifiedId,
+    groupId: conversationState.selfMLSConversation()?.groupId,
+    updateAfterEnrollment: true,
+    fireAndForgetInvoker,
+  });
   const currentClient = clientState.currentClient;
 
   const isSSO = selfUser.isNoPasswordSSO;
@@ -75,8 +76,10 @@ export const DevicesPreferences: FunctionComponent<DevicesPreferencesProps> = ({
   };
 
   useEffect(() => {
-    void cryptographyRepository.getLocalFingerprint().then(setLocalFingerprint);
-  }, [cryptographyRepository]);
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await cryptographyRepository.getLocalFingerprint().then(setLocalFingerprint);
+    });
+  }, [cryptographyRepository, fireAndForgetInvoker]);
 
   if (selectedDevice !== undefined) {
     return (

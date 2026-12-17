@@ -31,12 +31,21 @@
  *
  */
 
+import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNull} from '@sindresorhus/is';
 import Cookies from 'js-cookie';
 
 import {QUERY_KEY} from '../auth/route';
 
 const browserCompatibilityCheckTimeoutInMilliseconds = 10000;
+
+function reportBrowserCheckError(error: unknown): void {
+  console.error(error);
+}
+
+const browserCheckFireAndForgetInvoker = createFireAndForgetInvoker({
+  reportError: reportBrowserCheckError,
+});
 
 const isOauth = (): boolean => {
   return location?.hash?.includes(QUERY_KEY.SCOPE) ?? false;
@@ -72,7 +81,7 @@ const supportsCookies = (): boolean => {
 
 const redirectUnsupportedBrowser = (error: string): void => {
   location.href = '/unsupported/';
-  console.error(error);
+  reportBrowserCheckError(error);
 };
 
 const supportsIndexDB = (): Promise<boolean> => {
@@ -132,15 +141,19 @@ const checkBrowser = (): void => {
     redirectUnsupportedBrowser("This browser doesn't support RTC to run the Wire app!");
     return;
   }
-  void supportsIndexDB()
+  const indexDbSupportCheck = supportsIndexDB()
     .catch(() => {
       return false;
     })
-    .then(res => {
-      if (!res) {
+    .then(isSupported => {
+      if (!isSupported) {
         redirectUnsupportedBrowser("This browser doesn't support IndexDB to run the Wire app!");
       }
     });
+
+  browserCheckFireAndForgetInvoker.fireAndForget(async () => {
+    await indexDbSupportCheck;
+  });
 };
 
 checkBrowser();

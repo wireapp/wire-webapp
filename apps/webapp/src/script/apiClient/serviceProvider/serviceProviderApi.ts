@@ -24,8 +24,8 @@ import {NewServiceProvider} from './newServiceProvider';
 import {RegisteredServiceProvider} from './registeredServiceProvider';
 import {UpdateServiceProviderData} from './updateServiceProviderData';
 
-import {HttpClient} from '../http';
-import {CompletePasswordReset} from '../user';
+import {HttpClient} from '../http/httpClient';
+import type {CompletePasswordReset} from '../user/completePasswordReset';
 
 export class ServiceProviderAPI {
   constructor(private readonly client: HttpClient) {}

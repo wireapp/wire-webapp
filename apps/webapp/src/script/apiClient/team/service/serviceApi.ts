@@ -19,9 +19,12 @@
 
 import {AxiosRequestConfig} from 'axios';
 
-import {HttpClient} from '../../http/';
+import type {Provider} from './provider';
+import type {Service} from './service';
+import type {Services} from './services';
+import type {ServiceWhitelistData} from './serviceWhitelistData';
 
-import {Provider, Service, ServiceWhitelistData, Services} from './';
+import {HttpClient} from '../../http/httpClient';
 
 export class ServiceAPI {
   constructor(private readonly client: HttpClient) {}

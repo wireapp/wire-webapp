@@ -19,7 +19,7 @@
 
 import {useState} from 'react';
 
-import {isNullOrUndefined} from '@sindresorhus/is';
+import {isNullOrUndefined, isUndefined} from '@sindresorhus/is';
 import {Accept, DropzoneInputProps, FileRejection, useDropzone, type DropzoneRootProps} from 'react-dropzone';
 
 import {buildCellFileMetadata} from './buildCellFileMetadata/buildCellFileMetadata';
@@ -28,10 +28,10 @@ import {validateFiles, ValidationResult} from './fileValidation/fileValidation';
 import {showFileDropzoneErrorModal} from './showFileDropzoneErrorModal/showFileDropzoneErrorModal';
 import {transformAcceptedFiles} from './transformAcceptedFiles/transformAcceptedFiles';
 
-import {Config} from '../../../Config';
+import {Config} from '../../../config';
 import type {RootContextValue} from '../../../page/rootProvider';
 import {CellsRepository} from '../../../repositories/cells/cellsRepository';
-import {Conversation} from '../../../repositories/entity/Conversation';
+import {Conversation} from '../../../repositories/entity/conversation';
 import {getLogger} from '../../../util/logger';
 import {FileWithPreview, useFileUploadState} from '../useFilesUploadState/useFilesUploadState';
 import {buildCellsUploadPath} from '../utils/buildCellsUploadPath';
@@ -55,9 +55,10 @@ interface UseFilesUploadDropzoneParams {
   isDisabled: boolean;
   isFileDropAllowed: boolean;
   cellsRepository: CellsRepository;
+  fireAndForgetInvoker: RootContextValue['fireAndForgetInvoker'];
   translate: RootContextValue['translate'];
   conversation?: Pick<Conversation, 'id' | 'qualifiedId'>;
-  buildFileMetadata?: typeof buildCellFileMetadata;
+  buildFileMetadata?: (file: File) => ReturnType<typeof buildCellFileMetadata>;
 }
 
 type UseFilesUploadDropzoneResult = {
@@ -75,9 +76,10 @@ export const useFilesUploadDropzone = ({
   isCellsEnabled,
   isFileDropAllowed,
   cellsRepository,
+  fireAndForgetInvoker,
   translate,
   conversation = {id: '', qualifiedId: {id: '', domain: ''}},
-  buildFileMetadata = buildCellFileMetadata,
+  buildFileMetadata,
 }: UseFilesUploadDropzoneParams): UseFilesUploadDropzoneResult => {
   const {addFiles, getFiles, updateFile} = useFileUploadState();
   const files = getFiles({conversationId: conversation.id});
@@ -103,11 +105,13 @@ export const useFilesUploadDropzone = ({
     onDrop: createFileDropHandler({
       isFileDropAllowed,
       onFileDrop: checkFileSharingPermission((acceptedFiles: File[], rejectedFiles: FileRejection[]) => {
-        void processIncomingFiles(acceptedFiles, rejectedFiles, files, MAX_SIZE, MAX_FILES, conversation.id).catch(
-          (error: unknown) => {
+        fireAndForgetInvoker.fireAndForget(async () => {
+          try {
+            await processIncomingFiles(acceptedFiles, rejectedFiles, files, MAX_SIZE, MAX_FILES, conversation.id);
+          } catch (error: unknown) {
             logger.error('Processing incoming files failed', {error});
-          },
-        );
+          }
+        });
       }, translate),
     }),
     onError: (error: Error) => {
@@ -241,7 +245,9 @@ export const useFilesUploadDropzone = ({
     await Promise.all(
       files.map(async file => {
         try {
-          const metadata = await buildFileMetadata(file);
+          const metadata = isUndefined(buildFileMetadata)
+            ? await buildCellFileMetadata(file, fireAndForgetInvoker)
+            : await buildFileMetadata(file);
 
           if (isNullOrUndefined(metadata)) {
             return;

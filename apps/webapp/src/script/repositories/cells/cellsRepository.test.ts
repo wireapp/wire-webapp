@@ -17,6 +17,7 @@
  *
  */
 
+import {describe, expect, it, type Mock, vi} from 'vitest';
 import type {RestPerformActionResponse} from 'cells-sdk-ts';
 
 import type {APIClient} from '../../service/apiClientSingleton';
@@ -36,7 +37,7 @@ const createRepository = (): CellsRepositoryTestSetup => {
   const apiClient = {
     api: {
       cells: {
-        uploadNodeDraft: jest.fn(({abortController}: UploadCall) => {
+        uploadNodeDraft: vi.fn(({abortController}: UploadCall) => {
           return new Promise<void>((resolve, reject) => {
             calls.push({abortController, resolve, reject});
           });
@@ -106,13 +107,35 @@ describe('CellsRepository upload cancellation', () => {
   });
 });
 
+describe('CellsRepository bulk download', () => {
+  it('forwards selected paths, archive location, and cancellation to the Cells API', async () => {
+    const stream = {} as ReadableStream<Uint8Array>;
+    const downloadSelectionArchive = vi.fn().mockResolvedValue(stream);
+    const repository = new CellsRepository({api: {cells: {downloadSelectionArchive}}} as never);
+    const abortController = new AbortController();
+
+    await expect(
+      repository.downloadSelectionArchive({
+        paths: ['workspace/Reports/', 'workspace/summary.pdf'],
+        archiveParentPath: 'workspace',
+        abortController,
+      }),
+    ).resolves.toBe(stream);
+    expect(downloadSelectionArchive).toHaveBeenCalledWith({
+      paths: ['workspace/Reports/', 'workspace/summary.pdf'],
+      archiveParentPath: 'workspace',
+      abortController,
+    });
+  });
+});
+
 describe('CellsRepository bulk Bin actions', () => {
   it('waits for the batch delete response and returns every background job', async () => {
     const completions: Array<(response: RestPerformActionResponse) => void> = [];
     const request = new Promise<RestPerformActionResponse>(resolve => {
       completions.push(resolve);
     });
-    const deleteNodes = jest.fn().mockReturnValue(request);
+    const deleteNodes = vi.fn().mockReturnValue(request);
     const apiClient = {api: {cells: {deleteNodes}}};
     const repository = new CellsRepository(apiClient as never);
     const response: RestPerformActionResponse = {
@@ -122,15 +145,16 @@ describe('CellsRepository bulk Bin actions', () => {
         {Name: 'delete', JobUuid: 'second-job'},
       ],
     };
-    const resolved = jest.fn();
-
     const deletion = repository.deleteNodes({uuids: ['file-uuid', 'folder-uuid'], permanently: true});
-    void deletion.then(resolved);
-    await Promise.resolve();
+    const deletionCompletion = (async (): Promise<boolean> => {
+      await deletion;
+      return true;
+    })();
+    const isDeletionResolved = await Promise.race([deletionCompletion, Promise.resolve(false)]);
 
     expect(deleteNodes).toHaveBeenCalledTimes(1);
     expect(deleteNodes).toHaveBeenCalledWith({uuids: ['file-uuid', 'folder-uuid'], permanently: true});
-    expect(resolved).not.toHaveBeenCalled();
+    expect(isDeletionResolved).toBe(false);
 
     completions[0](response);
     await expect(deletion).resolves.toBe(response);
@@ -138,7 +162,7 @@ describe('CellsRepository bulk Bin actions', () => {
 
   it('defaults batch deletion to recycling', async () => {
     const response = {Status: 'Performed'};
-    const deleteNodes = jest.fn().mockResolvedValue(response);
+    const deleteNodes = vi.fn().mockResolvedValue(response);
     const repository = new CellsRepository({api: {cells: {deleteNodes}}} as never);
 
     await expect(repository.deleteNodes({uuids: ['file-uuid']})).resolves.toBe(response);
@@ -148,7 +172,7 @@ describe('CellsRepository bulk Bin actions', () => {
 
   it('propagates batch deletion failures to callers awaiting attachment deletion', async () => {
     const error = new Error('Delete failed');
-    const deleteNodes = jest.fn().mockRejectedValue(error);
+    const deleteNodes = vi.fn().mockRejectedValue(error);
     const repository = new CellsRepository({api: {cells: {deleteNodes}}} as never);
 
     await expect(repository.deleteNodes({uuids: ['attachment-uuid'], permanently: true})).rejects.toBe(error);
@@ -158,7 +182,7 @@ describe('CellsRepository bulk Bin actions', () => {
 
   it('forwards restore UUIDs in one request and preserves the response', async () => {
     const response = {Status: 'Background', BackgroundActions: [{Name: 'restore', JobUuid: 'restore-job'}]};
-    const restoreNodes = jest.fn().mockResolvedValue(response);
+    const restoreNodes = vi.fn().mockResolvedValue(response);
     const repository = new CellsRepository({api: {cells: {restoreNodes}}} as never);
 
     await expect(repository.restoreNodes({uuids: ['file-uuid', 'folder-uuid']})).resolves.toBe(response);
@@ -169,7 +193,7 @@ describe('CellsRepository bulk Bin actions', () => {
 
   it('propagates batch restore failures', async () => {
     const error = new Error('Restore failed');
-    const restoreNodes = jest.fn().mockRejectedValue(error);
+    const restoreNodes = vi.fn().mockRejectedValue(error);
     const repository = new CellsRepository({api: {cells: {restoreNodes}}} as never);
 
     await expect(repository.restoreNodes({uuids: ['file-uuid']})).rejects.toBe(error);
@@ -177,7 +201,7 @@ describe('CellsRepository bulk Bin actions', () => {
 
   it.each(['delete', 'restore'] as const)('retrieves status for a background %s job', async name => {
     const response = {Name: name, JobUuid: 'action-job', Status: 'Running'};
-    const getBackgroundActionInfo = jest.fn().mockResolvedValue(response);
+    const getBackgroundActionInfo = vi.fn().mockResolvedValue(response);
     const repository = new CellsRepository({api: {cells: {getBackgroundActionInfo}}} as never);
 
     await expect(repository.getBackgroundActionInfo({name, jobUuid: 'action-job'})).resolves.toBe(response);
@@ -192,7 +216,7 @@ describe('CellsRepository bulk moves', () => {
     const apiClient = {
       api: {
         cells: {
-          getBackgroundActionInfo: jest.fn().mockResolvedValue(response),
+          getBackgroundActionInfo: vi.fn().mockResolvedValue(response),
         },
       },
     };
@@ -207,7 +231,7 @@ describe('CellsRepository bulk moves', () => {
     const apiClient = {
       api: {
         cells: {
-          moveNodes: jest.fn().mockResolvedValue(response),
+          moveNodes: vi.fn().mockResolvedValue(response),
         },
       },
     };
@@ -226,8 +250,8 @@ describe('CellsRepository upload paths', () => {
   type CellsRepositoryUploadApiClient = {
     api: {
       cells: {
-        uploadNode: jest.Mock;
-        uploadNodeDraft: jest.Mock;
+        uploadNode: Mock;
+        uploadNodeDraft: Mock;
       };
     };
   };
@@ -236,8 +260,8 @@ describe('CellsRepository upload paths', () => {
     return {
       api: {
         cells: {
-          uploadNode: jest.fn().mockResolvedValue(undefined),
-          uploadNodeDraft: jest.fn().mockResolvedValue(undefined),
+          uploadNode: vi.fn().mockResolvedValue(undefined),
+          uploadNodeDraft: vi.fn().mockResolvedValue(undefined),
         },
       },
     };

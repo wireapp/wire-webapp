@@ -17,28 +17,58 @@
  *
  */
 
-import {fireEvent, render, RenderResult} from '@testing-library/react';
+import {fireEvent, render, type RenderResult} from '@testing-library/react';
 import {BackendError} from '../../apiClient/http/backendError';
 import {BackendErrorLabel} from '../../apiClient/http/backendErrorLabel';
 import {noop} from 'noop-esm';
+import {IntlProvider} from 'react-intl';
 import {Provider} from 'react-redux';
-import {HashRouter as Router} from 'react-router';
+import {HashRouter} from 'react-router';
 
-import {
-  createExecutingFireAndForgetInvokerForTest,
-  createRootContextValueForTest,
-  createRootProviderWrapperForTest,
-} from '../../page/testSupport/rootContextTestSupport';
-import {translate} from '../../util/localizerUtil';
+import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
+import {createRootContextValueForTest} from '../../page/testSupport/rootContextTestSupport';
+import {RootProvider} from '../../page/rootProvider';
+import {THEME_ID} from '../../uiKit/identity/theme/theme';
+import {StyledApp} from '../../uiKit/layout/styledApp/styledApp';
+import {registerTestIdAttributeForEachTest} from '../../util/test/registerTestIdAttributeForEachTest';
+import {translateForTest} from '../../util/test/translateForTest';
+
+import englishMessages from '../../../i18n/en-US.json';
 
 import {AccountForm} from './accountForm';
 
 import {AUTH_ACTION} from '../module/action/creator/authActionCreator';
 import {initialRootState} from '../module/reducer';
 import {mockStoreFactory} from '../util/test/mockStoreFactory';
-import {mountComponent, withIntl, withThemeAndRootContext} from '../util/test/testUtil';
+import {afterEach, beforeEach, describe, expect, it} from 'vitest';
+
+type AuthStore = ReturnType<ReturnType<typeof mockStoreFactory>>;
+type RenderAccountFormOptions = Readonly<{
+  fireAndForgetInvoker?: ReturnType<typeof createExecutingFireAndForgetInvokerForTest>;
+  store: AuthStore;
+}>;
+
+function renderAccountForm(options: RenderAccountFormOptions): RenderResult {
+  const {fireAndForgetInvoker, store} = options;
+
+  return render(
+    <HashRouter>
+      <StyledApp themeId={THEME_ID.DEFAULT}>
+        <RootProvider value={createRootContextValueForTest({fireAndForgetInvoker, translate: translateForTest})}>
+          <Provider store={store}>
+            <IntlProvider locale="en" messages={englishMessages}>
+              <AccountForm onSubmit={noop} />
+            </IntlProvider>
+          </Provider>
+        </RootProvider>
+      </StyledApp>
+    </HashRouter>,
+  );
+}
 
 describe('when entering account data', () => {
+  registerTestIdAttributeForEachTest({beforeEach, afterEach, testIdAttribute: 'data-uie-name'});
+
   let wrapper: RenderResult;
 
   const nameInput = (): HTMLInputElement => {
@@ -53,9 +83,8 @@ describe('when entering account data', () => {
 
   describe('the submit button', () => {
     it('is disabled if input is insufficient', () => {
-      wrapper = mountComponent(
-        <AccountForm onSubmit={noop} />,
-        mockStoreFactory()({
+      wrapper = renderAccountForm({
+        store: mockStoreFactory()({
           ...initialRootState,
           authState: {
             account: {
@@ -65,15 +94,14 @@ describe('when entering account data', () => {
             },
           },
         }),
-      );
+      });
 
       expect(doNextButton().disabled).toBe(true);
     });
 
     it('is enabled when data is prefilled', () => {
-      wrapper = mountComponent(
-        <AccountForm onSubmit={noop} />,
-        mockStoreFactory()({
+      wrapper = renderAccountForm({
+        store: mockStoreFactory()({
           ...initialRootState,
           authState: {
             account: {
@@ -84,7 +112,7 @@ describe('when entering account data', () => {
             },
           },
         }),
-      );
+      });
 
       expect(doNextButton().disabled).toBe(false);
     });
@@ -95,9 +123,8 @@ describe('when entering account data', () => {
       const expectedName = 'M';
       const expectedErrorMessage = 'Enter a name with at least 2 characters';
 
-      wrapper = mountComponent(
-        <AccountForm onSubmit={noop} />,
-        mockStoreFactory()({
+      wrapper = renderAccountForm({
+        store: mockStoreFactory()({
           ...initialRootState,
           authState: {
             account: {
@@ -108,7 +135,7 @@ describe('when entering account data', () => {
             },
           },
         }),
-      );
+      });
 
       expect(doNextButton().disabled).toBe(true);
       fireEvent.change(nameInput(), {target: {value: expectedName}});
@@ -125,9 +152,8 @@ describe('when entering account data', () => {
       const expectedName = 'M ';
       const expectedErrorMessage = 'Enter a name with at least 2 characters';
 
-      wrapper = mountComponent(
-        <AccountForm onSubmit={noop} />,
-        mockStoreFactory()({
+      wrapper = renderAccountForm({
+        store: mockStoreFactory()({
           ...initialRootState,
           authState: {
             account: {
@@ -138,7 +164,7 @@ describe('when entering account data', () => {
             },
           },
         }),
-      );
+      });
 
       expect(doNextButton().disabled).toBe(true);
       fireEvent.change(nameInput(), {target: {value: actualName}});
@@ -152,9 +178,6 @@ describe('when entering account data', () => {
 
     it('from a previous submit is cleared when submitting again', async () => {
       const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
-      const rootProviderWrapper = createRootProviderWrapperForTest(
-        createRootContextValueForTest({fireAndForgetInvoker, translate}),
-      );
       const store = mockStoreFactory()({
         ...initialRootState,
         authState: {
@@ -167,18 +190,14 @@ describe('when entering account data', () => {
           error: new BackendError('The given e-mail address is in use.', BackendErrorLabel.KEY_EXISTS, 409),
         },
       });
-      wrapper = render(
-        <Router>
-          {withThemeAndRootContext(
-            <Provider store={store}>{withIntl(<AccountForm onSubmit={noop} />)}</Provider>,
-            rootProviderWrapper,
-          )}
-        </Router>,
-      );
+      wrapper = renderAccountForm({fireAndForgetInvoker, store});
 
-      fireEvent.change(wrapper.getByTestId('enter-confirm-password'), {target: {value: 'mismatch'}});
-      fireEvent.submit(doNextButton());
-      await fireAndForgetInvoker.waitUntilAllSettled();
+      try {
+        fireEvent.change(wrapper.getByTestId('enter-confirm-password'), {target: {value: 'mismatch'}});
+        fireEvent.submit(doNextButton());
+      } finally {
+        await fireAndForgetInvoker.waitUntilAllSettled();
+      }
 
       expect(store.getActions()).toContainEqual({type: AUTH_ACTION.AUTH_RESET_ERROR});
     });

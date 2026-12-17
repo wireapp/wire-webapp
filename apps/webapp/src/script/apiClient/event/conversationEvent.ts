@@ -17,28 +17,26 @@
  *
  */
 
-import {SUBCONVERSATION_ID} from '../conversation';
-import {
-  ConversationAccessUpdateData,
-  ConversationCodeUpdateData,
-  ConversationConnectRequestData,
-  ConversationCreateData,
-  ConversationMemberJoinData,
-  ConversationMemberLeaveData,
-  ConversationMemberUpdateData,
-  ConversationMessageTimerUpdateData,
-  ConversationOtrMessageAddData,
-  ConversationReceiptModeUpdateData,
-  ConversationRenameData,
-  ConversationTypingData,
-  ConversationMLSWelcomeData,
-  ConversationMLSMessageAddData,
-} from '../conversation/data/';
+import type {ConversationAccessUpdateData} from '../conversation/data/conversationAccessUpdateData';
 import {ConversationAddPermissionUpdateData} from '../conversation/data/conversationAddPermissionUpdateData';
 import {ConversationAdminlessDeleteReminderData} from '../conversation/data/conversationAdminlessDeleteReminderData';
+import type {ConversationCodeUpdateData} from '../conversation/data/conversationCodeUpdateData';
+import type {ConversationConnectRequestData} from '../conversation/data/conversationConnectRequestData';
+import type {ConversationCreateData} from '../conversation/data/conversationCreateData';
+import type {ConversationMemberJoinData} from '../conversation/data/conversationMemberJoinData';
+import type {ConversationMemberLeaveData} from '../conversation/data/conversationMemberLeaveData';
+import type {ConversationMemberUpdateData} from '../conversation/data/conversationMemberUpdateData';
+import type {ConversationMessageTimerUpdateData} from '../conversation/data/conversationMessageTimerUpdateData';
+import type {ConversationMLSMessageAddData} from '../conversation/data/conversationMlsMessageAddData';
 import {ConversationMLSResetData} from '../conversation/data/conversationMlsResetData';
+import type {ConversationMLSWelcomeData} from '../conversation/data/conversationMlsWelcomeData';
+import type {ConversationOtrMessageAddData} from '../conversation/data/conversationOtrMessageAddData';
 import {ConversationProtocolUpdateData} from '../conversation/data/conversationProtocolUpdateData';
-import {QualifiedId} from '../user';
+import type {ConversationReceiptModeUpdateData} from '../conversation/data/conversationReceiptModeUpdateData';
+import type {ConversationRenameData} from '../conversation/data/conversationRenameData';
+import type {ConversationTypingData} from '../conversation/data/conversationTypingData';
+import {SUBCONVERSATION_ID} from '../conversation/subconversation';
+import type {QualifiedId} from '../user/qualifiedId';
 
 export enum CONVERSATION_EVENT {
   ACCESS_UPDATE = 'conversation.access-update',

@@ -18,6 +18,7 @@
  */
 
 import {removeClientFromUserClientMap} from './removeClientFromUserClientMap';
+import {describe, expect, it} from 'vitest';
 
 describe('removeClientFromUserClientMap', () => {
   it('removes client from user map', () => {

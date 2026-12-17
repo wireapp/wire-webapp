@@ -17,6 +17,7 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {
   createColumnHelper,
   type ColumnDefBase,
@@ -92,12 +93,14 @@ type GetCellsTableColumnsResult = (
 )[];
 export const getCellsTableColumns = ({
   cellsRepository,
+  fireAndForgetInvoker,
   translate,
   getDirectionFor,
   isSortingEnabled,
   onToggleSort,
 }: {
   cellsRepository: CellsRepository;
+  fireAndForgetInvoker: FireAndForgetInvoker;
   translate: RootContextValue['translate'];
   getDirectionFor: (field: CellsSortField) => CellsSortDirection | undefined;
   isSortingEnabled: boolean;
@@ -134,7 +137,13 @@ export const getCellsTableColumns = ({
     columnHelper.accessor('owner', {
       header: labels.owner,
       cell: info => {
-        return <CellsTableOwnerColumn owner={info.getValue()} user={info.row.original.user} />;
+        return (
+          <CellsTableOwnerColumn
+            owner={info.getValue()}
+            user={info.row.original.user}
+            fireAndForgetInvoker={fireAndForgetInvoker}
+          />
+        );
       },
       size: 175,
     }),

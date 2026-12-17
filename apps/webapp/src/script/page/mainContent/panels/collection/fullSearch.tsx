@@ -22,6 +22,7 @@ import {useEffect, useMemo, useRef} from 'react';
 import {CSSObject} from '@emotion/react';
 import type {JSX} from '@emotion/react/jsx-runtime';
 import {isNonEmptyArray, isNonEmptyString, isNull, isNumber} from '@sindresorhus/is';
+import {noop} from 'noop-esm';
 
 import {FullSearchItem} from './fullSearch/fullSearchItem';
 import type {FullSearchProvider} from './fullSearch/useFullSearch';
@@ -35,7 +36,6 @@ import {Input} from '../../../../uiKit/inputs/input/input';
 import {InputSubmitCombo} from '../../../../uiKit/inputs/inputSubmitCombo/inputSubmitCombo';
 import {isScrolledBottom} from '../../../../util/scrollHelpers';
 import {useEffectRef} from '../../../../util/useEffectRef';
-import {noop} from '../../../../util/util';
 import {useApplicationContext} from '../../../rootProvider';
 
 const MAX_VISIBLE_MESSAGES = 30;
@@ -73,12 +73,13 @@ type FullSearchProps = {
 
 function FullSearch(props: FullSearchProps): JSX.Element {
   const {searchProvider, click = noop, change = noop} = props;
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const inputRef = useRef<HTMLInputElement>(null);
   const [element, setElement] = useEffectRef<HTMLDivElement>();
   const {hasNoResults, messageCount, messages, searchValue, setMessageCount, updateSearchValue} = useFullSearch({
     change,
     debounceMilliseconds: DEBOUNCE_TIME,
+    fireAndForgetInvoker,
     initialMessageCount: MAX_VISIBLE_MESSAGES,
     minimumSearchLength: MINIMUM_SEARCH_LENGTH,
     searchProvider,
@@ -177,6 +178,7 @@ function FullSearch(props: FullSearchProps): JSX.Element {
         {messages.slice(0, messageCount).map(message => {
           return (
             <FullSearchItem
+              fireAndForgetInvoker={fireAndForgetInvoker}
               key={message.id}
               message={message}
               onClick={() => {

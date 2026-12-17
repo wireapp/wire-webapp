@@ -23,10 +23,10 @@ import {isNonEmptyString, isNullOrUndefined, isUndefined} from '@sindresorhus/is
 import {useDebouncedCallback} from 'use-debounce';
 
 import * as Icon from '../../../../components/icon';
-import {ServiceList} from '../../../../components/ServiceList/ServiceList';
+import {ServiceList} from '../../../../components/serviceList/serviceList';
 import {getManageServicesUrl} from '../../../../externalRoute';
-import {IntegrationRepository} from '../../../../repositories/integration/IntegrationRepository';
-import {ServiceEntity} from '../../../../repositories/integration/ServiceEntity';
+import {IntegrationRepository} from '../../../../repositories/integration/integrationRepository';
+import {ServiceEntity} from '../../../../repositories/integration/serviceEntity';
 import {Button, ButtonVariant} from '../../../../uiKit/inputs/button/button';
 import {safeWindowOpen} from '../../../../util/sanitizationUtil';
 import {useApplicationContext} from '../../../rootProvider';
@@ -49,7 +49,7 @@ export const ServicesTab: FunctionComponent<{
   onClickService: (service: ServiceEntity) => void;
   searchQuery: string;
 }) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const isInitial = false;
   const [services, setServices] = useState<ServiceEntity[]>(integrationRepository.services());
   const manageServicesUrl = getManageServicesUrl('client_landing');
@@ -61,15 +61,17 @@ export const ServicesTab: FunctionComponent<{
     safeWindowOpen(manageServicesUrl);
   };
 
-  const debouncedSearch = useDebouncedCallback(async () => {
-    const results = await integrationRepository.searchForServices(searchQuery);
-    if (!isNullOrUndefined(results)) {
-      setServices(results);
-    }
+  const debouncedSearch = useDebouncedCallback(() => {
+    fireAndForgetInvoker.fireAndForget(async () => {
+      const results = await integrationRepository.searchForServices(searchQuery);
+      if (!isNullOrUndefined(results)) {
+        setServices(results);
+      }
+    });
   }, SEARCH_DEBOUNCE_MILLISECONDS);
 
   useEffect(() => {
-    void debouncedSearch();
+    debouncedSearch();
   }, [debouncedSearch]);
 
   return (

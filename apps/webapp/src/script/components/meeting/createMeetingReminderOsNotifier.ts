@@ -29,7 +29,7 @@ import type {
   SystemNotificationHandle,
   SystemNotificationPermission,
 } from '../../notification/systemNotificationTypes';
-import type {Translate} from '../../util/localizerUtil';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
 
 type MeetingReminderOsNotifierLogger = {
   info: (message: string, context?: unknown) => void;
@@ -155,6 +155,10 @@ export const createMeetingReminderOsNotifier = ({
       }
 
       openNotifications.set(tag, shownNotification.value);
+      logger.info('meeting reminder OS notification presented', {
+        meetingId: payload.qualifiedId.id,
+        meetingStartTime: payload.meetingStartTime,
+      });
     },
     stop: () => {
       for (const tag of [...openNotifications.keys()]) {

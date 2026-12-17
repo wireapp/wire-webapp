@@ -24,8 +24,8 @@ import {isNonEmptyString} from '@sindresorhus/is';
 
 import {CellsShareExpirationFields, type CellsShareExpirationSelection} from './cellsShareExpirationFields';
 
-import {ValidationUtil} from '../../../commons/util';
-import {Config} from '../../../Config';
+import {getNewPasswordPattern} from '../../../commons/util/validationUtil';
+import {Config} from '../../../config';
 import {type RootContextValue} from '../../../page/rootProvider';
 import {BASE_DARK_COLOR, BASE_LIGHT_COLOR, COLOR_V2} from '../../../uiKit/identity/colorsV2/colorsV2';
 import {Button, ButtonVariant} from '../../../uiKit/inputs/button/button';
@@ -35,7 +35,7 @@ import {Label} from '../../../uiKit/typography/label/label';
 import {CellsTableLoader} from '../../conversation/conversationCells/common/cellsTableLoader/cellsTableLoader';
 import {CopyToClipboardButton} from '../../copyToClipboardButton/copyToClipboardButton';
 import * as Icon from '../../icon';
-import {PasswordGeneratorButton} from '../../PasswordGeneratorButton';
+import {PasswordGeneratorButton} from '../../passwordGeneratorButton/passwordGeneratorButton';
 
 type PublicLinkStatus = 'idle' | 'loading' | 'error' | 'success';
 
@@ -273,7 +273,7 @@ export const CellsShareModalContent: FunctionComponent<CellsShareModalContentPro
                 onChange={event => {
                   return password.onChange(event.currentTarget.value);
                 }}
-                pattern={ValidationUtil.getNewPasswordPattern(Config.getConfig().NEW_PASSWORD_MINIMUM_LENGTH)}
+                pattern={getNewPasswordPattern(Config.getConfig().NEW_PASSWORD_MINIMUM_LENGTH)}
                 wrapperCSS={styles.passwordInputStyles}
               />
               <div css={styles.passwordCopyButtonStyles}>

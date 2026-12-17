@@ -17,28 +17,31 @@
  *
  */
 
-import {ClientActionType} from '..';
-import {Connection} from '../../../apiClient/connection/connection';
-
 import {
+  ClientAction as ClientActionType,
+  ICleared as ClearedContent,
+  IConfirmation as ConfirmationContent,
+  IMessageDelete as DeletedContent,
+  IMessageHide as HiddenContent,
+  IMultipart as MultiPartContent,
+} from '@wireapp/protocol-messaging';
+
+import type {
   AssetContent,
-  ClearedContent,
-  ClientActionContent,
-  ConfirmationContent,
-  ConversationContent,
-  DeletedContent,
-  EditedTextContent,
   FileAssetAbortContent,
   FileAssetContent,
   FileAssetMetaDataContent,
-  HiddenContent,
   ImageAssetContent,
-  ImageContent,
-  LocationContent,
-  MultiPartContent,
-  ReactionContent,
-  TextContent,
-} from '.';
+} from './assetContent';
+import type {ClientActionContent} from './clientActionContent';
+import type {ConversationContent} from './conversationContent';
+import type {EditedTextContent} from './editedTextContent';
+import type {ImageContent} from './imageContent';
+import type {LocationContent} from './locationContent';
+import type {ReactionContent} from './reactionContent';
+import type {TextContent} from './textContent';
+
+import {Connection} from '../../../apiClient/connection/connection';
 
 export function isAbortedAssetContent(content: ConversationContent): content is AssetContent {
   return (content as AssetContent).abortReason !== undefined;

@@ -17,13 +17,34 @@
  *
  */
 
-import '@testing-library/jest-dom/jest-globals';
+import '@testing-library/jest-dom/vitest';
 import {fireEvent, render, screen} from '@testing-library/react';
 
 import {Checkbox} from './checkbox';
 
-import {THEME_ID} from '../../identity';
-import {StyledApp} from '../../layout';
+import {THEME_ID} from '../../identity/theme/theme';
+import {StyledApp} from '../../layout/styledApp/styledApp';
+import {describe, expect, it} from 'vitest';
+
+type ComputedDimensions = {
+  readonly width: string;
+  readonly height: string;
+};
+
+function getComputedDimensions(width: string, height: string): ComputedDimensions {
+  const referenceElement = document.createElement('div');
+  referenceElement.style.width = width;
+  referenceElement.style.height = height;
+  document.body.appendChild(referenceElement);
+
+  try {
+    const computedStyles = window.getComputedStyle(referenceElement);
+
+    return {width: computedStyles.width, height: computedStyles.height};
+  } finally {
+    referenceElement.remove();
+  }
+}
 
 //TODO: - create custom render for UI-Kit with a styledapp wrapper(SQSERVICES-1672)
 describe('account creation terms and conditions checkbox', () => {
@@ -54,9 +75,9 @@ describe('checkbox sizing', () => {
     const regularCheckbox = screen.getByRole('checkbox', {name: 'Regular checkbox'});
     const regularCheckmark = regularCheckbox.nextElementSibling?.querySelector('svg');
 
-    expect(checkbox).toHaveStyle({width: '1.125rem', height: '1.125rem'});
-    expect(checkmark).toHaveStyle({width: '0.6875rem', height: '0.5625rem'});
-    expect(regularCheckbox).toHaveStyle({width: '1.375rem', height: '1.375rem'});
-    expect(regularCheckmark).toHaveStyle({width: '0.9375rem', height: '0.8125rem'});
+    expect(checkbox).toHaveStyle(getComputedDimensions('1.125rem', '1.125rem'));
+    expect(checkmark).toHaveStyle(getComputedDimensions('0.6875rem', '0.5625rem'));
+    expect(regularCheckbox).toHaveStyle(getComputedDimensions('1.375rem', '1.375rem'));
+    expect(regularCheckmark).toHaveStyle(getComputedDimensions('0.9375rem', '0.8125rem'));
   });
 });

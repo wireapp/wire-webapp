@@ -18,15 +18,16 @@
  */
 
 import {render} from '@testing-library/react';
+import {describe, expect, it, vi} from 'vitest';
 import {noop} from 'noop-esm';
 import {ConnectionStatus} from '../../../apiClient/connection/connectionStatus';
 import {CONVERSATION_TYPE} from '../../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
 
 import {ConnectionEntity} from '../../../repositories/connection/connectionEntity';
-import {CONVERSATION_READONLY_STATE} from '../../../repositories/conversation/ConversationRepository';
-import {Conversation} from '../../../repositories/entity/Conversation';
-import {User} from '../../../repositories/entity/User';
+import {CONVERSATION_READONLY_STATE} from '../../../repositories/conversation/conversationRepository';
+import {Conversation} from '../../../repositories/entity/conversation';
+import {User} from '../../../repositories/entity/user/user';
 import {withTheme} from '../../../auth/util/test/testUtil';
 
 import {ReadOnlyConversationMessage} from './readOnlyConversationMessage';
@@ -76,7 +77,7 @@ describe('ReadOnlyConversationMessage', () => {
       false,
     );
 
-    const reloadAppMock = jest.fn();
+    const reloadAppMock = vi.fn();
 
     const {getByText} = render(
       withTheme(<ReadOnlyConversationMessage reloadApp={reloadAppMock} conversation={conversation} />),

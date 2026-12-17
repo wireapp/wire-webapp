@@ -21,7 +21,7 @@ import type {FunctionComponent} from 'react';
 
 import {iconStyles} from './breadcrumbLeaf.styles';
 
-import {ChevronUpIcon} from '../../../dataDisplay/icon';
+import {ChevronUpIcon} from '../../../dataDisplay/icon/chevronUpIcon';
 
 export const BreadcrumbLeaf: FunctionComponent = () => {
   return (

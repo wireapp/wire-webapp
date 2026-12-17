@@ -18,6 +18,7 @@
  */
 
 import * as BrowserUtil from './browserUtil';
+import {describe, expect, it} from 'vitest';
 
 type UserAgentExpectation = readonly [
   description: string,

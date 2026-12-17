@@ -31,7 +31,7 @@ import {
 import {RECEIPT_MODE} from './data/conversationReceiptModeUpdateData';
 import {SERVICE_MEMBER_STATUS} from './otherMember';
 
-import {CONVERSATION_PROTOCOL} from '../team';
+import {CONVERSATION_PROTOCOL} from '../team/feature/featureList.types';
 
 export const qualifiedIdSchema = z.object({
   domain: z.string(),

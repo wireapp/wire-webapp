@@ -22,8 +22,8 @@ import {forwardRef} from 'react';
 import {CSSObject} from '@emotion/react';
 
 import {defaultTransition} from '../../identity/motions/motions';
-import {Theme} from '../../identity/theme';
-import {TextProps, filterTextProps} from '../../typography';
+import type {Theme} from '../../identity/theme/theme';
+import {type TextProps, filterTextProps} from '../../typography/text/text';
 import {filterProps} from '../../utils/util';
 
 export enum IconButtonVariant {

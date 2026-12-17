@@ -23,12 +23,18 @@ import {NewAppRequest} from './app/newAppRequest';
 import {NewAppResponse} from './app/newAppResponse';
 import {TeamCollaborator} from './collaborator/teamCollaborator';
 import {LeadData} from './leadData';
+import type {NewTeamData} from './newTeamData';
+import type {TeamChunkData} from './teamChunkData';
+import type {TeamData} from './teamData';
 import {TeamSizeData} from './teamSizeData';
 import {UpdateTeamData} from './updateTeamData';
 
-import {NewTeamData, TeamChunkData, TeamData} from '../';
-import {BackendError, HttpClient, RequestCancelable, SyntheticErrorLabel} from '../../http/';
-import {RequestCancellationError, User} from '../../user';
+import {BackendError} from '../../http/backendError';
+import {SyntheticErrorLabel} from '../../http/backendErrorLabel';
+import {HttpClient} from '../../http/httpClient';
+import type {RequestCancelable} from '../../http/requestCancelable';
+import type {User} from '../../user/user';
+import {RequestCancellationError} from '../../user/userError';
 
 export class TeamAPI {
   constructor(private readonly client: HttpClient) {}

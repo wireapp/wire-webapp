@@ -18,30 +18,34 @@
  */
 
 import type {Clock} from '@enormora/clock/clock';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isArray, isNonEmptyString, isTruthy, isUndefined} from '@sindresorhus/is';
 import {amplify} from 'amplify';
 import {SigninResponse} from 'oidc-client-ts';
 import {container} from 'tsyringe';
 
-import {
-  hasActiveCertificate,
-  getActiveWireIdentity,
-  isFreshMLSSelfClient,
-  MLSStatuses,
-} from './e2eIdentityVerification';
+import {CredentialType} from '@wireapp/core-crypto';
+
+import {hasActiveCertificate, getActiveWireIdentity, isFreshMLSSelfClient} from './e2eIdentityVerification';
 import {getEnrollmentStore} from './enrollment.store';
-import {getEnrollmentTimer, getRemainingGracePeriodDelay, hasGracePeriodStartedForSelfClient} from './enrollmentTimer';
-import {getModalOptions, ModalType} from './modals';
-import {OIDCService} from './oidcService';
+import {
+  getEnrollmentTimer,
+  getRemainingGracePeriodDelay,
+  hasGracePeriodStartedForSelfClient,
+} from './enrollmentTimer/enrollmentTimer';
+import {MLSStatuses} from './mlsStatus';
+import {getModalOptions, ModalType} from './modals/modals';
+import {OIDCService} from './oidcService/oidcService';
 import {OIDCServiceStore} from './oidcService/oidcServiceStorage';
 
-import {TypedEventEmitter} from '../commons/TypedEventEmitter/TypedEventEmitter';
-import {PrimaryModal, removeCurrentModal} from '../components/Modals/PrimaryModal';
-import {CredentialType, type E2EIServiceExternal} from '../core/messagingProtocols/mls';
-import {LowPrecisionTaskScheduler} from '../core/util/lowPrecisionTaskScheduler';
+import {TypedEventEmitter} from '../commons/typedEventEmitter/typedEventEmitter';
+import {PrimaryModal} from '../components/modals/primaryModal';
+import {removeCurrentModal} from '../components/modals/primaryModal/primaryModalState';
+import type {E2EIServiceExternal} from '../core/messagingProtocols/mls/e2eIdentityService/e2eiServiceExternal';
+import {LowPrecisionTaskScheduler} from '../core/util/lowPrecisionTaskScheduler/lowPrecisionTaskScheduler';
 import {UserState} from '../repositories/user/userState';
 import {Core} from '../service/coreSingleton';
-import {translate} from '../util/localizerUtil';
+import {translate} from '../util/localizerUtil/translate';
 import {getLogger} from '../util/logger';
 import {formatDelayTime, TIME_IN_MILLIS} from '../util/timeUtil';
 import {removeUrlParameters} from '../util/urlUtil';
@@ -51,12 +55,13 @@ const enrollmentProgressPollingIntervalInSeconds = 10;
 type EnrollmentStore = ReturnType<typeof getEnrollmentStore>;
 type EnrollmentTimerDelays = {nextReminderDelay: number; remainingGracePeriodDelay: number};
 
-interface E2EIHandlerParams {
-  discoveryUrl: string;
-  gracePeriodInSeconds: number;
-  crlProxy?: string;
-  clock: Clock;
-}
+type E2EIHandlerParams = {
+  readonly discoveryUrl: string;
+  readonly gracePeriodInSeconds: number;
+  readonly crlProxy?: string;
+  readonly clock: Clock;
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
+};
 
 export type E2EIDeviceStatus = 'valid' | 'locked';
 type Events = {
@@ -75,6 +80,7 @@ export class E2EIHandler extends TypedEventEmitter<Events> {
   private readonly userState = container.resolve(UserState);
   #config?: EnrollmentConfig;
   private applicationClock?: Clock;
+  private configuredFireAndForgetInvoker?: FireAndForgetInvoker;
   private oidcService?: OIDCService;
   public certificateTtl?: number;
 
@@ -135,6 +141,14 @@ export class E2EIHandler extends TypedEventEmitter<Events> {
     return this.applicationClock;
   }
 
+  private get fireAndForgetInvoker(): FireAndForgetInvoker {
+    if (isUndefined(this.configuredFireAndForgetInvoker)) {
+      throw new Error('Trying to invoke detached work before initializing the E2EIHandler');
+    }
+
+    return this.configuredFireAndForgetInvoker;
+  }
+
   /**
    * Reset the instance
    */
@@ -151,8 +165,15 @@ export class E2EIHandler extends TypedEventEmitter<Events> {
   }
 
   /** will initialize the e2ei enrollment handler eventually triggering an enrollment flow if the device is a fresh new one */
-  public async initialize({discoveryUrl, gracePeriodInSeconds, crlProxy, clock}: E2EIHandlerParams): Promise<this> {
+  public async initialize({
+    discoveryUrl,
+    gracePeriodInSeconds,
+    crlProxy,
+    clock,
+    fireAndForgetInvoker,
+  }: E2EIHandlerParams): Promise<this> {
     this.applicationClock = clock;
+    this.configuredFireAndForgetInvoker = fireAndForgetInvoker;
     const gracePeriodInMs = gracePeriodInSeconds * TIME_IN_MILLIS.SECOND;
     this.#config = {
       discoveryUrl,
@@ -252,9 +273,12 @@ export class E2EIHandler extends TypedEventEmitter<Events> {
     if (firingDate <= clock.currentUnixEpochMilliseconds) {
       // We want to automatically trigger the enrollment modal if it's a devices in team that just activated e2eidentity
       // Or if the timer is supposed to fire now
-      void task(isSnoozable);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await task(isSnoozable);
+      });
     } else {
       LowPrecisionTaskScheduler.addTask({
+        fireAndForgetInvoker: this.fireAndForgetInvoker,
         key: timerKey,
         task: () => {
           const {isSnoozable} = getEnrollmentTimer(identity, e2eActivatedAt, this.config.gracePeriodInMs, clock);

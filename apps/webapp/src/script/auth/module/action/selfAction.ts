@@ -19,7 +19,7 @@
 
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 
-import {SelfActionCreator} from './creator/';
+import {SelfActionCreator} from './creator/selfActionCreator';
 
 import type {ChangePassword} from '../../../apiClient/self/changePassword';
 import type {ConsentType} from '../../../apiClient/self/consentType';

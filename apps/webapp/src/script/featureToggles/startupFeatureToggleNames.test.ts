@@ -19,6 +19,7 @@
 
 import {
   applockRefactoredFeatureToggleName,
+  driveBulkDownloadFeatureToggleName,
   driveBulkRestoreFeatureToggleName,
   driveBulkActionProgressFeatureToggleName,
   markAsUnreadFeatureToggleName,
@@ -29,8 +30,17 @@ import {
   startupFeatureToggleNames,
   startupFeatureToggleRegistry,
 } from './startupFeatureToggleNames';
+import {describe, expect, it} from 'vitest';
 
 describe('selectPreviewDefaultEnabledStartupFeatureToggleNames', () => {
+  it('enables Drive bulk download by default', () => {
+    expect(startupFeatureToggleRegistry).toContainEqual({
+      name: driveBulkDownloadFeatureToggleName,
+      previewDefaultEnabled: true,
+    });
+    expect(previewDefaultEnabledStartupFeatureToggleNames).toContain(driveBulkDownloadFeatureToggleName);
+  });
+
   it('enables Mark as unread by default in preview builds', () => {
     expect(startupFeatureToggleRegistry).toContainEqual({
       name: markAsUnreadFeatureToggleName,
@@ -72,7 +82,9 @@ describe('selectPreviewDefaultEnabledStartupFeatureToggleNames', () => {
     const expectedDefaultNames = selectPreviewDefaultEnabledStartupFeatureToggleNames(startupFeatureToggleRegistry);
 
     expect(previewDefaultEnabledStartupFeatureToggleNames).toEqual(expectedDefaultNames);
-    expect(startupFeatureToggleNames).toEqual(expect.arrayContaining(previewDefaultEnabledStartupFeatureToggleNames));
+    expect(startupFeatureToggleNames).toEqual(
+      expect.arrayContaining([...previewDefaultEnabledStartupFeatureToggleNames]),
+    );
   });
 
   it('keeps Drive bulk restore disabled by default in preview builds', () => {

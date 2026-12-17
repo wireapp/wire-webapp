@@ -17,8 +17,11 @@
  *
  */
 
-import {BackendError, BackendErrorData, BackendErrorLabel, StatusCode} from '../http/';
-import {QualifiedId} from '../user';
+import {StatusCodes as StatusCode} from 'http-status-codes';
+
+import {BackendError, BackendErrorData} from '../http/backendError';
+import {BackendErrorLabel} from '../http/backendErrorLabel';
+import type {QualifiedId} from '../user/qualifiedId';
 
 export class ConversationError extends BackendError {
   constructor(message: string, label: BackendErrorLabel, code: StatusCode, data?: BackendErrorData) {

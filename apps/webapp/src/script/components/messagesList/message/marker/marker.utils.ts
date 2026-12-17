@@ -17,7 +17,9 @@
  *
  */
 
-import {formatLocale, isToday, isYesterday} from '../../../../util/timeUtil';
+import {isToday, isYesterday} from 'date-fns';
+
+import {formatLocale} from '../../../../util/timeUtil';
 
 interface MessageGroupLabels {
   today: string;

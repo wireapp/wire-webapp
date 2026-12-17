@@ -21,13 +21,15 @@ import {isNullOrUndefined} from '@sindresorhus/is';
 
 import {ProgressCallback, FileData, Filename, FileDescriptor, Metadata} from './backup.types';
 import {BackupService} from './backupService';
-import {exportTable} from './crossPlatformBackup';
+import {exportTable} from './crossPlatformBackup/cpb.helper';
 import {CancelError, DifferentAccountError, IncompatiblePlatformError, InvalidMetaDataError} from './error';
 import {preprocessConversations, preprocessEvents, preprocessUsers} from './recordPreprocessors';
 
 import {getLogger} from '../../util/logger';
-import {User} from '../entity/User';
-import type {ConversationRecord, EventRecord, UserRecord} from '../storage';
+import {User} from '../entity/user/user';
+import type {ConversationRecord} from '../storage/record/conversationRecord';
+import type {EventRecord} from '../storage/record/eventRecord';
+import type {UserRecord} from '../storage/record/userRecord';
 import {StorageSchemata} from '../storage/storageSchemata';
 
 const logger = getLogger('wire:backup:LegacyBackup');

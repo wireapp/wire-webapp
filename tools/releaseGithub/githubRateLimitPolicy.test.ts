@@ -26,6 +26,7 @@ import {
   secondaryRateLimitFirstRetryDelayMilliseconds,
 } from './githubRateLimitPolicy.ts';
 import type {GitHubRateLimitResponseMetadata} from './githubRateLimitPolicy.ts';
+import {describe, expect, it} from 'vitest';
 
 const currentTimeMilliseconds = 1_800_000_000_000;
 

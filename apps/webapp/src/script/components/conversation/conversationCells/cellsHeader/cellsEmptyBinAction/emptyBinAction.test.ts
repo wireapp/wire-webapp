@@ -17,6 +17,7 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
 import type {CellsRepository} from '../../../../../repositories/cells/cellsRepository';
 
 import {emptyBin, isEmptyBinRootPath} from './emptyBinAction';
@@ -35,14 +36,14 @@ describe('emptyBin', () => {
   it('permanently deletes the current Bin folder without listing its children', async () => {
     const response = {Status: 'Performed' as const};
     const cellsRepository = {
-      lookupNodeByPath: jest.fn().mockResolvedValue({
+      lookupNodeByPath: vi.fn().mockResolvedValue({
         Path: 'shared-drive@wire.com/recycle_bin',
         Type: 'COLLECTION',
         Uuid: 'bin-folder-uuid',
       }),
-      deleteNodes: jest.fn().mockResolvedValue(response),
-      getAllNodes: jest.fn(),
-      searchNodes: jest.fn(),
+      deleteNodes: vi.fn().mockResolvedValue(response),
+      getAllNodes: vi.fn(),
+      searchNodes: vi.fn(),
     } as unknown as CellsRepository;
 
     await expect(emptyBin({cellsRepository, conversationQualifiedId})).resolves.toBe(response);
@@ -62,8 +63,8 @@ describe('emptyBin', () => {
 
   it('does not delete when the current Bin folder cannot be resolved', async () => {
     const cellsRepository = {
-      lookupNodeByPath: jest.fn().mockRejectedValue(new Error('Bin is unavailable')),
-      deleteNodes: jest.fn(),
+      lookupNodeByPath: vi.fn().mockRejectedValue(new Error('Bin is unavailable')),
+      deleteNodes: vi.fn(),
     } as unknown as CellsRepository;
 
     await expect(emptyBin({cellsRepository, conversationQualifiedId})).rejects.toThrow('Bin is unavailable');

@@ -22,12 +22,13 @@ import axios from 'axios';
 import copy from 'copy';
 import fsExtra from 'fs-extra';
 import JSZip from 'jszip';
-import {rimraf} from 'rimraf';
 import type File from 'vinyl';
 
 import {exec} from 'node:child_process';
 import {createWriteStream} from 'node:fs';
 import path from 'node:path';
+import type {Readable} from 'node:stream';
+import {pipeline} from 'node:stream/promises';
 import {promisify} from 'node:util';
 
 export async function copyAsync(source: string, destination: string): Promise<File[]> {
@@ -44,23 +45,31 @@ export async function copyAsync(source: string, destination: string): Promise<Fi
   });
 }
 
-export async function downloadFileAsync(url: string, baseDir: string): Promise<void> {
+export type DownloadArchive = (url: string) => Promise<Readable>;
+
+type DownloadFileOptions = {
+  readonly baseDir: string;
+  readonly downloadArchive: DownloadArchive;
+  readonly url: string;
+};
+
+export async function downloadArchiveFromHttp(url: string): Promise<Readable> {
+  const response = await axios.request<Readable>({
+    method: 'get',
+    responseType: 'stream',
+    url,
+  });
+
+  return response.data;
+}
+
+export async function downloadFileAsync(options: DownloadFileOptions): Promise<void> {
+  const {baseDir, downloadArchive, url} = options;
   const zipFile = path.join(baseDir, 'archive.zip');
   await fsExtra.ensureDir(baseDir);
 
-  await new Promise<void>((resolve, reject) => {
-    const writer = createWriteStream(zipFile).on('error', reject).on('finish', resolve);
-
-    return axios
-      .request({
-        method: 'get',
-        responseType: 'stream',
-        url,
-      })
-      .then(response => {
-        response.data.pipe(writer);
-      });
-  });
+  const archiveStream = await downloadArchive(url);
+  await pipeline(archiveStream, createWriteStream(zipFile));
 
   await extractAsync(zipFile, baseDir);
   await fsExtra.remove(zipFile);
@@ -99,5 +108,4 @@ export async function extractAsync(zipFile: string, destination: string): Promis
 export const isFile = (path: string): boolean => {
   return /\w\.\w+$/.test(path);
 };
-export const rimrafAsync = rimraf;
 export const execAsync = promisify(exec);

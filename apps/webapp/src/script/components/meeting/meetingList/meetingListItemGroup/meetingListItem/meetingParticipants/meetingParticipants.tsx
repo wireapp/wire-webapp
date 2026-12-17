@@ -27,39 +27,46 @@ import {useMeetingParticipants} from './useMeetingParticipants';
 
 import type {QualifiedId} from '../../../../../../apiClient/user/qualifiedId';
 import {useApplicationContext} from '../../../../../../page/rootProvider';
-import type {Conversation} from '../../../../../../repositories/entity/Conversation';
-import type {User} from '../../../../../../repositories/entity/User';
+import type {Conversation} from '../../../../../../repositories/entity/conversation';
+import type {User} from '../../../../../../repositories/entity/user/user';
 import {matchQualifiedIds} from '../../../../../../util/qualifiedId';
-import {StackedAvatars} from '../../../../../avatar';
+import {StackedAvatars} from '../../../../../avatar/stackedAvatars/stackedAvatars';
+import {getEmailInviteesForDisplay} from '../../../../meetingInvitees/meetingEmailInvitees';
+import {inviteeItemStyles, inviteeTagStyles} from '../../../../meetingInvitees/meetingInvitees.styles';
+import {MeetingInviteesPopover} from '../../../../meetingInvitees/meetingInviteesPopover';
 
 interface MeetingParticipantsProps {
   qualifiedConversation: QualifiedId;
   qualifiedCreator: QualifiedId;
+  invitedEmails?: readonly string[];
   isOngoing?: boolean;
 }
 
 interface MeetingParticipantsContentProps {
   conversation: Conversation;
   qualifiedCreator: QualifiedId;
+  invitedEmails: readonly string[];
   isOngoing: boolean;
 }
 
 const MeetingParticipantsContent: FunctionComponent<MeetingParticipantsContentProps> = ({
   conversation,
   qualifiedCreator,
+  invitedEmails,
   isOngoing,
 }: MeetingParticipantsContentProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
+  const emailInvitees = getEmailInviteesForDisplay(invitedEmails);
   const participants = useMeetingParticipants(conversation, qualifiedCreator);
   const avatarRingColor = isOngoing ? 'var(--accent-color-highlight)' : 'var(--text-input-background)';
+  const isOrganizer = (participant: User): boolean => {
+    return matchQualifiedIds(participant.qualifiedId, qualifiedCreator);
+  };
   const getParticipantLabel = (participant: User, name: string): string => {
-    return matchQualifiedIds(participant.qualifiedId, qualifiedCreator)
+    return isOrganizer(participant)
       ? translate(
           'meetings.participant.nameWithOrganizer',
-          {
-            name,
-            organizer: translate('meetings.participant.organizer'),
-          },
+          {name, organizer: translate('meetings.participant.organizer')},
           undefined,
           true,
         )
@@ -72,12 +79,43 @@ const MeetingParticipantsContent: FunctionComponent<MeetingParticipantsContentPr
 
   return (
     <div css={wrapperStyles} data-uie-name="meeting-participants">
-      <StackedAvatars
-        participants={participants}
-        getParticipantLabel={getParticipantLabel}
-        avatarRingColor={avatarRingColor}
-        dataUieName="meeting-participants-avatars"
-      />
+      <MeetingInviteesPopover
+        title={translate('meetings.prep.inviteesTitle', {count: participants.length})}
+        closeLabel={translate('meetings.prep.closeInvitees')}
+        emailSection={
+          emailInvitees.length > 0
+            ? {
+                title: translate('meetings.prep.emailInviteesTitle', {count: emailInvitees.length}),
+                emails: emailInvitees,
+              }
+            : undefined
+        }
+        trigger={
+          <StackedAvatars
+            participants={participants}
+            fireAndForgetInvoker={fireAndForgetInvoker}
+            getParticipantLabel={getParticipantLabel}
+            avatarRingColor={avatarRingColor}
+            dataUieName="meeting-participants-avatars"
+          />
+        }
+      >
+        {participants.map(participant => {
+          return (
+            <li key={`${participant.qualifiedId.id}@${participant.qualifiedId.domain}`} css={inviteeItemStyles}>
+              <StackedAvatars
+                participants={[participant]}
+                fireAndForgetInvoker={fireAndForgetInvoker}
+                avatarRingColor="transparent"
+              />
+              <span>{participant.name()}</span>
+              {isOrganizer(participant) && (
+                <span css={inviteeTagStyles}>{translate('meetings.participant.organizer')}</span>
+              )}
+            </li>
+          );
+        })}
+      </MeetingInviteesPopover>
     </div>
   );
 };
@@ -85,6 +123,7 @@ const MeetingParticipantsContent: FunctionComponent<MeetingParticipantsContentPr
 export const MeetingParticipants: FunctionComponent<MeetingParticipantsProps> = ({
   qualifiedConversation,
   qualifiedCreator,
+  invitedEmails = [],
   isOngoing = false,
 }: MeetingParticipantsProps) => {
   const conversation = useMeetingConversation(qualifiedConversation);
@@ -94,6 +133,11 @@ export const MeetingParticipants: FunctionComponent<MeetingParticipantsProps> = 
   }
 
   return (
-    <MeetingParticipantsContent conversation={conversation} qualifiedCreator={qualifiedCreator} isOngoing={isOngoing} />
+    <MeetingParticipantsContent
+      conversation={conversation}
+      qualifiedCreator={qualifiedCreator}
+      invitedEmails={invitedEmails}
+      isOngoing={isOngoing}
+    />
   );
 };

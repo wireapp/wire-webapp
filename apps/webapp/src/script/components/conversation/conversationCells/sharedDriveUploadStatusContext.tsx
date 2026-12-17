@@ -38,14 +38,6 @@ import {
 import type {SharedDriveMoveStatus} from './sharedDriveMoveStatus';
 import type {DismissedUpload} from './sharedDriveUploadStatus';
 
-export type {
-  SharedDriveBulkAction,
-  SharedDriveMoveItem,
-  SharedDriveMoveStatus,
-  SharedDriveMoveStatusKind,
-  SharedDriveMoveSummary,
-} from './sharedDriveMoveStatus';
-
 type SharedDriveUploadStatusContextValue = {
   readonly dismissedUpload: Maybe<DismissedUpload>;
   readonly dismissUpload: (upload: DismissedUpload) => void;

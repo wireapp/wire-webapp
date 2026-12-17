@@ -19,15 +19,17 @@
 
 import {useCallback, useEffect} from 'react';
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {useLexicalComposerContext} from '@lexical/react/LexicalComposerContext';
 
 import {DraftState} from '../../../../common/draftState/draftState';
 
 interface DraftStatePluginProps {
+  fireAndForgetInvoker: FireAndForgetInvoker;
   loadDraftState: () => Promise<any>;
 }
 
-export function DraftStatePlugin({loadDraftState}: DraftStatePluginProps): null {
+export function DraftStatePlugin({fireAndForgetInvoker, loadDraftState}: DraftStatePluginProps): null {
   const [editor] = useLexicalComposerContext();
 
   const getDraftState = useCallback(async () => {
@@ -43,7 +45,9 @@ export function DraftStatePlugin({loadDraftState}: DraftStatePluginProps): null 
   }, [editor, loadDraftState]);
 
   useEffect(() => {
-    void getDraftState();
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await getDraftState();
+    });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return null;

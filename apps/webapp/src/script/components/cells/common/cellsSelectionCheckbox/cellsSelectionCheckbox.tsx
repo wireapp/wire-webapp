@@ -19,12 +19,11 @@
 
 import type {FunctionComponent} from 'react';
 
-import {useApplicationContext} from '../../../../page/rootProvider';
 import {Checkbox} from '../../../../uiKit/inputs/checkbox/checkbox';
 
 interface CellsSelectionCheckboxProps {
   id: string;
-  name: string;
+  label: string;
   isChecked: boolean;
   isDisabled: boolean;
   onChange: (isChecked: boolean) => void;
@@ -32,20 +31,18 @@ interface CellsSelectionCheckboxProps {
 
 export const CellsSelectionCheckbox: FunctionComponent<CellsSelectionCheckboxProps> = ({
   id,
-  name,
+  label,
   isChecked,
   isDisabled,
   onChange,
 }: CellsSelectionCheckboxProps) => {
-  const {translate} = useApplicationContext();
-
   return (
     <Checkbox
       checkboxSize="small"
       id={`cells-selection-${id}`}
       checked={isChecked}
       disabled={isDisabled}
-      aria-label={translate('cells.selection.selectItem', {name})}
+      aria-label={label}
       onChange={event => {
         onChange(event.currentTarget.checked);
       }}

@@ -17,9 +17,10 @@
  *
  */
 
+import {describe, expect, it} from 'vitest';
 import {fireEvent, render, screen} from '@testing-library/react';
 
-import {ThemeProvider} from '../../../../../uiKit/identity/theme';
+import {ThemeProvider} from '../../../../../uiKit/identity/theme/theme';
 
 import {ContactSearchSection} from './contactSearchSection';
 

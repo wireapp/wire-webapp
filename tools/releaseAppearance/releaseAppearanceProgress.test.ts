@@ -30,6 +30,7 @@ import type {
   DiscoveryProgress,
   ReleaseAppearanceProgressReporter,
 } from './releaseAppearanceProgress.ts';
+import {describe, expect, it} from 'vitest';
 
 type FakeActionsCore = {
   readonly groups: string[];

@@ -24,6 +24,7 @@ import {$isElementNode, $isTextNode, type LexicalEditor} from 'lexical';
 import {createWireLexicalEditorTestHarness} from '../../testSupport/createWireLexicalEditorTestHarness';
 
 import {registerListItemTabIndentation} from './listIndentationPlugin';
+import {describe, expect, it} from 'vitest';
 
 type ListIndentationCharacterizationTestCase = {
   readonly description: string;

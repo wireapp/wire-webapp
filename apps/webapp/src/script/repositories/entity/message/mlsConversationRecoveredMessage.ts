@@ -20,7 +20,7 @@
 import {SystemMessage} from './systemMessage';
 
 import {SystemMessageType} from '../../../message/systemMessageType';
-import {type Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 
 export class MLSConversationRecoveredMessage extends SystemMessage {
   constructor(translate: Translate) {

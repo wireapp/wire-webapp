@@ -26,9 +26,10 @@ import type {
   PopoverFilterConfig,
 } from '../../../conversation/conversationCells/common/cellsFiltersBar/filterConfig';
 import type {CellsRepository} from '../../../../repositories/cells/cellsRepository';
-import {ConversationState} from '../../../../repositories/conversation/ConversationState';
-import type {ConversationRepository} from '../../../../repositories/conversation/ConversationRepository';
-import {TeamState} from '../../../../repositories/team/TeamState';
+import {ConversationState} from '../../../../repositories/conversation/conversationState';
+import type {ConversationRepository} from '../../../../repositories/conversation/conversationRepository';
+import {TeamState} from '../../../../repositories/team/teamState';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../commons/util/testUtils';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -37,6 +38,7 @@ import {Core} from '../../../../service/coreSingleton';
 import {translateForTest} from '../../../../util/test/translateForTest';
 
 import {useGlobalDriveFilters} from './useGlobalDriveFilters';
+import {beforeEach, describe, expect, it} from 'vitest';
 
 const expectedFileTypeFilterItemIds = [
   'pdfs',
@@ -61,6 +63,7 @@ const conversationRepository = {
     return [];
   },
 } as unknown as ConversationRepository;
+const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
 describe('useGlobalDriveFilters', () => {
   beforeEach(() => {
@@ -84,7 +87,12 @@ describe('useGlobalDriveFilters', () => {
   it('exposes file type filter items in the required display order', () => {
     const {result} = renderHook(
       () => {
-        return useGlobalDriveFilters({cellsRepository, conversationRepository, translate: translateForTest});
+        return useGlobalDriveFilters({
+          cellsRepository,
+          conversationRepository,
+          fireAndForgetInvoker,
+          translate: translateForTest,
+        });
       },
       {
         wrapper: createRootProviderWrapperForTest(createRootContextValueForTest({translate: translateForTest})),

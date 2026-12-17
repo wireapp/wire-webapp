@@ -19,6 +19,7 @@
 
 import {executeReleaseMetadataCommand} from './releaseMetadataCli';
 import type {ReleaseMetadataCommand} from './releaseMetadataCli';
+import {describe, expect, it} from 'vitest';
 
 type ReleaseMetadataCliTestResult = {
   readonly errors: readonly string[];

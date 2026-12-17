@@ -20,7 +20,7 @@
 import {render} from '@testing-library/react';
 
 import {DeleteMessage as DeleteMessageEntity} from '../../../repositories/entity/message/deleteMessage';
-import {User} from '../../../repositories/entity/User';
+import {User} from '../../../repositories/entity/user/user';
 import {translateForTest} from '../../../util/test/translateForTest';
 import {
   createRootContextValueForTest,
@@ -29,6 +29,7 @@ import {
 import {createUuid} from '../../../util/uuid';
 
 import {DeleteMessage} from './deleteMessage';
+import {describe, expect, it} from 'vitest';
 
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),

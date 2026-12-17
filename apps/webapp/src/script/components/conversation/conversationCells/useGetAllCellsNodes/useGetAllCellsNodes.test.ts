@@ -17,12 +17,13 @@
  *
  */
 
+import {beforeEach, describe, expect, it, type Mocked, vi} from 'vitest';
 import {act, renderHook, waitFor} from '@testing-library/react';
 import {RestNode, RestNodeCollection} from 'cells-sdk-ts';
 
 import {CellsRepository} from '../../../../repositories/cells/cellsRepository';
 import {UserRepository} from '../../../../repositories/user/userRepository';
-import {createExecutingFireAndForgetInvokerForTest} from '../../../../page/testSupport/rootContextTestSupport';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../commons/util/testUtils';
 
 import {useGetAllCellsNodes} from './useGetAllCellsNodes';
 
@@ -34,19 +35,19 @@ const CONV_ID = 'conv-abc';
 const DOMAIN = 'staging.zinfra.io';
 const QUALIFIED_ID = {id: CONV_ID, domain: DOMAIN};
 
-type FakeCellsRepository = jest.Mocked<Pick<CellsRepository, 'getAllNodes'>>;
-type FakeUserRepository = jest.Mocked<Pick<UserRepository, 'getUsersById'>>;
+type FakeCellsRepository = Mocked<Pick<CellsRepository, 'getAllNodes'>>;
+type FakeUserRepository = Mocked<Pick<UserRepository, 'getUsersById'>>;
 
 function createRestNode(name: string, uuid = name): RestNode {
   return {Path: `${CONV_ID}@${DOMAIN}/${name}`, Type: 'LEAF', Uuid: uuid};
 }
 
 function createFakeCellsRepository(result: Partial<RestNodeCollection> = {}): FakeCellsRepository {
-  return {getAllNodes: jest.fn().mockResolvedValue({Nodes: [], ...result})};
+  return {getAllNodes: vi.fn().mockResolvedValue({Nodes: [], ...result})};
 }
 
 function createFakeUserRepository(): FakeUserRepository {
-  return {getUsersById: jest.fn().mockResolvedValue([])};
+  return {getUsersById: vi.fn().mockResolvedValue([])};
 }
 
 function createDeferred<T>(): PromiseWithResolvers<T> {
@@ -103,7 +104,7 @@ describe('useGetAllCellsNodes', () => {
 
   it('does not write to the store when disabled mid-flight', async () => {
     const fetch = createDeferred<RestNodeCollection>();
-    const cellsRepository = {getAllNodes: jest.fn().mockReturnValue(fetch.promise)} as FakeCellsRepository;
+    const cellsRepository = {getAllNodes: vi.fn().mockReturnValue(fetch.promise)} as FakeCellsRepository;
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
     const {rerender} = renderGetAllNodesHook({cellsRepository, fireAndForgetInvoker});
@@ -129,7 +130,7 @@ describe('useGetAllCellsNodes', () => {
     useCellsStore.getState().setStatus('idle');
     useCellsStore.getState().setError(null);
     const cellsRepository = {
-      getAllNodes: jest
+      getAllNodes: vi
         .fn()
         .mockResolvedValueOnce({Nodes: [createRestNode('moved-file.txt')]})
         .mockRejectedValueOnce(new Error('Refresh failed')),
@@ -222,7 +223,7 @@ describe('useGetAllCellsNodes', () => {
     const firstFetch = createDeferred<RestNodeCollection>();
     const secondFetch = createDeferred<RestNodeCollection>();
     const cellsRepository = {
-      getAllNodes: jest.fn().mockReturnValueOnce(firstFetch.promise).mockReturnValueOnce(secondFetch.promise),
+      getAllNodes: vi.fn().mockReturnValueOnce(firstFetch.promise).mockReturnValueOnce(secondFetch.promise),
     } as FakeCellsRepository;
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 

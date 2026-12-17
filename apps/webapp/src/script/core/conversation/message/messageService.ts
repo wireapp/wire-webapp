@@ -32,9 +32,9 @@ import {QualifiedOTRRecipients} from '../../../apiClient/conversation/otrRecipie
 import {QualifiedUserClients} from '../../../apiClient/conversation/qualifiedUserClients';
 import {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import {QualifiedUserPreKeyBundleMap} from '../../../apiClient/user/userPreKeyBundleMap';
-import {uuidToBytes} from '../../../commons/util/StringUtil';
-import type {EncryptionResult, ProteusService} from '../../messagingProtocols/proteus';
-import {isQualifiedIdArray} from '../../util';
+import {uuidToBytes} from '../../../commons/util/stringUtil';
+import type {EncryptionResult, ProteusService} from '../../messagingProtocols/proteus/proteusService/proteusService';
+import {isQualifiedIdArray} from '../../util/typePredicateUtil';
 
 const clientIdentifierRadix = 16;
 
@@ -67,6 +67,8 @@ export class MessageService {
       conversationId?: QualifiedId;
       reportMissing?: boolean | QualifiedId[];
       nativePush?: boolean;
+      failFast?: boolean;
+      abortSignal?: AbortSignal;
       onClientMismatch?: (mismatch: MessageSendingStatus) => void | boolean | Promise<boolean>;
     } = {},
   ): Promise<MessageSendingStatus & {canceled?: boolean; failed?: QualifiedId[]}> {
@@ -107,6 +109,8 @@ export class MessageService {
       conversationId?: QualifiedId;
       reportMissing?: boolean | QualifiedId[];
       nativePush?: boolean;
+      failFast?: boolean;
+      abortSignal?: AbortSignal;
     },
   ): Promise<MessageSendingStatus> {
     const qualifiedUserEntries = Object.entries(recipients).map<ProtobufOTR.IQualifiedUserEntry>(
@@ -161,7 +165,13 @@ export class MessageService {
 
     const {id, domain} = options.conversationId;
 
-    return this.apiClient.api.conversation.postOTRMessage(id, domain, protoMessage);
+    return this.apiClient.api.conversation.postOTRMessage(
+      id,
+      domain,
+      protoMessage,
+      {failFast: options.failFast},
+      options.abortSignal,
+    );
   }
 
   private isClientMismatchError(error: any): error is ClientMismatchError {

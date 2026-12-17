@@ -25,6 +25,7 @@ import {
   renderWebappReleaseSummary,
 } from './renderWebappReleaseSummary.ts';
 import type {WebappReleaseSummaryInput} from './renderWebappReleaseSummary.ts';
+import {describe, expect, it} from 'vitest';
 
 const releaseCommitSha = '1234567890abcdef1234567890abcdef12345678';
 const sourceCommitSha = 'abcdef1234567890abcdef1234567890abcdef12';

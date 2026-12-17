@@ -17,7 +17,7 @@
  *
  */
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 
 import {
   createBetaWebAppTagName,
@@ -30,6 +30,7 @@ import {
   validateBetaWebAppTagVersion,
 } from './webappReleaseIdentity.ts';
 import {validateWebAppVersion} from './webappVersion.ts';
+import {describe, expect, it} from 'vitest';
 
 describe('WebApp SemVer release identity', () => {
   it.each([
@@ -39,14 +40,14 @@ describe('WebApp SemVer release identity', () => {
   ])('creates stable tag %s as %s', (version, expectedTagName) => {
     const actualTagNameResult = createStableWebAppTagName(version);
 
-    assert(actualTagNameResult.isOk);
+    nodeAssert(actualTagNameResult.isOk);
     expect(actualTagNameResult.value).toBe(expectedTagName);
   });
 
   it('parses a stable WebApp tag', () => {
     const actualVersionResult = parseStableWebAppTagName('v1.4.7');
 
-    assert(actualVersionResult.isOk);
+    nodeAssert(actualVersionResult.isOk);
     expect(actualVersionResult.value).toBe('1.4.7');
   });
 
@@ -55,7 +56,7 @@ describe('WebApp SemVer release identity', () => {
     tagName => {
       const actualVersionResult = parseStableWebAppTagName(tagName);
 
-      assert(actualVersionResult.isErr);
+      nodeAssert(actualVersionResult.isErr);
     },
   );
 
@@ -66,44 +67,44 @@ describe('WebApp SemVer release identity', () => {
   ])('creates beta tag $expectedTagName', options => {
     const actualTagNameResult = createBetaWebAppTagName(options.version, options.candidateNumber);
 
-    assert(actualTagNameResult.isOk);
+    nodeAssert(actualTagNameResult.isOk);
     expect(actualTagNameResult.value).toBe(options.expectedTagName);
   });
 
   it('parses a beta tag into its stable version and candidate number', () => {
     const actualBetaTagResult = parseBetaWebAppTagName('v1.4.0-beta.2');
 
-    assert(actualBetaTagResult.isOk);
+    nodeAssert(actualBetaTagResult.isOk);
     expect(actualBetaTagResult.value).toEqual({version: '1.4.0', candidateNumber: 2});
   });
 
   it('validates a Beta tag belongs to the requested release version', () => {
     const actualTagResult = validateBetaWebAppTagVersion({tagName: 'v1.1.0-beta.2', expectedVersion: '1.1.0'});
 
-    assert(actualTagResult.isOk);
+    nodeAssert(actualTagResult.isOk);
     expect(actualTagResult.value).toBe('v1.1.0-beta.2');
   });
 
   it('rejects a Beta tag from another release version', () => {
     const actualTagResult = validateBetaWebAppTagVersion({tagName: 'v1.2.0-beta.2', expectedVersion: '1.1.0'});
 
-    assert(actualTagResult.isErr);
+    nodeAssert(actualTagResult.isErr);
     expect(actualTagResult.error.message).toContain('belongs to 1.2.0, expected 1.1.0');
   });
 
   it('creates the first Beta candidate when no tags exist', () => {
     const versionResult = validateWebAppVersion('1.1.0');
-    assert(versionResult.isOk);
+    nodeAssert(versionResult.isOk);
 
     const actualTagNameResult = createNextBetaWebAppTagName(versionResult.value, []);
 
-    assert(actualTagNameResult.isOk);
+    nodeAssert(actualTagNameResult.isOk);
     expect(actualTagNameResult.value).toBe('v1.1.0-beta.1');
   });
 
   it('creates the first matching Beta candidate and ignores other release identities', () => {
     const versionResult = validateWebAppVersion('1.1.0');
-    assert(versionResult.isOk);
+    nodeAssert(versionResult.isOk);
 
     const actualTagNameResult = createNextBetaWebAppTagName(versionResult.value, [
       'v1.2.0-beta.9',
@@ -111,13 +112,13 @@ describe('WebApp SemVer release identity', () => {
       'v1.1.0',
     ]);
 
-    assert(actualTagNameResult.isOk);
+    nodeAssert(actualTagNameResult.isOk);
     expect(actualTagNameResult.value).toBe('v1.1.0-beta.1');
   });
 
   it('increments contiguous matching SemVer Beta candidates and ignores unrelated tags', () => {
     const versionResult = validateWebAppVersion('1.1.0');
-    assert(versionResult.isOk);
+    nodeAssert(versionResult.isOk);
 
     const actualTagNameResult = createNextBetaWebAppTagName(versionResult.value, [
       'v1.1.0-beta.1',
@@ -126,37 +127,37 @@ describe('WebApp SemVer release identity', () => {
       '2026-10-06.1-beta.4',
     ]);
 
-    assert(actualTagNameResult.isOk);
+    nodeAssert(actualTagNameResult.isOk);
     expect(actualTagNameResult.value).toBe('v1.1.0-beta.3');
   });
 
   it('rejects a gap in matching SemVer Beta candidates', () => {
     const versionResult = validateWebAppVersion('1.1.0');
-    assert(versionResult.isOk);
+    nodeAssert(versionResult.isOk);
 
     const actualTagNameResult = createNextBetaWebAppTagName(versionResult.value, ['v1.1.0-beta.1', 'v1.1.0-beta.3']);
 
-    assert(actualTagNameResult.isErr);
+    nodeAssert(actualTagNameResult.isErr);
     expect(actualTagNameResult.error.message).toContain('v1.1.0-beta.2');
   });
 
   it('rejects matching SemVer Beta history when the first candidate is missing', () => {
     const versionResult = validateWebAppVersion('1.1.0');
-    assert(versionResult.isOk);
+    nodeAssert(versionResult.isOk);
 
     const actualTagNameResult = createNextBetaWebAppTagName(versionResult.value, ['v1.1.0-beta.2']);
 
-    assert(actualTagNameResult.isErr);
+    nodeAssert(actualTagNameResult.isErr);
     expect(actualTagNameResult.error.message).toContain('v1.1.0-beta.1');
   });
 
   it('rejects duplicate matching SemVer Beta candidate identities', () => {
     const versionResult = validateWebAppVersion('1.1.0');
-    assert(versionResult.isOk);
+    nodeAssert(versionResult.isOk);
 
     const actualTagNameResult = createNextBetaWebAppTagName(versionResult.value, ['v1.1.0-beta.2', 'v1.1.0-beta.2']);
 
-    assert(actualTagNameResult.isErr);
+    nodeAssert(actualTagNameResult.isErr);
     expect(actualTagNameResult.error.message).toContain('Duplicate WebApp Beta candidate');
   });
 
@@ -164,11 +165,11 @@ describe('WebApp SemVer release identity', () => {
     'fails closed on malformed matching Beta candidate %s',
     malformedBetaTagName => {
       const versionResult = validateWebAppVersion('1.1.0');
-      assert(versionResult.isOk);
+      nodeAssert(versionResult.isOk);
 
       const actualTagNameResult = createNextBetaWebAppTagName(versionResult.value, [malformedBetaTagName]);
 
-      assert(actualTagNameResult.isErr);
+      nodeAssert(actualTagNameResult.isErr);
     },
   );
 
@@ -177,25 +178,25 @@ describe('WebApp SemVer release identity', () => {
     tagName => {
       const actualBetaTagResult = parseBetaWebAppTagName(tagName);
 
-      assert(actualBetaTagResult.isErr);
+      nodeAssert(actualBetaTagResult.isErr);
     },
   );
 
   it.each([0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1])('rejects invalid Beta candidate number %s', candidateNumber => {
     const actualTagNameResult = createBetaWebAppTagName('1.4.0', candidateNumber);
 
-    assert(actualTagNameResult.isErr);
+    nodeAssert(actualTagNameResult.isErr);
   });
 
   it('creates and parses a SemVer release branch', () => {
     const actualBranchNameResult = createWebAppReleaseBranchName('1.4.0');
 
-    assert(actualBranchNameResult.isOk);
+    nodeAssert(actualBranchNameResult.isOk);
     expect(actualBranchNameResult.value).toBe('release/1.4.0');
 
     const actualVersionResult = parseWebAppReleaseBranchName(actualBranchNameResult.value);
 
-    assert(actualVersionResult.isOk);
+    nodeAssert(actualVersionResult.isOk);
     expect(actualVersionResult.value).toBe('1.4.0');
   });
 
@@ -204,13 +205,13 @@ describe('WebApp SemVer release identity', () => {
     branchName => {
       const actualVersionResult = parseWebAppReleaseBranchName(branchName);
 
-      assert(actualVersionResult.isErr);
+      nodeAssert(actualVersionResult.isErr);
     },
   );
 
   it('does not parse a legacy date release branch as a SemVer branch', () => {
     const actualVersionResult = parseWebAppReleaseBranchName('release/2026-10-06.1');
 
-    assert(actualVersionResult.isErr);
+    nodeAssert(actualVersionResult.isErr);
   });
 });

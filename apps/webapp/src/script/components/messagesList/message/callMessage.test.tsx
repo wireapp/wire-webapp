@@ -17,24 +17,15 @@
  *
  */
 
+import '../../../../../test/runnerFixtures/callMessage.mocks';
+
 import {render, screen} from '@testing-library/react';
 import ko from 'knockout';
 
 import {CallMessage as CallMessageEntity} from '../../../repositories/entity/message/callMessage';
 
 import {CallMessage} from './callMessage';
-
-jest.mock('../../icon', () => {
-  return {
-    HangupIcon: () => {
-      return <span>hangupIcon</span>;
-    },
-    PickupIcon: () => {
-      return <span>pickupIcon</span>;
-    },
-    __esModule: true,
-  };
-});
+import {describe, expect, it} from 'vitest';
 
 const createCallMessage = (partialCallMessage: Partial<CallMessageEntity>): CallMessageEntity => {
   const callMessage: Partial<CallMessageEntity> = {

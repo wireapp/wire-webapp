@@ -184,5 +184,5 @@ function crash(error: unknown): void {
 }
 
 if (process.argv[1]?.endsWith('webappRelease.mts') === true) {
-  void main();
+  await main();
 }

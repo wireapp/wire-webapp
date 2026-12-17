@@ -19,7 +19,7 @@
 
 import {Maybe} from 'true-myth';
 
-import type {SharedDriveMoveStatusKind} from '../../sharedDriveUploadStatusContext';
+import type {SharedDriveMoveStatusKind} from '../../sharedDriveMoveStatus';
 
 export type EmptyBinStatus =
   'idle' | 'submitting' | 'processing' | 'completed' | 'partial' | 'failed' | 'unknown' | 'lookup-error';

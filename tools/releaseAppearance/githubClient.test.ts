@@ -17,7 +17,7 @@
  *
  */
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 
 import {createFactory} from '@enormora/objectory';
 import type {ShapeToGeneratorReturnValue} from '@enormora/objectory';
@@ -28,6 +28,7 @@ import {createGitHubClient} from './githubClient.ts';
 import type {GitHubClient} from './githubClient.ts';
 import {createKyHttpClient} from '../releaseGithub/githubHttpClient.ts';
 import type {HttpClient, HttpRequest, HttpRequestFailure} from '../releaseGithub/githubApi.ts';
+import {describe, expect, it} from 'vitest';
 
 type GitHubPullRequestResponse = {
   readonly number: number;
@@ -123,7 +124,7 @@ function createClient(httpClient: HttpClient, githubToken: string = 'github-toke
 function readPage(request: HttpRequest): number {
   const page = Maybe.of(request.url.searchParams.get('page'));
   if (page.isNothing) {
-    assert.fail('Expected a page query parameter');
+    nodeAssert.fail('Expected a page query parameter');
   }
 
   return Number(page.value);
@@ -140,15 +141,15 @@ describe('GitHub client', () => {
 
     const actualResult = await githubClient.listPullRequestsForCommit({commitSha: 'commit-sha'}).toPromise();
 
-    assert(actualResult.isOk);
+    nodeAssert(actualResult.isOk);
     expect(actualResult.value).toHaveLength(1);
     const pullRequest = Maybe.of(actualResult.value[0]);
-    assert(pullRequest.isJust);
+    nodeAssert(pullRequest.isJust);
     expect(Object.keys(pullRequest.value)).toEqual(['number', 'title', 'baseBranch', 'mergedAt']);
     expect(pullRequest.value.number).toBe(7);
     expect(pullRequest.value.title).toBe('Pull request');
     expect(pullRequest.value.baseBranch).toBe('main');
-    assert(pullRequest.value.mergedAt.isJust);
+    nodeAssert(pullRequest.value.mergedAt.isJust);
     expect(pullRequest.value.mergedAt.value).toBe('2026-07-21T00:00:00Z');
   });
 
@@ -177,7 +178,7 @@ describe('GitHub client', () => {
 
     const actualResult = await githubClient.listPullRequestsForCommit({commitSha: 'commit-sha'}).toPromise();
 
-    assert(actualResult.isOk);
+    nodeAssert(actualResult.isOk);
     expect(
       fakeHttpClient.requests.map(request => {
         return readPage(request);
@@ -220,7 +221,7 @@ describe('GitHub client', () => {
 
     const actualResult = await githubClient.listIssueComments({pullRequestNumber: 9}).toPromise();
 
-    assert(actualResult.isOk);
+    nodeAssert(actualResult.isOk);
     expect(actualResult.value).toHaveLength(101);
     expect(actualResult.value[100]).toEqual({id: 101, body: 'comment 101'});
   });
@@ -250,14 +251,14 @@ describe('GitHub client', () => {
       })
       .toPromise();
 
-    assert(createResult.isOk);
+    nodeAssert(createResult.isOk);
     expect(createResult.value).toEqual({id: 11, body: 'created'});
-    assert(updateResult.isOk);
+    nodeAssert(updateResult.isOk);
     expect(updateResult.value).toEqual({id: 12, body: 'updated'});
     const createRequest = Maybe.of(fakeHttpClient.requests[0]);
     const updateRequest = Maybe.of(fakeHttpClient.requests[1]);
-    assert(createRequest.isJust);
-    assert(updateRequest.isJust);
+    nodeAssert(createRequest.isJust);
+    nodeAssert(updateRequest.isJust);
     expect(createRequest.value.method).toBe('post');
     expect(updateRequest.value.method).toBe('patch');
     expect(createRequest.value.url.toString()).toMatch(/issues\/5\/comments$/);
@@ -294,7 +295,7 @@ describe('GitHub client', () => {
       })
       .toPromise();
 
-    assert(actualResult.isErr);
+    nodeAssert(actualResult.isErr);
     expect(actualResult.error.message).toContain('HTTP status: 403');
     expect(actualResult.error.message).toContain('Resource not accessible by integration');
     expect(actualResult.error.message).toContain('GitHub request ID: REQUEST-PERMISSION');
@@ -312,7 +313,7 @@ describe('GitHub client', () => {
 
     const actualResult = await githubClient.listPullRequestsForCommit({commitSha: 'commit-sha'}).toPromise();
 
-    assert(actualResult.isErr);
+    nodeAssert(actualResult.isErr);
     expect(actualResult.error.message).toBe('Malformed GitHub pull request response');
   });
 
@@ -326,7 +327,7 @@ describe('GitHub client', () => {
 
     const actualResult = await githubClient.listPullRequestsForCommit({commitSha: 'commit-sha'}).toPromise();
 
-    assert(actualResult.isErr);
+    nodeAssert(actualResult.isErr);
     expect(actualResult.error.message).toBe('Malformed GitHub pull request response');
   });
 
@@ -340,7 +341,7 @@ describe('GitHub client', () => {
 
     const actualResult = await githubClient.listPullRequestsForCommit({commitSha: 'commit-sha'}).toPromise();
 
-    assert(actualResult.isErr);
+    nodeAssert(actualResult.isErr);
     expect(actualResult.error.message).toBe('Malformed GitHub pull request response');
   });
 
@@ -354,7 +355,7 @@ describe('GitHub client', () => {
 
     const actualResult = await githubClient.listPullRequestsForCommit({commitSha: 'commit-sha'}).toPromise();
 
-    assert(actualResult.isErr);
+    nodeAssert(actualResult.isErr);
     expect(actualResult.error.message).toBe('Malformed GitHub pull request response');
   });
 
@@ -384,7 +385,7 @@ describe('GitHub client', () => {
 
     const actualResult = await githubClient.listPullRequestsForCommit({commitSha: 'commit-sha'}).toPromise();
 
-    assert(actualResult.isErr);
+    nodeAssert(actualResult.isErr);
     expect(actualResult.error.message).not.toMatch(new RegExp(githubToken));
     expect(actualResult.error.message).toMatch(/\[REDACTED\]/);
   });

@@ -19,7 +19,8 @@
 
 import {render, screen, type RenderResult} from '@testing-library/react';
 
-import {User} from '../../../repositories/entity/User';
+import {User} from '../../../repositories/entity/user/user';
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -27,6 +28,9 @@ import {
 import {translateForTest} from '../../../util/test/translateForTest';
 
 import {StackedAvatars} from './stackedAvatars';
+import {describe, expect, it} from 'vitest';
+
+const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
 const createUser = (id: string, name: string): User => {
   const user = new User(id, 'example.com', translateForTest);
@@ -42,6 +46,7 @@ const renderStackedAvatars = (participants: User[], organizer?: User): RenderRes
   return render(
     <StackedAvatars
       participants={participants}
+      fireAndForgetInvoker={fireAndForgetInvoker}
       getParticipantLabel={(participant, name) => {
         return participant === organizer ? `${name} (${translateForTest('meetings.participant.organizer')})` : name;
       }}

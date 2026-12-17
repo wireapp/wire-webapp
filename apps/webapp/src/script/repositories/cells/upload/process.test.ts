@@ -24,6 +24,7 @@ import type {Result} from 'true-myth';
 import type {CellsUploadGateway, CellsUploadGatewayError, UploadDraftRequest} from './gateway';
 import type {DraftIdentity, UploadSource} from './identity';
 import {createCellsUploadProcess, type CellsUploadProcess, type CellsUploadProcessDependencies} from './process';
+import {describe, expect, it} from 'vitest';
 
 const source: UploadSource = {blob: new Blob(['data']), name: 'file.txt', contentType: 'text/plain', size: 4};
 const path = 'wire-cells-web/conversation-1';
@@ -466,10 +467,8 @@ describe('createCellsUploadProcess', () => {
     await fixture.process.publish();
     expect(fixture.process.release().isOk).toBe(true);
     expect(fixture.process.snapshot().isErr).toBe(true);
-    expect(
-      fixture.process.start().then(result => {
-        return result.isErr;
-      }),
-    ).resolves.toBe(true);
+    const restartedProcessResult = await fixture.process.start();
+
+    expect(restartedProcessResult.isErr).toBe(true);
   });
 });

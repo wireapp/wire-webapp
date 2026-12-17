@@ -20,11 +20,12 @@
 import {act, renderHook} from '@testing-library/react';
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
 
-import {Conversation} from '../../../repositories/entity/Conversation';
+import {Conversation} from '../../../repositories/entity/conversation';
 import {Message} from '../../../repositories/entity/message/message';
 import {translateForTest} from '../../../util/test/translateForTest';
 
 import {useConversationReadBoundary} from './useConversationReadBoundary';
+import {describe, expect, it} from 'vitest';
 
 describe('useConversationReadBoundary', () => {
   it('uses the next conversation boundary when switching without remounting', () => {

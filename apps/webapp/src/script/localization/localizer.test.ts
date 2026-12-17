@@ -18,6 +18,7 @@
  */
 
 import {resolveApplicationLocale} from './localizer';
+import {describe, expect, it} from 'vitest';
 
 describe('resolveApplicationLocale', (): void => {
   it.each([

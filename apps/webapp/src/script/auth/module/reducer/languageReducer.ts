@@ -20,7 +20,8 @@
 import {isNonEmptyString} from '@sindresorhus/is';
 
 import {currentLanguage, findLanguage, mapLanguage} from '../../localeConfig';
-import {AppActions, LANGUAGE_ACTION} from '../action/creator/';
+import {AppActions} from '../action/creator/';
+import {LANGUAGE_ACTION} from '../action/creator/languageActionCreator';
 
 export interface LanguageState {
   language: string;

@@ -22,7 +22,7 @@ import {AxiosRequestConfig} from 'axios';
 import {TeamConversationList, TeamConversation} from './teamConversation';
 
 import {ConversationRolesList} from '../../conversation/conversationRole';
-import {HttpClient} from '../../http';
+import {HttpClient} from '../../http/httpClient';
 
 export class TeamConversationAPI {
   constructor(private readonly client: HttpClient) {}

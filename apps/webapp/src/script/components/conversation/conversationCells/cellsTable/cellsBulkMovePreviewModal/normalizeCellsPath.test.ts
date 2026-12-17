@@ -18,6 +18,7 @@
  */
 
 import {normalizeCellsPath} from './normalizeCellsPath';
+import {describe, expect, it} from 'vitest';
 
 describe('normalizeCellsPath', () => {
   const conversationQualifiedId = {id: 'conversation-id', domain: 'wire.com'};

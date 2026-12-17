@@ -21,7 +21,7 @@ import {isNan, isNull, isNonEmptyString, isUndefined} from '@sindresorhus/is';
 
 import type {SharedDriveUploadController} from './sharedDriveUploadController';
 
-import type {UploadState} from '../../../repositories/cells/upload';
+import type {UploadState} from '../../../repositories/cells/upload/lifecycle';
 
 export type SharedDriveUploadStatusKind = 'queued' | 'uploading' | 'uploaded' | 'failed';
 

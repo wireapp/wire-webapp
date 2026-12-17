@@ -27,10 +27,7 @@ import {
 } from './bulkRestoreController';
 import type {RestoreTarget} from './resolveRestoreTargets';
 
-import type {SharedDriveMoveStatus} from '../../sharedDriveUploadStatusContext';
-
-export type UseBulkRestoreOptions = BulkRestoreOptions;
-export type {BulkRestoreReviewReason};
+import type {SharedDriveMoveStatus} from '../../sharedDriveMoveStatus';
 
 export interface BulkRestoreState extends BulkRestoreSnapshot {
   readonly restore: (
@@ -43,7 +40,7 @@ export interface BulkRestoreState extends BulkRestoreSnapshot {
   readonly reset: () => void;
 }
 
-export const useBulkRestore = (options: UseBulkRestoreOptions): BulkRestoreState => {
+export const useBulkRestore = (options: BulkRestoreOptions): BulkRestoreState => {
   const [controller] = useState(() => {
     return createBulkRestoreController(options);
   });

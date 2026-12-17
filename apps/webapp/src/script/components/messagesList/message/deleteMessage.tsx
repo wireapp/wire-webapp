@@ -19,6 +19,7 @@
 
 import type {FunctionComponent} from 'react';
 
+import {fromUnixTime} from 'date-fns';
 import {noop} from 'noop-esm';
 
 import {MessageHeader} from './contentMessage/messageHeader';
@@ -26,9 +27,9 @@ import {MessageTime} from './messageTime';
 
 import {useApplicationContext} from '../../../page/rootProvider';
 import {DeleteMessage as DeleteMessageEntity} from '../../../repositories/entity/message/deleteMessage';
-import {User} from '../../../repositories/entity/User';
-import {ServiceEntity} from '../../../repositories/integration/ServiceEntity';
-import {formatTimeShort, fromUnixTime, TIME_IN_MILLIS} from '../../../util/timeUtil';
+import {User} from '../../../repositories/entity/user/user';
+import {ServiceEntity} from '../../../repositories/integration/serviceEntity';
+import {formatTimeShort, TIME_IN_MILLIS} from '../../../util/timeUtil';
 
 interface DeleteMessageProps {
   message: DeleteMessageEntity;

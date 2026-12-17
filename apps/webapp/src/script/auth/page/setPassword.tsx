@@ -22,13 +22,13 @@ import React, {useRef, useState, type FunctionComponent} from 'react';
 import {isEmptyString, isNull} from '@sindresorhus/is';
 import {connect} from 'react-redux';
 import {Navigate, useNavigate} from 'react-router';
-import {AnyAction, Dispatch} from 'redux';
+import {bindActionCreators, type AnyAction, type Dispatch} from 'redux';
 
 import {Page} from './page';
 
 import type {ChangePassword} from '../../apiClient/self/changePassword';
-import {ValidationUtil} from '../../commons/util';
-import {Config} from '../../Config';
+import {getNewPasswordPattern} from '../../commons/util/validationUtil';
+import {Config} from '../../config';
 import {useApplicationContext} from '../../page/rootProvider';
 import {Button} from '../../uiKit/inputs/button/button';
 import {Form} from '../../uiKit/inputs/form/form';
@@ -40,7 +40,7 @@ import {toError} from '../../util/toError';
 import {Exception} from '../component/exception';
 import {actionRoot} from '../module/action';
 import {ValidationError} from '../module/action/validationError';
-import {RootState, bindActionCreators, type ThunkAction} from '../module/reducer';
+import {RootState, type ThunkAction} from '../module/reducer';
 import * as SelfSelector from '../module/selector/selfSelector';
 import {ROUTE} from '../route';
 
@@ -117,7 +117,7 @@ const SetPasswordComponent: FunctionComponent<Props & ConnectedProps & DispatchP
             ref={passwordInput}
             value={password}
             required
-            pattern={ValidationUtil.getNewPasswordPattern(Config.getConfig().NEW_PASSWORD_MINIMUM_LENGTH)}
+            pattern={getNewPasswordPattern(Config.getConfig().NEW_PASSWORD_MINIMUM_LENGTH)}
             data-uie-name="enter-password"
           />
           <Small

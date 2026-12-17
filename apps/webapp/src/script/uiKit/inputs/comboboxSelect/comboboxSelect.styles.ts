@@ -22,8 +22,8 @@ import {StylesConfig} from 'react-select';
 
 import type {ComboboxSelectOption} from './comboboxSelect';
 
-import {Theme} from '../../identity/theme';
-import {visuallyHidden} from '../../utils';
+import type {Theme} from '../../identity/theme/theme';
+import {visuallyHidden} from '../../utils/util';
 import {
   baseContainerStyles,
   baseControlStyles,

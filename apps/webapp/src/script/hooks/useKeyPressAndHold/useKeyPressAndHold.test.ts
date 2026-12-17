@@ -17,39 +17,53 @@
  *
  */
 
-import {act, renderHook} from '@testing-library/react';
+import {act, cleanup, renderHook} from '@testing-library/react';
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {KEY} from '../../util/keyboardUtil';
 
 import {useKeyPressAndHold} from './useKeyPressAndHold';
 
-jest.useFakeTimers();
+type KeyPressAndHoldTestFixture = {
+  readonly onHold: Mock<() => boolean>;
+  readonly onRelease: Mock<() => void>;
+  readonly options: Parameters<typeof useKeyPressAndHold>[0];
+};
+
+function createKeyPressAndHoldTestFixture(): KeyPressAndHoldTestFixture {
+  const onHold = vi.fn(() => {
+    return true;
+  });
+  const onRelease = vi.fn();
+
+  return {
+    onHold,
+    onRelease,
+    options: {
+      key: KEY.SPACE,
+      onHold,
+      onRelease,
+      holdDelayMs: 200,
+    },
+  };
+}
 
 describe('useKeyPressAndHold', () => {
-  const mockOnHold = jest.fn().mockReturnValue(true);
-  const mockOnRelease = jest.fn();
-  const defaultProps = {
-    key: KEY.SPACE,
-    onHold: mockOnHold,
-    onRelease: mockOnRelease,
-    holdDelayMs: 200,
-  };
-
   beforeEach(() => {
-    jest.clearAllMocks();
-    jest.clearAllTimers();
-    window.removeEventListener('keydown', expect.any(Function));
-    window.removeEventListener('keyup', expect.any(Function));
+    vi.useFakeTimers();
   });
 
   afterEach(() => {
-    jest.clearAllTimers();
-    jest.clearAllMocks();
+    cleanup();
+    vi.clearAllTimers();
+    vi.useRealTimers();
   });
 
   it('triggers onHold after holdDelay and onRelease when key is released', () => {
+    const fixture = createKeyPressAndHoldTestFixture();
+
     renderHook(() => {
-      return useKeyPressAndHold(defaultProps);
+      return useKeyPressAndHold(fixture.options);
     });
 
     act(() => {
@@ -57,71 +71,81 @@ describe('useKeyPressAndHold', () => {
     });
 
     act(() => {
-      jest.advanceTimersByTime(200);
+      vi.advanceTimersByTime(200);
     });
 
-    expect(mockOnHold).toHaveBeenCalledTimes(1);
+    expect(fixture.onHold).toHaveBeenCalledTimes(1);
 
     act(() => {
       window.dispatchEvent(new KeyboardEvent('keyup', {key: KEY.SPACE}));
     });
 
-    expect(mockOnRelease).toHaveBeenCalledTimes(1);
+    expect(fixture.onRelease).toHaveBeenCalledTimes(1);
   });
 
   it('calls onRelease only when onHold returns true', () => {
+    const fixture = createKeyPressAndHoldTestFixture();
+
     renderHook(() => {
-      return useKeyPressAndHold(defaultProps);
+      return useKeyPressAndHold(fixture.options);
     });
 
     act(() => {
       window.dispatchEvent(new KeyboardEvent('keyup', {key: KEY.SPACE}));
     });
 
-    expect(mockOnRelease).not.toHaveBeenCalled();
+    expect(fixture.onRelease).not.toHaveBeenCalled();
 
     act(() => {
       window.dispatchEvent(new KeyboardEvent('keydown', {key: KEY.SPACE}));
-      jest.advanceTimersByTime(200);
+      vi.advanceTimersByTime(200);
       window.dispatchEvent(new KeyboardEvent('keyup', {key: KEY.SPACE}));
     });
 
-    expect(mockOnHold).toHaveBeenCalledTimes(1);
-    expect(mockOnRelease).toHaveBeenCalledTimes(1);
+    expect(fixture.onHold).toHaveBeenCalledTimes(1);
+    expect(fixture.onRelease).toHaveBeenCalledTimes(1);
   });
 
   it("doesn't call onRelease only when onHold returns false", () => {
+    const fixture = createKeyPressAndHoldTestFixture();
+    const onHold = vi.fn(() => {
+      return false;
+    });
+
     renderHook(() => {
-      return useKeyPressAndHold({...defaultProps, onHold: jest.fn().mockReturnValue(false)});
+      return useKeyPressAndHold({...fixture.options, onHold});
     });
 
     act(() => {
       window.dispatchEvent(new KeyboardEvent('keydown', {key: KEY.SPACE}));
-      jest.advanceTimersByTime(200);
+      vi.advanceTimersByTime(200);
       window.dispatchEvent(new KeyboardEvent('keyup', {key: KEY.SPACE}));
     });
 
-    expect(mockOnRelease).toHaveBeenCalledTimes(0);
+    expect(fixture.onRelease).not.toHaveBeenCalled();
   });
 
   it("doesn't respond to key events when disabled", () => {
+    const fixture = createKeyPressAndHoldTestFixture();
+
     renderHook(() => {
-      return useKeyPressAndHold({...defaultProps, enabled: false});
+      return useKeyPressAndHold({...fixture.options, enabled: false});
     });
 
     act(() => {
       window.dispatchEvent(new KeyboardEvent('keydown', {key: KEY.SPACE}));
-      jest.advanceTimersByTime(200);
+      vi.advanceTimersByTime(200);
       window.dispatchEvent(new KeyboardEvent('keyup', {key: KEY.SPACE}));
     });
 
-    expect(mockOnHold).not.toHaveBeenCalled();
-    expect(mockOnRelease).not.toHaveBeenCalled();
+    expect(fixture.onHold).not.toHaveBeenCalled();
+    expect(fixture.onRelease).not.toHaveBeenCalled();
   });
 
   it('cleans up timeouts on unmount', () => {
+    const fixture = createKeyPressAndHoldTestFixture();
     const {unmount} = renderHook(() => {
-      return useKeyPressAndHold(defaultProps);
+      return useKeyPressAndHold(fixture.options);
     });
 
     act(() => {
@@ -131,23 +155,25 @@ describe('useKeyPressAndHold', () => {
     unmount();
 
     act(() => {
-      jest.advanceTimersByTime(200);
+      vi.advanceTimersByTime(200);
     });
 
-    expect(mockOnHold).not.toHaveBeenCalled();
+    expect(fixture.onHold).not.toHaveBeenCalled();
   });
 
   it('handles multiple key presses correctly', () => {
+    const fixture = createKeyPressAndHoldTestFixture();
+
     renderHook(() => {
-      return useKeyPressAndHold(defaultProps);
+      return useKeyPressAndHold(fixture.options);
     });
 
     act(() => {
       window.dispatchEvent(new KeyboardEvent('keydown', {key: KEY.SPACE}));
-      jest.advanceTimersByTime(200);
+      vi.advanceTimersByTime(200);
     });
 
-    expect(mockOnHold).toHaveBeenCalledTimes(1);
+    expect(fixture.onHold).toHaveBeenCalledTimes(1);
 
     act(() => {
       window.dispatchEvent(new KeyboardEvent('keyup', {key: KEY.SPACE}));
@@ -155,20 +181,21 @@ describe('useKeyPressAndHold', () => {
 
     act(() => {
       window.dispatchEvent(new KeyboardEvent('keydown', {key: KEY.SPACE}));
-      jest.advanceTimersByTime(200);
+      vi.advanceTimersByTime(200);
     });
 
-    expect(mockOnHold).toHaveBeenCalledTimes(2);
+    expect(fixture.onHold).toHaveBeenCalledTimes(2);
   });
 
   it('uses custom active window when provided', () => {
+    const fixture = createKeyPressAndHoldTestFixture();
     const mockWindow = {
-      addEventListener: jest.fn(),
-      removeEventListener: jest.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
     } as unknown as Window;
 
     renderHook(() => {
-      return useKeyPressAndHold({...defaultProps, activeWindow: mockWindow});
+      return useKeyPressAndHold({...fixture.options, activeWindow: mockWindow});
     });
 
     expect(mockWindow.addEventListener).toHaveBeenCalledWith('keydown', expect.any(Function), true);

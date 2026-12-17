@@ -23,9 +23,9 @@ import {isNonEmptyArray} from '@sindresorhus/is';
 
 import {fileNameStyles, itemStyles, listStyles} from './showFileDropzoneErrorModal.styles';
 
-import type {Translate} from '../../../../util/localizerUtil';
+import type {Translate} from '../../../../util/localizerUtil/translationTypes';
 import {getFileExtension} from '../../../../util/util';
-import {PrimaryModal} from '../../../Modals/PrimaryModal';
+import {PrimaryModal} from '../../../modals/primaryModal';
 import {FileTypeIcon} from '../../common/fileTypeIcon/fileTypeIcon';
 
 interface ShowFileDropzoneErrorModalParams {

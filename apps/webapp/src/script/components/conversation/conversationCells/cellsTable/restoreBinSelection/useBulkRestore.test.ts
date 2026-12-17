@@ -18,16 +18,20 @@
  */
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
+import {describe, expect, it, type Mock, vi} from 'vitest';
+
+import {createExecutingFireAndForgetInvokerForTest} from '../../../../../commons/util/testUtils';
 import {act, renderHook, waitFor} from '@testing-library/react';
 import {JobsTaskStatus, RestActionStatus} from 'cells-sdk-ts';
 import {Maybe} from 'true-myth';
 
 import {CellNode, CellNodeType} from '../../../../../types/cellNode';
 import {createSharedDriveBackgroundActionController} from '../../sharedDriveBackgroundActionController';
-import type {SharedDriveMoveStatus} from '../../sharedDriveUploadStatusContext';
+import type {SharedDriveMoveStatus} from '../../sharedDriveMoveStatus';
 
 import type {RestoreTarget} from './resolveRestoreTargets';
-import {useBulkRestore, type BulkRestoreState, type UseBulkRestoreOptions} from './useBulkRestore';
+import {useBulkRestore, type BulkRestoreState} from './useBulkRestore';
+import type {BulkRestoreOptions as UseBulkRestoreOptions} from './bulkRestoreController';
 
 const conversationQualifiedId = {id: 'conversation-id', domain: 'wire.test'};
 const restoreStatus: SharedDriveMoveStatus = {
@@ -68,33 +72,34 @@ const parentOf = (rootParentName: string): RestoreTarget => {
 
 interface BulkRestoreTestSetup {
   readonly clock: ReturnType<typeof createDeterministicClock>;
-  readonly restoreNodes: jest.Mock;
-  readonly lookupNodeByPath: jest.Mock;
-  readonly getBackgroundActionInfo: jest.Mock;
-  readonly onRefreshAndReportSuccess: jest.Mock;
-  readonly onRestoreSettled: jest.Mock;
-  readonly onStatusChange: jest.Mock;
-  readonly onStatusCleared: jest.Mock;
-  readonly reportError: jest.Mock;
-  readonly publishStatus: jest.Mock;
+  readonly restoreNodes: Mock;
+  readonly lookupNodeByPath: Mock;
+  readonly getBackgroundActionInfo: Mock;
+  readonly onRefreshAndReportSuccess: Mock;
+  readonly onRestoreSettled: Mock;
+  readonly onStatusChange: Mock;
+  readonly onStatusCleared: Mock;
+  readonly reportError: Mock;
+  readonly publishStatus: Mock;
   readonly options: UseBulkRestoreOptions;
 }
 
 const createSetup = (): BulkRestoreTestSetup => {
   const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
-  const restoreNodes = jest.fn().mockResolvedValue({Status: RestActionStatus.Performed});
-  const lookupNodeByPath = jest.fn().mockResolvedValue({Uuid: 'parent-uuid'});
-  const getBackgroundActionInfo = jest.fn().mockResolvedValue({Status: JobsTaskStatus.Finished});
-  const onRefreshAndReportSuccess = jest.fn().mockResolvedValue(true);
-  const onRestoreSettled = jest.fn();
-  const onStatusChange = jest.fn();
-  const onStatusCleared = jest.fn();
-  const reportError = jest.fn();
-  const publishStatus = jest.fn();
+  const restoreNodes = vi.fn().mockResolvedValue({Status: RestActionStatus.Performed});
+  const lookupNodeByPath = vi.fn().mockResolvedValue({Uuid: 'parent-uuid'});
+  const getBackgroundActionInfo = vi.fn().mockResolvedValue({Status: JobsTaskStatus.Finished});
+  const onRefreshAndReportSuccess = vi.fn().mockResolvedValue(true);
+  const onRestoreSettled = vi.fn();
+  const onStatusChange = vi.fn();
+  const onStatusCleared = vi.fn();
+  const reportError = vi.fn();
+  const publishStatus = vi.fn();
   const backgroundActionController = createSharedDriveBackgroundActionController(publishStatus);
   backgroundActionController.register(restoreStatus);
   const options: UseBulkRestoreOptions = {
     cellsRepository: {restoreNodes, lookupNodeByPath, getBackgroundActionInfo},
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
     clock,
     random: () => {
       return 0.5;
@@ -308,7 +313,7 @@ describe('useBulkRestore', () => {
 
   it('still reports the real outcome when the scope changed during the restore, without refreshing', async () => {
     const {onRefreshAndReportSuccess, onRestoreSettled, onStatusChange, publishStatus, options} = createSetup();
-    const isCurrentScope = jest.fn().mockReturnValueOnce(true).mockReturnValue(false);
+    const isCurrentScope = vi.fn().mockReturnValueOnce(true).mockReturnValue(false);
     const {result} = renderHook(() => {
       return useBulkRestore({...options, isCurrentScope});
     });
@@ -591,18 +596,19 @@ describe('useBulkRestore', () => {
       await result.current.restore([selected('a.txt')], 'bin-scope', restoreStatus);
     });
     onRefreshAndReportSuccess.mockClear();
-    onRefreshAndReportSuccess.mockReturnValue(
-      new Promise<boolean>(() => {
-        return undefined;
-      }),
-    );
+    const refreshRequest = Promise.withResolvers<boolean>();
+    onRefreshAndReportSuccess.mockReturnValue(refreshRequest.promise);
+    const refreshPromises: Promise<void>[] = [];
 
     act(() => {
-      void result.current.refreshReview();
-      void result.current.refreshReview();
+      refreshPromises.push(result.current.refreshReview(), result.current.refreshReview());
     });
 
     expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      refreshRequest.resolve(true);
+      await Promise.all(refreshPromises);
+    });
   });
   describe('when the view changes while the Bin refreshes after the restore', () => {
     it('still reports a completed restore whose refresh succeeded', async () => {

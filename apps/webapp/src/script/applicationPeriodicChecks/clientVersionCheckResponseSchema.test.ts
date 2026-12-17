@@ -17,7 +17,7 @@
  *
  */
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 import {result} from 'true-myth';
 
 import {
@@ -28,6 +28,7 @@ import {
   upgradeRequiredHttpStatusCode,
   validateClientVersionCheckResponse,
 } from './clientVersionCheckResponseSchema';
+import {describe, expect, it} from 'vitest';
 
 describe('clientVersionCheckResponseSchema', () => {
   const unsupportedClientVersionCheckHttpStatusCode = 500;
@@ -60,7 +61,7 @@ describe('validateClientVersionCheckResponse()', () => {
       httpStatusCode: successfulClientVersionCheckHttpStatusCode,
     });
 
-    assert(result.isOk(validationResult));
+    nodeAssert(result.isOk(validationResult));
 
     expect(validationResult.value).toEqual({
       httpStatusCode: successfulClientVersionCheckHttpStatusCode,
@@ -72,7 +73,7 @@ describe('validateClientVersionCheckResponse()', () => {
       httpStatusCode: invalidClientVersionCheckRequestHttpStatusCode,
     });
 
-    assert(result.isOk(validationResult));
+    nodeAssert(result.isOk(validationResult));
 
     expect(validationResult.value).toEqual({
       httpStatusCode: invalidClientVersionCheckRequestHttpStatusCode,
@@ -85,7 +86,7 @@ describe('validateClientVersionCheckResponse()', () => {
       responseBody: {action: reloadClientVersionCheckAction},
     });
 
-    assert(result.isOk(validationResult));
+    nodeAssert(result.isOk(validationResult));
 
     expect(validationResult.value).toEqual({
       httpStatusCode: upgradeRequiredHttpStatusCode,

@@ -18,14 +18,16 @@
  */
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
+import {describe, expect, it, type Mock, vi} from 'vitest';
+
 import {CONVERSATION_PROTOCOL} from '../../../../apiClient/team/feature/featureList.types';
 import {task} from 'true-myth';
 
 import type {MeetingServiceDeps} from '../../meetingStore/meetingStoreDeps';
 import {meetingSubmitErrors} from '../../meetingSubmitErrors';
-import type {CallingRepository} from '../../../../repositories/calling/CallingRepository';
-import type {ConversationRepository} from '../../../../repositories/conversation/ConversationRepository';
-import {Conversation} from '../../../../repositories/entity/Conversation';
+import type {CallingRepository} from '../../../../repositories/calling/callingRepository';
+import type {ConversationRepository} from '../../../../repositories/conversation/conversationRepository';
+import {Conversation} from '../../../../repositories/entity/conversation';
 import type {MeetingsRepository} from '../../../../repositories/meetings/meetingsRepository';
 import {unwrapErr} from '../../../../util/test/resultTestSupport';
 import {translateForTest} from '../../../../util/test/translateForTest';
@@ -52,26 +54,26 @@ const createConversation = (): Conversation => {
 };
 
 const createDeps = ({
-  safeGetConversationById = jest.fn().mockReturnValue(task.resolve(createConversation())),
-  leaveConversation = jest.fn().mockResolvedValue(undefined),
-  deleteConversationLocally = jest.fn().mockResolvedValue(undefined),
-  deleteMeeting = jest.fn().mockReturnValue(task.resolve(undefined)),
-  findCall = jest.fn().mockReturnValue(undefined),
-  leaveCall = jest.fn(),
+  safeGetConversationById = vi.fn().mockReturnValue(task.resolve(createConversation())),
+  leaveConversation = vi.fn().mockResolvedValue(undefined),
+  deleteConversationLocally = vi.fn().mockResolvedValue(undefined),
+  deleteMeeting = vi.fn().mockReturnValue(task.resolve(undefined)),
+  findCall = vi.fn().mockReturnValue(undefined),
+  leaveCall = vi.fn(),
 }: {
-  safeGetConversationById?: jest.Mock;
-  leaveConversation?: jest.Mock;
-  deleteConversationLocally?: jest.Mock;
-  deleteMeeting?: jest.Mock;
-  findCall?: jest.Mock;
-  leaveCall?: jest.Mock;
+  safeGetConversationById?: Mock;
+  leaveConversation?: Mock;
+  deleteConversationLocally?: Mock;
+  deleteMeeting?: Mock;
+  findCall?: Mock;
+  leaveCall?: Mock;
 } = {}): {
   deps: MeetingServiceDeps;
-  leaveCall: jest.Mock;
-  leaveConversation: jest.Mock;
-  deleteConversationLocally: jest.Mock;
-  deleteMeeting: jest.Mock;
-  safeGetConversationById: jest.Mock;
+  leaveCall: Mock;
+  leaveConversation: Mock;
+  deleteConversationLocally: Mock;
+  deleteMeeting: Mock;
+  safeGetConversationById: Mock;
 } => {
   const conversationRepository = {
     safeGetConversationById,
@@ -106,8 +108,8 @@ const createDeps = ({
 
 describe('deleteMeetingForMe', () => {
   it('leaves the call before leaving the conversation when in a call', async () => {
-    const leaveConversation = jest.fn().mockResolvedValue(undefined);
-    const leaveCall = jest.fn();
+    const leaveConversation = vi.fn().mockResolvedValue(undefined);
+    const leaveCall = vi.fn();
     const callOrder: string[] = [];
 
     leaveCall.mockImplementation(() => {
@@ -118,7 +120,7 @@ describe('deleteMeetingForMe', () => {
     });
 
     const {deps} = createDeps({
-      findCall: jest.fn().mockReturnValue({}),
+      findCall: vi.fn().mockReturnValue({}),
       leaveCall,
       leaveConversation,
     });
@@ -130,7 +132,7 @@ describe('deleteMeetingForMe', () => {
   });
 
   it('skips leaveCall when not in a call', async () => {
-    const leaveCall = jest.fn();
+    const leaveCall = vi.fn();
     const {deps} = createDeps({leaveCall});
 
     const result = await deleteMeetingForMe(command, deps);
@@ -140,10 +142,10 @@ describe('deleteMeetingForMe', () => {
   });
 
   it('leaves the conversation for the command qualifiedConversation', async () => {
-    const leaveConversation = jest.fn().mockResolvedValue(undefined);
+    const leaveConversation = vi.fn().mockResolvedValue(undefined);
     const conversation = createConversation();
     const {deps, safeGetConversationById} = createDeps({
-      safeGetConversationById: jest.fn().mockReturnValue(task.resolve(conversation)),
+      safeGetConversationById: vi.fn().mockReturnValue(task.resolve(conversation)),
       leaveConversation,
     });
 
@@ -156,7 +158,7 @@ describe('deleteMeetingForMe', () => {
 
   it('returns leaveConversationFailed when leaving the conversation fails', async () => {
     const {deps} = createDeps({
-      leaveConversation: jest.fn().mockRejectedValue(new Error('leave failed')),
+      leaveConversation: vi.fn().mockRejectedValue(new Error('leave failed')),
     });
 
     const result = await deleteMeetingForMe(command, deps);
@@ -165,9 +167,9 @@ describe('deleteMeetingForMe', () => {
   });
 
   it('returns leaveConversationFailed when remote conversation fetch fails', async () => {
-    const leaveConversation = jest.fn().mockResolvedValue(undefined);
+    const leaveConversation = vi.fn().mockResolvedValue(undefined);
     const {deps} = createDeps({
-      safeGetConversationById: jest.fn().mockReturnValue(task.reject(new Error('not found'))),
+      safeGetConversationById: vi.fn().mockReturnValue(task.reject(new Error('not found'))),
       leaveConversation,
     });
 
@@ -190,9 +192,9 @@ describe('deleteMeetingForAll', () => {
   });
 
   it('leaves the call before deleting when in a call', async () => {
-    const leaveCall = jest.fn();
+    const leaveCall = vi.fn();
     const callOrder: string[] = [];
-    const deleteMeeting = jest.fn().mockImplementation(() => {
+    const deleteMeeting = vi.fn().mockImplementation(() => {
       callOrder.push('deleteMeeting');
       return task.resolve(undefined);
     });
@@ -201,7 +203,7 @@ describe('deleteMeetingForAll', () => {
     });
 
     const {deps} = createDeps({
-      findCall: jest.fn().mockReturnValue({}),
+      findCall: vi.fn().mockReturnValue({}),
       leaveCall,
       deleteMeeting,
     });
@@ -214,11 +216,11 @@ describe('deleteMeetingForAll', () => {
 
   it('calls deleteMeeting before removing the conversation locally', async () => {
     const callOrder: string[] = [];
-    const deleteMeeting = jest.fn().mockImplementation(() => {
+    const deleteMeeting = vi.fn().mockImplementation(() => {
       callOrder.push('deleteMeeting');
       return task.resolve(undefined);
     });
-    const deleteConversationLocally = jest.fn().mockImplementation(async () => {
+    const deleteConversationLocally = vi.fn().mockImplementation(async () => {
       callOrder.push('deleteConversationLocally');
     });
 
@@ -231,10 +233,10 @@ describe('deleteMeetingForAll', () => {
   });
 
   it('does not remove the conversation locally when deleteMeeting fails', async () => {
-    const deleteConversationLocally = jest.fn().mockResolvedValue(undefined);
+    const deleteConversationLocally = vi.fn().mockResolvedValue(undefined);
     const {deps} = createDeps({
       deleteConversationLocally,
-      deleteMeeting: jest.fn().mockReturnValue(task.reject(new Error('delete failed'))),
+      deleteMeeting: vi.fn().mockReturnValue(task.reject(new Error('delete failed'))),
     });
 
     const result = await deleteMeetingForAll(command, deps);
@@ -245,7 +247,7 @@ describe('deleteMeetingForAll', () => {
 
   it('returns deleteSucceededButLocalCleanupFailed when deleteMeeting succeeds but local cleanup fails', async () => {
     const {deps} = createDeps({
-      deleteConversationLocally: jest.fn().mockRejectedValue(new Error('local cleanup failed')),
+      deleteConversationLocally: vi.fn().mockRejectedValue(new Error('local cleanup failed')),
     });
 
     const result = await deleteMeetingForAll(command, deps);

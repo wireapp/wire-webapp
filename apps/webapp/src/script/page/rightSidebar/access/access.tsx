@@ -24,21 +24,21 @@ import {isNullOrUndefined} from '@sindresorhus/is';
 import {conversationAccessContainerCss, conversationAccessContentCss} from './access.styles';
 
 import {ADD_PERMISSION, CONVERSATION_ACCESS} from '../../../apiClient/conversation/conversation';
-import {FadingScrollbar} from '../../../components/fadingScrollbar';
-import {ConversationAccess} from '../../../components/Modals/CreateConversation/types';
+import {FadingScrollbar} from '../../../components/fadingScrollbar/fadingScrollbar';
+import {ConversationAccess} from '../../../components/modals/createConversation/types';
 import {
   getConversationAccessOptions,
   getConversationManagerOptions,
-} from '../../../components/Modals/CreateConversation/utils';
-import {RadioGroup} from '../../../components/Radio';
-import {ConversationRepository} from '../../../repositories/conversation/ConversationRepository';
-import {ConversationRoleRepository} from '../../../repositories/conversation/ConversationRoleRepository';
-import {Conversation} from '../../../repositories/entity/Conversation';
+} from '../../../components/modals/createConversation/utils';
+import {RadioGroup} from '../../../components/radio/radioGroup';
+import {ConversationRepository} from '../../../repositories/conversation/conversationRepository';
+import {ConversationRoleRepository} from '../../../repositories/conversation/conversationRoleRepository';
+import {Conversation} from '../../../repositories/entity/conversation';
 import {TabIndex} from '../../../uiKit/utils/enums';
 import {useKoSubscribableChildren} from '../../../util/componentUtil';
 import {useChannelsFeatureFlag} from '../../../util/useChannelsFeatureFlag';
 import {useApplicationContext} from '../../rootProvider';
-import {PanelHeader} from '../panelHeader';
+import {PanelHeader} from '../panelHeader/panelHeader';
 
 export interface AccessProps {
   onClose: () => void;

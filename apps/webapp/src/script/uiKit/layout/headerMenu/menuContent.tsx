@@ -21,7 +21,7 @@ import type {FunctionComponent} from 'react';
 
 import {CSSObject} from '@emotion/react';
 
-import {TextProps} from '../../typography';
+import type {TextProps} from '../../typography/text/text';
 import {filterProps} from '../../utils/util';
 import {contentStyle} from '../content/content';
 

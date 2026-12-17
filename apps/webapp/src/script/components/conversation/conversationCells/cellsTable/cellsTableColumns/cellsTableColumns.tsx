@@ -17,6 +17,7 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {
   createColumnHelper,
   type ColumnDefBase,
@@ -45,6 +46,7 @@ const columnHelper = createColumnHelper<CellNode>();
 interface CellsTableLabels {
   actions: string;
   selectAllOnPage: string;
+  selectItem: (name: string) => string;
   created: string;
   name: string;
   owner: string;
@@ -75,6 +77,7 @@ type GetCellsTableColumnsResult = (
 )[];
 export const getCellsTableColumns = ({
   cellsRepository,
+  fireAndForgetInvoker,
   conversationQualifiedId,
   conversationName,
   labels,
@@ -91,6 +94,7 @@ export const getCellsTableColumns = ({
   selectionDisabled,
 }: {
   cellsRepository: CellsRepository;
+  fireAndForgetInvoker: FireAndForgetInvoker;
   conversationQualifiedId: QualifiedId;
   conversationName: string;
   labels: CellsTableLabels;
@@ -116,7 +120,7 @@ export const getCellsTableColumns = ({
               return (
                 <CellsSelectionCheckbox
                   id="all-on-page"
-                  name={labels.selectAllOnPage}
+                  label={labels.selectAllOnPage}
                   isChecked={isPageSelected}
                   isDisabled={selectionDisabled}
                   onChange={onTogglePageSelection}
@@ -128,7 +132,7 @@ export const getCellsTableColumns = ({
               return (
                 <CellsSelectionCheckbox
                   id={node.id}
-                  name={node.name}
+                  label={labels.selectItem(node.name)}
                   isChecked={selectedNodeIds.has(node.id)}
                   isDisabled={selectionDisabled}
                   onChange={isSelected => {
@@ -161,7 +165,13 @@ export const getCellsTableColumns = ({
     columnHelper.accessor('owner', {
       header: labels.owner,
       cell: info => {
-        return <CellsTableOwnerColumn owner={info.getValue()} user={info.row.original.user} />;
+        return (
+          <CellsTableOwnerColumn
+            owner={info.getValue()}
+            user={info.row.original.user}
+            fireAndForgetInvoker={fireAndForgetInvoker}
+          />
+        );
       },
       size: 170,
     }),

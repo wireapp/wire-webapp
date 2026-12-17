@@ -19,9 +19,9 @@
 
 import {Message} from './message';
 
-import {AddUsersFailure} from '../../../core/conversation';
+import type {AddUsersFailure} from '../../../core/conversation/conversationService/conversationService.types';
 import {SuperType} from '../../../message/superType';
-import type {Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 
 export class FailedToAddUsersMessage extends Message {
   constructor(

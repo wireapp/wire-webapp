@@ -22,13 +22,13 @@ import {useEffect, type FunctionComponent} from 'react';
 import {amplify} from 'amplify';
 import cx from 'classnames';
 
-import {Conversations} from './panels/conversations';
+import {Conversations} from './panels/conversations/conversations';
 import {getIsConversationListCollapsed, SidebarTabs, useSidebarStore} from './panels/conversations/useSidebarStore';
 import {TemporaryGuestConversations} from './panels/temporatyGuestConversations';
 
 import {MeetingNotificationHost} from '../../components/meeting/meetingNotificationHost/meetingNotificationHost';
 import {conversationListCollapseFeatureToggleName} from '../../featureToggles/startupFeatureToggleNames';
-import {User} from '../../repositories/entity/User';
+import {User} from '../../repositories/entity/user/user';
 import {useMatchMedia} from '../../uiKit/layout/matchMedia/matchMedia';
 import {ListViewModel} from '../../viewModel/listViewModel';
 import {WebAppEvents} from '../../webAppEvents';

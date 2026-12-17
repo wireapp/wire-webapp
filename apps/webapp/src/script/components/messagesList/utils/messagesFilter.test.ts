@@ -18,10 +18,11 @@
  */
 
 import {MemberMessage} from '../../../repositories/entity/message/memberMessage';
-import {ClientEvent} from '../../../repositories/event/Client';
+import {ClientEvent} from '../../../repositories/event/client';
 import {translateForTest} from '../../../util/test/translateForTest';
 
 import {filterMessages} from './messagesFilter';
+import {describe, expect, it} from 'vitest';
 
 describe('filterMessages', () => {
   it('keeps the first creation message and filters a later duplicate', () => {

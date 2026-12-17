@@ -25,7 +25,7 @@ import {conversationIconStyles, conversationListStyles} from './meetingParticipa
 import {getConversationKey} from './participantPickerUtils';
 
 import {useApplicationContext} from '../../../page/rootProvider';
-import type {Conversation} from '../../../repositories/entity/Conversation';
+import type {Conversation} from '../../../repositories/entity/conversation';
 import {ChevronDownIcon} from '../../../uiKit/dataDisplay/icon/chevronDownIcon';
 import {Checkbox, CheckboxLabel} from '../../../uiKit/inputs/checkbox/checkbox';
 import {ChannelAvatar} from '../../avatar/channelAvatar';
@@ -40,7 +40,6 @@ type MeetingConversationsSearchableListProps = {
   onSelectConversation: (conversation: Conversation) => void;
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
-  noUnderline: boolean;
   dataUieName?: string;
 };
 
@@ -51,7 +50,6 @@ export const MeetingConversationsSearchableList: FunctionComponent<MeetingConver
   onSelectConversation,
   isOpen,
   onOpenChange,
-  noUnderline,
   dataUieName,
 }: MeetingConversationsSearchableListProps) => {
   const {translate} = useApplicationContext();
@@ -84,7 +82,7 @@ export const MeetingConversationsSearchableList: FunctionComponent<MeetingConver
             const checkboxId = `${id}-${conversationKey}`;
 
             return (
-              <div key={conversationKey} css={listWrapper({noUnderline})} role="listitem">
+              <div key={conversationKey} css={listWrapper({})} role="listitem">
                 <Checkbox
                   id={checkboxId}
                   checked={selectedConversationIds.has(conversationKey)}

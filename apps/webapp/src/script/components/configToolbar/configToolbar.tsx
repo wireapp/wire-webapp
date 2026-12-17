@@ -29,12 +29,17 @@ import {CallLogsUploadSettings} from './callLogsUploadSettings';
 import {wrapperStyles} from './configToolbar.styles';
 import {openDebugToolbarEventName} from './debugToolbarEvents';
 
-import {Config, Configuration} from '../../Config';
-import {StartupFeatureToggleName, startupFeatureToggleNames} from '../../featureToggles/startupFeatureToggleNames';
+import {Config, Configuration} from '../../config';
+import {
+  connectionQualityFeatureToggleName,
+  StartupFeatureToggleName,
+  startupFeatureToggleNames,
+} from '../../featureToggles/startupFeatureToggleNames';
 import {updateLocationSearchForStartupFeatureToggle} from '../../featureToggles/startupFeatureToggleQueryParameters';
+import {saveConnectionQualityFeatureToggle} from '../../featureToggles/startupFeatureToggles';
 import {useClickOutside} from '../../hooks/useClickOutside';
 import {useApplicationContext} from '../../page/rootProvider';
-import {ConversationState} from '../../repositories/conversation/ConversationState';
+import {ConversationState} from '../../repositories/conversation/conversationState';
 import {Button} from '../../uiKit/inputs/button/button';
 import {Input} from '../../uiKit/inputs/input/input';
 import {Switch} from '../../uiKit/inputs/switch/switch';
@@ -409,6 +414,9 @@ export function ConfigToolbar(): JSX.Element | null {
     featureToggleName: StartupFeatureToggleName,
     shouldEnableFeatureToggle: boolean,
   ): void {
+    if (featureToggleName === connectionQualityFeatureToggleName) {
+      saveConnectionQualityFeatureToggle(shouldEnableFeatureToggle);
+    }
     const locationSearch = applicationNavigation.currentSearch;
     const nextLocationSearch = updateLocationSearchForStartupFeatureToggle({
       locationSearch,

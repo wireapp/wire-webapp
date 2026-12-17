@@ -31,7 +31,6 @@ export type CookiePlatform = {
 
 export type BufferPlatform = {
   readonly bufferToString: (buffer: ArrayBuffer) => string;
-  readonly base64MD5FromBuffer: (buffer: ArrayBuffer) => string;
   readonly concatToBuffer: (...items: readonly (string | Uint8Array)[]) => Blob | Uint8Array<ArrayBuffer>;
 };
 

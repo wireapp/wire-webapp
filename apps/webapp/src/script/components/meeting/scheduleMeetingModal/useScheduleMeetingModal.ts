@@ -21,18 +21,17 @@ import type {Clock} from '@enormora/clock/clock';
 import {Maybe, maybe} from 'true-myth';
 import {create} from 'zustand';
 
+import {type ScheduleMeetingFormState, type ScheduleMeetingRecurrenceOption} from './scheduleMeetingTypes';
+import {getScheduleMeetingFormErrors} from './scheduleMeetingValidation';
 import {
   emptyScheduleMeetingFormErrors,
   type ScheduleMeetingFormErrors,
-  type ScheduleMeetingFormState,
   type ScheduleMeetingMode,
   scheduleMeetingModes,
-  type ScheduleMeetingRecurrenceOption,
-} from './scheduleMeetingTypes';
-import {getScheduleMeetingFormErrors} from './scheduleMeetingValidation';
+} from './scheduleMeetingValidationTypes';
 
 import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
-import type {User} from '../../../repositories/entity/User';
+import type {User} from '../../../repositories/entity/user/user';
 import {
   getDefaultMeetingEndDateTime,
   getDefaultScheduleMeetingStartDateTime,
@@ -43,19 +42,6 @@ import {getMeetingPasswordErrors} from '../shared/validation/meetingPasswordVali
 import {getMeetingTitleInputError} from '../shared/validation/meetingTitleValidation';
 import type {MeetingSeries} from '../types/meetingSeries';
 
-export type {
-  ScheduleMeetingFormErrors,
-  ScheduleMeetingFormState,
-  ScheduleMeetingRecurrenceOption,
-} from './scheduleMeetingTypes';
-export type {ScheduleMeetingMode as ScheduleMeetingModalMode} from './scheduleMeetingTypes';
-
-export {
-  getScheduleMeetingFormErrors,
-  hasScheduleMeetingFormErrors,
-  validateScheduleMeetingForm,
-} from './scheduleMeetingValidation';
-
 export const getDefaultScheduleMeetingFormState = (clock: Clock): ScheduleMeetingFormState => {
   const start = getDefaultScheduleMeetingStartDateTime(clock);
   return {
@@ -64,6 +50,7 @@ export const getDefaultScheduleMeetingFormState = (clock: Clock): ScheduleMeetin
     end: maybe.just(getDefaultMeetingEndDateTime(start)),
     recurrence: 'doesNotRepeat',
     selectedUsers: [],
+    invitedEmails: [],
     participantsFilter: '',
     password: '',
     passwordConfirmation: '',
@@ -75,6 +62,7 @@ type ScheduleMeetingModalState = {
   mode: ScheduleMeetingMode;
   formState: ScheduleMeetingFormState;
   errors: ScheduleMeetingFormErrors;
+  hasSubmitted: boolean;
   editingMeetingId: Maybe<QualifiedId>;
   qualifiedConversation: Maybe<QualifiedId>;
   originalTitle: string;
@@ -82,6 +70,7 @@ type ScheduleMeetingModalState = {
   originalEnd: Maybe<Date>;
   originalRecurrence: ScheduleMeetingRecurrenceOption;
   originalSelectedUsers: User[];
+  originalInvitedEmails: string[];
   openCreate: (clock: Clock) => void;
   openEdit: (
     meetingSeries: MeetingSeries,
@@ -96,6 +85,7 @@ type ScheduleMeetingModalState = {
   setEnd: (end: Maybe<Date>) => void;
   setRecurrence: (recurrence: ScheduleMeetingRecurrenceOption) => void;
   setSelectedUsers: (selectedUsers: User[]) => void;
+  setInvitedEmails: (invitedEmails: string[]) => void;
   setParticipantsFilter: (participantsFilter: string) => void;
   setPassword: (password: string) => void;
   setPasswordConfirmation: (passwordConfirmation: string) => void;
@@ -109,6 +99,7 @@ const emptyFormState: ScheduleMeetingFormState = {
   end: maybe.nothing(),
   recurrence: 'doesNotRepeat',
   selectedUsers: [],
+  invitedEmails: [],
   participantsFilter: '',
   password: '',
   passwordConfirmation: '',
@@ -119,6 +110,7 @@ const initialState = {
   mode: scheduleMeetingModes.create,
   formState: emptyFormState,
   errors: emptyScheduleMeetingFormErrors(),
+  hasSubmitted: false,
   editingMeetingId: Maybe.nothing<QualifiedId>(),
   qualifiedConversation: Maybe.nothing<QualifiedId>(),
   originalTitle: '',
@@ -126,6 +118,7 @@ const initialState = {
   originalEnd: Maybe.nothing<Date>(),
   originalRecurrence: 'doesNotRepeat' as ScheduleMeetingRecurrenceOption,
   originalSelectedUsers: [] as User[],
+  originalInvitedEmails: [] as string[],
 };
 
 export const useScheduleMeetingModal = create<ScheduleMeetingModalState>((set, get) => {
@@ -137,6 +130,7 @@ export const useScheduleMeetingModal = create<ScheduleMeetingModalState>((set, g
         mode: scheduleMeetingModes.create,
         formState: getDefaultScheduleMeetingFormState(clock),
         errors: emptyScheduleMeetingFormErrors(),
+        hasSubmitted: false,
         editingMeetingId: Maybe.nothing(),
         qualifiedConversation: Maybe.nothing(),
         originalTitle: '',
@@ -144,6 +138,7 @@ export const useScheduleMeetingModal = create<ScheduleMeetingModalState>((set, g
         originalEnd: Maybe.nothing<Date>(),
         originalRecurrence: 'doesNotRepeat',
         originalSelectedUsers: [],
+        originalInvitedEmails: [],
       });
     },
     openEdit: (
@@ -157,6 +152,7 @@ export const useScheduleMeetingModal = create<ScheduleMeetingModalState>((set, g
         mode: scheduleMeetingModes.edit,
         formState,
         errors: emptyScheduleMeetingFormErrors(),
+        hasSubmitted: false,
         editingMeetingId: maybe.just(meetingSeries.qualified_id),
         qualifiedConversation: maybe.just(qualifiedConversation),
         originalTitle: formState.title,
@@ -164,6 +160,7 @@ export const useScheduleMeetingModal = create<ScheduleMeetingModalState>((set, g
         originalEnd: formState.end,
         originalRecurrence: formState.recurrence,
         originalSelectedUsers,
+        originalInvitedEmails: formState.invitedEmails,
       });
     },
     close: () => {
@@ -175,6 +172,7 @@ export const useScheduleMeetingModal = create<ScheduleMeetingModalState>((set, g
         originalEnd: Maybe.nothing<Date>(),
         originalRecurrence: 'doesNotRepeat',
         originalSelectedUsers: [],
+        originalInvitedEmails: [],
       });
     },
     reset: clock => {
@@ -257,6 +255,11 @@ export const useScheduleMeetingModal = create<ScheduleMeetingModalState>((set, g
         return {formState: {...state.formState, selectedUsers}};
       });
     },
+    setInvitedEmails: invitedEmails => {
+      return set(state => {
+        return {formState: {...state.formState, invitedEmails}};
+      });
+    },
     setParticipantsFilter: participantsFilter => {
       return set(state => {
         return {formState: {...state.formState, participantsFilter}};
@@ -266,7 +269,10 @@ export const useScheduleMeetingModal = create<ScheduleMeetingModalState>((set, g
       return set(state => {
         return {
           formState: {...state.formState, password},
-          errors: {...state.errors, ...getMeetingPasswordErrors(password, state.formState.passwordConfirmation)},
+          errors: {
+            ...state.errors,
+            ...getMeetingPasswordErrors(password, state.formState.passwordConfirmation, state.hasSubmitted),
+          },
         };
       });
     },
@@ -274,7 +280,10 @@ export const useScheduleMeetingModal = create<ScheduleMeetingModalState>((set, g
       return set(state => {
         return {
           formState: {...state.formState, passwordConfirmation},
-          errors: {...state.errors, ...getMeetingPasswordErrors(state.formState.password, passwordConfirmation)},
+          errors: {
+            ...state.errors,
+            ...getMeetingPasswordErrors(state.formState.password, passwordConfirmation, state.hasSubmitted),
+          },
         };
       });
     },
@@ -290,7 +299,7 @@ export const useScheduleMeetingModal = create<ScheduleMeetingModalState>((set, g
         clock,
         mode,
       });
-      set({errors});
+      set({errors, hasSubmitted: true});
       return errors;
     },
     clearErrors: () => {

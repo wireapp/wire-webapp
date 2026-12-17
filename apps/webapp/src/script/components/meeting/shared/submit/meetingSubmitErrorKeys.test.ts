@@ -20,6 +20,7 @@
 import {meetingSubmitErrors} from '../../meetingSubmitErrors';
 
 import {getScheduleMeetingSubmitErrorTranslationKeys, MEET_NOW_ERROR_TRANSLATION_KEYS} from './meetingSubmitErrorKeys';
+import {describe, expect, it} from 'vitest';
 
 describe('meetingSubmitErrorKeys', () => {
   it('uses Meet Now specific copy for create failures', () => {

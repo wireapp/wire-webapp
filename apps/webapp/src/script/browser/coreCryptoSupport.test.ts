@@ -23,6 +23,7 @@ import {
   type CoreCryptoCapabilities,
   type CoreCryptoBrowserFeature,
 } from './coreCryptoSupport';
+import {describe, expect, it} from 'vitest';
 
 type SupportScenario = {
   readonly name: string;

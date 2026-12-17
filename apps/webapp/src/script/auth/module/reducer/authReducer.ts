@@ -23,8 +23,10 @@ import {ClientType} from '../../../apiClient/client/clientType';
 import {OAuthClient} from '../../../apiClient/oauth/oAuthClient';
 import type {TeamData} from '../../../apiClient/team/team/teamData';
 import type {UserAsset} from '../../../apiClient/user/userAsset';
-import {Config} from '../../../Config';
-import {AUTH_ACTION, AppActions, USER_ACTION} from '../action/creator/';
+import {Config} from '../../../config';
+import {AppActions} from '../action/creator/';
+import {AUTH_ACTION} from '../action/creator/authActionCreator';
+import {USER_ACTION} from '../action/creator/userActionCreator';
 
 export interface RegistrationDataState {
   accent_id?: number;
@@ -232,6 +234,9 @@ export function authReducer(state: AuthState = initialAuthState, action: AppActi
         error: null,
         isAuthenticated: false,
       };
+    }
+    case AUTH_ACTION.LOGOUT_FAILED: {
+      return {...state, error: action.error};
     }
     case AUTH_ACTION.AUTH_RESET_ERROR: {
       return {...state, error: null};

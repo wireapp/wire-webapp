@@ -17,14 +17,19 @@
  *
  */
 
-import {render, waitFor} from '@testing-library/react';
+import {act, render, waitFor} from '@testing-library/react';
+import {afterAll, beforeAll, describe, expect, it, type Mock, vi} from 'vitest';
 import ko from 'knockout';
 
-import {ACCESS_STATE} from '../../../repositories/conversation/AccessState';
-import {ConversationRepository} from '../../../repositories/conversation/ConversationRepository';
-import {Conversation} from '../../../repositories/entity/Conversation';
-import {TeamRepository} from '../../../repositories/team/TeamRepository';
-import {TeamState} from '../../../repositories/team/TeamState';
+import {ACCESS_STATE} from '../../../repositories/conversation/accessState';
+import {ConversationRepository} from '../../../repositories/conversation/conversationRepository';
+import {Conversation} from '../../../repositories/entity/conversation';
+import {TeamRepository} from '../../../repositories/team/teamRepository';
+import {TeamState} from '../../../repositories/team/teamState';
+import {
+  createExecutingFireAndForgetInvokerForTest,
+  expectFireAndForgetInvokerErrorsForTest,
+} from '../../../commons/util/testUtils';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -32,21 +37,25 @@ import {
 
 import {GuestServicesOptions} from './guestServicesOptions';
 
-import {TestFactory} from '../../../../../test/helper/TestFactory';
+import {TestFactory} from '../../../../../test/helper/testFactory';
 import {translateForTest} from '../../../util/test/translateForTest';
 import {CONVERSATION_CELLS_STATE} from '../../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
 
 const testFactory = new TestFactory();
 let conversationRepository: ConversationRepository;
-const rootContextValue = createRootContextValueForTest({translate: translateForTest});
+const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+const rootContextValue = createRootContextValueForTest({
+  fireAndForgetInvoker,
+  translate: translateForTest,
+});
 const rootProviderWrapper = createRootProviderWrapperForTest(rootContextValue);
 
 type GetDefaultParamsResult = {
   conversationRepository: ConversationRepository;
   isGuest: boolean;
-  onBack: jest.Mock<any, any, any>;
-  onClose: jest.Mock<any, any, any>;
+  onBack: Mock;
+  onClose: Mock;
   teamRepository: TeamRepository;
   teamState: TeamState;
 };
@@ -54,8 +63,8 @@ const getDefaultParams = (isGuest: boolean = true): GetDefaultParamsResult => {
   return {
     conversationRepository,
     isGuest,
-    onBack: jest.fn(),
-    onClose: jest.fn(),
+    onBack: vi.fn(),
+    onClose: vi.fn(),
     teamRepository: {
       conversationHasGuestLinkEnabled: async (_: string) => {
         return true;
@@ -111,11 +120,15 @@ describe('GuestServicesOptions', () => {
     expect(getByText('guestRoomToggleCellsInfo')).toBeInTheDocument();
   });
 
-  it('does not show Shared Drive guest restrictions for a non-Cells conversation', () => {
+  it('does not show Shared Drive guest restrictions for a non-Cells conversation', async () => {
     const conversation = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
     const defaultProps = getDefaultParams();
     const {queryByText} = render(<GuestServicesOptions {...defaultProps} activeConversation={conversation} />, {
       wrapper: rootProviderWrapper,
+    });
+
+    await act(async () => {
+      await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker);
     });
 
     expect(queryByText('guestRoomToggleCellsInfo')).not.toBeInTheDocument();

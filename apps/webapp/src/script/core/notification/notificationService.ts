@@ -31,14 +31,14 @@ import {BackendEvent} from '../../apiClient/event/backendEvent';
 import {CONVERSATION_EVENT} from '../../apiClient/event/conversationEvent';
 import {Notification} from '../../apiClient/notification/notification';
 import type {QualifiedId} from '../../apiClient/user/qualifiedId';
-import {TypedEventEmitter} from '../../commons/TypedEventEmitter/TypedEventEmitter';
+import {TypedEventEmitter} from '../../commons/typedEventEmitter/typedEventEmitter';
 import {getLogger} from '../../logger/getLogger';
 import {getSafeNotificationErrorDetails} from '../../logger/getSafeNotificationErrorDetails';
-import {ConversationService} from '../conversation';
+import {ConversationService} from '../conversation/conversationService/conversationService';
 import {CoreError, NotificationError} from '../coreError';
 import {DecryptionError} from '../errors/decryptionError';
 import type {CRUDEngine} from '../storage/engine/crudEngine';
-import {RecordNotFoundError} from '../storage/engine/error';
+import {RecordNotFoundError} from '../storage/engine/error/recordNotFoundError';
 
 export type HandledEventPayload = {
   /** the raw event received from backend */

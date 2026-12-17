@@ -20,7 +20,7 @@
 import {render} from '@testing-library/react';
 
 import {withTheme} from '../../../../auth/util/test/testUtil';
-import {MLSStatuses} from '../../../../e2eIdentity';
+import {MLSStatuses} from '../../../../e2eIdentity/mlsStatus';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -28,6 +28,7 @@ import {
 
 import {VerificationBadges} from './verificationBadges';
 import {translateForTest} from '../../../../util/test/translateForTest';
+import {describe, expect, it} from 'vitest';
 
 const rootContextValue = createRootContextValueForTest({translate: translateForTest});
 const rootProviderWrapper = createRootProviderWrapperForTest(rootContextValue);

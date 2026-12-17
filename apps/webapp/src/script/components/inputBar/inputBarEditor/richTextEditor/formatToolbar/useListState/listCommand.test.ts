@@ -37,6 +37,7 @@ import {
   createWireLexicalEditorTestHarness,
   WireLexicalEditorTestHarness,
 } from '../../testSupport/createWireLexicalEditorTestHarness';
+import {describe, expect, it} from 'vitest';
 
 type ListCommandCharacterizationTestCase = {
   readonly description: string;

@@ -23,14 +23,16 @@ import {isNonEmptyString} from '@sindresorhus/is';
 import {FormattedMessage} from 'react-intl';
 import {connect} from 'react-redux';
 import {Navigate, useNavigate} from 'react-router';
-import {AnyAction, Dispatch} from 'redux';
+import {bindActionCreators, type AnyAction, type Dispatch} from 'redux';
+import {Maybe, result} from 'true-myth';
 import {container} from 'tsyringe';
 
 import {Page} from './page';
 
-import {UrlUtil} from '../../commons/util';
+import {getURLParameter} from '../../commons/util/urlUtil';
 import {LogoFullIcon} from '../../components/icon';
-import {Config} from '../../Config';
+import {Config} from '../../config';
+import {ClientRemovedError} from '../../core/client/clientRemovedError';
 import {useSingleInstance} from '../../hooks/useSingleInstance';
 import '../../localization/localizer';
 import {useApplicationContext} from '../../page/rootProvider';
@@ -42,7 +44,7 @@ import {Text} from '../../uiKit/typography/text/text';
 import {isDataDogEnabled} from '../../util/dataDog';
 import {getWebEnvironment} from '../../util/environment';
 import {actionRoot} from '../module/action';
-import {bindActionCreators, RootState, type ThunkAction} from '../module/reducer';
+import {RootState, type ThunkAction} from '../module/reducer';
 import * as AuthSelector from '../module/selector/authSelector';
 import {QUERY_KEY, ROUTE} from '../route';
 import {getEnterpriseLoginV2FF} from '../util/helpers';
@@ -55,7 +57,7 @@ const IndexComponent: FunctionComponent<Props & ConnectedProps & DispatchProps> 
   defaultSSOCode,
   doInit,
 }: Props & ConnectedProps & DispatchProps) => {
-  const {clock, translate} = useApplicationContext();
+  const {clock, fireAndForgetInvoker, translate} = useApplicationContext();
   const navigate = useNavigate();
   const {hasOtherInstance} = useSingleInstance(clock);
   const core = container.resolve(Core);
@@ -64,7 +66,7 @@ const IndexComponent: FunctionComponent<Props & ConnectedProps & DispatchProps> 
   const isEnterpriseLoginV2Enabled = getEnterpriseLoginV2FF();
 
   useEffect(() => {
-    const queryLogoutReason = UrlUtil.getURLParameter(QUERY_KEY.LOGOUT_REASON);
+    const queryLogoutReason = getURLParameter(QUERY_KEY.LOGOUT_REASON);
     if (isNonEmptyString(queryLogoutReason)) {
       setLogoutReason(queryLogoutReason);
     }
@@ -74,7 +76,13 @@ const IndexComponent: FunctionComponent<Props & ConnectedProps & DispatchProps> 
     await doInit({isImmediateLogin: true, shouldValidateLocalClient: true});
     // Check if the user is already logged in
     if (!hasOtherInstance) {
-      const localClientResult = await core.getLocalClient();
+      const localClientResult = await core.getLocalClient().orElse(error => {
+        if (error instanceof ClientRemovedError) {
+          return result.ok(Maybe.nothing());
+        }
+
+        return result.err(error);
+      });
       if (localClientResult.isErr) {
         throw localClientResult.error;
       }
@@ -86,9 +94,11 @@ const IndexComponent: FunctionComponent<Props & ConnectedProps & DispatchProps> 
 
   useEffect(() => {
     if (Config.getConfig().FEATURE.ENABLE_AUTO_LOGIN) {
-      void immediateLogin();
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await immediateLogin();
+      });
     }
-  }, [immediateLogin]);
+  }, [immediateLogin, fireAndForgetInvoker]);
 
   if (isNonEmptyString(defaultSSOCode) || isEnterpriseLoginV2Enabled) {
     // Redirect to prefilled SSO login if default SSO code is set on backend

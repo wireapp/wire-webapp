@@ -24,9 +24,10 @@ import {noop} from 'noop-esm';
 
 import {inputStyles, labelStyles, loadingStyles, switchDotStyles, switchStyles, wrapperStyles} from './switch.styles';
 
-import {Loading} from '../../dataDisplay';
-import {COLOR, Theme, THEME_ID} from '../../identity';
-import {InputProps} from '../input';
+import {Loading} from '../../dataDisplay/loading/loading';
+import {COLOR} from '../../identity/colors/colors';
+import {type Theme, THEME_ID} from '../../identity/theme/theme';
+import type {InputProps} from '../input/input';
 
 export interface SwitchProps<T = HTMLInputElement> extends Omit<InputProps<T>, 'onToggle'> {
   activatedColor?: string;

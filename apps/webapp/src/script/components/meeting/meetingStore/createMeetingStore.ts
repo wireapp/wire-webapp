@@ -17,13 +17,16 @@
  *
  */
 
+import {isUndefined} from '@sindresorhus/is';
+import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 import {task, type Task} from 'true-myth';
 import {createStore, type StoreApi} from 'zustand/vanilla';
 
 import type {MeetingStoreDeps} from './meetingStoreDeps';
+import {type RotateMeetingLinkError, rotateMeetingLinkErrors} from './rotateMeetingLinkErrors';
 
 import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
-import type {User} from '../../../repositories/entity/User';
+import type {User} from '../../../repositories/entity/user/user';
 import {getLogger} from '../../../util/logger';
 import {matchQualifiedIds} from '../../../util/qualifiedId';
 import {loadMeetingsList} from '../loadMeetingsList';
@@ -32,7 +35,11 @@ import {mapMeetingInstanceToScheduleFormState} from '../mapMeetingInstanceToSche
 import {meetingSubmitErrors, type MeetingSubmitErrors} from '../meetingSubmitErrors';
 import type {ScheduleMeetingFormState} from '../scheduleMeetingModal/scheduleMeetingTypes';
 import type {DeleteMeetingCommand} from '../shared/service/deleteMeeting';
-import {type CreateMeetingSuccess, type MeetingSubmitSuccess} from '../shared/service/meetingService';
+import {
+  type CreateMeetingSuccess,
+  type MeetingSubmitSuccess,
+  type ScheduleMeetingSuccess,
+} from '../shared/service/meetingService';
 import type {
   MeetNowMeetingCommand,
   ScheduleMeetingCommand,
@@ -89,9 +96,10 @@ export type MeetingStoreState = {
   isLoading: boolean;
   hasLoadError: boolean;
   loadMeetings: () => Promise<void>;
-  scheduleMeeting: (command: ScheduleMeetingCommand) => Task<MeetingSubmitSuccess, MeetingSubmitErrors>;
+  scheduleMeeting: (command: ScheduleMeetingCommand) => Task<ScheduleMeetingSuccess, MeetingSubmitErrors>;
   meetNowMeeting: (command: MeetNowMeetingCommand) => Task<CreateMeetingSuccess, MeetingSubmitErrors>;
   updateMeeting: (command: UpdateMeetingCommand) => Task<MeetingSubmitSuccess, MeetingSubmitErrors>;
+  rotateMeetingLink: (meetingId: QualifiedId, password?: string) => Task<MeetingSeries, RotateMeetingLinkError>;
   deleteMeetingForMe: (meetingInstance: MeetingInstance) => Task<void, MeetingSubmitErrors>;
   deleteMeetingForAll: (meetingInstance: MeetingInstance) => Task<void, MeetingSubmitErrors>;
   removeMeetingByQualifiedId: (meetingId: QualifiedId) => void;
@@ -144,10 +152,10 @@ export const createMeetingStore = (deps: MeetingStoreDeps, initialState?: Meetin
           return get()
             .syncMeetingByQualifiedId(result.qualifiedMeetingId)
             .map(() => {
-              return {failedToAdd: result.failedToAdd};
+              return result;
             })
             .orElse(() => {
-              return task.resolve({failedToAdd: result.failedToAdd});
+              return task.resolve(result);
             });
         });
       },
@@ -174,6 +182,44 @@ export const createMeetingStore = (deps: MeetingStoreDeps, initialState?: Meetin
               return task.resolve({failedToAdd: result.failedToAdd});
             });
         });
+      },
+      rotateMeetingLink: (meetingId, password) => {
+        return deps.meetingsRepository
+          .rotateMeetingLink(meetingId, password)
+          .mapRejected(error => {
+            const isNotFoundResponse =
+              typeof error === 'object' &&
+              error !== null &&
+              'response' in error &&
+              typeof error.response === 'object' &&
+              error.response !== null &&
+              'status' in error.response &&
+              error.response.status === HTTP_STATUS.NOT_FOUND;
+            return isNotFoundResponse ? rotateMeetingLinkErrors.notFound : rotateMeetingLinkErrors.requestFailed;
+          })
+          .andThen(apiMeeting => {
+            const mapResult = mapApiMeetingToSeries(apiMeeting);
+            if (mapResult.isErr) {
+              return task.reject<MeetingSeries, RotateMeetingLinkError>(rotateMeetingLinkErrors.invalidResponse);
+            }
+
+            const existingSeries = get().meetingSeries.find(series => {
+              return matchQualifiedIds(series.qualified_id, meetingId);
+            });
+            const updatedSeries = isUndefined(existingSeries)
+              ? mapResult.value
+              : {
+                  ...existingSeries,
+                  ...(isUndefined(mapResult.value.link) ? {} : {link: mapResult.value.link}),
+                  has_password: mapResult.value.has_password,
+                };
+
+            incrementMeetingMutationVersion(meetingId);
+            set(state => {
+              return {meetingSeries: upsertMeetingSeries(state.meetingSeries, updatedSeries)};
+            });
+            return task.resolve<MeetingSeries, RotateMeetingLinkError>(updatedSeries);
+          });
       },
       deleteMeetingForMe: meetingInstance => {
         return deps.serviceTasks.deleteMeetingForMe(toDeleteMeetingCommand(meetingInstance));
@@ -226,20 +272,32 @@ export const createMeetingStore = (deps: MeetingStoreDeps, initialState?: Meetin
       loadMeetingForEdit: meetingInstance => {
         const {meetingSeries} = meetingInstance;
 
-        return deps.conversationRepository
-          .safeGetConversationById(meetingSeries.qualified_conversation)
+        return deps.meetingsRepository
+          .getMeeting(meetingSeries.qualified_id)
           .mapRejected(() => {
             return meetingSubmitErrors.updateFailed;
           })
-          .map(conversation => {
-            const selectedUsers = [...conversation.participating_user_ets()];
-            const formState = mapMeetingInstanceToScheduleFormState(meetingInstance, selectedUsers, deps.clock);
+          .andThen(apiMeeting => {
+            return deps.conversationRepository
+              .safeGetConversationById(meetingSeries.qualified_conversation)
+              .mapRejected(() => {
+                return meetingSubmitErrors.updateFailed;
+              })
+              .map(conversation => {
+                const selectedUsers = [...conversation.participating_user_ets()];
+                const formState = mapMeetingInstanceToScheduleFormState(
+                  meetingInstance,
+                  selectedUsers,
+                  deps.clock,
+                  apiMeeting.invited_emails,
+                );
 
-            return {
-              formState,
-              qualifiedConversation: meetingSeries.qualified_conversation,
-              originalSelectedUsers: selectedUsers,
-            };
+                return {
+                  formState,
+                  qualifiedConversation: meetingSeries.qualified_conversation,
+                  originalSelectedUsers: selectedUsers,
+                };
+              });
           });
       },
     };

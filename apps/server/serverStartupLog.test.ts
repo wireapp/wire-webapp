@@ -1,5 +1,6 @@
 import type {ServerConfig} from './configuration/server.config';
 import {formatServerStartupMessage, logServerStartup} from './serverStartupLog';
+import {describe, expect, it} from 'vitest';
 
 function createServerConfiguration(): ServerConfig {
   return {
@@ -46,19 +47,22 @@ describe('server startup logging', () => {
 
   it('logs startup message through the provided dependency', () => {
     const serverConfiguration = createServerConfiguration();
-    const logInformation = jest.fn();
+    const loggedMessages: string[] = [];
 
     logServerStartup(
       {
         port: 8080,
         serverConfiguration,
       },
-      {logInformation},
+      {
+        logInformation(message: string) {
+          loggedMessages.push(message);
+        },
+      },
     );
 
-    expect(logInformation).toHaveBeenNthCalledWith(
-      1,
+    expect(loggedMessages).toStrictEqual([
       'Server is running on port 8080. Deployed client version: 2026.03.16.10.30.00. Deployed commit: abc123.',
-    );
+    ]);
   });
 });

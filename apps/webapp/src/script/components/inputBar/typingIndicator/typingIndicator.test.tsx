@@ -20,7 +20,7 @@
 import {render} from '@testing-library/react';
 import {act} from 'react';
 
-import {User} from '../../../repositories/entity/User';
+import {User} from '../../../repositories/entity/user/user';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -29,6 +29,7 @@ import {
 import {TypingIndicator, TypingIndicatorProps} from './typingIndicator';
 import {useTypingIndicatorState} from './useTypingIndicatorState/useTypingIndicatorState';
 import {translateForTest} from '../../../util/test/translateForTest';
+import {afterEach, describe, expect, it} from 'vitest';
 
 function createUser(id: string, name: string): User {
   const user = new User(id, '', translateForTest);

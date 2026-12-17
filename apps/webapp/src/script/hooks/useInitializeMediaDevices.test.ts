@@ -17,20 +17,22 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
 import {renderHook, waitFor} from '@testing-library/react';
 
-import {MediaDevicesHandler} from '../repositories/media/MediaDevicesHandler';
-import {MediaStreamHandler} from '../repositories/media/MediaStreamHandler';
+import {MediaDevicesHandler} from '../repositories/media/mediaDevicesHandler';
+import {MediaStreamHandler} from '../repositories/media/mediaStreamHandler';
+import {createExecutingFireAndForgetInvokerForTest} from '../commons/util/testUtils';
 
 import {useInitializeMediaDevices} from './useInitializeMediaDevices';
 
-const createDevicesHandler = (initializeMediaDevices = jest.fn().mockResolvedValue(undefined)): MediaDevicesHandler => {
+const createDevicesHandler = (initializeMediaDevices = vi.fn().mockResolvedValue(undefined)): MediaDevicesHandler => {
   return {
     initializeMediaDevices,
   } as unknown as MediaDevicesHandler;
 };
 
-const createStreamHandler = (requestMediaStreamAccess = jest.fn().mockResolvedValue(undefined)): MediaStreamHandler => {
+const createStreamHandler = (requestMediaStreamAccess = vi.fn().mockResolvedValue(undefined)): MediaStreamHandler => {
   return {
     requestMediaStreamAccess,
   } as unknown as MediaStreamHandler;
@@ -38,16 +40,20 @@ const createStreamHandler = (requestMediaStreamAccess = jest.fn().mockResolvedVa
 
 describe('useInitializeMediaDevices', () => {
   it('requests media access, stops received tracks and initializes media devices', async () => {
-    const stop = jest.fn();
+    const stop = vi.fn();
     const stream = {
-      getTracks: jest.fn().mockReturnValue([{stop}]),
+      getTracks: vi.fn().mockReturnValue([{stop}]),
     } as unknown as MediaStream;
 
     const devicesHandler = createDevicesHandler();
-    const streamHandler = createStreamHandler(jest.fn().mockResolvedValue(stream));
+    const streamHandler = createStreamHandler(vi.fn().mockResolvedValue(stream));
 
     const {result} = renderHook(() => {
-      return useInitializeMediaDevices(devicesHandler, streamHandler);
+      return useInitializeMediaDevices({
+        devicesHandler,
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+        streamHandler,
+      });
     });
 
     expect(result.current.areMediaDevicesInitialized).toBe(false);
@@ -64,10 +70,14 @@ describe('useInitializeMediaDevices', () => {
 
   it('sets areMediaDevicesInitialized to true when media stream access fails', async () => {
     const devicesHandler = createDevicesHandler();
-    const streamHandler = createStreamHandler(jest.fn().mockRejectedValue(new Error('Permission denied')));
+    const streamHandler = createStreamHandler(vi.fn().mockRejectedValue(new Error('Permission denied')));
 
     const {result} = renderHook(() => {
-      return useInitializeMediaDevices(devicesHandler, streamHandler);
+      return useInitializeMediaDevices({
+        devicesHandler,
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+        streamHandler,
+      });
     });
 
     expect(result.current.areMediaDevicesInitialized).toBe(false);
@@ -80,11 +90,15 @@ describe('useInitializeMediaDevices', () => {
   });
 
   it('sets areMediaDevicesInitialized to true when media devices initialization fails', async () => {
-    const devicesHandler = createDevicesHandler(jest.fn().mockRejectedValue(new Error('Initialization failed')));
+    const devicesHandler = createDevicesHandler(vi.fn().mockRejectedValue(new Error('Initialization failed')));
     const streamHandler = createStreamHandler();
 
     const {result} = renderHook(() => {
-      return useInitializeMediaDevices(devicesHandler, streamHandler);
+      return useInitializeMediaDevices({
+        devicesHandler,
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
+        streamHandler,
+      });
     });
 
     expect(result.current.areMediaDevicesInitialized).toBe(false);

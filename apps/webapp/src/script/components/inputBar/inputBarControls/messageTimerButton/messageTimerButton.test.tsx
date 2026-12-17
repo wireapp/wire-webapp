@@ -18,10 +18,11 @@
  */
 
 import {fireEvent, render} from '@testing-library/react';
+import {describe, expect, it, vi} from 'vitest';
 import ko from 'knockout';
 
-import type {Conversation} from '../../../../repositories/entity/Conversation';
-import {TeamState} from '../../../../repositories/team/TeamState';
+import type {Conversation} from '../../../../repositories/entity/conversation';
+import {TeamState} from '../../../../repositories/team/teamState';
 import {translateForTest} from '../../../../util/test/translateForTest';
 import {
   createRootContextValueForTest,
@@ -91,7 +92,7 @@ describe('MessageTimerButton', () => {
   });
 
   it('activates the context menu', () => {
-    jest.spyOn(Context, 'showContextMenu').mockClear();
+    vi.spyOn(Context, 'showContextMenu').mockClear();
 
     const conversation: Partial<Conversation> = {
       hasGlobalMessageTimer: ko.pureComputed(() => {
@@ -235,7 +236,7 @@ describe('MessageTimerButton', () => {
   });
 
   it(`doesn't activate the context menu on a disabled message timer button`, () => {
-    jest.spyOn(Context, 'showContextMenu').mockClear();
+    vi.spyOn(Context, 'showContextMenu').mockClear();
     const minutes = 10;
     const duration = TIME_IN_MILLIS.MINUTE * minutes;
 

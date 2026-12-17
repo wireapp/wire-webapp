@@ -17,13 +17,12 @@
  *
  */
 
-import {AxiosError} from 'axios';
+import type {AxiosError} from 'axios';
 
-import {RegisteredClient} from '../apiClient/client/registeredClient';
+import type {RegisteredClient} from '../apiClient/client/registeredClient';
 import type {BackendError} from '../apiClient/http/backendError';
 import {isObject} from '../guards/common';
-import {Conversation} from '../repositories/entity/Conversation';
-import {ClientRecord} from '../repositories/storage/record/clientRecord';
+import type {ClientRecord} from '../repositories/storage/record/clientRecord';
 
 type ErrorWithCode = Error & {readonly code: number};
 type ErrorWithType = Error & {readonly type: string};
@@ -45,10 +44,6 @@ export function isErrorWithCode(errorCandidate: unknown): errorCandidate is Erro
 
 export function isErrorWithType(errorCandidate: unknown): errorCandidate is ErrorWithType {
   return isObject(errorCandidate) && 'type' in errorCandidate && typeof errorCandidate.type === 'string';
-}
-
-export function isConversationEntity(conversation: any): conversation is Conversation {
-  return conversation instanceof Conversation;
 }
 
 export function isClientRecord(record: any): record is ClientRecord {

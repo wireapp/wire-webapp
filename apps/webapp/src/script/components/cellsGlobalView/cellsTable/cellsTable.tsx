@@ -17,7 +17,7 @@
  *
  */
 
-import type {FunctionComponent} from 'react';
+import {useId, useState, type FunctionComponent} from 'react';
 
 import {isNonEmptyString} from '@sindresorhus/is';
 import {flexRender, getCoreRowModel, type Header, useReactTable} from '@tanstack/react-table';
@@ -35,9 +35,24 @@ import {
 import {getCellsTableColumns, getCellsTableDataCellLabels} from './cellsTableColumns/cellsTableColumns';
 import {FilePreviewProvider} from './common/cellsFilePreviewModalContext/cellsFilePreviewModalContext';
 
+import {driveBulkDownloadFeatureToggleName} from '../../../featureToggles/startupFeatureToggleNames';
 import {useApplicationContext} from '../../../page/rootProvider';
 import {CellsRepository} from '../../../repositories/cells/cellsRepository';
 import {CellNode} from '../../../types/cellNode';
+import {Button, ButtonVariant} from '../../../uiKit/inputs/button/button';
+import {Checkbox} from '../../../uiKit/inputs/checkbox/checkbox';
+import {downloadBlob, formatBytes} from '../../../util/fileDownload';
+import {CellsSelectionBar} from '../../cells/common/cellsSelectionBar/cellsSelectionBar';
+import {
+  selectionActionButtonStyles,
+  selectionBarContainerStyles,
+} from '../../cells/common/cellsSelectionBar/cellsSelectionBar.styles';
+import {CellsSelectionCheckbox} from '../../cells/common/cellsSelectionCheckbox/cellsSelectionCheckbox';
+import {useBulkDownloadSelection} from '../../conversation/conversationCells/cellsTable/useBulkDownloadSelection';
+import {
+  CELLS_ACTION,
+  canPerformCellsAction,
+} from '../../conversation/conversationCells/common/cellsSelfUserDriveRole/cellsSelfUserDriveRoleContext';
 import {CellsSortDirection} from '../../conversation/conversationCells/common/cellsSortIcon/cellsSortIcon';
 import {
   CellsSortField,
@@ -47,6 +62,7 @@ import {
 
 interface CellsTableProps {
   nodes: CellNode[];
+  selectionEnabled: boolean;
   cellsRepository: CellsRepository;
   getDirectionFor: (field: CellsSortField) => CellsSortDirection | undefined;
   isSortingEnabled: boolean;
@@ -87,14 +103,55 @@ export const CellsTable: FunctionComponent<CellsTableProps> = ({
   getDirectionFor,
   isSortingEnabled,
   onToggleSort,
+  selectionEnabled,
 }: CellsTableProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate, isFeatureToggleEnabled} = useApplicationContext();
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
+  const descriptionId = useId();
+  const isSelectionEnabled = selectionEnabled && isFeatureToggleEnabled(driveBulkDownloadFeatureToggleName);
+  const selectedNodes = nodes.filter(node => {
+    return selectedIds.has(node.id);
+  });
+  const bulkDownload = useBulkDownloadSelection({
+    cellsRepository,
+    selectedNodes: selectedNodes.map(node => {
+      return {
+        path: node.path,
+        driveId: node.path.split('/')[0],
+        isDownloadable: canPerformCellsAction({
+          action: CELLS_ACTION.DOWNLOAD,
+          selfUserDriveRole: node.selfUserDriveRole,
+        }),
+      };
+    }),
+    selectedCount: selectedIds.size,
+    archiveParentPath: selectedNodes[0]?.path.split('/')[0] ?? '',
+    canDownload: true,
+    isSupportedLocation: true,
+    isSelectionEnabled,
+    isSelectionDisabled: false,
+    translate,
+    formatBytes,
+    downloadBlob,
+  });
+  const toggleSelection = (id: string, checked: boolean): void => {
+    setSelectedIds(previous => {
+      const next = new Set(previous);
+      if (checked) {
+        next.add(id);
+      } else {
+        next.delete(id);
+      }
+      return next;
+    });
+  };
   const cellLabels = getCellsTableDataCellLabels(translate);
 
   const table = useReactTable({
     data: nodes,
     columns: getCellsTableColumns({
       cellsRepository,
+      fireAndForgetInvoker,
       getDirectionFor,
       isSortingEnabled,
       onToggleSort,
@@ -108,12 +165,71 @@ export const CellsTable: FunctionComponent<CellsTableProps> = ({
 
   return (
     <FilePreviewProvider>
+      {isSelectionEnabled && selectedIds.size > 0 && (
+        <>
+          <div css={selectionBarContainerStyles}>
+            <CellsSelectionBar
+              clearLabel={translate('cells.selection.clear')}
+              selectedCount={selectedIds.size}
+              selectedLabel={translate('cells.selection.selectedCount', {count: selectedIds.size})}
+              onClear={() => {
+                return setSelectedIds(new Set());
+              }}
+            >
+              <Button
+                css={selectionActionButtonStyles}
+                variant={ButtonVariant.TERTIARY}
+                disabled={bulkDownload.isDisabled}
+                aria-describedby={bulkDownload.unavailableReason === null ? undefined : descriptionId}
+                onClick={() => {
+                  return fireAndForgetInvoker.fireAndForget(bulkDownload.start);
+                }}
+              >
+                {translate('cells.bulkDownload.button')}
+              </Button>
+            </CellsSelectionBar>
+          </div>
+          {bulkDownload.unavailableReason !== null && (
+            <p id={descriptionId}>{translate(`cells.bulkDownload.unavailable.${bulkDownload.unavailableReason}`)}</p>
+          )}
+          {bulkDownload.statusMessage !== null && (
+            <p role={bulkDownload.isFailure ? 'alert' : 'status'}>{bulkDownload.statusMessage}</p>
+          )}
+        </>
+      )}
       <div css={tableWrapperStyles}>
         <table css={tableStyles}>
           <thead>
             {table.getHeaderGroups().map(headerGroup => {
               return (
                 <tr key={headerGroup.id}>
+                  {isSelectionEnabled && (
+                    <th css={headerCellStyles} scope="col" style={{width: 48}}>
+                      <Checkbox
+                        id="global-files-select-all"
+                        checkboxSize="small"
+                        aria-label={translate('cells.selection.allItemsOnPage')}
+                        checked={
+                          nodes.length > 0 &&
+                          nodes.every(node => {
+                            return selectedIds.has(node.id);
+                          })
+                        }
+                        onChange={event => {
+                          const checked = event.currentTarget.checked;
+                          setSelectedIds(
+                            checked
+                              ? new Set(
+                                  nodes.map(node => {
+                                    return node.id;
+                                  }),
+                                )
+                              : new Set(),
+                          );
+                        }}
+                      />
+                    </th>
+                  )}
                   {headerGroup.headers.map(header => {
                     return (
                       <CellsTableHeaderCell
@@ -132,7 +248,24 @@ export const CellsTable: FunctionComponent<CellsTableProps> = ({
             <tbody>
               {rows.map(row => {
                 return (
-                  <tr key={row.id} css={tableCellRow}>
+                  <tr
+                    key={row.id}
+                    css={tableCellRow}
+                    aria-selected={isSelectionEnabled ? selectedIds.has(row.original.id) : undefined}
+                  >
+                    {isSelectionEnabled && (
+                      <td css={tableCellStyles}>
+                        <CellsSelectionCheckbox
+                          id={row.original.id}
+                          label={translate('cells.selection.selectItem', {name: row.original.name})}
+                          isChecked={selectedIds.has(row.original.id)}
+                          isDisabled={false}
+                          onChange={checked => {
+                            return toggleSelection(row.original.id, checked);
+                          }}
+                        />
+                      </td>
+                    )}
                     {row.getVisibleCells().map(cell => {
                       return (
                         <td

@@ -19,6 +19,8 @@
 
 import type {FunctionComponent} from 'react';
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+
 import {wrapperStyles, playButtonWrapperStyles, seekbarStyles, timeStyles} from './videoControls.styles';
 
 import {formatSeconds} from '../../../../../../../../../util/timeUtil';
@@ -26,6 +28,7 @@ import {SeekBar} from '../../../../common/seekBar/seekBar';
 import {VideoPlayButton} from '../common/videoPlayButton/videoPlayButton';
 
 interface VideoControlsProps {
+  fireAndForgetInvoker: FireAndForgetInvoker;
   videoElement: HTMLVideoElement;
   isPlaying: boolean;
   isFocusable: boolean;
@@ -34,6 +37,7 @@ interface VideoControlsProps {
 }
 
 export const VideoControls: FunctionComponent<VideoControlsProps> = ({
+  fireAndForgetInvoker,
   videoElement,
   isPlaying,
   isFocusable,
@@ -58,6 +62,7 @@ export const VideoControls: FunctionComponent<VideoControlsProps> = ({
         {currentTime}
       </span>
       <SeekBar
+        fireAndForgetInvoker={fireAndForgetInvoker}
         css={seekbarStyles}
         data-uie-name="status-video-seekbar"
         mediaElement={videoElement}

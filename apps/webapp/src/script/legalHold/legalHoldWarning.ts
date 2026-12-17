@@ -19,14 +19,14 @@
 
 import {amplify} from 'amplify';
 
-import {useLegalHoldModalState} from '../components/Modals/LegalHoldModal/LegalHoldModal.state';
-import {PrimaryModal} from '../components/Modals/PrimaryModal';
-import type {PrimaryModalTranslatedMessage} from '../components/Modals/PrimaryModal/PrimaryModalTypes';
+import {useLegalHoldModalState} from '../components/modals/legalHoldModal/legalHoldModal.state';
+import {PrimaryModal} from '../components/modals/primaryModal';
+import type {PrimaryModalTranslatedMessage} from '../components/modals/primaryModal/primaryModalTranslatedMessage';
 import {ConversationError} from '../error/conversationError';
 import {OPEN_CONVERSATION_DETAILS} from '../page/rightSidebar/rightSidebar';
-import {ConversationVerificationState} from '../repositories/conversation/ConversationVerificationState';
-import type {Conversation} from '../repositories/entity/Conversation';
-import type {Translate} from '../util/localizerUtil';
+import {ConversationVerificationState} from '../repositories/conversation/conversationVerificationState';
+import type {Conversation} from '../repositories/entity/conversation';
+import type {Translate} from '../util/localizerUtil/translationTypes';
 
 export const showLegalHoldWarningModal = (
   conversationEntity: Conversation,

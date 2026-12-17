@@ -17,9 +17,8 @@
  *
  */
 
-import {PaymentPlanID} from './paymentPlan';
-
-import {InvoiceData, PaymentPlan} from './';
+import type {InvoiceData} from './invoiceData';
+import {PaymentPlanID, type PaymentPlan} from './paymentPlan';
 
 export enum PaymentStatus {
   ACTIVE = 'active',

@@ -20,6 +20,7 @@
 import {deleteDB as deleteIndexedDb, openDB as openIndexedDb} from 'idb';
 
 import {openDB} from './coreDb';
+import {describe, expect, it} from 'vitest';
 
 // `crls` is no longer part of the schema, so it can only be inspected through the untyped view.
 const hasObjectStore = (db: {objectStoreNames: DOMStringList}, name: string): boolean => {
@@ -33,6 +34,7 @@ describe('openDB', () => {
     const previousVersion = await openIndexedDb(dbName, 7, {
       upgrade(db) {
         db.createObjectStore('crls');
+        db.createObjectStore('conversationBlacklist');
       },
     });
     expect(hasObjectStore(previousVersion, 'crls')).toBe(true);
@@ -52,6 +54,31 @@ describe('openDB', () => {
 
     expect(hasObjectStore(db, 'crls')).toBe(false);
     db.close();
+    await deleteIndexedDb(dbName);
+  });
+
+  it('queues existing blacklist entries for metadata-based recovery without removing them during upgrade', async () => {
+    const dbName = 'core-db-mls-team-group-blacklist-recovery';
+    const conversation = {id: 'legacy-team-group', domain: 'test-domain'};
+    const previousVersion = await openIndexedDb(dbName, 8, {
+      upgrade(db) {
+        db.createObjectStore('conversationBlacklist');
+      },
+    });
+    await previousVersion.put('conversationBlacklist', conversation, conversation.id);
+    previousVersion.close();
+
+    const upgraded = await openDB(dbName);
+    expect(await upgraded.getAll('mlsTeamGroupBlacklistRecovery')).toEqual([conversation]);
+    expect(await upgraded.getAll('conversationBlacklist')).toEqual([conversation]);
+
+    const newEntry = {id: 'new-blacklist-entry', domain: 'test-domain'};
+    await upgraded.put('conversationBlacklist', newEntry, newEntry.id);
+    upgraded.close();
+
+    const reopened = await openDB(dbName);
+    expect(await reopened.getAll('mlsTeamGroupBlacklistRecovery')).toEqual([conversation]);
+    reopened.close();
     await deleteIndexedDb(dbName);
   });
 });

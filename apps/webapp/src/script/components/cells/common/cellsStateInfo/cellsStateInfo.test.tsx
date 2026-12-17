@@ -18,6 +18,7 @@
  */
 
 import {ReactNode} from 'react';
+import '@testing-library/jest-dom/vitest';
 
 import {render, screen} from '@testing-library/react';
 
@@ -26,6 +27,7 @@ import {THEME_ID} from '../../../../uiKit/identity/theme/theme';
 
 import {CellsStateInfo} from './cellsStateInfo';
 import type {JSX} from '@emotion/react/jsx-runtime';
+import {describe, expect, it} from 'vitest';
 
 const withTheme = (component: ReactNode): JSX.Element => {
   return <StyledApp themeId={THEME_ID.DEFAULT}>{component}</StyledApp>;

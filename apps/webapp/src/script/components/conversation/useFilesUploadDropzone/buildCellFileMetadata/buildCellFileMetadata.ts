@@ -17,6 +17,8 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+
 import {
   isVideo,
   buildMetadataImage,
@@ -36,7 +38,10 @@ type BuildCellFileMetadataResult = Promise<
       video?: undefined;
     }
 >;
-export const buildCellFileMetadata = async (file: File): BuildCellFileMetadataResult => {
+export const buildCellFileMetadata = async (
+  file: File,
+  fireAndForgetInvoker: FireAndForgetInvoker,
+): BuildCellFileMetadataResult => {
   if (isImage(file)) {
     const imageMetadata = await buildMetadataImage(file);
     return {
@@ -57,7 +62,7 @@ export const buildCellFileMetadata = async (file: File): BuildCellFileMetadataRe
     };
   }
   if (isAudio(file)) {
-    const audioMetadata = await buildMetadataAudio(file);
+    const audioMetadata = await buildMetadataAudio(file, fireAndForgetInvoker);
     return {
       audio: {
         durationInMillis: audioMetadata.durationInMillis,

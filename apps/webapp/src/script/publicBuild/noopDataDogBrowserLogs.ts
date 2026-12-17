@@ -17,14 +17,12 @@
  *
  */
 
-function ignoreDataDogCall(...values: readonly unknown[]): void {
-  void values;
-}
+import {noop} from 'noop-esm';
 
 export const datadogLogs = {
-  init: ignoreDataDogCall,
+  init: noop,
   logger: {
-    info: ignoreDataDogCall,
+    info: noop,
   },
-  setUser: ignoreDataDogCall,
+  setUser: noop,
 };

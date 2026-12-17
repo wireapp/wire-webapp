@@ -23,7 +23,7 @@ import {isNonEmptyString} from '@sindresorhus/is';
 import {FormattedMessage} from 'react-intl';
 import {connect} from 'react-redux';
 import {useNavigate} from 'react-router';
-import {AnyAction, Dispatch} from 'redux';
+import {bindActionCreators, type AnyAction, type Dispatch} from 'redux';
 
 import {Page} from './page';
 import {styles} from './verifyEmailCode.styles';
@@ -38,7 +38,7 @@ import {getLogger} from '../../util/logger';
 import {AccountRegistrationLayout} from '../component/accountRegistrationLayout';
 import {BackButton} from '../component/backButton';
 import {actionRoot as ROOT_ACTIONS} from '../module/action';
-import {RootState, bindActionCreators, type ThunkAction} from '../module/reducer';
+import {RootState, type ThunkAction} from '../module/reducer';
 import type {RegistrationDataState} from '../module/reducer/authReducer';
 import * as AuthSelector from '../module/selector/authSelector';
 import {ROUTE} from '../route';

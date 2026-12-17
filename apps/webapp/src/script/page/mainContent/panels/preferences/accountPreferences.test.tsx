@@ -18,16 +18,17 @@
  */
 
 import {render, screen} from '@testing-library/react';
+import {describe, expect, it, vi} from 'vitest';
 import {container} from 'tsyringe';
 
-import {ClientRepository} from '../../../../repositories/client';
-import {ConversationRepository} from '../../../../repositories/conversation/ConversationRepository';
-import {User} from '../../../../repositories/entity/User';
+import {ClientRepository} from '../../../../repositories/client/clientRepository';
+import {ConversationRepository} from '../../../../repositories/conversation/conversationRepository';
+import {User} from '../../../../repositories/entity/user/user';
 import {PropertiesRepository} from '../../../../repositories/properties/propertiesRepository';
-import {TeamState} from '../../../../repositories/team/TeamState';
+import {TeamState} from '../../../../repositories/team/teamState';
 import {AppLockRepository} from '../../../../repositories/user/appLockRepository';
 import type {UserRepository} from '../../../../repositories/user/userRepository';
-import {Config} from '../../../../Config';
+import {Config} from '../../../../config';
 import {withTheme} from '../../../../auth/util/test/testUtil';
 import {
   createRootContextValueForTest,
@@ -51,9 +52,9 @@ function withTeamCreationEnabled(testFunction: TestFunction): IsolatedTestFuncti
     const teamState = container.resolve(TeamState);
     const originalVersion = core.backendFeatures.version;
     core.backendFeatures.version = 7;
-    const isInTeamSpy = jest.spyOn(teamState, 'isInTeam').mockReturnValue(false);
+    const isInTeamSpy = vi.spyOn(teamState, 'isInTeam').mockReturnValue(false);
     const realConfig = Config.getConfig();
-    const configSpy = jest.spyOn(Config, 'getConfig').mockReturnValue({
+    const configSpy = vi.spyOn(Config, 'getConfig').mockReturnValue({
       ...realConfig,
       FEATURE: {...realConfig.FEATURE, ENABLE_TEAM_CREATION: true},
       MIN_TEAM_CREATION_SUPPORTED_API_VERSION: 7,
@@ -74,11 +75,11 @@ function renderAccountPreferences(selfUser: User): ReturnType<typeof render> {
     withTheme(
       <AccountPreferences
         appLockRepository={{} as unknown as AppLockRepository}
-        importFile={jest.fn()}
+        importFile={vi.fn()}
         clientRepository={{} as unknown as ClientRepository}
-        conversationRepository={{leaveGuestRoom: jest.fn()} as unknown as ConversationRepository}
+        conversationRepository={{leaveGuestRoom: vi.fn()} as unknown as ConversationRepository}
         propertiesRepository={{} as unknown as PropertiesRepository}
-        switchContent={jest.fn()}
+        switchContent={vi.fn()}
         userRepository={{} as unknown as UserRepository}
         selfUser={selfUser}
       />,

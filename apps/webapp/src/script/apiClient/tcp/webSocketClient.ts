@@ -32,18 +32,21 @@ import {
   WEBSOCKET_STATE,
 } from './reconnectingWebsocket';
 
-import {StringUtil} from '../../commons/util';
-import {getLogger, type Logger} from '../../logger/getLogger';
-import {AuthAPI, InvalidTokenError, MissingCookieAndTokenError, MissingCookieError} from '../auth/';
+import {getSafeErrorDetails} from '../../commons/util/stringUtil';
+import {getLogger} from '../../logger/getLogger';
+import type {Logger} from '../../logger/logger';
+import {AuthAPI} from '../auth/authApi';
+import {InvalidTokenError, MissingCookieAndTokenError, MissingCookieError} from '../auth/authenticationError';
 import {MINIMUM_API_VERSION} from '../config';
-import {HttpClient, NetworkError} from '../http/';
-import {Notification} from '../notification';
+import {HttpClient} from '../http/httpClient';
+import {NetworkError} from '../http/networkError';
 import {
   ConsumableNotification,
   ConsumableNotificationEvent,
   ConsumableNotificationSchema,
   ConsumableNotificationSynchronization,
 } from '../notification/consumableNotification';
+import type {Notification} from '../notification/notification';
 import type {WebSocketPlatform} from '../platform';
 
 enum TOPIC {
@@ -167,7 +170,7 @@ export class WebSocketClient extends EventEmitter {
         subsystem: 'websocket-lifecycle',
         event: 'notification-parse-failed',
         ...this.openConnectionContext.unwrapOr({}),
-        errorName: StringUtil.getSafeErrorDetails(error).errorName,
+        errorName: getSafeErrorDetails(error).errorName,
       });
       throw error;
     }
@@ -186,7 +189,7 @@ export class WebSocketClient extends EventEmitter {
     try {
       await this.refreshAccessToken();
     } catch (refreshError: unknown) {
-      const {errorMessage, errorName} = StringUtil.getSafeErrorDetails(refreshError);
+      const {errorMessage, errorName} = getSafeErrorDetails(refreshError);
       this.logger.warn('WebSocket access token refresh failed', {
         subsystem: 'websocket-lifecycle',
         event: 'token-refresh-failure',
@@ -355,7 +358,7 @@ export class WebSocketClient extends EventEmitter {
       } catch (error: unknown) {
         assertCurrentAttempt();
         if (this.isInvalidSessionError(error)) {
-          const {errorMessage, errorName} = StringUtil.getSafeErrorDetails(error);
+          const {errorMessage, errorName} = getSafeErrorDetails(error);
           this.logger.warn('WebSocket access token refresh failed', {
             subsystem: 'websocket-lifecycle',
             event: 'token-refresh-failure',
@@ -370,7 +373,7 @@ export class WebSocketClient extends EventEmitter {
 
         retryCount += 1;
         const nextRetryDelayInMilliseconds = this.getAccessTokenRefreshRetryDelayInMilliseconds(retryCount);
-        const {errorMessage, errorName} = StringUtil.getSafeErrorDetails(error);
+        const {errorMessage, errorName} = getSafeErrorDetails(error);
         this.logger.warn('Scheduling another access token refresh before WebSocket reconnect', {
           subsystem: 'websocket-lifecycle',
           event: 'token-refresh-retry',
@@ -437,7 +440,7 @@ export class WebSocketClient extends EventEmitter {
         url: AuthAPI.URL.COOKIES,
       });
     } catch (error: unknown) {
-      const {errorMessage, errorName} = StringUtil.getSafeErrorDetails(error);
+      const {errorMessage, errorName} = getSafeErrorDetails(error);
       this.logger.warn('WebSocket authentication preflight failed', {
         subsystem: 'websocket-lifecycle',
         event: 'auth-preflight-failure',

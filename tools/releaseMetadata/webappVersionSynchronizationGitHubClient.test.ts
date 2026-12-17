@@ -8,13 +8,14 @@
  * (at your option) any later version.
  */
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 
 import {Maybe, Unit} from 'true-myth';
 
 import {createWebAppVersionSynchronizationGitHubClient} from './webappVersionSynchronizationGitHubClient.ts';
 
 import type {HttpClient, HttpRequest} from '../releaseGithub/githubApi.ts';
+import {describe, expect, it} from 'vitest';
 
 type FakeHttpClient = {
   readonly client: HttpClient;
@@ -95,7 +96,7 @@ describe('WebApp version synchronization GitHub client', () => {
 
     const actualResult = await githubClient.listPullRequests().toPromise();
 
-    assert(actualResult.isOk);
+    nodeAssert(actualResult.isOk);
     expect(actualResult.value).toHaveLength(1);
     expect(actualResult.value[0]).toMatchObject({
       number: 42,
@@ -121,7 +122,7 @@ describe('WebApp version synchronization GitHub client', () => {
 
     const actualResult = await githubClient.listPullRequests().toPromise();
 
-    assert(actualResult.isOk);
+    nodeAssert(actualResult.isOk);
     expect(actualResult.value).toEqual([]);
     expect(fakeHttpClient.requests).toHaveLength(1);
   });
@@ -132,7 +133,7 @@ describe('WebApp version synchronization GitHub client', () => {
 
     const actualResult = await githubClient.ensurePullRequestSemVerNoneLabel(42).toPromise();
 
-    assert(actualResult.isOk);
+    nodeAssert(actualResult.isOk);
     expect(actualResult.value).toBe(Unit);
     expect(
       fakeHttpClient.requests.map(request => {
@@ -148,7 +149,7 @@ describe('WebApp version synchronization GitHub client', () => {
 
     const actualResult = await githubClient.ensurePullRequestSemVerNoneLabel(43).toPromise();
 
-    assert(actualResult.isOk);
+    nodeAssert(actualResult.isOk);
     expect(fakeHttpClient.requests).toHaveLength(1);
     expect(fakeHttpClient.requests[0]?.method).toBe('get');
   });
@@ -159,7 +160,7 @@ describe('WebApp version synchronization GitHub client', () => {
 
     const actualResult = await githubClient.ensurePullRequestSemVerNoneLabel(44).toPromise();
 
-    assert(actualResult.isErr);
+    nodeAssert(actualResult.isErr);
     expect(actualResult.error.message).toContain('conflicting release-impact labels');
     expect(fakeHttpClient.requests).toHaveLength(1);
   });

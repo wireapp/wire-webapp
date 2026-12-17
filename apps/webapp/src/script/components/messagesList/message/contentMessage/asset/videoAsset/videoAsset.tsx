@@ -29,14 +29,14 @@ import {AssetRepository} from '../../../../../../repositories/assets/assetReposi
 import {AssetTransferState} from '../../../../../../repositories/assets/assetTransferState';
 import type {ContentMessage} from '../../../../../../repositories/entity/message/contentMessage';
 import type {FileAsset as FileAssetType} from '../../../../../../repositories/entity/message/fileAsset';
-import {TeamState} from '../../../../../../repositories/team/TeamState';
+import {TeamState} from '../../../../../../repositories/team/teamState';
 import {Button, ButtonVariant} from '../../../../../../uiKit/inputs/button/button';
 import {TabIndex} from '../../../../../../uiKit/utils/enums';
 import {useTimeout} from '../../../../../../uiKit/utils/useTimeout';
 import {useKoSubscribableChildren} from '../../../../../../util/componentUtil';
 import {formatSeconds} from '../../../../../../util/timeUtil';
 import {useEffectRef} from '../../../../../../util/useEffectRef';
-import {RestrictedVideo} from '../../../../../asset/RestrictedVideo';
+import {RestrictedVideo} from '../../../../../asset/restrictedVideo';
 import {MediaButton} from '../common/mediaButton/mediaButton';
 import {SeekBar} from '../common/seekBar/seekBar';
 import {AssetUrl, useAssetTransfer} from '../common/useAssetTransfer/useAssetTransfer';
@@ -59,7 +59,7 @@ const VideoAsset: FunctionComponent<VideoAssetProps> = ({
   assetRepository = container.resolve(AssetRepository),
   isFocusable = true,
 }: VideoAssetProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const asset = message.getFirstAsset() as FileAssetType;
   const {isObfuscated} = useKoSubscribableChildren(message, ['isObfuscated']);
   const {preview_resource: assetPreviewResource} = useKoSubscribableChildren(asset, ['preview_resource']);
@@ -111,19 +111,21 @@ const VideoAsset: FunctionComponent<VideoAssetProps> = ({
 
     let cancelled = false;
 
-    void getAssetUrl(assetPreviewResource).then(url => {
-      if (cancelled) {
-        url.dispose();
-        return;
-      }
+    fireAndForgetInvoker.fireAndForget(async () => {
+      await getAssetUrl(assetPreviewResource).then(url => {
+        if (cancelled) {
+          url.dispose();
+          return;
+        }
 
-      setVideoPreview(url);
+        setVideoPreview(url);
+      });
     });
 
     return () => {
       cancelled = true;
     };
-  }, [assetPreviewResource, getAssetUrl, isFileSharingReceivingEnabled]);
+  }, [assetPreviewResource, getAssetUrl, isFileSharingReceivingEnabled, fireAndForgetInvoker]);
 
   // Initial check if video is supported with `canPlayType` method, which checks for MIME type, e.g. 'video/mp4' or 'video/mov'.
   // It's not 100% reliable (e.g. doesn't check codecs), but it's synchorous, which is helpful for initial rendering.
@@ -167,7 +169,9 @@ const VideoAsset: FunctionComponent<VideoAssetProps> = ({
       setDisplaySmall(false);
 
       if (!isUndefined(videoSrc) && !isUndefined(videoElement)) {
-        void videoElement.play();
+        fireAndForgetInvoker.fireAndForget(async () => {
+          await videoElement.play();
+        });
       } else {
         asset.status(AssetTransferState.DOWNLOADING);
 
@@ -330,6 +334,7 @@ const VideoAsset: FunctionComponent<VideoAssetProps> = ({
                       (!isUndefined(videoElement) ? (
                         <div className="video-asset__controls__bottom">
                           <SeekBar
+                            fireAndForgetInvoker={fireAndForgetInvoker}
                             className="video-asset__controls__bottom__seekbar"
                             data-uie-name="status-video-seekbar"
                             mediaElement={videoElement}

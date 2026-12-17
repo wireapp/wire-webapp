@@ -18,6 +18,7 @@
  */
 
 import {generateConversationUrl} from './routeGenerator';
+import {describe, expect, it} from 'vitest';
 
 describe('generateConversationUrl', () => {
   it('generates an URL that contains the given conversation ID', () => {

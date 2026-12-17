@@ -22,7 +22,7 @@ import {LegalHoldStatus} from '@wireapp/protocol-messaging';
 import {Message} from './message';
 
 import {SuperType} from '../../../message/superType';
-import type {Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 
 /**
  * Legal hold system message

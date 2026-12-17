@@ -18,7 +18,7 @@
  */
 
 import type {Self as SelfAPIUser} from '../../apiClient/self/self';
-import {UserRecord} from '../storage';
+import type {UserRecord} from '../storage/record/userRecord';
 
 export function isSelfAPIUser(payload: Partial<UserRecord>): payload is SelfAPIUser {
   return 'locale' in payload;

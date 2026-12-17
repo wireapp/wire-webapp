@@ -24,6 +24,7 @@ import {
   getSelfUserDriveRole,
   shouldRestrictCellsViewerActions,
 } from './cellsSelfUserDriveRoleContext';
+import {describe, expect, it} from 'vitest';
 
 describe('getSelfUserDriveRole', () => {
   it('returns editor when conversation and self user are in the same team', () => {
@@ -48,18 +49,6 @@ describe('getSelfUserDriveRole', () => {
     expect(getSelfUserDriveRole({conversationTeamId: 'team-a', selfUserTeamId: undefined})).toBe(
       CELLS_SELF_USER_DRIVE_ROLE.VIEWER,
     );
-  });
-
-  it('removes editor actions when the owning team disables Cells', () => {
-    const selfUserDriveRole = getSelfUserDriveRole({
-      conversationTeamId: 'team-a',
-      selfUserTeamId: 'team-a',
-      isCellsEnabledForTeam: false,
-    });
-
-    expect(selfUserDriveRole).toBe(CELLS_SELF_USER_DRIVE_ROLE.VIEWER);
-    expect(canPerformCellsAction({action: CELLS_ACTION.DELETE, selfUserDriveRole})).toBe(false);
-    expect(canPerformCellsAction({action: CELLS_ACTION.RENAME, selfUserDriveRole})).toBe(false);
   });
 });
 

@@ -20,25 +20,9 @@
 import {proteus as ProtobufOTR} from '@wireapp/protocol-messaging/web/otr';
 import {AxiosRequestConfig, AxiosResponse, isAxiosError} from 'axios';
 
-import {
-  ADD_PERMISSION,
-  Conversation,
-  ConversationCode,
-  ConversationRolesList,
-  DefaultConversationRoleName,
-  Invite,
-  JoinConversationByCodePayload,
-  Member,
-  MessageSendingStatus,
-  MLS1to1Conversation,
-  MLSConversation,
-  NewConversation,
-  QualifiedConversationIds,
-  RemoteConversations,
-} from '..';
-import {chunk} from '../../../commons/util/ArrayUtil';
+import {chunk} from '../../../commons/util/arrayUtil';
 import {BackendFeatures} from '../../apiClient';
-import {
+import type {
   ConversationAccessUpdateEvent,
   ConversationAddPermissionUpdateEvent,
   ConversationCodeDeleteEvent,
@@ -50,26 +34,38 @@ import {
   ConversationProtocolUpdateEvent,
   ConversationReceiptModeUpdateEvent,
   ConversationRenameEvent,
-} from '../../event';
-import {BackendError, BackendErrorLabel, HttpClient} from '../../http';
-import {CONVERSATION_PROTOCOL} from '../../team';
-import {QualifiedId} from '../../user';
+} from '../../event/conversationEvent';
+import {BackendError} from '../../http/backendError';
+import {BackendErrorLabel} from '../../http/backendErrorLabel';
+import {getRetryRequestConfig, type RequestRetryOptions} from '../../http/failFastRequestConfig';
+import {HttpClient} from '../../http/httpClient';
+import {CONVERSATION_PROTOCOL} from '../../team/feature/featureList.types';
+import type {QualifiedId} from '../../user/qualifiedId';
+import {ADD_PERMISSION, type Conversation, type MLS1to1Conversation, type MLSConversation} from '../conversation';
+import type {ConversationCode, JoinConversationByCodePayload} from '../conversationCode';
 import {
   ConversationFullError,
   ConversationCodeNotFoundError,
   ConversationLegalholdMissingConsentError,
 } from '../conversationError';
-import {
-  ConversationAccessUpdateData,
-  ConversationJoinData,
+import {type ConversationRolesList, DefaultConversationRoleName} from '../conversationRole';
+import type {ConversationAccessUpdateData} from '../data/conversationAccessUpdateData';
+import type {ConversationJoinData} from '../data/conversationJoinData';
+import type {
   ConversationMemberUpdateData,
-  ConversationMessageTimerUpdateData,
-  ConversationNameUpdateData,
   ConversationOtherMemberUpdateData,
-  ConversationReceiptModeUpdateData,
-  ConversationTypingData,
-} from '../data';
+} from '../data/conversationMemberUpdateData';
+import type {ConversationMessageTimerUpdateData} from '../data/conversationMessageTimerUpdateData';
+import type {ConversationNameUpdateData} from '../data/conversationNameUpdateData';
+import type {ConversationReceiptModeUpdateData} from '../data/conversationReceiptModeUpdateData';
+import type {ConversationTypingData} from '../data/conversationTypingData';
 import {handleFederationErrors} from '../federatedBackendsError';
+import type {Invite} from '../invite';
+import type {Member} from '../member';
+import type {MessageSendingStatus} from '../messageSendingStatus';
+import type {NewConversation} from '../newConversation';
+import type {QualifiedConversationIds} from '../qualifiedConversationIds';
+import type {RemoteConversations} from '../remoteConversations';
 import {Subconversation, SUBCONVERSATION_ID} from '../subconversation';
 
 const maximumConversationChunkSize = 500;
@@ -697,8 +693,11 @@ export class ConversationAPI {
     conversationId: string,
     domain: string,
     messageData: ProtobufOTR.QualifiedNewOtrMessage,
+    retryOptions: RequestRetryOptions = {},
+    abortSignal?: AbortSignal,
   ): Promise<MessageSendingStatus> {
     const config: AxiosRequestConfig = {
+      ...getRetryRequestConfig(retryOptions),
       /*
        * We need to slice the content of what protobuf has generated in order for Axios to send the correct data (see https://github.com/axios/axios/issues/4068)
        * FIXME: The `slice` can be removed as soon as Axios publishes a version with the dataview issue fixed.
@@ -708,7 +707,7 @@ export class ConversationAPI {
       url: `/${ConversationAPI.URL.CONVERSATIONS}/${domain}/${conversationId}/${ConversationAPI.URL.PROTEUS}/${ConversationAPI.URL.MESSAGES}`,
     };
 
-    const response = await this.client.sendProtocolBuffer<MessageSendingStatus>(config, true);
+    const response = await this.client.sendProtocolBuffer<MessageSendingStatus>(config, true, abortSignal);
     return response.data;
   }
 
@@ -718,14 +717,19 @@ export class ConversationAPI {
    * @see https://messaginglayersecurity.rocks/mls-protocol/draft-ietf-mls-protocol.html#name-message-framing
    * @see https://staging-nginz-https.zinfra.io/api/swagger-ui/#/default/post_mls_messages
    */
-  public async postMlsMessage(messageData: Uint8Array): Promise<PostMlsMessageResponse> {
+  public async postMlsMessage(
+    messageData: Uint8Array,
+    retryOptions: RequestRetryOptions = {},
+    abortSignal?: AbortSignal,
+  ): Promise<PostMlsMessageResponse> {
     const config: AxiosRequestConfig = {
+      ...getRetryRequestConfig(retryOptions),
       data: messageData,
       method: 'post',
       url: `/${ConversationAPI.URL.MLS}/${ConversationAPI.URL.MESSAGES}`,
     };
 
-    const response = await this.client.sendProtocolMls<PostMlsMessageResponse>(config, true);
+    const response = await this.client.sendProtocolMls<PostMlsMessageResponse>(config, true, abortSignal);
     return response.data;
   }
 

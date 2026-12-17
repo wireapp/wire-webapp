@@ -19,19 +19,19 @@
 
 import {useCallback, useMemo, useState} from 'react';
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
+
 import type {RootContextValue} from '../../../../page/rootProvider';
 import {CellsRepository} from '../../../../repositories/cells/cellsRepository';
-import {ConversationRepository} from '../../../../repositories/conversation/ConversationRepository';
-import type {
-  FilterConfig,
-  FilterItem,
-} from '../../../conversation/conversationCells/common/cellsFiltersBar/filterConfig';
+import {ConversationRepository} from '../../../../repositories/conversation/conversationRepository';
+import type {FilterConfig} from '../../../conversation/conversationCells/common/cellsFiltersBar/filterConfig';
 import {
   type GlobalDriveFiltersState,
   getActiveGlobalDriveFilterType,
   isFilterTypeDisabled,
 } from '../../../conversation/conversationCells/common/driveFilters/driveFilters';
 import {FILE_TYPE_CATALOG} from '../../../conversation/conversationCells/common/driveFilters/fileTypeCatalog';
+import type {FilterItem} from '../../../conversation/conversationCells/common/filterPopover/filterPopover';
 import {useDriveEnabledConversationFilterItems} from '../../../conversation/conversationCells/common/useDriveEnabledConversationFilterItems/useDriveEnabledConversationFilterItems';
 import {useDriveEnabledParticipantFilterItems} from '../../../conversation/conversationCells/common/useDriveEnabledParticipantFilterItems/useDriveEnabledParticipantFilterItems';
 import {useGetAllTags} from '../../../conversation/conversationCells/common/useGetAllTags/useGetAllTags';
@@ -39,14 +39,16 @@ import {useGetAllTags} from '../../../conversation/conversationCells/common/useG
 export const useGlobalDriveFilters = ({
   cellsRepository,
   conversationRepository,
+  fireAndForgetInvoker,
   translate,
 }: {
   cellsRepository: CellsRepository;
   conversationRepository: ConversationRepository;
+  fireAndForgetInvoker: FireAndForgetInvoker;
   translate: RootContextValue['translate'];
 }): {filters: FilterConfig[]; filterState: GlobalDriveFiltersState} => {
   const {tags: allTags} = useGetAllTags({cellsRepository});
-  const creatorItems = useDriveEnabledParticipantFilterItems({conversationRepository});
+  const creatorItems = useDriveEnabledParticipantFilterItems({conversationRepository, fireAndForgetInvoker});
   const conversationItems = useDriveEnabledConversationFilterItems({conversationRepository});
 
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);

@@ -17,6 +17,7 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
 import React from 'react';
 
 import {render, waitFor} from '@testing-library/react';
@@ -62,7 +63,7 @@ describe('EmojiPicker', () => {
 
   it('does not treat emoji picker clicks as outside input bar clicks', async () => {
     const wrapperRef = React.createRef<HTMLDivElement>();
-    const handleOutsideClick = jest.fn();
+    const handleOutsideClick = vi.fn();
     const {getByTestId} = render(
       withTheme(
         <div ref={wrapperRef}>

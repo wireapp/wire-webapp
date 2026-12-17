@@ -17,17 +17,17 @@
  *
  */
 
-import {isNonEmptyString} from '@sindresorhus/is';
+import {isNonEmptyString, isUndefined} from '@sindresorhus/is';
 
 import {MLSMigrationStatus} from './migrationStatus';
 import {mlsMigrationLogger} from './mlsMigrationLogger';
 
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 import type {QualifiedId} from '../../apiClient/user/qualifiedId';
-import type {Account} from '../../core';
-import type {ConversationRepository} from '../../repositories/conversation/ConversationRepository';
-import type {Conversation} from '../../repositories/entity/Conversation';
-import type {User} from '../../repositories/entity/User';
+import type {Account} from '../../core/account';
+import type {ConversationRepository} from '../../repositories/conversation/conversationRepository';
+import type {Conversation} from '../../repositories/entity/conversation';
+import type {User} from '../../repositories/entity/user/user';
 import {TIME_IN_MILLIS} from '../../util/timeUtil';
 
 const MIGRATION_TASK_KEY = 'mls-migration';
@@ -127,17 +127,21 @@ async function migrateConversationsToMLS(options: MigrateConversationsToMLSOptio
   await refreshAllKnownUsers();
 
   const selfTeamGroupConversations = isNonEmptyString(selfUser.teamId)
-    ? conversationRepository.getAllTeamGroupConversations()
+    ? conversationRepository.getAllTeamGroupConversations().filter(conversation => {
+        return !conversation.isSelfUserRemoved();
+      })
     : undefined;
 
-  if (selfTeamGroupConversations !== undefined) {
+  if (!isUndefined(selfTeamGroupConversations)) {
     await dependencies.initialiseMigrationOfProteusConversations(selfTeamGroupConversations, selfUser.qualifiedId);
   }
 
-  const allGroupConversations = conversationRepository.getAllGroupConversations();
+  const allGroupConversations = conversationRepository.getAllGroupConversations().filter(conversation => {
+    return !conversation.isSelfUserRemoved();
+  });
   await dependencies.joinUnestablishedMixedConversations(allGroupConversations, selfUser.qualifiedId);
 
-  if (selfTeamGroupConversations !== undefined) {
+  if (!isUndefined(selfTeamGroupConversations)) {
     await dependencies.finaliseMigrationOfMixedConversations(selfTeamGroupConversations);
   }
 }

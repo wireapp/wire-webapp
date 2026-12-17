@@ -20,8 +20,8 @@
 import {Global, CSSObject, css, withTheme} from '@emotion/react';
 import emotionNormalize from 'emotion-normalize';
 
-import {GlobalCssVariables} from '../globalCssVariables';
-import {Theme} from '../theme';
+import {GlobalCssVariables} from '../globalCssVariables/globalCssVariables';
+import type {Theme} from '../theme/theme';
 
 const getGlobalStyles: (theme: Theme) => CSSObject = (theme: Theme) => {
   return {

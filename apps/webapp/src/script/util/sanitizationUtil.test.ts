@@ -17,9 +17,12 @@
  *
  */
 
-import {User} from '../repositories/entity/User';
+import {describe, expect, it, vi} from 'vitest';
+import {User} from '../repositories/entity/user/user';
 import {assertNotNullOrUndefined} from '@sindresorhus/is';
-import {Declension, translate, getSelfName, getUserName} from './localizerUtil';
+import {Declension} from './localizerUtil/localizerUtil.types';
+import {translate} from './localizerUtil/translate';
+import {getSelfName, getUserName} from './localizerUtil/userName';
 
 import {escapeRegex, safeWindowOpen} from './sanitizationUtil';
 import {translateForTest} from './test/translateForTest';
@@ -80,10 +83,10 @@ describe('sanitizationUtil', () => {
   describe('safeWindowOpen', () => {
     it('does not contain a reference to the opening tab', () => {
       const mockedWindow = {
-        focus: jest.fn(),
+        focus: vi.fn(),
         opener: 'remove me',
       };
-      jest.spyOn(window, 'open').mockImplementation(() => {
+      vi.spyOn(window, 'open').mockImplementation(() => {
         return mockedWindow as any;
       });
       const newWindow = safeWindowOpen('https://wire.com/');

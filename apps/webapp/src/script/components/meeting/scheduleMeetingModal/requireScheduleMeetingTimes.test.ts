@@ -25,6 +25,7 @@ import {scheduleFormErrors} from '../scheduleFormErrors';
 
 import {requireScheduleMeetingTimes, requireScheduleMeetingTimesForUpdate} from './requireScheduleMeetingTimes';
 import type {ScheduleMeetingFormState} from './scheduleMeetingTypes';
+import {describe, expect, it} from 'vitest';
 
 const fixedNow = new Date('2026-06-23T14:30:00.000Z');
 const futureStartDate = new Date('2026-06-23T16:00:00.000Z');
@@ -40,6 +41,7 @@ const baseFormState = (): ScheduleMeetingFormState => {
     end: maybe.just(futureEndDate),
     recurrence: 'weekly',
     selectedUsers: [],
+    invitedEmails: [],
     participantsFilter: '',
     password: '',
     passwordConfirmation: '',

@@ -21,10 +21,11 @@ import {forwardRef} from 'react';
 
 import {buttonStyle} from './button.styles';
 
-import {Loading} from '../../dataDisplay';
-import {COLOR, Theme} from '../../identity';
-import {TextProps, filterTextProps} from '../../typography';
-import {filterProps} from '../../utils';
+import {Loading} from '../../dataDisplay/loading/loading';
+import {COLOR} from '../../identity/colors/colors';
+import type {Theme} from '../../identity/theme/theme';
+import {type TextProps, filterTextProps} from '../../typography/text/text';
+import {filterProps} from '../../utils/util';
 
 export enum ButtonVariant {
   PRIMARY = 'primary',

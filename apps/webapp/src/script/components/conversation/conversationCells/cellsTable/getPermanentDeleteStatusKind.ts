@@ -21,7 +21,7 @@ import {Maybe} from 'true-myth';
 
 import type {PermanentDeleteReviewReason} from './usePermanentDeleteReconciliation';
 
-import type {SharedDriveMoveStatusKind} from '../sharedDriveUploadStatusContext';
+import type {SharedDriveMoveStatusKind} from '../sharedDriveMoveStatus';
 
 interface PermanentDeleteStatusInput {
   readonly isPending: boolean;

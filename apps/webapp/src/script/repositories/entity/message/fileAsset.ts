@@ -24,7 +24,8 @@ import type {Asset as ProtobufAsset} from '@wireapp/protocol-messaging';
 
 import {Asset} from './asset';
 
-import {Logger, getLogger} from '../../../util/logger';
+import type {Logger} from '../../../logger/logger';
+import {getLogger} from '../../../util/logger';
 import type {AssetRemoteData} from '../../assets/assetRemoteData';
 import {AssetTransferState} from '../../assets/assetTransferState';
 import {AssetType} from '../../assets/assetType';

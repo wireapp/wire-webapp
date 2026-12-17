@@ -17,8 +17,8 @@
  *
  */
 
-function formatDate(): string {
-  const [date, time] = new Date().toISOString().split('T');
+function formatDate(dateToFormat: Date = new Date()): string {
+  const [date, time] = dateToFormat.toISOString().split('T');
   const formattedTimeLength = 8;
 
   if (date === undefined || time === undefined) {

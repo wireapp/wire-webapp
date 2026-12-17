@@ -20,9 +20,9 @@
 import {useId, type FunctionComponent} from 'react';
 import * as React from 'react';
 
-import {Theme} from '../../identity/theme';
-import {Text, TextProps, textStyle} from '../../typography';
-import {INPUT_CLASSNAME, InputProps} from '../input';
+import type {Theme} from '../../identity/theme/theme';
+import {Text, type TextProps, textStyle} from '../../typography/text/text';
+import {INPUT_CLASSNAME, type InputProps} from '../input/input';
 
 const disabledCheckboxOpacity = 0.56;
 

@@ -17,6 +17,7 @@
  *
  */
 
+import {afterAll, afterEach, beforeAll, describe, expect, it, vi} from 'vitest';
 import React from 'react';
 
 import {DefaultConversationRoleName} from '../../apiClient/conversation/conversationRole';
@@ -24,9 +25,9 @@ import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.ty
 import {act, fireEvent, render, waitFor} from '@testing-library/react';
 
 import {UserList} from './userList';
-import {ConversationRepository} from '../../repositories/conversation/ConversationRepository';
-import {Conversation} from '../../repositories/entity/Conversation';
-import {User} from '../../repositories/entity/User';
+import {ConversationRepository} from '../../repositories/conversation/conversationRepository';
+import {Conversation} from '../../repositories/entity/conversation';
+import {User} from '../../repositories/entity/user/user';
 import type {Translate} from '../../util/localizerUtil/translationTypes';
 import {translateForTest} from '../../util/test/translateForTest';
 import {
@@ -34,7 +35,7 @@ import {
   createRootProviderWrapperForTest,
 } from '../../page/testSupport/rootContextTestSupport';
 
-import {TestFactory} from '../../../../test/helper/TestFactory';
+import {TestFactory} from '../../../../test/helper/testFactory';
 import {withTheme, withThemeAndRootContext} from '../../auth/util/test/testUtil';
 
 const testFactory = new TestFactory();
@@ -53,7 +54,7 @@ describe('UserList', () => {
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('lists all selected users', () => {
@@ -66,7 +67,7 @@ describe('UserList', () => {
     const props = {
       conversationRepository,
       onSelectUser: () => {
-        return jest.fn();
+        return vi.fn();
       },
       selfUser: user,
       selectedUsers: users,
@@ -109,15 +110,15 @@ describe('UserList', () => {
     const user = new User('test-id', '', translateForTest);
     user.isMe = true;
 
-    const setStateMock = jest.fn();
+    const setStateMock = vi.fn();
     const useStateMock: any = (useState: any) => {
       return [useState, setStateMock];
     };
-    jest.spyOn(React, 'useState').mockImplementation(useStateMock);
+    vi.spyOn(React, 'useState').mockImplementation(useStateMock);
 
     const [selectedUsers, setSelectedUsers] = useStateMock([]);
 
-    const mockOnSelectUser = jest.fn((user: User) => {
+    const mockOnSelectUser = vi.fn((user: User) => {
       return setSelectedUsers(user);
     });
 

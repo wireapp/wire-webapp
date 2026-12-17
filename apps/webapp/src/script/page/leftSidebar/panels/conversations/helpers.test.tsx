@@ -17,9 +17,13 @@
  *
  */
 
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+
 import {CONVERSATION_TYPE} from '../../../../apiClient/conversation/conversation';
 
-import {Conversation} from '../../../../repositories/entity/Conversation';
+import {Conversation} from '../../../../repositories/entity/conversation';
+import {User} from '../../../../repositories/entity/user/user';
+import {translateForTest} from '../../../../util/test/translateForTest';
 import {
   conversationFilters,
   conversationSearchFilter,
@@ -28,8 +32,7 @@ import {
   getTabConversations,
   scrollToConversation,
 } from './helpers';
-import {generateConversation} from '../../../../../../test/helper/ConversationGenerator';
-import {generateUser} from '../../../../../../test/helper/UserGenerator';
+import {generateConversation} from '../../../../../../test/helper/conversationGenerator';
 
 import {SidebarTabs} from './useSidebarStore';
 
@@ -53,6 +56,13 @@ type RecentConversationSearchInputOptions = {
 };
 
 type GetTabConversationsInput = Parameters<typeof getTabConversations>[0];
+
+function createConversationParticipant(name: string): User {
+  const participant = new User(name, 'example.test', translateForTest);
+  participant.name(name);
+
+  return participant;
+}
 
 function createRecentConversationSearchInputBase(): GetTabConversationsInput {
   return {
@@ -90,22 +100,24 @@ function createRecentConversationSearchInput(options: RecentConversationSearchIn
 describe('conversationFilters', () => {
   it('detects mentions, replies, pings, and archived state', () => {
     const mentionsConversation = generateConversation({name: 'Mentions'});
-    jest
-      .spyOn(mentionsConversation, 'unreadState')
-      .mockReturnValue({selfMentions: [{}], selfReplies: [], pings: []} as any);
-    jest.spyOn(mentionsConversation, 'is_archived').mockReturnValue(false as any);
+    vi.spyOn(mentionsConversation, 'unreadState').mockReturnValue({
+      selfMentions: [{}],
+      selfReplies: [],
+      pings: [],
+    } as any);
+    vi.spyOn(mentionsConversation, 'is_archived').mockReturnValue(false as any);
 
     const repliesConversation = generateConversation({name: 'Replies'});
-    jest
-      .spyOn(repliesConversation, 'unreadState')
-      .mockReturnValue({selfMentions: [], selfReplies: [{}], pings: []} as any);
-    jest.spyOn(repliesConversation, 'is_archived').mockReturnValue(true as any);
+    vi.spyOn(repliesConversation, 'unreadState').mockReturnValue({
+      selfMentions: [],
+      selfReplies: [{}],
+      pings: [],
+    } as any);
+    vi.spyOn(repliesConversation, 'is_archived').mockReturnValue(true as any);
 
     const pingsConversation = generateConversation({name: 'Pings'});
-    jest
-      .spyOn(pingsConversation, 'unreadState')
-      .mockReturnValue({selfMentions: [], selfReplies: [], pings: [{}]} as any);
-    jest.spyOn(pingsConversation, 'is_archived').mockReturnValue(false as any);
+    vi.spyOn(pingsConversation, 'unreadState').mockReturnValue({selfMentions: [], selfReplies: [], pings: [{}]} as any);
+    vi.spyOn(pingsConversation, 'is_archived').mockReturnValue(false as any);
 
     expect(conversationFilters.hasMentions(mentionsConversation)).toBe(true);
     expect(conversationFilters.hasReplies(repliesConversation)).toBe(true);
@@ -143,7 +155,7 @@ describe('scrollToConversation', () => {
     const element = document.createElement('div');
     element.className = 'conversation-list-cell';
     element.dataset.uieUid = conversationId;
-    element.getBoundingClientRect = jest.fn(() => {
+    element.getBoundingClientRect = vi.fn(() => {
       return {
         top: -10,
         left: 0,
@@ -151,7 +163,7 @@ describe('scrollToConversation', () => {
         right: 10,
       };
     }) as any;
-    element.scrollIntoView = jest.fn();
+    element.scrollIntoView = vi.fn();
     document.body.appendChild(element);
 
     scrollToConversation(conversationId);
@@ -164,7 +176,7 @@ describe('scrollToConversation', () => {
     const element = document.createElement('div');
     element.className = 'conversation-list-cell';
     element.dataset.uieUid = conversationId;
-    element.getBoundingClientRect = jest.fn(() => {
+    element.getBoundingClientRect = vi.fn(() => {
       return {
         top: 10,
         left: 10,
@@ -172,7 +184,7 @@ describe('scrollToConversation', () => {
         right: 100,
       };
     }) as any;
-    element.scrollIntoView = jest.fn();
+    element.scrollIntoView = vi.fn();
     document.body.appendChild(element);
 
     scrollToConversation(conversationId);
@@ -184,10 +196,10 @@ describe('scrollToConversation', () => {
 describe('getConversationsWithHeadings', () => {
   it('adds people and group headings when filtering recent conversations', () => {
     const directConversation = generateConversation({name: 'Direct'});
-    jest.spyOn(directConversation, 'isGroup').mockReturnValue(false as any);
+    vi.spyOn(directConversation, 'isGroup').mockReturnValue(false as any);
 
     const groupConversation = generateConversation({name: 'Group'});
-    jest.spyOn(groupConversation, 'isGroup').mockReturnValue(true as any);
+    vi.spyOn(groupConversation, 'isGroup').mockReturnValue(true as any);
 
     const result = getConversationsWithHeadings([directConversation, groupConversation], 'group', SidebarTabs.RECENT);
 
@@ -199,7 +211,7 @@ describe('getConversationsWithHeadings', () => {
 
   it('returns the list unchanged when not filtering recent conversations', () => {
     const conversation = generateConversation({name: 'Direct'});
-    jest.spyOn(conversation, 'isGroup').mockReturnValue(false as any);
+    vi.spyOn(conversation, 'isGroup').mockReturnValue(false as any);
 
     const result = getConversationsWithHeadings([conversation], '', SidebarTabs.RECENT);
 
@@ -264,27 +276,27 @@ describe('getTabConversations', () => {
     const conversation1 = generateConversation({
       name: 'Virgile',
       type: CONVERSATION_TYPE.ONE_TO_ONE,
-      users: [generateUser(undefined, {name: 'Virgile'})],
+      users: [createConversationParticipant('Virgile')],
     });
     const conversation2 = generateConversation({
       name: 'Tim',
       type: CONVERSATION_TYPE.ONE_TO_ONE,
-      users: [generateUser(undefined, {name: 'Tim'})],
+      users: [createConversationParticipant('Tim')],
     });
     const conversation3 = generateConversation({
       name: 'Bardia',
       type: CONVERSATION_TYPE.ONE_TO_ONE,
-      users: [generateUser(undefined, {name: 'Bardia'})],
+      users: [createConversationParticipant('Bardia')],
     });
     const conversation4 = generateConversation({
       name: 'Tom',
       type: CONVERSATION_TYPE.ONE_TO_ONE,
-      users: [generateUser(undefined, {name: 'Tom'})],
+      users: [createConversationParticipant('Tom')],
     });
     const conversation5 = generateConversation({
       name: 'Wêb Têam',
       type: CONVERSATION_TYPE.REGULAR,
-      users: [generateUser(undefined, {name: 'Wêb Têam'})],
+      users: [createConversationParticipant('Wêb Têam')],
     });
 
     conversations = [conversation1, conversation2, conversation3, conversation4, conversation5];
@@ -380,7 +392,7 @@ describe('getTabConversations', () => {
     const florianSupportConversation = generateConversation({
       name: 'Florian Support',
       type: CONVERSATION_TYPE.REGULAR,
-      users: [generateUser(undefined, {name: 'Florian'})],
+      users: [createConversationParticipant('Florian')],
     });
 
     const {conversations: filteredConversations} = getTabConversations(
@@ -397,7 +409,7 @@ describe('getTabConversations', () => {
     const supportRoomConversation = generateConversation({
       name: 'Support Room',
       type: CONVERSATION_TYPE.REGULAR,
-      users: [generateUser(undefined, {name: 'Florian'})],
+      users: [createConversationParticipant('Florian')],
     });
 
     const {conversations: filteredConversations} = getTabConversations(
@@ -467,10 +479,10 @@ describe('getTabConversations', () => {
 
   it('should return unread conversations when current tab is UNREAD', () => {
     const unreadConversation = generateConversation({name: 'Unread'});
-    jest.spyOn(unreadConversation, 'hasUnread').mockReturnValue(true as any);
+    vi.spyOn(unreadConversation, 'hasUnread').mockReturnValue(true as any);
 
     const readConversation = generateConversation({name: 'Read'});
-    jest.spyOn(readConversation, 'hasUnread').mockReturnValue(false as any);
+    vi.spyOn(readConversation, 'hasUnread').mockReturnValue(false as any);
 
     const {conversations: filteredConversations, searchInputPlaceholder} = getTabConversations({
       currentTab: SidebarTabs.UNREAD,
@@ -516,10 +528,10 @@ describe('getTabConversations', () => {
 
   it('should return channels that are not archived when current tab is CHANNELS', () => {
     const activeChannel = generateConversation({name: 'Active Channel'});
-    jest.spyOn(activeChannel, 'is_archived').mockReturnValue(false as any);
+    vi.spyOn(activeChannel, 'is_archived').mockReturnValue(false as any);
 
     const archivedChannel = generateConversation({name: 'Archived Channel'});
-    jest.spyOn(archivedChannel, 'is_archived').mockReturnValue(true as any);
+    vi.spyOn(archivedChannel, 'is_archived').mockReturnValue(true as any);
 
     const {conversations: filteredConversations, searchInputPlaceholder} = getTabConversations({
       currentTab: SidebarTabs.CHANNELS,
@@ -542,14 +554,18 @@ describe('getTabConversations', () => {
 
   it('should return conversations with mentions when current tab is MENTIONS', () => {
     const mentionsConversation = generateConversation({name: 'Mentions'});
-    jest
-      .spyOn(mentionsConversation, 'unreadState')
-      .mockReturnValue({selfMentions: [{}], selfReplies: [], pings: []} as any);
+    vi.spyOn(mentionsConversation, 'unreadState').mockReturnValue({
+      selfMentions: [{}],
+      selfReplies: [],
+      pings: [],
+    } as any);
 
     const noMentionsConversation = generateConversation({name: 'NoMentions'});
-    jest
-      .spyOn(noMentionsConversation, 'unreadState')
-      .mockReturnValue({selfMentions: [], selfReplies: [], pings: []} as any);
+    vi.spyOn(noMentionsConversation, 'unreadState').mockReturnValue({
+      selfMentions: [],
+      selfReplies: [],
+      pings: [],
+    } as any);
 
     const {conversations: filteredConversations, searchInputPlaceholder} = getTabConversations({
       currentTab: SidebarTabs.MENTIONS,
@@ -572,14 +588,18 @@ describe('getTabConversations', () => {
 
   it('should return conversations with replies when current tab is REPLIES', () => {
     const repliesConversation = generateConversation({name: 'Replies'});
-    jest
-      .spyOn(repliesConversation, 'unreadState')
-      .mockReturnValue({selfMentions: [], selfReplies: [{}], pings: []} as any);
+    vi.spyOn(repliesConversation, 'unreadState').mockReturnValue({
+      selfMentions: [],
+      selfReplies: [{}],
+      pings: [],
+    } as any);
 
     const noRepliesConversation = generateConversation({name: 'NoReplies'});
-    jest
-      .spyOn(noRepliesConversation, 'unreadState')
-      .mockReturnValue({selfMentions: [], selfReplies: [], pings: []} as any);
+    vi.spyOn(noRepliesConversation, 'unreadState').mockReturnValue({
+      selfMentions: [],
+      selfReplies: [],
+      pings: [],
+    } as any);
 
     const {conversations: filteredConversations, searchInputPlaceholder} = getTabConversations({
       currentTab: SidebarTabs.REPLIES,
@@ -602,14 +622,10 @@ describe('getTabConversations', () => {
 
   it('should return conversations with pings when current tab is PINGS', () => {
     const pingsConversation = generateConversation({name: 'Pings'});
-    jest
-      .spyOn(pingsConversation, 'unreadState')
-      .mockReturnValue({selfMentions: [], selfReplies: [], pings: [{}]} as any);
+    vi.spyOn(pingsConversation, 'unreadState').mockReturnValue({selfMentions: [], selfReplies: [], pings: [{}]} as any);
 
     const noPingsConversation = generateConversation({name: 'NoPings'});
-    jest
-      .spyOn(noPingsConversation, 'unreadState')
-      .mockReturnValue({selfMentions: [], selfReplies: [], pings: []} as any);
+    vi.spyOn(noPingsConversation, 'unreadState').mockReturnValue({selfMentions: [], selfReplies: [], pings: []} as any);
 
     const {conversations: filteredConversations, searchInputPlaceholder} = getTabConversations({
       currentTab: SidebarTabs.PINGS,

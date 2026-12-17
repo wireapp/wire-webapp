@@ -22,7 +22,7 @@ import {RenameMessage} from './renameMessage';
 
 import {SuperType} from '../../../message/superType';
 import {SystemMessageType} from '../../../message/systemMessageType';
-import {type Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 
 export class SystemMessage extends Message {
   public caption?: string;

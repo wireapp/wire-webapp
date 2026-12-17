@@ -105,7 +105,7 @@ node "${workflow_source_directory}/tools/releaseCli/maintenanceReleaseCli.mts" \
 )
 
 bash "${script_directory}/../serverPackaging/validateDistributionRuntime.sh" \
-  "${DISTRIBUTION_CONTEXT_PATH}" "${maintenance_tag_commit_sha}"
+  "${DISTRIBUTION_CONTEXT_PATH}" "${maintenance_tag_commit_sha}" --validate-maintenance-docker-inputs
 
 echo "maintenance_tag_commit_sha=${maintenance_tag_commit_sha}" >> "${GITHUB_OUTPUT}"
 echo "maintenance_artifact_name=${tag_distribution_artifact_name}" >> "${GITHUB_OUTPUT}"

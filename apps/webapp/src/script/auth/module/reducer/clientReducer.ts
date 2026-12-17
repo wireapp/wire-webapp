@@ -18,7 +18,9 @@
  */
 
 import type {RegisteredClient} from '../../../apiClient/client/registeredClient';
-import {AUTH_ACTION, AppActions, CLIENT_ACTION} from '../action/creator/';
+import {AppActions} from '../action/creator/';
+import {AUTH_ACTION} from '../action/creator/authActionCreator';
+import {CLIENT_ACTION} from '../action/creator/clientActionCreator';
 
 export interface ClientState {
   clients: RegisteredClient[] | null;

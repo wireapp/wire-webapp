@@ -29,9 +29,9 @@ If `FEDERATION` is not set, `APP_BASE`, `BACKEND_REST`, and `BACKEND_WS` must re
 ### How configuration repositories are used
 
 - `apps/webapp/app-config/package.json` pins configuration repositories and versions.
-- `npx just configure-webapp` runs the repository tool in `tools/configuration/` using `apps/webapp/.copyconfigrc.js`.
+- `npx just configure-webapp` runs the repository tool in `tools/configuration/` using `apps/webapp/.copyconfigrc.mjs`.
 - That step copies repository content into `apps/webapp/resource/` and writes repo `.env.defaults` into workspace root `.env.defaults`.
-- Configuration selection order in `.copyconfigrc.js`:
+- Configuration selection order in `.copyconfigrc.mjs`:
   1. If `FORCED_CONFIG_URL` is set, that URL is used directly.
   2. Otherwise, if `DISTRIBUTION` is set (and not `wire`), it selects dependency key `wire-web-config-default-${DISTRIBUTION}`.
   3. Otherwise, if the current commit tag contains `staging` or `production`, it selects `master`.
@@ -109,6 +109,7 @@ Notes:
 | `FEATURE_ENABLE_IN_CALL_REACTIONS` | `false` | In-call reactions feature | N/A |
 | `FEATURE_ENABLE_MEDIA_EMBEDS` | `true` | Media embeds (YouTube/Vimeo/Spotify/etc.) | May apply (also requires user preview setting enabled) |
 | `FEATURE_ENABLE_MESSAGE_FORMAT_BUTTONS` | `false` | Rich text formatting controls | May apply (format button also depends on markdown-preview preference) |
+| `FEATURE_PENDING_OFFLINE_MESSAGES_TOGGLE_OVERRIDE` | unset | Overrides the `pending-offline-messages` startup toggle for everyone: `enabled` or `disabled`. When unset, the startup toggle (`?enabled-features=`) decides | N/A |
 | `FEATURE_ENABLE_PING_CONFIRMATION` | `false` | Confirm modal before pinging large groups | May apply (confirmation shown only for non-1:1 conversations with participant count at/above threshold) |
 | `FEATURE_ENABLE_PRESS_SPACE_TO_UNMUTE` | `false` | Press-space-to-unmute behavior | May apply (also requires user call preference enabled) |
 | `FEATURE_ENABLE_PROTEUS_CORE_CRYPTO` | `false` | Enable Proteus core-crypto integration path | N/A |

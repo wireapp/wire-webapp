@@ -16,7 +16,8 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-const {selectConfiguration} = require('./configurationSelection');
+import {selectConfiguration} from './configurationSelection.mjs';
+import {describe, expect, it} from 'vitest';
 
 describe('selectConfiguration', () => {
   it('selects the legacy master dependency key for production', () => {

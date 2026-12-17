@@ -6,9 +6,48 @@ inputs:
     description: Immutable source commit associated with the application artifact
     required: false
 
+  sourceCompatibilityIdentity:
+    description: Validated Production tag or normal release branch that identifies a legacy source profile
+    required: false
+
+outputs:
+  script:
+    description: E2E command entry point selected for the checked-out source
+    value: ${{ steps.select_e2e_source.outputs.script }}
+  profile:
+    description: Validated source contract or supported historical compatibility profile
+    value: ${{ steps.select_e2e_source.outputs.profile }}
+  playwrightConfig:
+    description: Source-owned Playwright configuration path
+    value: ${{ steps.select_e2e_source.outputs.playwrightConfig }}
+  startupTest:
+    description: Source-owned bootstrap startup test path
+    value: ${{ steps.select_e2e_source.outputs.startupTest }}
+  environmentTemplate:
+    description: Source-owned environment template path
+    value: ${{ steps.select_e2e_source.outputs.environmentTemplate }}
+  environmentFile:
+    description: Source-owned generated environment file path
+    value: ${{ steps.select_e2e_source.outputs.environmentFile }}
+  reportRoot:
+    description: Source-owned merged report directory
+    value: ${{ steps.select_e2e_source.outputs.reportRoot }}
+  blobReportRoot:
+    description: Source-owned Playwright blob directory
+    value: ${{ steps.select_e2e_source.outputs.blobReportRoot }}
+
 runs:
   using: composite
   steps:
+    - name: Preserve current E2E compatibility adapter
+      shell: bash
+      run: |
+        set -euo pipefail
+
+        mkdir -p "${RUNNER_TEMP}/wire-end-to-end-adapter"
+        cp "${GITHUB_ACTION_PATH}/resolve-end-to-end-source-profile.sh" "${RUNNER_TEMP}/wire-end-to-end-adapter/resolve-end-to-end-source-profile.sh"
+        cp "${GITHUB_ACTION_PATH}/legacy-end-to-end-adapter.sh" "${RUNNER_TEMP}/wire-end-to-end-adapter/legacy-end-to-end-adapter.sh"
+
     - name: Validate requested E2E test commit
       shell: bash
       env:
@@ -52,3 +91,26 @@ runs:
           echo "::error::Checked out E2E test commit ${actual_test_commit}, expected ${expected_test_commit}."
           exit 1
         fi
+
+    - name: Select E2E source contract or historical profile
+      id: select_e2e_source
+      shell: bash
+      env:
+        SOURCE_COMPATIBILITY_IDENTITY: ${{ inputs.sourceCompatibilityIdentity }}
+      run: |
+        set -euo pipefail
+
+        compatibility_profile="$(bash "${RUNNER_TEMP}/wire-end-to-end-adapter/resolve-end-to-end-source-profile.sh" "${GITHUB_WORKSPACE}" "${SOURCE_COMPATIBILITY_IDENTITY}")"
+
+        if [[ "${compatibility_profile}" == 'source-contract-v1' ]]; then
+          e2e_source_script="${GITHUB_WORKSPACE}/tools/endToEnd/continuous-integration.sh"
+        else
+          e2e_source_script="${RUNNER_TEMP}/wire-end-to-end-adapter/legacy-end-to-end-adapter.sh"
+        fi
+
+        {
+          echo "profile=${compatibility_profile}"
+          echo "script=${e2e_source_script}"
+        } >> "${GITHUB_OUTPUT}"
+
+        E2E_COMPATIBILITY_PROFILE="${compatibility_profile}" bash "${e2e_source_script}" paths >> "${GITHUB_OUTPUT}"

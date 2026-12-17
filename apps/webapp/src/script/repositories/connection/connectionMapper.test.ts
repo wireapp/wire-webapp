@@ -21,6 +21,7 @@ import {Connection} from '../../apiClient/connection/connection';
 import {ConnectionStatus} from '../../apiClient/connection/connectionStatus';
 
 import {ConnectionMapper} from './connectionMapper';
+import {describe, expect, it} from 'vitest';
 
 describe('ConnectionMapper', () => {
   describe('mapConnectionFromJson', () => {

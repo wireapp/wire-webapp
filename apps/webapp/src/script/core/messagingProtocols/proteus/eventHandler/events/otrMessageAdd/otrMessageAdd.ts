@@ -22,10 +22,10 @@ import {ClientAction, GenericMessage} from '@wireapp/protocol-messaging';
 import {ConversationOtrMessageAddEvent} from '../../../../../../apiClient/event/conversationEvent';
 import {Decoder} from '../../../../../../commons/base64/decoder';
 import {getLogger} from '../../../../../../logger/getLogger';
-import {GenericMessageType} from '../../../../../conversation';
+import {GenericMessageType} from '../../../../../conversation/genericMessageType';
 import {DecryptionError} from '../../../../../errors/decryptionError';
-import {HandledEventPayload} from '../../../../../notification';
-import {ProteusService} from '../../../proteusService';
+import type {HandledEventPayload} from '../../../../../notification/notificationService';
+import {ProteusService} from '../../../proteusService/proteusService';
 
 interface HandleOtrMessageAddParams {
   event: ConversationOtrMessageAddEvent;

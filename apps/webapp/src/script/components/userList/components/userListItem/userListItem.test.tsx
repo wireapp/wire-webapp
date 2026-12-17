@@ -21,8 +21,8 @@ import {render, type RenderResult} from '@testing-library/react';
 import {noop} from 'noop-esm';
 
 import {pendingOnboardingStatusFeatureToggleName} from '../../../../featureToggles/startupFeatureToggleNames';
-import {User} from '../../../../repositories/entity/User';
-import {ThemeProvider} from '../../../../uiKit/identity/theme';
+import {User} from '../../../../repositories/entity/user/user';
+import {ThemeProvider} from '../../../../uiKit/identity/theme/theme';
 import {translateForTest} from '../../../../util/test/translateForTest';
 import {
   createRootContextValueForTest,
@@ -32,6 +32,7 @@ import {
 import {UserlistMode} from '../../userList';
 
 import {UserListItem, type UserListItemProps} from './userListItem';
+import {describe, expect, it} from 'vitest';
 
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),

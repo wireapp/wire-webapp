@@ -19,8 +19,10 @@
 
 import {nodePlatform} from '../apiClient/shims/node/platform';
 
+import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import {AuthAPI} from '../apiClient/auth/authApi';
 import {isNullOrUndefined, isPlainObject} from '@sindresorhus/is';
+import {deleteDB} from 'idb';
 import {ClientAPI} from '../apiClient/client/clientApi';
 import {ClientCapability} from '../apiClient/client/clientCapability';
 import {ClientClassification} from '../apiClient/client/clientClassification';
@@ -40,38 +42,29 @@ import {UserType} from '../apiClient/user/user';
 import {ReconnectingWebsocket, WEBSOCKET_STATE} from '../apiClient/tcp/reconnectingWebsocket';
 import {WebSocketClient} from '../apiClient/tcp/webSocketClient';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
-import {WS} from 'jest-websocket-mock';
 import nock from 'nock';
 import {v4 as uuidv4} from 'uuid';
 
 import {APIClient} from '../apiClient/apiClient';
-import {AccentColor, ValidationUtil} from '../commons/util';
+import {AccentColorID} from '../commons/util/accentColor';
+import {isUUIDv4} from '../commons/util/validationUtil';
 import {GenericMessage, Text} from '@wireapp/protocol-messaging';
-
-// Mock ConversationService to avoid requiring MLSService in constructor during tests
-jest.mock('./conversation', () => {
-  const actual = jest.requireActual('./conversation');
-  class FakeConversationService {
-    // Return unhandled so NotificationService falls back to generic handling in tests
-    handleEvent = jest.fn(async () => {
-      return {status: 'unhandled' as const};
-    });
-    runDeferredEpochRecovery = jest.fn(async () => {
-      return undefined;
-    });
-  }
-  return {
-    ...actual,
-    ConversationService: FakeConversationService,
-  };
-});
 
 import {Account, EVENTS} from './account';
 import {Maybe, result, task} from 'true-myth';
 import type {MetaClient} from './client/clientService';
 import {ConnectionState} from './connectionState/connectionState';
-import type {MLSService} from './messagingProtocols/mls';
-import {NotificationSource} from './notification';
+import type {MLSService} from './messagingProtocols/mls/mlsService/mlsService';
+import {NotificationSource} from './notification/notificationSource.types';
+import {createExecutingFireAndForgetInvokerForTest as createExecutingFireAndForgetInvokerForCoreTest} from '../commons/util/testUtils';
+import {createWebSocketServerFixture, type WebSocketServerFixture} from '../../../test/core/fixtures/webSocketServer';
+import type {EncryptedStore} from './secretStore/encryptedStore';
+import type {CoreDatabase} from './storage/coreDb';
+
+type AccountStorageHandles = {
+  readonly coreDatabase: CoreDatabase;
+  readonly encryptedStore: EncryptedStore;
+};
 
 function getAccountServiceForTest(account: Account): NonNullable<Account['service']> {
   if (isNullOrUndefined(account.service)) {
@@ -89,42 +82,97 @@ const MOCK_BACKEND = {
 };
 
 const apiClients: APIClient[] = [];
+const accounts: Account[] = [];
+const accountStorageHandlesByAccount = new Map<Account, AccountStorageHandles[]>();
 
-async function createAccount(): Promise<{account: Account; apiClient: APIClient}> {
-  const apiClient = new APIClient({platform: nodePlatform, urls: MOCK_BACKEND});
-  apiClients.push(apiClient);
-  const account = new Account(apiClient);
+function createAccountForTest(apiClient: APIClient): Account {
+  const account = new Account(apiClient, {
+    coreCryptoConfig: {enabled: false, wasmFilePath: ''},
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
+    nbPrekeys: 100,
+  });
+
+  vi.spyOn(apiClient, 'logout').mockResolvedValue(undefined);
+  accounts.push(account);
+  accountStorageHandlesByAccount.set(account, []);
+  account.on(EVENTS.SERVICES_CHANGED, () => {
+    const coreDatabase = account['db'];
+    const encryptedStore = account['encryptedDb'];
+    if (isNullOrUndefined(coreDatabase) || isNullOrUndefined(encryptedStore)) {
+      return;
+    }
+
+    const accountStorageHandles = accountStorageHandlesByAccount.get(account);
+    if (accountStorageHandles === undefined) {
+      return;
+    }
+
+    const handlesAlreadyTracked = accountStorageHandles.some(accountStorageHandle => {
+      return (
+        accountStorageHandle.coreDatabase === coreDatabase && accountStorageHandle.encryptedStore === encryptedStore
+      );
+    });
+    if (handlesAlreadyTracked) {
+      return;
+    }
+
+    accountStorageHandles.push({coreDatabase, encryptedStore});
+  });
+
+  return account;
+}
+
+async function initializeAccountServicesForTest(account: Account): Promise<void> {
   await account['initServices']({
     clientType: ClientType.TEMPORARY,
     userId: '',
   });
+
+  const conversationService = getAccountServiceForTest(account).conversation;
+  vi.spyOn(conversationService, 'handleEvent').mockResolvedValue({status: 'unhandled'});
+  vi.spyOn(conversationService, 'runDeferredEpochRecovery').mockResolvedValue(undefined);
+}
+
+async function createAccount(): Promise<{account: Account; apiClient: APIClient}> {
+  const apiClient = new APIClient({
+    platform: nodePlatform,
+    urls: MOCK_BACKEND,
+    fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
+  });
+  apiClients.push(apiClient);
+  const account = createAccountForTest(apiClient);
+  await initializeAccountServicesForTest(account);
   return {account, apiClient};
 }
 
-const waitFor = (assertion: () => void): Promise<void> => {
+function waitFor(assertion: () => void): Promise<void> {
   const maxAttempts = 500;
   let attempts = 0;
-  return new Promise<void>(resolve => {
+  return new Promise<void>((resolve, reject) => {
     const attempt = (): void => {
       attempts++;
       try {
         assertion();
         resolve();
-      } catch (e: unknown) {
+      } catch (error: unknown) {
         if (attempts > maxAttempts) {
-          throw e;
+          reject(error);
+          return;
         }
         setTimeout(attempt, 10);
       }
     };
     attempt();
   });
-};
+}
 
 describe('Account', () => {
   it('handles non-Error notification queue rejections', () => {
-    using apiClient = new APIClient({platform: nodePlatform});
-    const account = new Account(apiClient);
+    using apiClient = new APIClient({
+      platform: nodePlatform,
+      fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
+    });
+    const account = createAccountForTest(apiClient);
 
     expect(() => {
       account['handleNotificationQueueError']('unexpected rejection');
@@ -133,9 +181,13 @@ describe('Account', () => {
 
   describe('getLocalClient', () => {
     it('returns Err when the client service has not been initialized', async () => {
-      const apiClient = new APIClient({platform: nodePlatform, urls: MOCK_BACKEND});
+      const apiClient = new APIClient({
+        platform: nodePlatform,
+        urls: MOCK_BACKEND,
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
+      });
       apiClients.push(apiClient);
-      const account = new Account(apiClient);
+      const account = createAccountForTest(apiClient);
 
       await expect(account.getLocalClient()).resolves.toEqual(
         result.err(new Error('Client service is not initialized.')),
@@ -146,7 +198,7 @@ describe('Account', () => {
       'preserves the client lookup outcome %s',
       async localClient => {
         const {account} = await createAccount();
-        jest.spyOn(getAccountServiceForTest(account).client, 'loadClient').mockReturnValue(task.resolve(localClient));
+        vi.spyOn(getAccountServiceForTest(account).client, 'loadClient').mockReturnValue(task.resolve(localClient));
 
         await expect(account.getLocalClient()).resolves.toEqual(result.ok(localClient));
       },
@@ -155,7 +207,7 @@ describe('Account', () => {
     it('preserves a failed client lookup', async () => {
       const {account} = await createAccount();
       const lookupError = new Error('Database unavailable');
-      jest.spyOn(getAccountServiceForTest(account).client, 'loadClient').mockReturnValue(task.reject(lookupError));
+      vi.spyOn(getAccountServiceForTest(account).client, 'loadClient').mockReturnValue(task.reject(lookupError));
 
       await expect(account.getLocalClient()).resolves.toEqual(result.err(lookupError));
     });
@@ -163,7 +215,33 @@ describe('Account', () => {
 
   const CLIENT_ID = '4e37b32f57f6da55';
 
-  afterEach(() => {
+  afterEach(async () => {
+    for (const account of accounts) {
+      await account.logout();
+    }
+
+    const accountStorageHandles = Array.from(accountStorageHandlesByAccount.values()).flat();
+    accountStorageHandles.forEach(({coreDatabase, encryptedStore}) => {
+      coreDatabase.close();
+      encryptedStore.close();
+    });
+
+    for (const {encryptedStore} of accountStorageHandles) {
+      await encryptedStore.wipe();
+    }
+
+    const coreDatabaseNames = new Set(
+      accountStorageHandles.map(({coreDatabase}) => {
+        return coreDatabase.name;
+      }),
+    );
+    for (const coreDatabaseName of coreDatabaseNames) {
+      await deleteDB(coreDatabaseName);
+    }
+
+    accounts.length = 0;
+    accountStorageHandlesByAccount.clear();
+
     apiClients.forEach(client => {
       client.dispose();
     });
@@ -171,7 +249,11 @@ describe('Account', () => {
   });
 
   // Fix for node 16, crypto.subtle.decrypt has a type problem
-  jest.spyOn(global.crypto.subtle, 'decrypt').mockResolvedValue(new Uint8Array(32).buffer);
+  const cryptoDecryptSpy = vi.spyOn(global.crypto.subtle, 'decrypt').mockResolvedValue(new Uint8Array(32).buffer);
+
+  afterAll(() => {
+    cryptoDecryptSpy.mockRestore();
+  });
   const accessTokenData = {
     access_token:
       'iJCRCjc8oROO-dkrkqCXOade997oa8Jhbz6awMUQPBQo80VenWqp_oNvfY6AnU5BxEsdDPOBfBP-uz_b0gAKBQ==.v=1.k=1.d=1498600993.t=a.l=.u=aaf9a833-ef30-4c22-86a0-9adc8a15b3b4.c=15037015562284012115',
@@ -181,8 +263,6 @@ describe('Account', () => {
   };
 
   const markerId = '90da5591-0a26-45f8-bbb2-6c0fc4a2df19';
-
-  const websocketServerAddress = `${MOCK_BACKEND.ws}/v${MINIMUM_API_VERSION}/events?access_token=${accessTokenData.access_token}&marker=${markerId}`;
 
   beforeEach(() => {
     if (!nock.isActive()) {
@@ -279,7 +359,7 @@ describe('Account', () => {
           domain: 'example.com',
           id: '024174ec-c098-4104-9424-3849804acb78',
         },
-        accent_id: AccentColor.AccentColorID.BRIGHT_ORANGE,
+        accent_id: AccentColorID.BRIGHT_ORANGE,
         picture: [],
         name: 'Example User',
         id: '024174ec-c098-4104-9424-3849804acb78',
@@ -311,7 +391,7 @@ describe('Account', () => {
         servicesAtNotification.push(account.service);
       });
 
-      await account['initServices']({clientType: ClientType.TEMPORARY, userId: ''});
+      await initializeAccountServicesForTest(account);
 
       expect(getAccountServiceForTest(account).notification).not.toBe(previousNotificationService);
       expect(servicesAtNotification).toEqual([account.service]);
@@ -321,11 +401,14 @@ describe('Account', () => {
     });
 
     it('initializes the Protocol buffers', async () => {
-      const apiClient = new APIClient({platform: nodePlatform});
+      const apiClient = new APIClient({
+        platform: nodePlatform,
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
+      });
       apiClients.push(apiClient);
-      const account = new Account(apiClient);
+      const account = createAccountForTest(apiClient);
 
-      await account['initServices']({clientType: ClientType.TEMPORARY, userId: ''});
+      await initializeAccountServicesForTest(account);
 
       expect(getAccountServiceForTest(account).conversation).toBeDefined();
 
@@ -340,28 +423,36 @@ describe('Account', () => {
 
   describe('"login"', () => {
     it('logs in with correct credentials', async () => {
-      const apiClient = new APIClient({platform: nodePlatform, urls: MOCK_BACKEND});
+      const apiClient = new APIClient({
+        platform: nodePlatform,
+        urls: MOCK_BACKEND,
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
+      });
       apiClients.push(apiClient);
-      const account = new Account(apiClient);
+      const account = createAccountForTest(apiClient);
 
-      await account['initServices']({clientType: ClientType.TEMPORARY, userId: ''});
+      await initializeAccountServicesForTest(account);
       const {clientType, userId} = await account.login({
         clientType: ClientType.TEMPORARY,
         email: 'hello@example.com',
         password: 'my-secret',
       });
 
-      expect(ValidationUtil.isUUIDv4(userId)).toBe(true);
+      expect(isUUIDv4(userId)).toBe(true);
       expect(clientType).toBe(ClientType.TEMPORARY);
     });
 
     it('does not log in with incorrect credentials', async () => {
-      const apiClient = new APIClient({platform: nodePlatform, urls: MOCK_BACKEND});
+      const apiClient = new APIClient({
+        platform: nodePlatform,
+        urls: MOCK_BACKEND,
+        fireAndForgetInvoker: createExecutingFireAndForgetInvokerForCoreTest(),
+      });
       apiClients.push(apiClient);
-      const account = new Account(apiClient);
+      const account = createAccountForTest(apiClient);
       let backendError;
 
-      await account['initServices']({clientType: ClientType.TEMPORARY, userId: ''});
+      await initializeAccountServicesForTest(account);
 
       try {
         await account.login({
@@ -382,7 +473,15 @@ describe('Account', () => {
 
   describe('Websocket connection', () => {
     let dependencies: {account: Account; apiClient: APIClient};
-    let server: WS;
+    let webSocketServer: WebSocketServerFixture | undefined;
+
+    function getWebSocketServerForTest(): WebSocketServerFixture {
+      if (webSocketServer === undefined) {
+        throw new Error('Expected the WebSocket server fixture to be initialized');
+      }
+
+      return webSocketServer;
+    }
 
     const mockNotifications = (size: number): void => {
       const notifications = Array.from(new Array(size)).map(() => {
@@ -391,7 +490,7 @@ describe('Account', () => {
           payload: [{}] as BackendEvent[],
         };
       });
-      jest.spyOn(dependencies.apiClient.api.notification, 'getAllNotifications').mockResolvedValue({notifications});
+      vi.spyOn(dependencies.apiClient.api.notification, 'getAllNotifications').mockResolvedValue({notifications});
     };
 
     const callWhen = (desiredState: ConnectionState, callback: () => void, count: number = Infinity) => {
@@ -413,8 +512,8 @@ describe('Account', () => {
       ReconnectingWebsocket['RECONNECTING_OPTIONS'].maxRetries = 0;
     });
 
-    beforeEach(() => {
-      server = new WS(websocketServerAddress); // isolate per test
+    beforeEach(async () => {
+      webSocketServer = await createWebSocketServerFixture();
     });
 
     async function initializeAccount(): Promise<void> {
@@ -426,27 +525,29 @@ describe('Account', () => {
         password: 'my-secret',
       });
       account['currentClient'] = currentClient;
-      jest
-        .spyOn(getAccountServiceForTest(dependencies.account).notification, 'handleNotification')
-        .mockImplementation(notif => {
+      vi.spyOn(getAccountServiceForTest(dependencies.account).notification, 'handleNotification').mockImplementation(
+        notif => {
           return notif.payload as any;
-        });
-      jest
-        .spyOn(getAccountServiceForTest(dependencies.account).notification['database'], 'getLastNotificationId')
-        .mockResolvedValue('0');
+        },
+      );
+      vi.spyOn(
+        getAccountServiceForTest(dependencies.account).notification['database'],
+        'getLastNotificationId',
+      ).mockResolvedValue('0');
 
       await account.useAPIVersion(MINIMUM_API_VERSION, MINIMUM_API_VERSION);
 
-      jest
-        .spyOn(dependencies.apiClient.transport.ws, 'buildWebSocketUrl')
-        .mockResolvedValue(websocketServerAddress as never);
-      jest.spyOn(dependencies.apiClient.transport.http, 'sendRequest').mockResolvedValue({} as never);
-      jest.spyOn(dependencies.account, 'getNotificationEventTime').mockReturnValue('2025-10-01T00:00:00Z');
+      const websocketServerAddress = `${getWebSocketServerForTest().url}/v${MINIMUM_API_VERSION}/events?access_token=${accessTokenData.access_token}&marker=${markerId}`;
+      vi.spyOn(dependencies.apiClient.transport.ws, 'buildWebSocketUrl').mockReturnValue(websocketServerAddress);
+      vi.spyOn(dependencies.apiClient.transport.http, 'sendRequest').mockResolvedValue({} as never);
+      vi.spyOn(dependencies.account, 'getNotificationEventTime').mockReturnValue('2025-10-01T00:00:00Z');
     }
 
-    afterEach(() => {
-      server.close(); // ensure server shutdown
-      WS.clean();
+    afterEach(async () => {
+      if (webSocketServer !== undefined) {
+        await webSocketServer.close();
+        webSocketServer = undefined;
+      }
     });
 
     describe('WebSocket lifecycle', () => {
@@ -456,16 +557,16 @@ describe('Account', () => {
       it('delivers notifications when the previous disconnect callback is called again during setup', async () => {
         const {account, apiClient} = dependencies;
         const websocket = apiClient.transport.ws;
-        const connect = jest.spyOn(apiClient, 'connect').mockReturnValue(websocket);
+        const connect = vi.spyOn(apiClient, 'connect').mockReturnValue(websocket);
         const clientService = getAccountServiceForTest(account).client;
-        const updateCapabilities = jest.spyOn(clientService, 'putClientCapabilities').mockResolvedValue(undefined);
+        const updateCapabilities = vi.spyOn(clientService, 'putClientCapabilities').mockResolvedValue(undefined);
         const disconnectPrevious = await account.listen({useLegacy: true});
         disconnectPrevious();
 
         const pendingCapabilities = Promise.withResolvers<void>();
         updateCapabilities.mockReturnValueOnce(pendingCapabilities.promise);
         const live = Promise.withResolvers<void>();
-        const delivered = jest.fn();
+        const delivered = vi.fn();
         const pendingConnection = account.listen({
           useLegacy: true,
           onConnectionStateChanged: callWhen(ConnectionState.LIVE, live.resolve),
@@ -507,10 +608,10 @@ describe('Account', () => {
         const websocket = apiClient.transport.ws;
         const messageListenerCountBeforeFailures = websocket.listenerCount(WebSocketClient.TOPIC.ON_MESSAGE);
         const stateListenerCountBeforeFailures = websocket.listenerCount(WebSocketClient.TOPIC.ON_STATE_CHANGE);
-        jest.spyOn(apiClient, 'connect').mockReturnValue(websocket);
-        const updateCapabilities = jest.spyOn(getAccountServiceForTest(account).client, 'putClientCapabilities');
-        const failedAttemptStates = jest.fn();
-        const successfulAttemptStates = jest.fn();
+        vi.spyOn(apiClient, 'connect').mockReturnValue(websocket);
+        const updateCapabilities = vi.spyOn(getAccountServiceForTest(account).client, 'putClientCapabilities');
+        const failedAttemptStates = vi.fn();
+        const successfulAttemptStates = vi.fn();
         const networkError = new Error('Network Error');
 
         for (let failure = 0; failure < 17; failure += 1) {
@@ -536,21 +637,20 @@ describe('Account', () => {
       it('lets a new cycle start while an offline cycle still awaits capabilities', async () => {
         const {account, apiClient} = dependencies;
         const websocket = apiClient.transport.ws;
-        const connect = jest.spyOn(apiClient, 'connect').mockReturnValue(websocket);
+        const connect = vi.spyOn(apiClient, 'connect').mockReturnValue(websocket);
         const pendingCapabilities = Promise.withResolvers<void>();
-        jest
-          .spyOn(getAccountServiceForTest(account).client, 'putClientCapabilities')
+        vi.spyOn(getAccountServiceForTest(account).client, 'putClientCapabilities')
           .mockReturnValueOnce(pendingCapabilities.promise)
           .mockResolvedValue(undefined);
         const offlineCycle = new AbortController();
-        const offlineStates = jest.fn();
+        const offlineStates = vi.fn();
         const pendingConnection = account.listen({
           useLegacy: true,
           onConnectionStateChanged: offlineStates,
           connectionCycle: {signal: offlineCycle.signal, connectCycleId: 1},
         });
         offlineCycle.abort('offline');
-        const activeStates = jest.fn();
+        const activeStates = vi.fn();
         const disconnect = await account.listen({useLegacy: true, onConnectionStateChanged: activeStates});
 
         pendingCapabilities.resolve();
@@ -567,10 +667,10 @@ describe('Account', () => {
       it('delivers each legacy catch-up before buffered frames across consecutive socket opens', async () => {
         const {account, apiClient} = dependencies;
         const websocket = apiClient.transport.ws;
-        const connect = jest.spyOn(apiClient, 'connect').mockReturnValue(websocket);
+        const connect = vi.spyOn(apiClient, 'connect').mockReturnValue(websocket);
         const accountServices = getAccountServiceForTest(account);
-        const readStream = jest.spyOn(accountServices.notification, 'legacyProcessNotificationStream');
-        const onEvent = jest.fn();
+        const readStream = vi.spyOn(accountServices.notification, 'legacyProcessNotificationStream');
+        const onEvent = vi.fn();
         let live = Promise.withResolvers<void>();
         const disconnect = await account.listen({
           useLegacy: true,
@@ -626,9 +726,8 @@ describe('Account', () => {
           websocket.emit(WebSocketClient.TOPIC.ON_STATE_CHANGE, WEBSOCKET_STATE.CLOSED);
         }
 
-        const globalRetryListener = jest.fn();
+        const globalRetryListener = vi.fn();
         websocket.on(WebSocketClient.TOPIC.ON_LONG_RUNNING_RETRY, globalRetryListener);
-        jest.spyOn(apiClient, 'logout').mockResolvedValue(undefined);
         await account.logout();
         disconnect();
         websocket.emit(WebSocketClient.TOPIC.ON_MESSAGE, {id: uuidv4(), payload: [{}]});
@@ -640,13 +739,12 @@ describe('Account', () => {
       it('ignores late catch-up results after the socket opens again', async () => {
         const {account, apiClient} = dependencies;
         const websocket = apiClient.transport.ws;
-        const unlock = jest.spyOn(websocket, 'unlock');
-        const connect = jest.spyOn(apiClient, 'connect').mockReturnValue(websocket);
+        const unlock = vi.spyOn(websocket, 'unlock');
+        const connect = vi.spyOn(apiClient, 'connect').mockReturnValue(websocket);
         const pendingCatchUp = Promise.withResolvers<{total: number; success: number; error: number}>();
         const live = Promise.withResolvers<void>();
-        const onLive = jest.fn(live.resolve);
-        jest
-          .spyOn(getAccountServiceForTest(account).notification, 'legacyProcessNotificationStream')
+        const onLive = vi.fn(live.resolve);
+        vi.spyOn(getAccountServiceForTest(account).notification, 'legacyProcessNotificationStream')
           .mockReturnValueOnce(pendingCatchUp.promise)
           .mockResolvedValue({total: 0, success: 0, error: 0});
         const disconnect = await account.listen({
@@ -685,11 +783,11 @@ describe('Account', () => {
       it('delivers and acknowledges consumable notifications in order before going LIVE', async () => {
         const {account, apiClient} = dependencies;
         const websocket = apiClient.transport.ws;
-        const connect = jest.spyOn(apiClient, 'connect').mockReturnValue(websocket);
-        jest.spyOn(account, 'getClientCapabilities').mockReturnValue([ClientCapability.CONSUMABLE_NOTIFICATIONS]);
-        const delivered = jest.fn();
-        const acknowledgeEvent = jest.spyOn(websocket, 'acknowledgeNotification');
-        const acknowledgeMarker = jest.spyOn(websocket, 'acknowledgeConsumableNotificationSynchronization');
+        const connect = vi.spyOn(apiClient, 'connect').mockReturnValue(websocket);
+        vi.spyOn(account, 'getClientCapabilities').mockReturnValue([ClientCapability.CONSUMABLE_NOTIFICATIONS]);
+        const delivered = vi.fn();
+        const acknowledgeEvent = vi.spyOn(websocket, 'acknowledgeNotification');
+        const acknowledgeMarker = vi.spyOn(websocket, 'acknowledgeConsumableNotificationSynchronization');
         const marker = apiClient.transport.http.accessTokenStore.getNextMarkerToken();
         const live = Promise.withResolvers<void>();
         const disconnect = await account.listen({
@@ -737,12 +835,12 @@ describe('Account', () => {
       it('does not acknowledge an in-flight consumable delivery on a replacement socket', async () => {
         const {account, apiClient} = dependencies;
         const websocket = apiClient.transport.ws;
-        const connect = jest.spyOn(apiClient, 'connect').mockReturnValue(websocket);
-        jest.spyOn(account, 'getClientCapabilities').mockReturnValue([ClientCapability.CONSUMABLE_NOTIFICATIONS]);
-        const acknowledge = jest.spyOn(websocket, 'acknowledgeNotification');
+        const connect = vi.spyOn(apiClient, 'connect').mockReturnValue(websocket);
+        vi.spyOn(account, 'getClientCapabilities').mockReturnValue([ClientCapability.CONSUMABLE_NOTIFICATIONS]);
+        const acknowledge = vi.spyOn(websocket, 'acknowledgeNotification');
         const deliveryStarted = Promise.withResolvers<void>();
         const finishDelivery = Promise.withResolvers<void>();
-        const onEvent = jest.fn().mockImplementationOnce(async () => {
+        const onEvent = vi.fn().mockImplementationOnce(async () => {
           deliveryStarted.resolve();
           await finishDelivery.promise;
         });
@@ -791,25 +889,25 @@ describe('Account', () => {
       it('replays the final legacy catch-up if the consumable socket closes before opening', async () => {
         const {account, apiClient} = dependencies;
         const websocket = apiClient.transport.ws;
-        const connect = jest.spyOn(apiClient, 'connect').mockReturnValue(websocket);
-        jest.spyOn(account, 'getClientCapabilities').mockReturnValue([]);
-        const delivered = jest.fn();
+        const connect = vi.spyOn(apiClient, 'connect').mockReturnValue(websocket);
+        vi.spyOn(account, 'getClientCapabilities').mockReturnValue([]);
+        const delivered = vi.fn();
         const live = Promise.withResolvers<void>();
         const streamEvent: BackendEvent = {
           type: USER_EVENT.DELETE,
           id: 'example-user',
           qualified_id: {id: 'example-user', domain: 'example.com'},
         };
-        jest
-          .spyOn(getAccountServiceForTest(account).notification, 'legacyProcessNotificationStream')
-          .mockImplementation(async handleNotification => {
+        vi.spyOn(getAccountServiceForTest(account).notification, 'legacyProcessNotificationStream').mockImplementation(
+          async handleNotification => {
             await handleNotification({id: uuidv4(), payload: [streamEvent]}, NotificationSource.NOTIFICATION_STREAM, {
               done: 1,
               total: 1,
             });
 
             return {total: 1, success: 1, error: 0};
-          });
+          },
+        );
         const disconnect = await account.listen({
           useLegacy: false,
           onConnectionStateChanged: callWhen(ConnectionState.LIVE, live.resolve),
@@ -835,14 +933,14 @@ describe('Account', () => {
       });
 
       it('connects to websocket after the notification stream has been processed', async () => {
-        jest
-          .spyOn(dependencies.account, 'getClientCapabilities')
-          .mockReturnValue([ClientCapability.LEGAL_HOLD_IMPLICIT_CONSENT]);
+        vi.spyOn(dependencies.account, 'getClientCapabilities').mockReturnValue([
+          ClientCapability.LEGAL_HOLD_IMPLICIT_CONSENT,
+        ]);
 
         return new Promise<void>(async resolve => {
           const nbNotifications = 10;
-          const onNotificationStreamProgress = jest.fn();
-          const onEvent = jest.fn();
+          const onNotificationStreamProgress = vi.fn();
+          const onEvent = vi.fn();
           mockNotifications(nbNotifications);
           await dependencies.account.listen({
             useLegacy: false,
@@ -852,11 +950,12 @@ describe('Account', () => {
               expect(onEvent).toHaveBeenCalledWith(expect.any(Object), NotificationSource.NOTIFICATION_STREAM);
               expect(onEvent).not.toHaveBeenCalledWith(expect.any(Object), NotificationSource.WEBSOCKET);
               onEvent.mockReset();
-              await server.connected;
-              jest
-                .spyOn(getAccountServiceForTest(dependencies.account).notification as any, 'handleNotification')
-                .mockReturnValue([{event: {testData: 1}}]);
-              server.send(
+              await getWebSocketServerForTest().connected;
+              vi.spyOn(
+                getAccountServiceForTest(dependencies.account).notification as any,
+                'handleNotification',
+              ).mockReturnValue([{event: {testData: 1}}]);
+              getWebSocketServerForTest().send(
                 JSON.stringify({
                   type: ConsumableEvent.EVENT,
                   data: {
@@ -883,7 +982,7 @@ describe('Account', () => {
         await new Promise<void>(async resolve => {
           mockNotifications(10);
 
-          const onConnectionStateChanged = jest.fn().mockImplementation((state: ConnectionState) => {
+          const onConnectionStateChanged = vi.fn().mockImplementation((state: ConnectionState) => {
             switch (state) {
               case ConnectionState.LIVE:
                 break;
@@ -921,7 +1020,7 @@ describe('Account', () => {
         await new Promise<void>(async resolve => {
           mockNotifications(10);
 
-          const onConnectionStateChanged = jest.fn().mockImplementation((state: ConnectionState) => {
+          const onConnectionStateChanged = vi.fn().mockImplementation((state: ConnectionState) => {
             switch (state) {
               case ConnectionState.LIVE:
                 break;
@@ -951,8 +1050,8 @@ describe('Account', () => {
       it('processes notification stream upon connection', async () => {
         return new Promise<void>(async resolve => {
           const nbNotifications = 10;
-          const onNotificationStreamProgress = jest.fn();
-          const onEvent = jest.fn();
+          const onNotificationStreamProgress = vi.fn();
+          const onEvent = vi.fn();
           mockNotifications(nbNotifications);
           await dependencies.account.listen({
             useLegacy: false,
@@ -969,65 +1068,84 @@ describe('Account', () => {
       });
 
       it('does stop processing messages if websocket connection is aborted', async () => {
-        jest
-          .spyOn(dependencies.account, 'getClientCapabilities')
-          .mockReturnValue([ClientCapability.LEGAL_HOLD_IMPLICIT_CONSENT, ClientCapability.CONSUMABLE_NOTIFICATIONS]);
+        vi.spyOn(dependencies.account, 'getClientCapabilities').mockReturnValue([
+          ClientCapability.LEGAL_HOLD_IMPLICIT_CONSENT,
+          ClientCapability.CONSUMABLE_NOTIFICATIONS,
+        ]);
         const nbNotifications = 10;
-        const onNotificationStreamProgress = jest.fn();
+        const onNotificationStreamProgress = vi.fn();
+        const allNotificationsReceived = Promise.withResolvers<void>();
+        const connectionConnecting = Promise.withResolvers<void>();
+        const connectionClosed = Promise.withResolvers<void>();
+        const secondNotificationCompleted = Promise.withResolvers<void>();
+        const receivedWebSocketNotifications = vi.fn();
+        dependencies.apiClient.transport.ws.on(WebSocketClient.TOPIC.ON_MESSAGE, receivedWebSocketNotifications);
+        receivedWebSocketNotifications.mockImplementation(() => {
+          if (receivedWebSocketNotifications.mock.calls.length === nbNotifications) {
+            allNotificationsReceived.resolve();
+          }
+        });
 
-        const onEvent = jest
+        const onEvent = vi
           .fn()
           .mockReturnValueOnce(undefined)
-          .mockImplementationOnce(() => {
-            // abort websocket connection after the second notification is processeed
-            server.close({reason: 'Aborted by test', code: 2000, wasClean: true});
+          .mockImplementationOnce(async () => {
+            await allNotificationsReceived.promise;
+            getWebSocketServerForTest().closeConnections('Aborted by test');
+            await connectionClosed.promise;
+            secondNotificationCompleted.resolve();
           });
 
-        return new Promise<void>(async resolve => {
-          return dependencies.account.listen({
-            useLegacy: false,
-            onConnectionStateChanged: async state => {
-              switch (state) {
-                case ConnectionState.CONNECTING:
-                  await server.connected;
-                  for (let i = 0; i < nbNotifications; i++) {
-                    server.send(
-                      JSON.stringify({
-                        type: ConsumableEvent.EVENT,
-                        data: {
-                          delivery_tag: 1000,
-                          event: {id: uuidv4(), payload: [{domain: 'zinfra.io', type: 'federation.delete'}]},
-                        },
-                      }),
-                    );
-                  }
-                  break;
-                case ConnectionState.CLOSED:
-                  expect(onNotificationStreamProgress).toHaveBeenCalledTimes(2);
-                  expect(onEvent).toHaveBeenCalledTimes(2);
-                  expect(onEvent).toHaveBeenCalledWith(
-                    {domain: 'zinfra.io', type: 'federation.delete'},
-                    NotificationSource.WEBSOCKET,
-                  );
-                  expect(
-                    getAccountServiceForTest(dependencies.account).notification.handleNotification,
-                  ).toHaveBeenCalledTimes(2);
-                  resolve();
-              }
-            },
-            onEvent: onEvent,
-            onNotificationStreamProgress: onNotificationStreamProgress,
-          });
+        await dependencies.account.listen({
+          useLegacy: false,
+          onConnectionStateChanged: state => {
+            if (state === ConnectionState.CONNECTING) {
+              connectionConnecting.resolve();
+            }
+            if (state === ConnectionState.CLOSED) {
+              connectionClosed.resolve();
+            }
+          },
+          onEvent: onEvent,
+          onNotificationStreamProgress: onNotificationStreamProgress,
         });
+
+        await connectionConnecting.promise;
+        await getWebSocketServerForTest().connected;
+        for (let notificationIndex = 0; notificationIndex < nbNotifications; notificationIndex++) {
+          getWebSocketServerForTest().send(
+            JSON.stringify({
+              type: ConsumableEvent.EVENT,
+              data: {
+                delivery_tag: 1000,
+                event: {id: uuidv4(), payload: [{domain: 'zinfra.io', type: 'federation.delete'}]},
+              },
+            }),
+          );
+        }
+
+        await connectionClosed.promise;
+        await secondNotificationCompleted.promise;
+        await dependencies.account['notificationProcessingQueue'].queue.onIdle();
+
+        expect(receivedWebSocketNotifications).toHaveBeenCalledTimes(nbNotifications);
+        expect(onNotificationStreamProgress).toHaveBeenCalledTimes(2);
+        expect(onEvent).toHaveBeenCalledTimes(2);
+        expect(onEvent).toHaveBeenCalledWith(
+          {domain: 'zinfra.io', type: 'federation.delete'},
+          NotificationSource.WEBSOCKET,
+        );
+        expect(getAccountServiceForTest(dependencies.account).notification.handleNotification).toHaveBeenCalledTimes(2);
       });
 
       it('emits CLOSED without unlocking websocket when legacy notification catch-up fails after websocket open', async () => {
         const catchUpError = new Error('Legacy catch-up failed');
-        jest
-          .spyOn(getAccountServiceForTest(dependencies.account).notification, 'legacyProcessNotificationStream')
-          .mockRejectedValue(catchUpError);
-        const unlock = jest.spyOn(dependencies.apiClient.transport.ws, 'unlock');
-        const onConnectionStateChanged = jest.fn<void, [ConnectionState]>();
+        vi.spyOn(
+          getAccountServiceForTest(dependencies.account).notification,
+          'legacyProcessNotificationStream',
+        ).mockRejectedValue(catchUpError);
+        const unlock = vi.spyOn(dependencies.apiClient.transport.ws, 'unlock');
+        const onConnectionStateChanged = vi.fn<(connectionState: ConnectionState) => void>();
 
         const disconnect = await dependencies.account.listen({
           useLegacy: true,
@@ -1064,10 +1182,10 @@ describe('Account', () => {
         const {account, apiClient} = dependencies;
         const websocket = apiClient.transport.ws;
         mockNotifications(0);
-        jest.spyOn(account, 'getClientCapabilities').mockReturnValue([ClientCapability.CONSUMABLE_NOTIFICATIONS]);
+        vi.spyOn(account, 'getClientCapabilities').mockReturnValue([ClientCapability.CONSUMABLE_NOTIFICATIONS]);
         const live = Promise.withResolvers<void>();
         const received = Promise.withResolvers<void>();
-        const onEvent = jest.fn(async () => {
+        const onEvent = vi.fn(async () => {
           received.resolve();
         });
         const disconnect = await account.listen({
@@ -1075,7 +1193,7 @@ describe('Account', () => {
           onEvent,
           onConnectionStateChanged: callWhen(ConnectionState.LIVE, live.resolve),
         });
-        await server.connected;
+        await getWebSocketServerForTest().connected;
         if (useLegacy) {
           await live.promise;
         }
@@ -1088,7 +1206,7 @@ describe('Account', () => {
         const frame = useLegacy
           ? notification
           : {type: ConsumableEvent.EVENT, data: {delivery_tag: 1, event: notification}};
-        server.send(JSON.stringify(frame));
+        getWebSocketServerForTest().send(JSON.stringify(frame));
         await received.promise;
         await account['notificationProcessingQueue'].queue.onIdle();
 
@@ -1107,13 +1225,13 @@ describe('Account', () => {
 
     type MlsServiceStub = {
       isEnabled: boolean;
-      initialisePendingProposalsTasks: jest.Mock<Promise<void>, []>;
+      initialisePendingProposalsTasks: Mock<() => Promise<void>>;
     };
 
     const buildMlsServiceStub = (): MlsServiceStub => {
       return {
         isEnabled: true,
-        initialisePendingProposalsTasks: jest.fn<Promise<void>, []>().mockResolvedValue(undefined),
+        initialisePendingProposalsTasks: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
       };
     };
 
@@ -1129,15 +1247,17 @@ describe('Account', () => {
       account.service.mls = mlsService as unknown as MLSService;
 
       // Drain the legacy notification stream synchronously with no notifications.
-      jest
-        .spyOn(account.service.notification, 'legacyProcessNotificationStream')
-        .mockResolvedValue({total: 0, error: 0, success: 0});
+      vi.spyOn(account.service.notification, 'legacyProcessNotificationStream').mockResolvedValue({
+        total: 0,
+        error: 0,
+        success: 0,
+      });
 
       // Avoid touching the websocket transport during the test.
-      jest.spyOn(apiClient.transport.ws, 'lock').mockImplementation(() => {
+      vi.spyOn(apiClient.transport.ws, 'lock').mockImplementation(() => {
         return undefined;
       });
-      jest.spyOn(apiClient.transport.ws, 'unlock').mockImplementation(() => {
+      vi.spyOn(apiClient.transport.ws, 'unlock').mockImplementation(() => {
         return undefined;
       });
 
@@ -1149,7 +1269,7 @@ describe('Account', () => {
       return {account};
     };
 
-    const indexOfFirstLiveTransition = (mock: jest.Mock<void, [ConnectionState]>): number => {
+    const indexOfFirstLiveTransition = (mock: Mock<(connectionState: ConnectionState) => void>): number => {
       return mock.mock.calls.findIndex(([state]) => {
         return state === ConnectionState.LIVE;
       });
@@ -1159,11 +1279,11 @@ describe('Account', () => {
       const mlsService = buildMlsServiceStub();
       const {account} = await setup(mlsService);
 
-      const onConnectionStateChanged = jest.fn<void, [ConnectionState]>();
+      const onConnectionStateChanged = vi.fn<(connectionState: ConnectionState) => void>();
 
       const processStream = account['createLegacyNotificationStreamProcessor']({
-        handleLegacyNotification: jest.fn().mockResolvedValue(undefined),
-        handleMissedNotifications: jest.fn().mockResolvedValue(undefined),
+        handleLegacyNotification: vi.fn().mockResolvedValue(undefined),
+        handleMissedNotifications: vi.fn().mockResolvedValue(undefined),
         onConnectionStateChanged,
       });
 
@@ -1187,7 +1307,7 @@ describe('Account', () => {
       const mlsService = buildMlsServiceStub();
       const {account} = await setup(mlsService);
 
-      const onConnectionStateChanged = jest.fn<void, [ConnectionState]>();
+      const onConnectionStateChanged = vi.fn<(connectionState: ConnectionState) => void>();
       const liveTransitionCount = (): number => {
         return onConnectionStateChanged.mock.calls.filter(([state]) => {
           return state === ConnectionState.LIVE;
@@ -1195,8 +1315,8 @@ describe('Account', () => {
       };
 
       const processStream = account['createLegacyNotificationStreamProcessor']({
-        handleLegacyNotification: jest.fn().mockResolvedValue(undefined),
-        handleMissedNotifications: jest.fn().mockResolvedValue(undefined),
+        handleLegacyNotification: vi.fn().mockResolvedValue(undefined),
+        handleMissedNotifications: vi.fn().mockResolvedValue(undefined),
         onConnectionStateChanged,
       });
 
@@ -1217,11 +1337,11 @@ describe('Account', () => {
       const mlsService: MlsServiceStub = {...buildMlsServiceStub(), isEnabled: false};
       const {account} = await setup(mlsService);
 
-      const onConnectionStateChanged = jest.fn<void, [ConnectionState]>();
+      const onConnectionStateChanged = vi.fn<(connectionState: ConnectionState) => void>();
 
       const processStream = account['createLegacyNotificationStreamProcessor']({
-        handleLegacyNotification: jest.fn().mockResolvedValue(undefined),
-        handleMissedNotifications: jest.fn().mockResolvedValue(undefined),
+        handleLegacyNotification: vi.fn().mockResolvedValue(undefined),
+        handleMissedNotifications: vi.fn().mockResolvedValue(undefined),
         onConnectionStateChanged,
       });
 

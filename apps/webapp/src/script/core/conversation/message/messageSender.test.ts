@@ -20,6 +20,7 @@
 import {isUndefined} from '@sindresorhus/is';
 
 import {getQueueLength, isSendingMessage, resumeMessageSending, sendMessage} from './messageSender';
+import {describe, expect, it} from 'vitest';
 
 type DeferredPromise<T> = {
   promise: Promise<T>;

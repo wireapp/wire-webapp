@@ -38,7 +38,7 @@ import {MeetingParticipants} from './meetingParticipants/meetingParticipants';
 import {MeetingStatus} from './meetingStatus/meetingStatus';
 
 import {useApplicationContext} from '../../../../../page/rootProvider';
-import type {User} from '../../../../../repositories/entity/User';
+import type {User} from '../../../../../repositories/entity/user/user';
 import {CalendarIcon} from '../../../../../uiKit/dataDisplay/icon/calendarIcon';
 import {useMeetingPrepModal} from '../../../meetingPrep/useMeetingPrepModal';
 import {SCHEDULE_MEETING_RECURRENCE_TRANSLATION_KEYS} from '../../../scheduleMeetingModal/scheduleMeetingRecurrence';
@@ -53,6 +53,7 @@ import {
 interface MeetingListItemProps {
   meetingInstance: MeetingInstance;
   selfUser: User | undefined;
+  canManageMeetings: boolean;
   nowMilliseconds?: number;
   isFirstInDay?: boolean;
   isLastInDay?: boolean;
@@ -61,6 +62,7 @@ interface MeetingListItemProps {
 const MeetingListItemComponent: FunctionComponent<MeetingListItemProps> = ({
   meetingInstance,
   selfUser,
+  canManageMeetings,
   nowMilliseconds: providedNowMilliseconds,
   isFirstInDay = false,
   isLastInDay = false,
@@ -86,6 +88,8 @@ const MeetingListItemComponent: FunctionComponent<MeetingListItemProps> = ({
     useMeetingPrepModal.getState().open({
       meetingTitle: title,
       meetingStartTime: start.toISOString(),
+      meetingEndTime: end.toISOString(),
+      qualifiedOrganizerId: meetingSeries.qualified_creator,
       qualifiedMeetingId: meetingSeries.qualified_id,
       qualifiedConversationId: meetingSeries.qualified_conversation,
     });
@@ -127,6 +131,7 @@ const MeetingListItemComponent: FunctionComponent<MeetingListItemProps> = ({
         <MeetingParticipants
           qualifiedConversation={meetingSeries.qualified_conversation}
           qualifiedCreator={meetingSeries.qualified_creator}
+          invitedEmails={meetingSeries.invited_emails}
           isOngoing={isOngoing}
         />
         <MeetingStatus
@@ -138,6 +143,7 @@ const MeetingListItemComponent: FunctionComponent<MeetingListItemProps> = ({
         <MeetingAction
           meetingInstance={meetingInstance}
           selfUser={selfUser}
+          canManageMeetings={canManageMeetings}
           joinMeeting={openPrep}
           isJoinDisabled={isJoinDisabled}
         />

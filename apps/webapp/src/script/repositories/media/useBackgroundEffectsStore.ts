@@ -21,13 +21,14 @@ import {useStore} from 'zustand';
 import {immer} from 'zustand/middleware/immer';
 import {createStore} from 'zustand/vanilla';
 
-import {Metrics, QualityTier} from './backgroundEffects';
+import type {Metrics} from './backgroundEffects/backgroundEffectsWorkerTypes';
 import {SELFIE_MULTICLASS_MODEL_PATH, SELFIE_SEGMENTER_MODEL_PATH} from './backgroundEffects/pipe/options';
+import type {QualityTier} from './backgroundEffects/quality/definitions';
 import {
   BackgroundEffectSelection,
   DEFAULT_BACKGROUND_EFFECT,
   DEFAULT_BUILTIN_BACKGROUND_ID,
-} from './VideoBackgroundEffects';
+} from './videoBackgroundEffects';
 
 export interface RenderMetrics extends Metrics {
   budget: number;

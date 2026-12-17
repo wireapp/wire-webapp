@@ -8,7 +8,7 @@
  * (at your option) any later version.
  */
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 
 import {isUndefined} from '@sindresorhus/is';
 import {Maybe, Task, Unit} from 'true-myth';
@@ -29,6 +29,7 @@ import {readWebAppReleaseHistory} from './webappReleaseHistoryGit.ts';
 import {planWebAppRelease} from './webappReleasePlan.ts';
 import type {StableWebAppRelease} from './webappStableReleaseGit.ts';
 import {validateWebAppVersion} from './webappVersion.ts';
+import {describe, expect, it} from 'vitest';
 
 const stableCommitSha = 'a'.repeat(40);
 const dispatchCommitSha = 'b'.repeat(40);
@@ -54,7 +55,7 @@ type PreparationTestDependencies = {
 
 function createStableRelease(version: string, tagName: string, commitSha: string): StableWebAppRelease {
   const versionResult = validateWebAppVersion(version);
-  assert(versionResult.isOk);
+  nodeAssert(versionResult.isOk);
 
   return {version: versionResult.value, tagName, commitSha};
 }
@@ -191,7 +192,7 @@ describe('prepareWebAppRelease', () => {
       testDependencies.dependencies,
     ).toPromise();
 
-    assert(actualResult.isOk);
+    nodeAssert(actualResult.isOk);
     expect(testDependencies.plannedRanges).toEqual([
       {
         currentVersion: '1.2.1',
@@ -221,7 +222,7 @@ describe('prepareWebAppRelease', () => {
     });
     const actualResult = await prepareRelease({operation: 'continue'}, testDependencies.dependencies).toPromise();
 
-    assert(actualResult.isOk);
+    nodeAssert(actualResult.isOk);
     expect(actualResult.value).toMatchObject({version: '1.3.0', releaseCommitSha: dispatchCommitSha, action: 'reused'});
     expect(testDependencies.preparedBranchCommits).toEqual([
       {
@@ -256,7 +257,7 @@ describe('prepareWebAppRelease', () => {
         testDependencies.dependencies,
       ).toPromise();
 
-      assert(actualResult.isErr);
+      nodeAssert(actualResult.isErr);
       expect(actualResult.error.message).toContain(options.diagnostic);
       expect(testDependencies.plannedRanges).toEqual([]);
       expect(testDependencies.createdBranches).toEqual([]);
@@ -270,7 +271,7 @@ describe('prepareWebAppRelease', () => {
       testDependencies.dependencies,
     ).toPromise();
 
-    assert(actualResult.isOk);
+    nodeAssert(actualResult.isOk);
     expect(actualResult.value).toMatchObject({
       operation: 'start',
       version: '1.1.0',
@@ -298,7 +299,7 @@ describe('prepareWebAppRelease', () => {
         testDependencies.dependencies,
       ).toPromise();
 
-      assert(actualResult.isOk);
+      nodeAssert(actualResult.isOk);
       expect(actualResult.value).toMatchObject({
         releaseBranch: 'release/1.1.0',
         releaseCommitSha: dispatchCommitSha,
@@ -324,7 +325,7 @@ describe('prepareWebAppRelease', () => {
       testDependencies.dependencies,
     ).toPromise();
 
-    assert(actualResult.isOk);
+    nodeAssert(actualResult.isOk);
     expect(actualResult.value).toMatchObject({releaseBranch: 'release/1.1.0', action: 'created'});
     expect(testDependencies.createdBranches).toEqual([
       {releaseBranch: 'release/1.1.0', targetCommit: dispatchCommitSha},
@@ -341,7 +342,7 @@ describe('prepareWebAppRelease', () => {
     });
     const actualResult = await prepareRelease({operation: 'continue'}, testDependencies.dependencies).toPromise();
 
-    assert(actualResult.isOk);
+    nodeAssert(actualResult.isOk);
     expect(actualResult.value).toMatchObject({
       operation: 'continue',
       version: '1.1.0',
@@ -368,7 +369,7 @@ describe('prepareWebAppRelease', () => {
       testDependencies.dependencies,
     ).toPromise();
 
-    assert(actualResult.isErr);
+    nodeAssert(actualResult.isErr);
     expect(actualResult.error.message).toContain('release reservation conflict');
     expect(testDependencies.plannedVersions).toEqual([]);
   });
@@ -379,7 +380,7 @@ describe('prepareWebAppRelease', () => {
     });
     const actualResult = await prepareRelease({operation: 'continue'}, testDependencies.dependencies).toPromise();
 
-    assert(actualResult.isErr);
+    nodeAssert(actualResult.isErr);
     expect(actualResult.error.message).toContain('Malformed WebApp release branch found in Git history: release/1.2');
   });
 
@@ -387,7 +388,7 @@ describe('prepareWebAppRelease', () => {
     const testDependencies = createPreparationTestDependencies();
     const actualResult = await prepareRelease({operation: 'continue'}, testDependencies.dependencies).toPromise();
 
-    assert(actualResult.isErr);
+    nodeAssert(actualResult.isErr);
     expect(actualResult.error.message).toContain('No active WebApp SemVer release exists');
   });
 
@@ -400,7 +401,7 @@ describe('prepareWebAppRelease', () => {
     });
     const actualResult = await prepareRelease({operation: 'continue'}, testDependencies.dependencies).toPromise();
 
-    assert(actualResult.isErr);
+    nodeAssert(actualResult.isErr);
     expect(actualResult.error.message).toContain('Multiple unresolved WebApp release reservations exist');
   });
 
@@ -413,7 +414,7 @@ describe('prepareWebAppRelease', () => {
     });
     const actualResult = await prepareRelease({operation: 'continue'}, testDependencies.dependencies).toPromise();
 
-    assert(actualResult.isErr);
+    nodeAssert(actualResult.isErr);
     expect(actualResult.error.message).toContain('Remote release branch moved; retry continuation');
     expect(testDependencies.plannedVersions).toEqual([]);
   });

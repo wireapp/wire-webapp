@@ -17,44 +17,18 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
 import {initializeStartupFeatureToggleUrl} from './initializeStartupFeatureToggleUrl';
 import {
   forTestsOnlyFeatureToggleName,
   sendCallLogsFeatureToggleName,
   markAsUnreadFeatureToggleName,
-  e2ePdfPreviewFeatureToggleName,
   previewDefaultEnabledStartupFeatureToggleNames,
 } from './startupFeatureToggleNames';
 import {createStartupFeatureTogglesFromLocationSearch} from './startupFeatureToggles';
 import {updateLocationSearchForStartupFeatureToggle} from './startupFeatureToggleQueryParameters';
 
 describe('initializeStartupFeatureToggleUrl', () => {
-  it.each([
-    {description: 'Edge defaults', selection: '', preview: true, expected: true},
-    {description: 'release defaults', selection: '', preview: false, expected: false},
-    {description: 'release opt-in', selection: '?enabled-features=e2e-pdf-preview', preview: false, expected: true},
-    {description: 'Edge explicit opt-out', selection: '?enabled-features=', preview: true, expected: false},
-    {
-      description: 'Edge explicit other features',
-      selection: '?enabled-features=mark-as-unread',
-      preview: true,
-      expected: false,
-    },
-  ])('resolves encrypted PDF previews with $description', ({selection, preview, expected}) => {
-    let url = new URL(`https://example.com/${selection}`);
-    initializeStartupFeatureToggleUrl({
-      url,
-      defaultEnabledFeatureToggleNames: preview ? previewDefaultEnabledStartupFeatureToggleNames : [],
-      replaceUrl(replacement) {
-        url = new URL(replacement);
-      },
-    });
-
-    const toggles = createStartupFeatureTogglesFromLocationSearch(url.search);
-
-    expect(toggles.isFeatureToggleEnabled(e2ePdfPreviewFeatureToggleName)).toBe(expected);
-  });
-
   it.each([
     {description: 'Edge defaults', selection: '', preview: true, expectedEnabled: true},
     {description: 'release defaults', selection: '', preview: false, expectedEnabled: false},
@@ -88,7 +62,7 @@ describe('initializeStartupFeatureToggleUrl', () => {
   });
   it('initializes injected defaults while preserving the original URL, unrelated parameters, and fragment', () => {
     const url = new URL('https://example.com/app?return=a%20b&filter=one&filter=two#preferences');
-    const replaceUrl = jest.fn();
+    const replaceUrl = vi.fn();
 
     initializeStartupFeatureToggleUrl({
       url,
@@ -111,7 +85,7 @@ describe('initializeStartupFeatureToggleUrl', () => {
     '?enabled-features=%20%2C%20',
     '?enabled-features=&enabled-features=for-tests-only',
   ])('preserves an existing selection verbatim: %s', locationSearch => {
-    const replaceUrl = jest.fn();
+    const replaceUrl = vi.fn();
 
     initializeStartupFeatureToggleUrl({
       url: new URL(`https://example.com/${locationSearch}#preferences`),
@@ -123,7 +97,7 @@ describe('initializeStartupFeatureToggleUrl', () => {
   });
 
   it('leaves a missing selection untouched when no defaults are injected', () => {
-    const replaceUrl = jest.fn();
+    const replaceUrl = vi.fn();
 
     initializeStartupFeatureToggleUrl({
       url: new URL('https://example.com/?return=a%20b#preferences'),
@@ -167,7 +141,7 @@ describe('initializeStartupFeatureToggleUrl', () => {
       featureToggleName: forTestsOnlyFeatureToggleName,
       shouldEnableFeatureToggle: false,
     });
-    const replaceUrl = jest.fn();
+    const replaceUrl = vi.fn();
 
     initializeStartupFeatureToggleUrl({
       url: new URL(`https://example.com/${locationSearch}`),

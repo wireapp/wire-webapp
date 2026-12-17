@@ -18,6 +18,7 @@
  */
 
 import {isMarkdownText, sanitizeMarkdown} from './markdownUtil';
+import {describe, expect, it} from 'vitest';
 
 describe('markdownUtil', () => {
   describe('isMarkdownText', () => {

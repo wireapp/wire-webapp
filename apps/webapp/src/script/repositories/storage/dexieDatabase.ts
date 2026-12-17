@@ -20,12 +20,18 @@
 import {isUndefined} from '@sindresorhus/is';
 import {Dexie, Table, Transaction} from 'dexie';
 
-import {AmplifyRecord, ConversationRecord, CryptoboxRecord, EventRecord, UserRecord} from './record';
+import type {AmplifyRecord} from './record/amplifyRecord';
 import {ClientRecord} from './record/clientRecord';
+import type {ConversationRecord} from './record/conversationRecord';
+import type {CryptoboxRecord} from './record/cryptoboxRecord';
+import type {EventRecord} from './record/eventRecord';
 import {GroupIdRecord} from './record/groupIdRecord';
+import type {UserRecord} from './record/userRecord';
 import {StorageSchemata} from './storageSchemata';
 
-import {getLogger, Logger} from '../../util/logger';
+import type {Logger} from '../../logger/logger';
+import type {OperationSnapshot} from '../../outbox/types';
+import {getLogger} from '../../util/logger';
 
 /**
  * TypeScript representation of local IndexedDB schema managed with Dexie.
@@ -39,6 +45,7 @@ export class DexieDatabase extends Dexie {
   conversations: Table<ConversationRecord, string>;
   events: Table<EventRecord, number>;
   keys: Table<CryptoboxRecord, string>;
+  outbox: Table<OperationSnapshot, number>;
   prekeys: Table<CryptoboxRecord, string>;
   sessions: Table<CryptoboxRecord, string>;
   users: Table<UserRecord, string>;
@@ -50,7 +57,7 @@ export class DexieDatabase extends Dexie {
     super(dbName);
     this.logger = getLogger('Dexie');
 
-    void this.initDbSchema();
+    this.initDbSchema();
 
     this.amplify = this.table(StorageSchemata.OBJECT_STORE.AMPLIFY);
     this.clients = this.table(StorageSchemata.OBJECT_STORE.CLIENTS);
@@ -58,19 +65,20 @@ export class DexieDatabase extends Dexie {
     this.conversations = this.table(StorageSchemata.OBJECT_STORE.CONVERSATIONS);
     this.events = this.table(StorageSchemata.OBJECT_STORE.EVENTS);
     this.keys = this.table(StorageSchemata.OBJECT_STORE.KEYS);
+    this.outbox = this.table(StorageSchemata.OBJECT_STORE.OUTBOX);
     this.prekeys = this.table(StorageSchemata.OBJECT_STORE.PRE_KEYS);
     this.sessions = this.table(StorageSchemata.OBJECT_STORE.SESSIONS);
     this.users = this.table(StorageSchemata.OBJECT_STORE.USERS);
     this.groupIds = this.table(StorageSchemata.OBJECT_STORE.GROUP_IDS);
   }
 
-  private readonly initDbSchema = async (): Promise<void> => {
+  private readonly initDbSchema = (): void => {
     StorageSchemata.SCHEMATA.forEach(({schema, upgrade, version}) => {
       const versionInstance = this.version(version).stores(schema);
       if (!isUndefined(upgrade)) {
         versionInstance.upgrade((transaction: Transaction) => {
           this.logger.warn(`Database upgrade to version '${version}'`, {databaseName: this.name, version});
-          upgrade(transaction, this);
+          return upgrade(transaction, this);
         });
       }
     });
@@ -82,7 +90,7 @@ export class DexieDatabase extends Dexie {
       if (!isUndefined(upgrade) && version > archiveVersion) {
         await this.transaction('rw', this.tables, transaction => {
           this.logger.info(`Running DB schema update for version '${version}'`, {databaseName: this.name, version});
-          upgrade(transaction, this);
+          return upgrade(transaction, this);
         });
       }
     }

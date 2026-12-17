@@ -19,7 +19,7 @@
 
 import {ZipWriter} from '@zip.js/zip.js/index-native.js';
 
-import type {BrowserLogArchive, BrowserLogArchiveOptions, BrowserLogArchiveEntry} from './exportBrowserLogs';
+import type {BrowserLogArchive, BrowserLogArchiveOptions, BrowserLogArchiveEntry} from './browserLogExportTypes';
 
 export function createBrowserLogZipArchive(options: BrowserLogArchiveOptions): BrowserLogArchive {
   const {destination, signal} = options;

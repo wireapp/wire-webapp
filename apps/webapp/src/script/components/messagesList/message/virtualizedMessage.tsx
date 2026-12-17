@@ -17,25 +17,25 @@
  *
  */
 
-import React, {useLayoutEffect, useRef, useEffect, type FunctionComponent} from 'react';
+import React, {useLayoutEffect, useRef, useEffect, type FunctionComponent, type ReactElement} from 'react';
 
 import {isNull} from '@sindresorhus/is';
 import cx from 'classnames';
 
-import {ElementType, MessageDetails} from './contentMessage/asset/textMessageRenderer';
+import type {ElementType, MessageDetails} from './contentMessage/asset/textMessageRenderer/textMessageRenderer';
 import {MessageWrapper} from './messageWrapper';
 import {useMessageFocusedTabIndex} from './util';
 
 import {QualifiedId} from '../../../apiClient/user/qualifiedId';
-import type {MessageRepository} from '../../../repositories/conversation/MessageRepository';
-import type {Conversation} from '../../../repositories/entity/Conversation';
+import type {MessageRepository} from '../../../repositories/conversation/messageRepository';
+import type {Conversation} from '../../../repositories/entity/conversation';
 import type {ContentMessage} from '../../../repositories/entity/message/contentMessage';
 import type {DecryptErrorMessage} from '../../../repositories/entity/message/decryptErrorMessage';
 import type {MemberMessage as MemberMessageEntity} from '../../../repositories/entity/message/memberMessage';
 import {Message as BaseMessage} from '../../../repositories/entity/message/message';
-import type {User} from '../../../repositories/entity/User';
-import {ServiceEntity} from '../../../repositories/integration/ServiceEntity';
-import {TeamState} from '../../../repositories/team/TeamState';
+import type {User} from '../../../repositories/entity/user/user';
+import {ServiceEntity} from '../../../repositories/integration/serviceEntity';
+import {TeamState} from '../../../repositories/team/teamState';
 import type {UserRepository} from '../../../repositories/user/userRepository';
 import {useKoSubscribableChildren} from '../../../util/componentUtil';
 import {getAllFocusableElements, setElementsTabIndex} from '../../../util/focusUtil';
@@ -82,6 +82,10 @@ interface MessageParams extends MessageActions {
   setMsgElementsFocusable: (isMsgElementsFocusable: boolean) => void;
   measureElement?: (element: HTMLElement | null) => void;
   index?: number;
+  /**
+   * Puts this offline notice right above the message, inside the measured element so that the row keeps its height
+   */
+  offlineNotice?: ReactElement | null;
 }
 
 export const Message: FunctionComponent<MessageParams> = (props: MessageParams) => {
@@ -96,6 +100,7 @@ export const Message: FunctionComponent<MessageParams> = (props: MessageParams) 
     setMsgElementsFocusable,
     measureElement,
     index,
+    offlineNotice,
   } = props;
   const messageElementRef = useRef<HTMLDivElement | null>(null);
   const {status, ephemeral_expires} = useKoSubscribableChildren(message, ['status', 'ephemeral_expires']);
@@ -169,6 +174,7 @@ export const Message: FunctionComponent<MessageParams> = (props: MessageParams) 
         return handleFocus(message.id);
       }}
     >
+      {offlineNotice}
       <MessageWrapper
         {...props}
         hideHeader={hideHeader}

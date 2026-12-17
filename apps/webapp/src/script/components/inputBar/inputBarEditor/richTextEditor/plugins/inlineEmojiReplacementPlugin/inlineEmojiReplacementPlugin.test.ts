@@ -17,6 +17,7 @@
  */
 
 import {findAndTransformEmoji} from './inlineEmojiReplacementPlugin';
+import {describe, expect, it} from 'vitest';
 
 type EmojiReplacementCharacterizationTestCase = {
   readonly description: string;

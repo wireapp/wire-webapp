@@ -18,12 +18,14 @@
  */
 
 import {render, fireEvent} from '@testing-library/react';
+import {describe, expect, it, type Mock, vi} from 'vitest';
+
 import {CONVERSATION_TYPE} from '../../../../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../../../../../apiClient/team/feature/featureList.types';
 
-import {Conversation} from '../../../../../repositories/entity/Conversation';
-import {User} from '../../../../../repositories/entity/User';
-import {ServiceEntity} from '../../../../../repositories/integration/ServiceEntity';
+import {Conversation} from '../../../../../repositories/entity/conversation';
+import {User} from '../../../../../repositories/entity/user/user';
+import {ServiceEntity} from '../../../../../repositories/integration/serviceEntity';
 import {createUuid} from '../../../../../util/uuid';
 import {
   createRootContextValueForTest,
@@ -45,7 +47,7 @@ const rootProviderWrapper = createRootProviderWrapperForTest(rootContextValue);
 type GetDefaultPropsResult = {
   isActiveGroupParticipant: boolean;
   canRenameGroup: boolean;
-  updateConversationName: jest.Mock<any, any, any>;
+  updateConversationName: Mock;
   userParticipants: User[];
   serviceParticipants: ServiceEntity[];
   allUsersCount: number;
@@ -56,7 +58,7 @@ const getDefaultProps = (): GetDefaultPropsResult => {
   return {
     isActiveGroupParticipant: true,
     canRenameGroup: true,
-    updateConversationName: jest.fn(),
+    updateConversationName: vi.fn(),
     userParticipants: new Array(participant),
     serviceParticipants: new Array(service),
     allUsersCount: 0,

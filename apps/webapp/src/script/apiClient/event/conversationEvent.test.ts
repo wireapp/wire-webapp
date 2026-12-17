@@ -23,6 +23,7 @@ import {
   type ConversationDeleteMeetingEvent,
   type ConversationEvent,
 } from './conversationEvent';
+import {describe, expect, it} from 'vitest';
 
 describe('CONVERSATION_EVENT', () => {
   it('recognizes conversation.delete-meeting with the same payload as conversation.delete', () => {

@@ -19,7 +19,7 @@
 
 import {CSSObject} from '@emotion/react';
 
-import {Theme} from '../../identity/theme';
+import type {Theme} from '../../identity/theme/theme';
 
 export const dateTimePickerContentStyles: CSSObject = {
   display: 'flex',

@@ -22,9 +22,9 @@ import {type FunctionComponent} from 'react';
 
 import {CSSObject} from '@emotion/react';
 
-import {COLOR} from '../../identity';
-import {INPUT_CLASSNAME, INPUT_GROUP} from '../input';
-import {INPUT_SUBMIT_COMBO_CLASSNAME} from '../inputSubmitCombo';
+import {COLOR} from '../../identity/colors/colors';
+import {INPUT_CLASSNAME, INPUT_GROUP} from '../input/input';
+import {INPUT_SUBMIT_COMBO_CLASSNAME} from '../inputSubmitCombo/inputSubmitCombo';
 
 export type InputBlockProps<T = HTMLDivElement> = React.HTMLProps<T>;
 

@@ -26,9 +26,10 @@ import {IndexedDBEngine} from './indexedDatabaseEngine';
 import {StorageSchemata} from './storageSchemata';
 
 import type {CRUDEngine} from '../../core/storage/engine/crudEngine';
-import {RecordNotFoundError} from '../../core/storage/engine/error';
+import {RecordNotFoundError} from '../../core/storage/engine/error/recordNotFoundError';
 import {StorageError} from '../../error/storageError';
-import {Logger, getLogger} from '../../util/logger';
+import type {Logger} from '../../logger/logger';
+import {getLogger} from '../../util/logger';
 import {loadValue, storeValue} from '../../util/storageUtil';
 import {toError} from '../../util/toError';
 

@@ -21,19 +21,19 @@ import {FC, useMemo, useState} from 'react';
 
 import {isNullOrUndefined} from '@sindresorhus/is';
 
-import {FadingScrollbar} from '../../../components/fadingScrollbar';
-import {SearchInput} from '../../../components/SearchInput';
-import {UserSearchableList} from '../../../components/UserSearchableList';
+import {FadingScrollbar} from '../../../components/fadingScrollbar/fadingScrollbar';
+import {SearchInput} from '../../../components/searchInput/searchInput';
+import {UserSearchableList} from '../../../components/userSearchableList/userSearchableList';
 import {isServiceEntity} from '../../../guards/service';
-import {ConversationRepository} from '../../../repositories/conversation/ConversationRepository';
-import {Conversation} from '../../../repositories/entity/Conversation';
-import {User} from '../../../repositories/entity/User';
+import {ConversationRepository} from '../../../repositories/conversation/conversationRepository';
+import {Conversation} from '../../../repositories/entity/conversation';
+import {User} from '../../../repositories/entity/user/user';
 import {SearchRepository} from '../../../repositories/search/searchRepository';
-import {TeamRepository} from '../../../repositories/team/TeamRepository';
+import {TeamRepository} from '../../../repositories/team/teamRepository';
 import {useKoSubscribableChildren} from '../../../util/componentUtil';
 import {sortUsersByPriority} from '../../../util/stringUtil';
 import {useApplicationContext} from '../../rootProvider';
-import {PanelHeader} from '../panelHeader';
+import {PanelHeader} from '../panelHeader/panelHeader';
 import {PanelEntity, PanelState} from '../rightSidebar';
 
 interface ConversationParticipantsProps {

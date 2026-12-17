@@ -20,7 +20,9 @@
 import {act, render, waitFor} from '@testing-library/react';
 import {assertNotNullOrUndefined} from '@sindresorhus/is';
 
-import {ClientEntity} from '../../../../../../../repositories/client/ClientEntity';
+import {describe, expect, it, vi} from 'vitest';
+
+import {ClientEntity} from '../../../../../../../repositories/client/clientEntity';
 import {withTheme} from '../../../../../../../auth/util/test/testUtil';
 import {
   createRootContextValueForTest,
@@ -39,12 +41,12 @@ describe('DeviceDetailsPreferences', () => {
   device.time = new Date().toISOString();
   const defaultParams = {
     device,
-    getFingerprint: jest.fn().mockResolvedValue('00000000'),
-    getCertificate: jest.fn().mockResolvedValue('00000000'),
-    onClose: jest.fn(),
-    onRemove: jest.fn(),
-    onResetSession: jest.fn().mockResolvedValue(undefined),
-    onVerify: jest.fn((_, isVerified) => {
+    getFingerprint: vi.fn().mockResolvedValue('00000000'),
+    getCertificate: vi.fn().mockResolvedValue('00000000'),
+    onClose: vi.fn(),
+    onRemove: vi.fn(),
+    onResetSession: vi.fn().mockResolvedValue(undefined),
+    onVerify: vi.fn((_, isVerified) => {
       return device.meta?.isVerified(isVerified);
     }),
   };
@@ -69,30 +71,29 @@ describe('DeviceDetailsPreferences', () => {
     await waitFor(() => {
       return getAllByText('00');
     });
-    jest.useFakeTimers();
-    act(() => {
-      getByText('preferencesDevicesSessionReset').click();
-    });
-    expect(defaultParams.onResetSession).toHaveBeenCalled();
-    expect(getByText('preferencesDevicesSessionOngoing')).toBeDefined();
-    act(() => {
-      jest.advanceTimersToNextTimer();
-    });
-    await waitFor(() => {
-      return getAllByText('preferencesDevicesSessionConfirmation');
-    });
-    expect(getByText('preferencesDevicesSessionConfirmation')).toBeDefined();
+    vi.useFakeTimers();
 
-    act(() => {
-      jest.advanceTimersToNextTimer();
-      jest.advanceTimersToNextTimer();
-    });
-    await waitFor(() => {
-      return getAllByText('preferencesDevicesSessionReset');
-    });
-    expect(queryByText('preferencesDevicesSessionConfirmation')).toBeNull();
-    expect(queryByText('preferencesDevicesSessionOngoing')).toBeNull();
-    expect(getByText('preferencesDevicesSessionReset')).toBeDefined();
+    try {
+      await act(async () => {
+        getByText('preferencesDevicesSessionReset').click();
+      });
+      expect(defaultParams.onResetSession).toHaveBeenCalled();
+      expect(getByText('preferencesDevicesSessionOngoing')).toBeDefined();
+      act(() => {
+        vi.advanceTimersToNextTimer();
+      });
+      expect(getByText('preferencesDevicesSessionConfirmation')).toBeDefined();
+
+      act(() => {
+        vi.advanceTimersToNextTimer();
+      });
+      expect(queryByText('preferencesDevicesSessionConfirmation')).toBeNull();
+      expect(queryByText('preferencesDevicesSessionOngoing')).toBeNull();
+      expect(getByText('preferencesDevicesSessionReset')).toBeDefined();
+    } finally {
+      vi.clearAllTimers();
+      vi.useRealTimers();
+    }
   });
 
   it('toggles verification', async () => {

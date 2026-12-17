@@ -26,8 +26,8 @@ import {isNonEmptyString} from '@sindresorhus/is';
 import {styles as actionLinkButtonStyles} from './actionLinkButton.style';
 
 import {COLOR_V2} from '../../identity/colorsV2/colorsV2';
-import {Theme} from '../../identity/theme';
-import {LinkProps, linkStyle, filterLinkProps} from '../link';
+import type {Theme} from '../../identity/theme/theme';
+import {type LinkProps, linkStyle, filterLinkProps} from '../link/link';
 
 type VisualProps = Pick<LinkProps, 'bold' | 'color' | 'fontSize' | 'textTransform'> & {
   disabled?: boolean;

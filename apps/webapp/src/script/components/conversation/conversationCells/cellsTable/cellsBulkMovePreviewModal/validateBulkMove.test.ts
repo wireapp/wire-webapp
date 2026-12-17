@@ -3,6 +3,7 @@ import {Maybe} from 'true-myth';
 import {CellNode, CellNodeType} from '../../../../../types/cellNode';
 
 import {isBulkMoveValid} from './validateBulkMove';
+import {describe, expect, it} from 'vitest';
 
 const conversationQualifiedId = {id: 'conversation-id', domain: 'example.com'};
 

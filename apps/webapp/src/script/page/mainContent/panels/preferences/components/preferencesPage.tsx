@@ -21,7 +21,7 @@ import {FC} from 'react';
 
 import {buttonsStyle, contentStyle, titleStyle, wrapperStyle} from './preferencesPage.styles';
 
-import {FadingScrollbar} from '../../../../../components/fadingScrollbar';
+import {FadingScrollbar} from '../../../../../components/fadingScrollbar/fadingScrollbar';
 import {IconButton, IconButtonVariant} from '../../../../../uiKit/inputs/iconButton/iconButton';
 import {useMatchMedia} from '../../../../../uiKit/layout/matchMedia/matchMedia';
 import {QUERY} from '../../../../../uiKit/utils/mediaQueries';

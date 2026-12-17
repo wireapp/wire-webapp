@@ -17,6 +17,8 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
+
 import {AssetType} from '../../assets/assetType';
 import {translateForTest} from '../../../util/test/translateForTest';
 
@@ -28,12 +30,59 @@ import {Multipart} from './multipart';
 import {PingMessage} from './pingMessage';
 import {Text} from './text';
 
+import {StatusType} from '../../../message/statusType';
 import {SuperType} from '../../../message/superType';
 
 describe('Message', () => {
+  describe.each(['isReactable', 'isReplyable'] as const)('%s', method => {
+    function createContentMessage(status: StatusType): ContentMessage {
+      const message = new ContentMessage('message-id', translateForTest);
+      message.status(status);
+      message.assets.push(new Text('', 'hello'));
+      return message;
+    }
+
+    it('allows a sent message', () => {
+      expect(createContentMessage(StatusType.SENT)[method](false)).toBe(true);
+    });
+
+    it('refuses a message that is sending when it does not wait in the outbox', () => {
+      expect(createContentMessage(StatusType.SENDING)[method](false)).toBe(false);
+    });
+
+    it('allows a message that is sending when it waits in the outbox', () => {
+      expect(createContentMessage(StatusType.SENDING)[method](true)).toBe(true);
+    });
+
+    it('still refuses a pending ephemeral message', () => {
+      const message = createContentMessage(StatusType.SENDING);
+      message.ephemeral_expires(1000);
+
+      expect(message[method](true)).toBe(false);
+    });
+  });
+
+  describe('isChangeRefused', () => {
+    it.each([
+      [StatusType.SENT, true, true],
+      [StatusType.DELIVERED, true, true],
+      [StatusType.FAILED, true, false],
+      [StatusType.FEDERATION_ERROR, true, false],
+      [StatusType.SENDING, true, false],
+      [StatusType.FAILED, false, false],
+      [StatusType.SENT, false, false],
+      [StatusType.SENDING, false, false],
+    ])('for a %s message with offline %s: %s', (status, isOffline, expected) => {
+      const message = new ContentMessage(undefined, translateForTest);
+      message.status(status);
+
+      expect(message.isChangeRefused(isOffline)).toBe(expected);
+    });
+  });
+
   describe('translation injection', () => {
     it('uses the injected translate function for ephemeral captions', () => {
-      const translate = jest.fn((translationKey: string) => {
+      const translate = vi.fn((translationKey: string) => {
         return `translated:${translationKey}`;
       });
       const message = new Message('message-id', undefined, translate);
@@ -44,7 +93,7 @@ describe('Message', () => {
     });
 
     it('uses the injected translate function for ping captions', () => {
-      const translate = jest.fn((translationKey: string) => {
+      const translate = vi.fn((translationKey: string) => {
         return `translated:${translationKey}`;
       });
       const message = new PingMessage(translate);
@@ -53,7 +102,7 @@ describe('Message', () => {
     });
 
     it('uses the injected translate function for timer update captions', () => {
-      const translate = jest.fn((translationKey: string, substitutions?: Record<string, string | number>) => {
+      const translate = vi.fn((translationKey: string, substitutions?: Record<string, string | number>) => {
         if (translationKey === 'conversationUpdatedTimer') {
           return `translated:${translationKey}:${substitutions?.time}`;
         }

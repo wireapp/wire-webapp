@@ -19,15 +19,17 @@
 
 import type {FunctionComponent} from 'react';
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNull} from '@sindresorhus/is';
 
 import {avatarWrapperStyles, textStyles, wrapperStyles} from './cellsTableOwnerColumn.styles';
 
-import {User} from '../../../../../../repositories/entity/User';
-import {Avatar, AVATAR_SIZE} from '../../../../../avatar';
-import {showUserModal} from '../../../../../Modals/UserModal';
+import {User} from '../../../../../../repositories/entity/user/user';
+import {Avatar, AVATAR_SIZE} from '../../../../../avatar/avatar';
+import {showUserModal} from '../../../../../modals/userModal/userModal.state';
 
 interface CellsTableOwnerColumnProps {
+  fireAndForgetInvoker: FireAndForgetInvoker;
   owner: string;
   user: User | null;
 }
@@ -35,6 +37,7 @@ interface CellsTableOwnerColumnProps {
 export const CellsTableOwnerColumn: FunctionComponent<CellsTableOwnerColumnProps> = ({
   owner,
   user,
+  fireAndForgetInvoker,
 }: CellsTableOwnerColumnProps) => {
   if (isNull(user)) {
     return <span css={textStyles}>{owner}</span>;
@@ -48,7 +51,7 @@ export const CellsTableOwnerColumn: FunctionComponent<CellsTableOwnerColumnProps
       }}
     >
       <div css={avatarWrapperStyles}>
-        <Avatar participant={user} avatarSize={AVATAR_SIZE.XXX_SMALL} />
+        <Avatar participant={user} avatarSize={AVATAR_SIZE.XXX_SMALL} fireAndForgetInvoker={fireAndForgetInvoker} />
       </div>
       <span css={textStyles}>{user.name()}</span>
     </button>

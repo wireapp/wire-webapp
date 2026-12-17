@@ -18,18 +18,20 @@
  */
 
 import {fireEvent, render, screen} from '@testing-library/react';
+import {describe, expect, it, type Mock, vi} from 'vitest';
 
 import {MeetingStatus, type MeetingStatusProps} from './meetingStatus';
 import {MeetingTemporalStatuses} from '../../../../utils/meetingStatusUtil';
 import {translateForTest} from '../../../../../../util/test/translateForTest';
-import {withThemeAndRootContext} from '../../../../../../auth/util/test/testUtil';
+import {StyledApp} from '../../../../../../uiKit/layout/styledApp/styledApp';
+import {THEME_ID} from '../../../../../../uiKit/identity/theme/theme';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../../../../page/testSupport/rootContextTestSupport';
 
-const createTestProps = (): MeetingStatusProps & {joinMeeting: jest.Mock} => {
-  const joinMeeting = jest.fn();
+const createTestProps = (): MeetingStatusProps & {joinMeeting: Mock} => {
+  const joinMeeting = vi.fn();
 
   return {
     temporalStatus: MeetingTemporalStatuses.ON_GOING,
@@ -39,14 +41,18 @@ const createTestProps = (): MeetingStatusProps & {joinMeeting: jest.Mock} => {
   };
 };
 
-const rootContextValue = createRootContextValueForTest({translate: translateForTest});
-const rootProviderWrapper = createRootProviderWrapperForTest(rootContextValue);
-
 describe('MeetingStatus', () => {
   it('calls joinMeeting when the Join button is clicked on an ongoing meeting', () => {
     const {joinMeeting, ...props} = createTestProps();
+    const rootProviderWrapper = createRootProviderWrapperForTest(
+      createRootContextValueForTest({translate: translateForTest}),
+    );
 
-    render(withThemeAndRootContext(<MeetingStatus {...props} joinMeeting={joinMeeting} />, rootProviderWrapper));
+    render(
+      <StyledApp themeId={THEME_ID.DEFAULT}>
+        {rootProviderWrapper({children: <MeetingStatus {...props} joinMeeting={joinMeeting} />})}
+      </StyledApp>,
+    );
 
     fireEvent.click(screen.getByRole('button', {name: translateForTest('callJoin')}));
 
@@ -55,34 +61,44 @@ describe('MeetingStatus', () => {
 
   it('shows Participating when the user is attending the meeting call', () => {
     const {joinMeeting: _joinMeeting, ...props} = createTestProps();
-
-    render(
-      withThemeAndRootContext(
-        <MeetingStatus {...props} joinMeeting={jest.fn()} isJoinDisabled isCallActive />,
-        rootProviderWrapper,
-      ),
+    const rootProviderWrapper = createRootProviderWrapperForTest(
+      createRootContextValueForTest({translate: translateForTest}),
     );
 
-    expect(screen.getByText(translateForTest('meetings.meetingStatus.participating'))).toBeInTheDocument();
-    expect(screen.queryByRole('button', {name: translateForTest('callJoin')})).not.toBeInTheDocument();
+    render(
+      <StyledApp themeId={THEME_ID.DEFAULT}>
+        {rootProviderWrapper({
+          children: <MeetingStatus {...props} joinMeeting={vi.fn()} isJoinDisabled isCallActive />,
+        })}
+      </StyledApp>,
+    );
+
+    expect(screen.getByText(translateForTest('meetings.meetingStatus.participating'))).toBeDefined();
+    expect(screen.queryByRole('button', {name: translateForTest('callJoin')})).toBeNull();
   });
 
   it('shows Participating even when the meeting is past its scheduled end', () => {
     const {joinMeeting: _joinMeeting, ...props} = createTestProps();
-
-    render(
-      withThemeAndRootContext(
-        <MeetingStatus
-          {...props}
-          temporalStatus={MeetingTemporalStatuses.PAST}
-          joinMeeting={jest.fn()}
-          isJoinDisabled
-          isCallActive
-        />,
-        rootProviderWrapper,
-      ),
+    const rootProviderWrapper = createRootProviderWrapperForTest(
+      createRootContextValueForTest({translate: translateForTest}),
     );
 
-    expect(screen.getByText(translateForTest('meetings.meetingStatus.participating'))).toBeInTheDocument();
+    render(
+      <StyledApp themeId={THEME_ID.DEFAULT}>
+        {rootProviderWrapper({
+          children: (
+            <MeetingStatus
+              {...props}
+              temporalStatus={MeetingTemporalStatuses.PAST}
+              joinMeeting={vi.fn()}
+              isJoinDisabled
+              isCallActive
+            />
+          ),
+        })}
+      </StyledApp>,
+    );
+
+    expect(screen.getByText(translateForTest('meetings.meetingStatus.participating'))).toBeDefined();
   });
 });

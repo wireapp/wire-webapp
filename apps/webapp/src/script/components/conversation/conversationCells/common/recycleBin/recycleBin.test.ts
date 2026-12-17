@@ -20,6 +20,7 @@
 import {getCellsFilesPath} from '../getCellsFilesPath/getCellsFilesPath';
 
 import {isPathInRecycleBin} from './recycleBin';
+import {describe, expect, it} from 'vitest';
 
 describe('isPathInRecycleBin', () => {
   it.each(['recycle_bin', 'recycle_bin/folder', 'recycle_bin/recycle_bin', 'recycle_bin/deleted-file/nested-folder'])(

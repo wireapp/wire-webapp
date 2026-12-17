@@ -21,14 +21,14 @@ import React, {useEffect, type FunctionComponent} from 'react';
 
 import {isNonEmptyString} from '@sindresorhus/is';
 import {connect} from 'react-redux';
-import {AnyAction, Dispatch} from 'redux';
 
 import {Page} from './page';
 
 import type {RegisteredClient} from '../../apiClient/client/registeredClient';
-import {UrlUtil, StringUtil} from '../../commons/util';
-import {Runtime} from '../../commons/util/Runtime';
-import {Config} from '../../Config';
+import {Runtime} from '../../commons/util/runtime';
+import {capitalize} from '../../commons/util/stringUtil';
+import {hasURLParameter} from '../../commons/util/urlUtil';
+import {Config} from '../../config';
 import {useApplicationContext} from '../../page/rootProvider';
 import {Button, ButtonVariant} from '../../uiKit/inputs/button/button';
 import {ContainerXS} from '../../uiKit/layout/container/container';
@@ -38,7 +38,7 @@ import {QUERY} from '../../uiKit/utils/mediaQueries';
 import {useTimeout} from '../../uiKit/utils/useTimeout';
 import {ClientList} from '../component/clientList';
 import {actionRoot as ROOT_ACTIONS} from '../module/action/';
-import {RootState, bindActionCreators, type ThunkAction} from '../module/reducer';
+import type {RootState, ThunkDispatch} from '../module/reducer';
 import {QUERY_KEY} from '../route';
 import {getEnterpriseLoginV2FF} from '../util/helpers';
 import {getOAuthQueryString} from '../util/oauthUtil';
@@ -49,13 +49,13 @@ const ClientManagerComponent: FunctionComponent<Props & ConnectedProps & Dispatc
   doGetAllClients,
   doLogout,
 }: Props & ConnectedProps & DispatchProps) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const SFAcode = localStorage.getItem(QUERY_KEY.CONVERSATION_CODE);
-  const isOauth = UrlUtil.hasURLParameter(QUERY_KEY.SCOPE, getOAuthQueryString(window.location));
+  const isOauth = hasURLParameter(QUERY_KEY.SCOPE, getOAuthQueryString(window.location));
   const isMobile = useMatchMedia(QUERY.mobile);
   const isEnterpriseLoginV2Enabled = getEnterpriseLoginV2FF();
 
-  const device = StringUtil.capitalize(Runtime.getBrowserName());
+  const device = capitalize(Runtime.getBrowserName());
 
   const timeRemaining = JSON.parse(localStorage.getItem(QUERY_KEY.JOIN_EXPIRES) ?? '{}')?.data ?? Date.now();
 
@@ -64,17 +64,19 @@ const ClientManagerComponent: FunctionComponent<Props & ConnectedProps & Dispatc
     () => {
       localStorage.removeItem(QUERY_KEY.CONVERSATION_CODE);
       localStorage.removeItem(QUERY_KEY.JOIN_EXPIRES);
-      void logout();
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await logout();
+      });
     },
     timeRemaining - Date.now() > 0 ? timeRemaining - Date.now() : 0,
   );
 
   useEffect(() => {
-    void doGetAllClients();
+    fireAndForgetInvoker.fireAndForget(doGetAllClients);
     if (isNonEmptyString(SFAcode)) {
       startTimeout();
     }
-  }, [SFAcode, doGetAllClients, startTimeout]);
+  }, [SFAcode, doGetAllClients, fireAndForgetInvoker, startTimeout]);
 
   const logout = async (): Promise<void> => {
     try {
@@ -132,18 +134,19 @@ const mapStateToProps = (): RootState extends never ? never : {} => {
 
 type DispatchProps = ReturnType<typeof mapDispatchToProps>;
 type MapDispatchToPropsResult = {
-  doGetAllClients: () => ThunkAction<Promise<RegisteredClient[]>>;
-  doLogout: () => ThunkAction;
+  readonly doGetAllClients: () => Promise<RegisteredClient[]>;
+  readonly doLogout: () => Promise<void>;
 };
-const mapDispatchToProps = (dispatch: Dispatch<AnyAction>): MapDispatchToPropsResult => {
-  return bindActionCreators(
-    {
-      doGetAllClients: ROOT_ACTIONS.clientAction.doGetAllClients,
-      doLogout: ROOT_ACTIONS.authAction.doLogout,
+function mapDispatchToProps(dispatch: ThunkDispatch): MapDispatchToPropsResult {
+  return {
+    doGetAllClients(): Promise<RegisteredClient[]> {
+      return dispatch(ROOT_ACTIONS.clientAction.doGetAllClients());
     },
-    dispatch,
-  );
-};
+    doLogout(): Promise<void> {
+      return dispatch(ROOT_ACTIONS.authAction.doLogout());
+    },
+  };
+}
 
 const ClientManager = connect(mapStateToProps, mapDispatchToProps)(ClientManagerComponent);
 

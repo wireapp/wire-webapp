@@ -17,6 +17,7 @@
  *
  */
 
+import {describe, expect, it, type Mock, vi} from 'vitest';
 import {useEffect} from 'react';
 
 import {LexicalComposer} from '@lexical/react/LexicalComposer';
@@ -37,10 +38,10 @@ const EditorCapturePlugin = ({onReady}: {onReady: (editor: LexicalEditor) => voi
   return null;
 };
 
-type RenderPluginResult = {editor: LexicalEditor; onError: jest.Mock<any, any, any>};
+type RenderPluginResult = {editor: LexicalEditor; onError: Mock};
 const renderPlugin = (): RenderPluginResult => {
-  const onError = jest.fn();
-  const onReady = jest.fn<void, [LexicalEditor]>();
+  const onError = vi.fn();
+  const onReady = vi.fn<(...mockArguments: [LexicalEditor]) => void>();
 
   render(
     <LexicalComposer initialConfig={{namespace: 'PlainTextPastePluginTest', onError}}>
@@ -54,9 +55,9 @@ const renderPlugin = (): RenderPluginResult => {
   return {editor: onReady.mock.calls[0][0], onError};
 };
 
-type CreatePasteEventResult = {event: ClipboardEvent; preventDefault: jest.Mock<any, any, any>};
+type CreatePasteEventResult = {event: ClipboardEvent; preventDefault: Mock};
 const createPasteEvent = (plainText: string): CreatePasteEventResult => {
-  const preventDefault = jest.fn();
+  const preventDefault = vi.fn();
   const event = {
     clipboardData: {
       getData: () => {

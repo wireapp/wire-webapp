@@ -17,24 +17,78 @@
  *
  */
 
-import {noop} from 'noop-esm';
+import {beforeAll, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {defaultWorkerOpts} from './options';
 
 describe('Background effects worker diagnostics', () => {
-  it('keeps worker initialization failure details in console text and the error notification', async () => {
+  let consoleErrorObserver: Mock<typeof console.error> | undefined;
+  let workerMessageHandler: typeof window.onmessage = null;
+
+  beforeAll(async () => {
     const originalOnMessage = window.onmessage;
-    const error = new Error('WebGL context creation failed');
-    const consoleError = jest.spyOn(console, 'error').mockImplementation(noop);
-    const {promise: failureNotification, resolve: resolveFailureNotification} = Promise.withResolvers<unknown>();
-    jest.spyOn(globalThis, 'postMessage').mockImplementation((message: unknown) => {
-      resolveFailureNotification(message);
-    });
+    const originalOnMessageDescriptor = Object.getOwnPropertyDescriptor(window, 'onmessage');
+    const originalConsoleError = console.error;
+    const originalConsoleErrorDescriptor = Object.getOwnPropertyDescriptor(console, 'error');
+    function forwardConsoleError(...messages: Parameters<typeof console.error>): void {
+      originalConsoleError.call(console, ...messages);
+
+      const currentObserver = consoleErrorObserver;
+      if (currentObserver !== undefined) {
+        currentObserver(...messages);
+      }
+    }
 
     try {
+      Object.defineProperty(console, 'error', {
+        ...(originalConsoleErrorDescriptor ?? {configurable: true, writable: true}),
+        value: forwardConsoleError,
+      });
       await import('./worker');
 
-      window.onmessage?.(
+      const registeredMessageHandler = window.onmessage;
+      if (registeredMessageHandler === null) {
+        throw new Error('Expected the background effects worker to register its message handler');
+      }
+
+      expect(registeredMessageHandler).not.toBe(originalOnMessage);
+      workerMessageHandler = registeredMessageHandler;
+    } finally {
+      window.onmessage = originalOnMessage;
+
+      if (originalOnMessageDescriptor === undefined) {
+        Reflect.deleteProperty(window, 'onmessage');
+      } else {
+        Object.defineProperty(window, 'onmessage', originalOnMessageDescriptor);
+      }
+
+      if (originalConsoleErrorDescriptor === undefined) {
+        Reflect.deleteProperty(console, 'error');
+      } else {
+        Object.defineProperty(console, 'error', originalConsoleErrorDescriptor);
+      }
+    }
+  });
+
+  it('keeps worker initialization failure details in console text and the error notification', async () => {
+    const error = new Error('WebGL context creation failed');
+    const consoleError = vi.fn<typeof console.error>();
+    consoleErrorObserver = consoleError;
+    let postMessageSpy: Mock<typeof globalThis.postMessage> | undefined;
+
+    try {
+      const {promise: failureNotification, resolve: resolveFailureNotification} = Promise.withResolvers<unknown>();
+      postMessageSpy = vi.spyOn(globalThis, 'postMessage').mockImplementation((message: unknown) => {
+        resolveFailureNotification(message);
+      });
+
+      const registeredMessageHandler = workerMessageHandler;
+      if (registeredMessageHandler === null) {
+        throw new Error('Expected the background effects worker message handler to be captured');
+      }
+
+      registeredMessageHandler.call(
+        window,
         new MessageEvent('message', {
           data: {
             name: 'runSegmenter',
@@ -62,8 +116,11 @@ describe('Background effects worker diagnostics', () => {
         message: 'WebGL context creation failed',
       });
     } finally {
-      window.onmessage = originalOnMessage;
-      jest.restoreAllMocks();
+      try {
+        postMessageSpy?.mockRestore();
+      } finally {
+        consoleErrorObserver = undefined;
+      }
     }
   });
 });

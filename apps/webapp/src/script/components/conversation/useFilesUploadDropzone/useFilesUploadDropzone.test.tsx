@@ -1,6 +1,9 @@
 import {isUndefined} from '@sindresorhus/is';
-import {act, renderHook, waitFor} from '@testing-library/react';
+import {act, cleanup, renderHook, waitFor} from '@testing-library/react';
 
+import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
+
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {useFileUploadState} from '../useFilesUploadState/useFilesUploadState';
 import {
   createRootContextValueForTest,
@@ -14,33 +17,44 @@ const conversation = {
   id: 'local-conversation-id',
   qualifiedId: {id: 'qualified-conversation-id', domain: 'example.com'},
 };
-const wrapper = createRootProviderWrapperForTest(createRootContextValueForTest({translate: translateForTest}));
+const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+const wrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({translate: translateForTest, fireAndForgetInvoker}),
+);
 
 type CreateRepositoryResult = {
-  uploadNodeDraft: jest.Mock<any, any, any>;
-  cancelUpload: jest.Mock<any, any, any>;
-  deleteNodeDraft: jest.Mock<any, any, any>;
+  uploadNodeDraft: Mock;
+  cancelUpload: Mock;
+  deleteNodeDraft: Mock;
 };
 const createRepository = (): CreateRepositoryResult => {
   return {
-    uploadNodeDraft: jest.fn(),
-    cancelUpload: jest.fn(),
-    deleteNodeDraft: jest.fn(),
+    uploadNodeDraft: vi.fn(),
+    cancelUpload: vi.fn(),
+    deleteNodeDraft: vi.fn(),
   };
 };
 
 describe('useFilesUploadDropzone', () => {
   const originalNodeEnvironment = process.env.NODE_ENV;
+  const originalCreateObjectUrlDescriptor = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
 
   beforeEach(() => {
     useFileUploadState.getState().clearAll({conversationId: conversation.id});
-    URL.createObjectURL = jest.fn(() => {
+    URL.createObjectURL = vi.fn(() => {
       return 'blob:preview';
     });
   });
 
   afterEach(() => {
+    cleanup();
     process.env.NODE_ENV = originalNodeEnvironment;
+
+    if (originalCreateObjectUrlDescriptor === undefined) {
+      Reflect.deleteProperty(URL, 'createObjectURL');
+    } else {
+      Object.defineProperty(URL, 'createObjectURL', originalCreateObjectUrlDescriptor);
+    }
   });
 
   it('waits for media metadata before starting an upload', async () => {
@@ -49,7 +63,7 @@ describe('useFilesUploadDropzone', () => {
     }>();
     const cellsRepository = createRepository();
     cellsRepository.uploadNodeDraft.mockResolvedValue({uuid: 'remote-id', versionId: 'version-id'});
-    const buildFileMetadata = jest.fn(() => {
+    const buildFileMetadata = vi.fn(() => {
       return metadataPromise;
     });
     const {result} = renderHook(
@@ -60,6 +74,7 @@ describe('useFilesUploadDropzone', () => {
           isDisabled: false,
           isFileDropAllowed: true,
           cellsRepository: cellsRepository as never,
+          fireAndForgetInvoker,
           translate: translateForTest,
           conversation,
           buildFileMetadata,
@@ -117,6 +132,7 @@ describe('useFilesUploadDropzone', () => {
           isDisabled: false,
           isFileDropAllowed: true,
           cellsRepository: cellsRepository as never,
+          fireAndForgetInvoker,
           translate: translateForTest,
           conversation,
         });
@@ -171,6 +187,7 @@ describe('useFilesUploadDropzone', () => {
           isDisabled: false,
           isFileDropAllowed: true,
           cellsRepository: cellsRepository as never,
+          fireAndForgetInvoker,
           translate: translateForTest,
           conversation,
         });
@@ -196,6 +213,7 @@ describe('useFilesUploadDropzone', () => {
           isDisabled: false,
           isFileDropAllowed: true,
           cellsRepository: createRepository() as never,
+          fireAndForgetInvoker,
           translate: translateForTest,
           conversation,
         });
@@ -235,6 +253,7 @@ describe('useFilesUploadDropzone', () => {
           isDisabled: false,
           isFileDropAllowed: true,
           cellsRepository: cellsRepository as never,
+          fireAndForgetInvoker,
           translate: translateForTest,
           conversation,
         });
@@ -266,6 +285,7 @@ describe('useFilesUploadDropzone', () => {
           isDisabled: false,
           isFileDropAllowed: true,
           cellsRepository: cellsRepository as never,
+          fireAndForgetInvoker,
           translate: translateForTest,
           conversation,
         });

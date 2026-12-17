@@ -18,6 +18,7 @@
  */
 
 import {createClock} from '@enormora/clock/clock';
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {ImageSegmenter} from '@mediapipe/tasks-vision';
 import {isNan, isNonEmptyString, isNullOrUndefined} from '@sindresorhus/is';
 
@@ -119,18 +120,22 @@ export function getSegmenterModelUpdatedOptions(
   };
 }
 
-export async function runSegmenter(
-  canvas: OffscreenCanvas,
-  readable: ReadableStream,
-  opts: WorkerProcessVideoTrackOptions,
-  onMetrics: (metrics: Metrics) => void,
-  onPerformanceSample: (sample: PerformanceSample, mode: Mode) => void,
-): Promise<void> {
+type RunSegmenterOptions = {
+  readonly canvas: OffscreenCanvas;
+  readonly readable: ReadableStream;
+  readonly workerOptions: WorkerProcessVideoTrackOptions;
+  readonly fireAndForgetInvoker: FireAndForgetInvoker;
+  readonly onMetrics: (metrics: Metrics) => void;
+  readonly onPerformanceSample: (sample: PerformanceSample, mode: Mode) => void;
+};
+
+export async function runSegmenter(options: RunSegmenterOptions): Promise<void> {
+  const {canvas, readable, workerOptions, fireAndForgetInvoker, onMetrics, onPerformanceSample} = options;
   const logger = getSafeLogger('segmenter:runSegmenter');
 
   logger.info('[virtual-background] runSegmenter');
 
-  segmenterOptions = opts;
+  segmenterOptions = workerOptions;
 
   let webGLRenderer: WebGLRenderer | null = new WebGLRenderer(canvas);
 
@@ -150,12 +155,16 @@ export async function runSegmenter(
       const timer = createClock();
 
       timer.setTimeout(() => {
-        logger.info('[virtual-background] restart segmenter onContextRestored');
+        fireAndForgetInvoker.fireAndForget(async () => {
+          logger.info('[virtual-background] restart segmenter onContextRestored');
 
-        webGLRenderer = new WebGLRenderer(canvas);
+          webGLRenderer = new WebGLRenderer(canvas);
 
-        restartSegmenter();
-        attachCanvasEvents();
+          const restartPromise = restartSegmenter();
+          attachCanvasEvents();
+
+          await restartPromise;
+        });
       }, segmentationInitializationRetryDelayInMilliseconds);
     }
   }

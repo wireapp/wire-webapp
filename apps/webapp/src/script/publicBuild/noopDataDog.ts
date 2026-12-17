@@ -17,13 +17,11 @@
  *
  */
 
-import type {Configuration} from '../Config';
+import type {Configuration} from '../config';
 
 export function isDataDogEnabled(): boolean {
   return false;
 }
 
-export async function initializeDataDog(config: Configuration, user: {id?: string; domain: string}): Promise<void> {
-  void config;
-  void user;
-}
+export function initializeDataDog(config: Configuration, user: {id?: string; domain: string}): Promise<void>;
+export async function initializeDataDog(): Promise<void> {}

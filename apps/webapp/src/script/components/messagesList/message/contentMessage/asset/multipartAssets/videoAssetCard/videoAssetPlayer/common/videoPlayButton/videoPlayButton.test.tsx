@@ -17,6 +17,7 @@
  *
  */
 
+import {describe, expect, it, vi} from 'vitest';
 import {render} from '@testing-library/react';
 import type {ReactElement, ReactNode} from 'react';
 
@@ -46,7 +47,7 @@ describe('VideoPlayButton', () => {
       return (
         <>
           {showVideo && <video ref={setVideoElement} />}
-          <VideoPlayButton mediaElement={videoElement} isPlaying={false} onPlay={jest.fn()} onPause={jest.fn()} />
+          <VideoPlayButton mediaElement={videoElement} isPlaying={false} onPlay={vi.fn()} onPause={vi.fn()} />
         </>
       );
     };
@@ -59,9 +60,9 @@ describe('VideoPlayButton', () => {
 
   it('subscribes to playing and pause events of an attached media element', () => {
     const mediaElement = document.createElement('video');
-    const addSpy = jest.spyOn(mediaElement, 'addEventListener');
+    const addSpy = vi.spyOn(mediaElement, 'addEventListener');
 
-    render(<VideoPlayButton mediaElement={mediaElement} isPlaying={false} onPlay={jest.fn()} onPause={jest.fn()} />, {
+    render(<VideoPlayButton mediaElement={mediaElement} isPlaying={false} onPlay={vi.fn()} onPause={vi.fn()} />, {
       wrapper,
     });
 

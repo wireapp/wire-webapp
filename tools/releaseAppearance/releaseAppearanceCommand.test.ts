@@ -17,7 +17,7 @@
  *
  */
 
-import assert from 'node:assert';
+import nodeAssert from 'node:assert';
 import {spawn} from 'node:child_process';
 
 import {createFactory} from '@enormora/objectory';
@@ -50,6 +50,7 @@ import type {HttpRequest} from '../releaseGithub/githubApi.ts';
 import {createNoOpReleaseAppearanceProgressReporter} from './releaseAppearanceProgress.ts';
 import type {ReleaseAppearanceClock} from './releaseAppearanceProgress.ts';
 import type {ExecuteGitCommand} from './releaseHistory.ts';
+import {describe, expect, it} from 'vitest';
 
 const releaseCommit = 'a'.repeat(40);
 const previousProductionCommit = 'b'.repeat(40);
@@ -74,8 +75,8 @@ describe('release appearance command identities', () => {
       executionMode: 'dry-run',
     });
 
-    assert(betaCommandResult.isOk);
-    assert(productionCommandResult.isOk);
+    nodeAssert(betaCommandResult.isOk);
+    nodeAssert(productionCommandResult.isOk);
     expect(betaCommandResult.value).toEqual({
       stage: 'beta',
       releaseTag: 'v1.1.0-beta.1',
@@ -441,9 +442,9 @@ describe('readCommandEnvironment', () => {
       GITHUB_REPOSITORY: 'wire-webapp',
     });
 
-    assert(validEnvironmentResult.isOk);
+    nodeAssert(validEnvironmentResult.isOk);
     expect(validEnvironmentResult.value.githubApiUrl.toString()).toBe('https://api.github.com/');
-    assert(invalidRepositoryResult.isErr);
+    nodeAssert(invalidRepositoryResult.isErr);
     expect(invalidRepositoryResult.error.message).toMatch(/OWNER\/REPOSITORY/);
   });
 });
@@ -460,7 +461,7 @@ describe('prepareCommentOperation', () => {
       production: Maybe.just('2026-08-15.1-production'),
     });
 
-    assert(actualResult.isOk);
+    nodeAssert(actualResult.isOk);
     expect(actualResult.value).toEqual({kind: 'unchanged'});
   });
 });
@@ -574,7 +575,7 @@ describe('executeReleaseAppearanceCommand', () => {
         }
         resolvedCommitShas.add(commitSha);
         const pullRequest = Maybe.of(pullRequestByCommit.get(commitSha));
-        assert(pullRequest.isJust);
+        nodeAssert(pullRequest.isJust);
         deferredLookup.resolve([pullRequest.value]);
       }
     };
@@ -666,8 +667,8 @@ describe('executeReleaseAppearanceCommand', () => {
     expect(fakeGitHubClient.state.createdComments).toHaveLength(2);
     const createdComment = Maybe.of(fakeGitHubClient.state.createdComments[0]);
     const summary = Maybe.of(commandRun.summaries[0]);
-    assert(createdComment.isJust);
-    assert(summary.isJust);
+    nodeAssert(createdComment.isJust);
+    nodeAssert(summary.isJust);
     expect(createdComment.value.commentBody).toMatch(/v1\.1\.0-beta\.1/);
     expect(summary.value).toMatch(/Pull requests discovered: 2/);
     expect(summary.value).not.toContain('#8, #9');
@@ -731,7 +732,7 @@ describe('executeReleaseAppearanceCommand', () => {
     expect(fakeGitHubClient.state.pullRequestCommits).toEqual([betaCommit]);
     expect(fakeGitHubClient.state.createdComments).toHaveLength(1);
     const createdComment = Maybe.of(fakeGitHubClient.state.createdComments[0]);
-    assert(createdComment.isJust);
+    nodeAssert(createdComment.isJust);
     expect(createdComment.value.commentBody).toContain(betaTag);
     expect(createdComment.value.commentBody).not.toContain(betaTwoTag);
     expect(commandRun.result.summary).toContain(
@@ -772,7 +773,7 @@ describe('executeReleaseAppearanceCommand', () => {
     expect(commandRun.result.exitCode).toBe(0);
     expect(fakeGitHubClient.state.createdComments).toHaveLength(1);
     const createdComment = Maybe.of(fakeGitHubClient.state.createdComments[0]);
-    assert(createdComment.isJust);
+    nodeAssert(createdComment.isJust);
     expect(createdComment.value.commentBody).toContain(betaTwoTag);
   });
 
@@ -814,7 +815,7 @@ describe('executeReleaseAppearanceCommand', () => {
     expect(fakeGitHubClient.state.commentPullRequests).toEqual([13]);
     expect(fakeGitHubClient.state.createdComments).toHaveLength(1);
     const createdComment = Maybe.of(fakeGitHubClient.state.createdComments[0]);
-    assert(createdComment.isJust);
+    nodeAssert(createdComment.isJust);
     expect(createdComment.value.commentBody).toContain(betaTag);
   });
 
@@ -1180,7 +1181,7 @@ describe('executeReleaseAppearanceCommand', () => {
 
   it('redacts the GitHub token from output and summary failures', async () => {
     const githubToken = Maybe.of(commandEnvironment.GITHUB_TOKEN);
-    assert(githubToken.isJust);
+    nodeAssert(githubToken.isJust);
     const fakeGitHubClient = createFakeGitHubClient({
       pullRequestsByCommit: new Map([[betaCommit, [createPullRequest(1)]]]),
       createFailuresByPullRequest: new Map([[1, `Request rejected for ${githubToken.value}`]]),
@@ -1203,7 +1204,7 @@ describe('executeReleaseAppearanceCommand', () => {
 
   it('returns a sanitized summary-writing failure', async () => {
     const githubToken = Maybe.of(commandEnvironment.GITHUB_TOKEN);
-    assert(githubToken.isJust);
+    nodeAssert(githubToken.isJust);
     const fakeGitHubClient = createFakeGitHubClient();
 
     const commandRun = await runCommand({
@@ -1235,7 +1236,7 @@ describe('executeReleaseAppearanceCommand', () => {
     expect(commandRun.result.exitCode).toBe(0);
     expect(fakeGitHubClient.state.pullRequestCommits).toEqual([]);
     const summary = Maybe.of(commandRun.summaries[0]);
-    assert(summary.isJust);
+    nodeAssert(summary.isJust);
     expect(summary.value).toMatch(/Bootstrap: yes/);
     expect(summary.value).toContain('No preceding stable WebApp Production release exists.');
     expect(summary.value).toContain('No GitHub comments would be created or updated.');

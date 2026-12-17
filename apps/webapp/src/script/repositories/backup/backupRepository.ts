@@ -17,13 +17,16 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNonEmptyString, isNull, isTruthy} from '@sindresorhus/is';
 import {omit} from 'underscore';
 
 import {ProgressCallback, Filename, FileDescriptor} from './backup.types';
 import {BackUpHeader, ERROR_TYPES} from './backUpHeader';
 import {BackupService} from './backupService';
-import {exportCPBHistoryFromDatabase, importCPBHistoryToDatabase, isCPBackup} from './crossPlatformBackup';
+import {exportCPBHistoryFromDatabase} from './crossPlatformBackup/cpb.export';
+import {isCPBackup} from './crossPlatformBackup/cpb.helper';
+import {importCPBHistoryToDatabase} from './crossPlatformBackup/cpb.import';
 import {
   CancelError,
   DifferentAccountError,
@@ -38,17 +41,19 @@ import {
 } from './error';
 import {createMetaData, exportHistory, importLegacyBackupToDatabase} from './legacyBackup.helper';
 
-import {Config} from '../../Config';
+import {Config} from '../../config';
+import type {Logger} from '../../logger/logger';
 import {chunk} from '../../util/arrayUtil';
-import {Logger, getLogger} from '../../util/logger';
+import {getLogger} from '../../util/logger';
 import {constructUserPrimaryKey} from '../../util/storageUtil';
 import {WebWorker} from '../../util/worker';
-import type {ConversationRepository} from '../conversation/ConversationRepository';
-import {isReadableConversation} from '../conversation/ConversationSelectors';
-import type {Conversation} from '../entity/Conversation';
-import {User} from '../entity/User';
-import {EventRecord, UserRecord} from '../storage';
+import type {ConversationRepository} from '../conversation/conversationRepository';
+import {isReadableConversation} from '../conversation/conversationSelectors';
+import type {Conversation} from '../entity/conversation';
+import {User} from '../entity/user/user';
 import {ConversationRecord} from '../storage/record/conversationRecord';
+import type {EventRecord} from '../storage/record/eventRecord';
+import type {UserRecord} from '../storage/record/userRecord';
 import {StorageSchemata} from '../storage/storageSchemata';
 
 const backupMetadataIndentationSpaces = 2;
@@ -67,7 +72,11 @@ export class BackupRepository {
   private canceled: boolean = false;
   private worker: WebWorker;
 
-  constructor(backupService: BackupService, conversationRepository: ConversationRepository) {
+  constructor(
+    backupService: BackupService,
+    conversationRepository: ConversationRepository,
+    private readonly fireAndForgetInvoker: FireAndForgetInvoker,
+  ) {
     this.logger = getLogger('BackupRepository');
 
     this.backupService = backupService;
@@ -366,7 +375,9 @@ export class BackupRepository {
     await this.conversationRepository.updateConversations(readableConversations);
     await this.conversationRepository.initAllLocal1To1Conversations();
     // doesn't need to be awaited
-    void this.conversationRepository.syncDeletedConversations();
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.conversationRepository.syncDeletedConversations();
+    });
   }
 
   private async importConversations(

@@ -17,7 +17,7 @@
  *
  */
 
-import type {Translate} from '../../../util/localizerUtil';
+import type {Translate} from '../../../util/localizerUtil/translationTypes';
 
 export function formatParticipantsFieldLabel(label: string, selectedCount: number, translate: Translate): string {
   if (selectedCount === 0) {

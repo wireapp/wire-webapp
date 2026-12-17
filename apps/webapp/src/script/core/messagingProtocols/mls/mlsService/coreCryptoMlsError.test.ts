@@ -36,6 +36,7 @@ import {
   serializeAbortReason,
   shouldMLSDecryptionErrorBeIgnored,
 } from './coreCryptoMlsError';
+import {describe, expect, it} from 'vitest';
 
 describe('CoreCryptoMLSError helpers', () => {
   describe('epoch and conversation existence guards', () => {

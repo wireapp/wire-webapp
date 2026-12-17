@@ -19,20 +19,18 @@
 
 import {isNull, isNullOrUndefined} from '@sindresorhus/is';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
-import {noop} from 'noop-esm';
 
+import * as fileDownload from './fileDownload';
 import {isTabKey} from './keyboardUtil';
 import {getLogger} from './logger';
 
-import {supportsMLS as supportsMlsCapability} from '../browser/supportsMls';
 import {Decoder} from '../commons/base64/decoder';
 import {Encoder} from '../commons/base64/encoder';
-import {Runtime} from '../commons/util/Runtime';
+import {Runtime} from '../commons/util/runtime';
 import {AuthError} from '../error/authError';
-import type {Conversation} from '../repositories/entity/Conversation';
+import type {Conversation} from '../repositories/entity/conversation';
 
 const decimalRadix = 10;
-const environmentPollingIntervalInMilliseconds = 100;
 type LoadedUrlBuffer = {buffer: ArrayBuffer; mimeType: string};
 
 export const checkIndexedDb = (): Promise<void> => {
@@ -217,16 +215,16 @@ export const sanitizeFilename = (filename: string): string => {
   return sanitized.replace(/\s+/g, ' ').trim();
 };
 
-export const formatBytes = (bytes: number, decimals: number = 1): string => {
-  if (bytes === 0) {
-    return '0 B';
-  }
+export const formatBytes = (bytes: number, decimals?: number): string => {
+  return fileDownload.formatBytes(bytes, decimals);
+};
 
-  const kilobytes = 1024;
-  decimals += 1;
-  const unit = ['B', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB', 'ZB', 'YB'];
-  const index = Math.floor(Math.log(bytes) / Math.log(kilobytes));
-  return `${parseFloat((bytes / Math.pow(kilobytes, index)).toFixed(decimals))} ${unit[index]}`;
+export const downloadBlob = (blob: Blob, filename: string, mimeType?: string): number => {
+  return fileDownload.downloadBlob(blob, filename, mimeType);
+};
+
+export const downloadFile = (url: string, fileName: string, mimeType?: string): number => {
+  return fileDownload.downloadFile(url, fileName, mimeType);
 };
 
 export const getContentTypeFromDataUrl = (dataUrl: string): string => {
@@ -259,36 +257,6 @@ export const base64ToBlob = (base64: string): Blob => {
   const mimeType = getContentTypeFromDataUrl(base64);
   const bytes = base64ToArray(base64);
   return new Blob([Uint8Array.from(bytes)], {type: mimeType});
-};
-
-/**
- * Downloads blob using a hidden link element.ƒ
- */
-export const downloadBlob = (blob: Blob, filename: string, mimeType?: string): number => {
-  const url = window.URL.createObjectURL(blob);
-  return downloadFile(url, filename, mimeType);
-};
-
-export const downloadFile = (url: string, fileName: string, mimeType?: string): number => {
-  const anchor = document.createElement('a');
-  anchor.download = fileName;
-  anchor.href = url;
-  anchor.style.display = 'none';
-  if (mimeType !== undefined && mimeType.length > 0) {
-    anchor.type = mimeType;
-  }
-
-  // Firefox needs the element to be in the DOM for the download to start:
-  // @see https://stackoverflow.com/a/32226068
-  document.body.appendChild(anchor);
-  anchor.click();
-
-  // Wait before removing resource and link. Needed in FF.
-  return window.setTimeout(() => {
-    const objectURL = anchor.href;
-    document.body.removeChild(anchor);
-    window.URL.revokeObjectURL(objectURL);
-  }, environmentPollingIntervalInMilliseconds);
 };
 
 /**
@@ -357,11 +325,6 @@ export const afterRender = (callback: TimerHandler): number => {
   });
 };
 
-/**
- * No operation
- */
-export {noop};
-
 const focusableElementsSelector =
   'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -404,8 +367,6 @@ export const setContextMenuPosition = (event: React.KeyboardEvent): MouseEvent =
     clientY: top + height,
   });
 };
-
-export const supportsMLS = supportsMlsCapability;
 
 export const incomingCssClass = 'content-animation-incoming-horizontal-left';
 

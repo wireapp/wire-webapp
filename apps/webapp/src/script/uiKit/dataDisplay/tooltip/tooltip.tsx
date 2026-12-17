@@ -32,8 +32,8 @@ import {CSSObject} from '@emotion/react';
 import {isNullOrUndefined} from '@sindresorhus/is';
 import {createPortal} from 'react-dom';
 
-import {Theme} from '../../identity';
-import {filterProps} from '../../utils';
+import type {Theme} from '../../identity/theme/theme';
+import {filterProps} from '../../utils/util';
 
 const centeredWidthDivisor = 2;
 const paddingSideCount = 2;

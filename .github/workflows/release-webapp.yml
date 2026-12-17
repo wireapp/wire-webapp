@@ -563,6 +563,7 @@ jobs:
       expectedBackendWs: wss://staging-nginz-ssl.zinfra.io/
       expectedVersion: ${{ needs.build_artifact.outputs.artifact_version }}
       expectedCommit: ${{ needs.build_artifact.outputs.artifact_commit }}
+      sourceCompatibilityIdentity: ${{ needs.build_artifact.outputs.release_branch }}
       grep: '@regression|@crit-flow-web'
       testinyRunName: Release ${{ needs.build_artifact.outputs.release_version }} ${{ needs.create_beta_tag.outputs.beta_tag_name }}
     secrets:

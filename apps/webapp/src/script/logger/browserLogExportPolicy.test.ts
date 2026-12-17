@@ -26,6 +26,7 @@ import {
   selectBrowserLogFile,
   verifyBrowserLogFileUnchanged,
 } from './browserLogExportPolicy';
+import {describe, expect, it} from 'vitest';
 
 const unattributedFilename = 'log-1000-00000000-0000-4000-8000-000000000001-1.jsonl';
 const unattributedArchivePath = '1970-01-01/application.jsonl';

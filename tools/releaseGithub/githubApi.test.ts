@@ -28,6 +28,7 @@ import {
   formatGitHubRequestError,
   redactGitHubSecret,
 } from './githubApi.ts';
+import {describe, expect, it} from 'vitest';
 
 describe('GitHub release API primitives', () => {
   it('normalizes the API root to end with a slash', () => {

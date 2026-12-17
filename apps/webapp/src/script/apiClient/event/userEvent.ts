@@ -17,20 +17,18 @@
  *
  */
 
-import {
-  UserActivateData,
-  UserClientAddData,
-  UserClientRemoveData,
-  UserConnectionData,
-  UserDeleteData,
-  UserLegalHoldDisableData,
-  UserLegalHoldEnableData,
-  UserLegalHoldRequestData,
-  UserPropertiesDeleteData,
-  UserPropertiesSetData,
-  UserPushRemoveData,
-  UserUpdateData,
-} from '../user/data';
+import type {UserActivateData} from '../user/data/userActivateData';
+import type {UserClientAddData} from '../user/data/userClientAddData';
+import type {UserClientRemoveData} from '../user/data/userClientRemoveData';
+import type {UserConnectionData} from '../user/data/userConnectionData';
+import type {UserDeleteData} from '../user/data/userDeleteData';
+import type {UserLegalHoldDisableData} from '../user/data/userLegalHoldDisableData';
+import type {UserLegalHoldEnableData} from '../user/data/userLegalHoldEnableData';
+import type {UserLegalHoldRequestData} from '../user/data/userLegalHoldRequestData';
+import type {UserPropertiesDeleteData} from '../user/data/userPropertiesDeleteData';
+import type {UserPropertiesSetData} from '../user/data/userPropertiesSetData';
+import type {UserPushRemoveData} from '../user/data/userPushRemoveData';
+import type {UserUpdateData} from '../user/data/userUpdateData';
 
 export enum USER_EVENT {
   ACTIVATE = 'user.activate',

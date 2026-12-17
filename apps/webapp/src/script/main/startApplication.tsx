@@ -25,10 +25,10 @@ import 'core-js/full/reflect';
 import {ClientType} from '../apiClient/client/clientType';
 
 import {Maybe} from 'true-myth';
-import {container} from 'tsyringe';
+import {container, instanceCachingFactory} from 'tsyringe';
 
 import {configureLogging} from '../logger/getLogger';
-import {Runtime} from '../commons/util/Runtime';
+import {Runtime} from '../commons/util/runtime';
 
 import {createApplicationServices} from './createApplicationServices';
 import {createAccountIdentifier} from '../logger/createAccountIdentifier';
@@ -39,7 +39,7 @@ import {waitForDocumentContentLoaded} from './waitForDocumentContentLoaded';
 
 import {SIGN_OUT_REASON} from '../auth/signOutReason';
 import {AppContainer} from '../components/appContainer/appContainer';
-import {FileFullscreenModal} from '../components/FileFullscreenModal/FileFullscreenModal';
+import {FileFullscreenModal} from '../components/fileFullscreenModal/fileFullscreenModal';
 import {
   ChatPdfModalToken,
   type ChatPdfModalComponent,
@@ -49,9 +49,13 @@ import {initializeDesktopLogOutput} from '../browser/initializeDesktopLogOutput'
 import {selectBrowserLogSaveFilePicker} from '../browser/selectBrowserLogSaveFilePicker';
 import {initializeRuntimeErrorDiagnostics} from '../browser/initializeRuntimeErrorDiagnostics';
 import {renderWithCoreCryptoSupport} from '../browser/renderWithCoreCryptoSupport';
-import {Config} from '../Config';
+import {Config} from '../config';
 import {initializeStartupFeatureToggleUrl} from '../featureToggles/initializeStartupFeatureToggleUrl';
-import {StartupFeatureToggleName} from '../featureToggles/startupFeatureToggleNames';
+import {isPendingOfflineMessagesEnabled} from '../featureToggles/pendingOfflineMessagesToggle';
+import {
+  pendingOfflineMessagesFeatureToggleName,
+  StartupFeatureToggleName,
+} from '../featureToggles/startupFeatureToggleNames';
 import {createStartupFeatureTogglesFromLocationSearch} from '../featureToggles/startupFeatureToggles';
 import {createBrowserLogDownload} from '../logger/createBrowserLogDownload';
 import {selectApplicationLogDownload} from '../logger/selectApplicationLogDownload';
@@ -60,11 +64,13 @@ import {createIncrementalHttpRetryBackoffReset} from '../lifecycle/createIncreme
 import {createFetchLatestBuildMetadata} from '../lifecycle/newVersionHandler';
 import {retireLegacyServiceWorker} from '../lifecycle/retireLegacyServiceWorker';
 import {createApplicationObservabilityFromConfig} from '../observability/createApplicationObservabilityFromConfig';
-import {doSimpleRedirect} from '../repositories/LifeCycleRepository/LifeCycleRepository';
-import {StorageKey} from '../repositories/storage';
+import {doSimpleRedirect} from '../repositories/lifeCycleRepository/lifeCycleRepository';
+import {TeamState} from '../repositories/team/teamState';
+import {teamStateToken} from '../repositories/team/teamStateToken';
+import {StorageKey} from '../repositories/storage/storageKey';
 import {APIClient} from '../service/apiClientSingleton';
 import {Core} from '../service/coreSingleton';
-import {translate} from '../util/localizerUtil';
+import {translate} from '../util/localizerUtil/translate';
 import {getStorage} from '../util/localStorage';
 import {getLogger} from '../util/logger';
 import {initializeLogging, type StartupLoggingOptions} from '../logger/initializeLogging';
@@ -80,6 +86,7 @@ type StartApplicationOptions = {
 
 export async function startApplication(options: StartApplicationOptions): Promise<void> {
   const {defaultEnabledFeatureToggleNames, support, logging} = options;
+  container.register(teamStateToken, {useToken: TeamState});
   container.registerInstance<ChatPdfModalComponent>(ChatPdfModalToken, FileFullscreenModal);
 
   initializeStartupFeatureToggleUrl({
@@ -268,12 +275,27 @@ export async function startApplication(options: StartApplicationOptions): Promis
     clock,
     fireAndForgetInvoker,
   });
-  const {isFeatureToggleEnabled} = startupFeatureToggles;
+  function isFeatureToggleEnabled(featureToggleName: StartupFeatureToggleName): boolean {
+    if (featureToggleName === pendingOfflineMessagesFeatureToggleName) {
+      return isPendingOfflineMessagesEnabled({
+        override: config.FEATURE.PENDING_OFFLINE_MESSAGES_TOGGLE_OVERRIDE,
+        startupFeatureToggles,
+      });
+    }
+    return startupFeatureToggles.isFeatureToggleEnabled(featureToggleName);
+  }
   const {applicationObservability} = applicationServices;
   const apiClient = new APIClient({
     clock: applicationServices.clock,
+    fireAndForgetInvoker,
   });
-  const core = new Core(apiClient);
+  container.registerInstance(APIClient, apiClient);
+  container.register(Core, {
+    useFactory: instanceCachingFactory(() => {
+      return new Core(apiClient, fireAndForgetInvoker);
+    }),
+  });
+  container.resolve(Core);
   const cleanupIncrementalHttpRetryBackoffReset = createIncrementalHttpRetryBackoffReset({
     apiClient,
     visibilityState() {
@@ -296,8 +318,6 @@ export async function startApplication(options: StartApplicationOptions): Promis
     },
   });
 
-  container.registerInstance(APIClient, apiClient);
-  container.registerInstance(Core, core);
   function disposeApplicationResources(): void {
     using disposableApiClient = apiClient;
     cleanupIncrementalHttpRetryBackoffReset();

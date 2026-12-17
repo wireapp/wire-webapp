@@ -24,7 +24,7 @@ import {singleActionButtonStyle} from './singleAction.styles';
 import {useApplicationContext} from '../../../page/rootProvider';
 import {Button, ButtonVariant} from '../../../uiKit/inputs/button/button';
 import {FlexBox} from '../../../uiKit/layout/flexBox/flexBox';
-import type {MenuItem} from '../panelActions';
+import type {MenuItem} from '../panelActions/panelActions';
 
 interface SingleActionProps {
   item: MenuItem;

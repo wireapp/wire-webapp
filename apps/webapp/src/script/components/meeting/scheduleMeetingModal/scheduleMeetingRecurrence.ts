@@ -21,7 +21,7 @@ import type {ScheduleMeetingRecurrenceOption} from './scheduleMeetingTypes';
 
 import {MeetingRecurrence, MeetingRecurrenceFrequency} from '../../../apiClient/meetings/meetingRecurrence';
 import type {UpdateMeeting} from '../../../apiClient/meetings/updateMeeting';
-import type {TranslationKey} from '../../../util/localizerUtil';
+import type {TranslationKey} from '../../../util/localizerUtil/translationTypes';
 
 export const SCHEDULE_MEETING_RECURRENCE_OPTIONS = [
   'doesNotRepeat',

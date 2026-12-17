@@ -18,6 +18,7 @@
  */
 
 import {validateServerBundleStatistics} from './validateServerBundleStatistics';
+import {describe, expect, it} from 'vitest';
 
 describe('server bundle dependency verification', () => {
   it('allows Node built-in externals', () => {

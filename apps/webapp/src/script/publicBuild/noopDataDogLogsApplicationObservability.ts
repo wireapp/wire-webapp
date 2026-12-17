@@ -17,6 +17,8 @@
  *
  */
 
+import {noop} from 'noop-esm';
+
 import type {ApplicationObservability} from '../observability/applicationObservability';
 import type {ApplicationStartupReport} from '../observability/applicationStartupReport';
 import {createNoopApplicationObservability} from '../observability/createNoopApplicationObservability';
@@ -33,8 +35,8 @@ type NoopDataDogBrowserLogs = {
 
 export function createDataDogApplicationStartupLogContext(
   report: ApplicationStartupReport,
-): Readonly<Record<string, number | string>> {
-  void report;
+): Readonly<Record<string, number | string>>;
+export function createDataDogApplicationStartupLogContext(): Readonly<Record<string, number | string>> {
   return {};
 }
 
@@ -46,9 +48,7 @@ export function importDataDogBrowserLogs(): Promise<NoopDataDogBrowserLogs> {
   return Promise.resolve({
     datadogLogs: {
       logger: {
-        info(...values: readonly unknown[]): void {
-          void values;
-        },
+        info: noop,
       },
     },
   });

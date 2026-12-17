@@ -17,6 +17,7 @@
  *
  */
 
+import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNonEmptyString, isNullOrUndefined, isUndefined} from '@sindresorhus/is';
 import {amplify} from 'amplify';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
@@ -50,36 +51,37 @@ import {QualifiedId} from '../../apiClient/user/qualifiedId';
 import type {User as APIClientUser} from '../../apiClient/user/user';
 import {UserAsset as APIClientUserAsset, UserAssetType as APIClientUserAssetType} from '../../apiClient/user/userAsset';
 import {SIGN_OUT_REASON} from '../../auth/signOutReason';
-import {TypedEventEmitter} from '../../commons/TypedEventEmitter/TypedEventEmitter';
-import {type AccentColor} from '../../commons/util';
-import {useLegalHoldModalState} from '../../components/Modals/LegalHoldModal/LegalHoldModal.state';
-import {Config} from '../../Config';
+import {TypedEventEmitter} from '../../commons/typedEventEmitter/typedEventEmitter';
+import type {AccentColorID} from '../../commons/util/accentColor';
+import {useLegalHoldModalState} from '../../components/modals/legalHoldModal/legalHoldModal.state';
+import {Config} from '../../config';
 import {UserError} from '../../error/userError';
+import type {Logger} from '../../logger/logger';
 import type {ServerTimeHandler} from '../../time/serverTimeHandler';
 import {chunk, partition} from '../../util/arrayUtil';
-import {type Translate} from '../../util/localizerUtil';
-import {getLogger, Logger} from '../../util/logger';
+import type {Translate} from '../../util/localizerUtil/translationTypes';
+import {getLogger} from '../../util/logger';
 import {matchQualifiedIds} from '../../util/qualifiedId';
 import {fixWebsocketString} from '../../util/stringUtil';
 import {toError} from '../../util/toError';
 import {isAxiosError, isBackendError, isErrorWithCode, isErrorWithType} from '../../util/typePredicateUtil';
 import {WebAppEvents} from '../../webAppEvents';
 import {AssetRepository} from '../assets/assetRepository';
-import type {ClientRepository, QualifiedUserClientEntityMap} from '../client';
-import {ClientEntity} from '../client/ClientEntity';
-import {ClientMapper} from '../client/ClientMapper';
+import {ClientEntity} from '../client/clientEntity';
+import {ClientMapper} from '../client/clientMapper';
+import type {ClientRepository, QualifiedUserClientEntityMap} from '../client/clientRepository';
 import type {ConnectionEntity} from '../connection/connectionEntity';
 import {flattenUserClientsQualifiedIds} from '../conversation/userClientsUtils';
-import {Conversation} from '../entity/Conversation';
-import {User} from '../entity/User';
-import {USER} from '../event/Client';
-import {EventRepository} from '../event/EventRepository';
-import type {EventSource} from '../event/EventSource';
+import {Conversation} from '../entity/conversation';
+import {User} from '../entity/user/user';
+import {USER} from '../event/client';
+import {EventRepository} from '../event/eventRepository';
+import type {EventSource} from '../event/eventSource';
 import type {PropertiesRepository} from '../properties/propertiesRepository';
 import {PROPERTIES_TYPE} from '../properties/propertiesType';
-import type {SelfService} from '../self/SelfService';
-import {UserRecord} from '../storage';
-import {TeamState} from '../team/TeamState';
+import type {SelfService} from '../self/selfService';
+import type {UserRecord} from '../storage/record/userRecord';
+import {TeamState} from '../team/teamState';
 
 const connectionUpdateDebounceInMilliseconds = 100;
 const maximumUserClients = 8;
@@ -145,6 +147,7 @@ export class UserRepository extends TypedEventEmitter<Events> {
     serverTimeHandler: ServerTimeHandler,
     private readonly propertyRepository: PropertiesRepository,
     private readonly translate: Translate,
+    private readonly fireAndForgetInvoker: FireAndForgetInvoker,
     private readonly userState = container.resolve(UserState),
     private readonly teamState = container.resolve(TeamState),
   ) {
@@ -190,7 +193,9 @@ export class UserRepository extends TypedEventEmitter<Events> {
         await this.updateUser({id: from, domain: fromDomain ?? ''}, updates);
         break;
       case USER_EVENT.LEGAL_HOLD_REQUEST: {
-        this.onLegalHoldRequest(eventJson);
+        this.fireAndForgetInvoker.fireAndForget(async () => {
+          await this.onLegalHoldRequest(eventJson);
+        });
         break;
       }
       case USER_EVENT.LEGAL_HOLD_DISABLE: {
@@ -537,9 +542,11 @@ export class UserRepository extends TypedEventEmitter<Events> {
    * Update clients for given user.
    */
   private readonly updateClientsFromUser = (userId: QualifiedId, clientEntities: ClientEntity[]): void => {
-    this.getUserById(userId).then(userEntity => {
-      userEntity.devices(clientEntities);
-      amplify.publish(WebAppEvents.USER.CLIENTS_UPDATED, userId);
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.getUserById(userId).then(userEntity => {
+        userEntity.devices(clientEntities);
+        amplify.publish(WebAppEvents.USER.CLIENTS_UPDATED, userId);
+      });
     });
   };
 
@@ -857,7 +864,9 @@ export class UserRepository extends TypedEventEmitter<Events> {
 
     if (shouldRefreshUser && !isNullOrUndefined(localUser)) {
       // Trigger a refresh of the supported protocols in the background. No need to await for this one.
-      void this.refreshUserSupportedProtocols(localUser);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.refreshUserSupportedProtocols(localUser);
+      });
     }
 
     if (!isNullOrUndefined(localSupportedProtocols)) {
@@ -978,7 +987,14 @@ export class UserRepository extends TypedEventEmitter<Events> {
     const userIds = this.userState.users().map(user => {
       return user.qualifiedId;
     });
-    void this.refreshUsers(userIds);
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      const userUpdates = await this.refreshUsers(userIds);
+      for (const userUpdate of userUpdates) {
+        this.fireAndForgetInvoker.fireAndForget(() => {
+          return userUpdate;
+        });
+      }
+    });
   };
 
   /**
@@ -1050,7 +1066,7 @@ export class UserRepository extends TypedEventEmitter<Events> {
   /**
    * Change the accent color.
    */
-  async changeAccentColor(accentId: AccentColor.AccentColorID): Promise<User> {
+  async changeAccentColor(accentId: AccentColorID): Promise<User> {
     await this.selfService.putSelf({accent_id: accentId} as any);
     return this.updateUser(this.userState.self().qualifiedId, {accent_id: accentId});
   }

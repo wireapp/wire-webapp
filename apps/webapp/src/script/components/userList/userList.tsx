@@ -17,25 +17,36 @@
  *
  */
 
-import {ChangeEvent, Fragment, useCallback, useId, useMemo, useState, type FunctionComponent, ReactNode} from 'react';
+import {
+  ChangeEvent,
+  Fragment,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type FunctionComponent,
+  ReactNode,
+} from 'react';
 
 import {isEmptyArray, isNonEmptyArray, isNonEmptyString, isUndefined} from '@sindresorhus/is';
 import cx from 'classnames';
 import {container} from 'tsyringe';
 
-import {UserListItem} from './components/userListItem';
+import {UserListItem} from './components/userListItem/userListItem';
 import {collapseButton, collapseIcon} from './userList.styles';
 
 import {useApplicationContext} from '../../page/rootProvider';
-import type {ConversationRepository} from '../../repositories/conversation/ConversationRepository';
-import {ConversationState} from '../../repositories/conversation/ConversationState';
-import type {Conversation} from '../../repositories/entity/Conversation';
-import type {User} from '../../repositories/entity/User';
-import {TeamState} from '../../repositories/team/TeamState';
+import type {ConversationRepository} from '../../repositories/conversation/conversationRepository';
+import {ConversationState} from '../../repositories/conversation/conversationState';
+import type {Conversation} from '../../repositories/entity/conversation';
+import type {User} from '../../repositories/entity/user/user';
+import {TeamState} from '../../repositories/team/teamState';
 import {ChevronDownIcon} from '../../uiKit/dataDisplay/icon/chevronDownIcon';
 import {useKoSubscribableChildren} from '../../util/componentUtil';
 import {isEnterKey, isSpaceKey} from '../../util/keyboardUtil';
-import {InViewport} from '../inViewport';
+import {InViewport} from '../inViewport/inViewport';
 
 export enum UserlistMode {
   COMPACT = 'UserlistMode.COMPACT',
@@ -64,6 +75,7 @@ interface UserListProps {
   onSelectUser?: (user: User) => void;
   reducedUserCount?: number;
   selectedUsers?: User[];
+  selectedExtraItems?: ReactNode[];
   showEmptyAdmin?: boolean;
   teamState?: TeamState;
   truncate?: boolean;
@@ -86,6 +98,7 @@ export const UserList: FunctionComponent<UserListProps> = ({
   conversation,
   truncate = false,
   selectedUsers = [],
+  selectedExtraItems = [],
   maxVisibleUsers = 7,
   reducedUserCount = 5,
   showEmptyAdmin = false,
@@ -115,6 +128,13 @@ export const UserList: FunctionComponent<UserListProps> = ({
   }, [users, filterDeletedUsers]);
 
   const [isSelectedContactsOpen, setIsSelectedContactsOpen] = useState(false);
+  const previousSelectedExtraCount = useRef(0);
+  useEffect(() => {
+    if (selectedExtraItems.length > previousSelectedExtraCount.current) {
+      setIsSelectedContactsOpen(true);
+    }
+    previousSelectedExtraCount.current = selectedExtraItems.length;
+  }, [selectedExtraItems.length]);
   const [internalContactsOpen, setInternalContactsOpen] = useState(true);
 
   const hasMoreUsers = !truncate && filteredUsers.length > maxShownUsers;
@@ -234,7 +254,7 @@ export const UserList: FunctionComponent<UserListProps> = ({
       );
     };
 
-    const selectedUsersCount = selectedUsers.length;
+    const selectedUsersCount = selectedUsers.length + selectedExtraItems.length;
     const hasSelectedUsers = selectedUsersCount > 0;
 
     const isContactsOpen = controlledContactsOpen ?? internalContactsOpen;
@@ -277,10 +297,11 @@ export const UserList: FunctionComponent<UserListProps> = ({
             >
               {isSelectedContactsOpen &&
                 selectedUsers.map((user, index) => {
-                  const isLastItem = index === selectedUsersCount - 1;
+                  const isLastItem = index === selectedUsers.length - 1 && selectedExtraItems.length === 0;
 
                   return renderListItem(user, isLastItem);
                 })}
+              {isSelectedContactsOpen && selectedExtraItems}
             </ul>
           </Fragment>
         )}

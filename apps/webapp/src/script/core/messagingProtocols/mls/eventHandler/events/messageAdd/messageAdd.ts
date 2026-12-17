@@ -22,14 +22,14 @@ import {result} from 'true-myth';
 import {BufferedDecryptedMessage, ClientId, ConversationId, DecryptedMessage} from '@wireapp/core-crypto';
 import {GenericMessage} from '@wireapp/protocol-messaging';
 
-import {queueProposal} from './incomingProposalsQueue';
+import {queueProposal} from './incomingProposalsQueue/incomingProposalsQueue';
 
 import {ConversationMLSMessageAddEvent} from '../../../../../../apiClient/event/conversationEvent';
 import {QualifiedId} from '../../../../../../apiClient/user/qualifiedId';
 import {Decoder} from '../../../../../../commons/base64/decoder';
-import {TimeUtil} from '../../../../../../commons/util';
+import {TimeInMillis} from '../../../../../../commons/util/timeUtil';
 import {getLogger} from '../../../../../../logger/getLogger';
-import {HandledEventPayload} from '../../../../../notification';
+import type {HandledEventPayload} from '../../../../../notification/notificationService';
 import {parseFullQualifiedClientId} from '../../../../../util/fullyQualifiedClientIdUtils';
 import {MLSService} from '../../../mlsService/mlsService';
 
@@ -83,7 +83,7 @@ const scheduleProposal = ({
   queueProposal(() => {
     return mlsService.handlePendingProposals({
       groupId,
-      delayInMs: Number(delay) * TimeUtil.TimeInMillis.SECOND,
+      delayInMs: Number(delay) * TimeInMillis.SECOND,
       eventTime: event.time,
     });
   }).catch((error: unknown) => {

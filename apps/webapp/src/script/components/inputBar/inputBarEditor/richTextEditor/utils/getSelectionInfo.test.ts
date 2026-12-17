@@ -25,6 +25,7 @@ import {
 } from '../testSupport/createWireLexicalEditorTestHarness';
 
 import {getSelectionInfo} from './getSelectionInfo';
+import {describe, expect, it} from 'vitest';
 
 type TextSelectionOptions = {
   readonly text: string;

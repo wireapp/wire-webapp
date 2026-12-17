@@ -26,7 +26,7 @@ import cx from 'classnames';
 import {GifImage} from './gifImage';
 
 import {useApplicationContext} from '../../page/rootProvider';
-import {Gif, GiphyRepository} from '../../repositories/extension/GiphyRepository';
+import {Gif, GiphyRepository} from '../../repositories/extension/giphyRepository';
 import {Button, ButtonVariant} from '../../uiKit/inputs/button/button';
 import {WebAppEvents} from '../../webAppEvents';
 import * as Icon from '../icon';
@@ -50,7 +50,7 @@ interface GiphyProps {
 }
 
 const Giphy: FC<GiphyProps> = ({giphyRepository, defaultGiphyState = GiphyState.DEFAULT, inputValue, onClose}) => {
-  const {translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate} = useApplicationContext();
   const [playAnimation, setPlayAnimation] = useState<boolean>(false);
   const [currentQuery, setCurrentQuery] = useState<string>(inputValue);
   const [gifs, setGifs] = useState<Gif[]>([]);
@@ -185,9 +185,11 @@ const Giphy: FC<GiphyProps> = ({giphyRepository, defaultGiphyState = GiphyState.
       requestAnimationFrame(() => {
         return setPlayAnimation(true);
       });
-      void showGiphy(inputValue);
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await showGiphy(inputValue);
+      });
     }
-  }, [inputValue, showGiphy]);
+  }, [inputValue, showGiphy, fireAndForgetInvoker]);
 
   return (
     <div id="giphy-modal" className={cx('giphy-modal modal modal-large modal-show', {'modal-fadein': playAnimation})}>

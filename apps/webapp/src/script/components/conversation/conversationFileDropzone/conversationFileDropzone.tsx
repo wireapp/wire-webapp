@@ -25,7 +25,7 @@ import {DropzoneInputProps, DropzoneRootProps} from 'react-dropzone';
 import {FileDropzone} from './fileDropzone/fileDropzone';
 
 import {incomingCssClass, removeAnimationsClass} from '../../../util/util';
-import {DropFileArea} from '../../dropFileArea';
+import {DropFileArea} from '../../dropFileArea/dropFileArea';
 
 interface ConversationFileDropzoneProps {
   isCellsEnabled: boolean;
