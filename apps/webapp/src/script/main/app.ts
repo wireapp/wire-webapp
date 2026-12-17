@@ -29,6 +29,7 @@ import platform from 'platform';
 import {pdfjs} from 'react-pdf';
 import {task, type Maybe} from 'true-myth';
 import {container} from 'tsyringe';
+import {uniq} from 'underscore';
 
 import {refreshApplication} from './applicationRefresh';
 import {startGuestCleanup} from './guestCleanup';
@@ -683,7 +684,7 @@ export class App {
 
       let teamFeatures: FeatureList = {};
       let fetchedTeamMembers: QualifiedId[] = [];
-      let storedOnlyTeamMembers: QualifiedId[] = [];
+      let storedTeamMembers: QualifiedId[] = [];
       let teamMembers: QualifiedId[] = [];
 
       if (isNonEmptyString(selfUser.teamId)) {
@@ -692,19 +693,13 @@ export class App {
         const shouldFetchTeamMembers = isTeamMembersFetchRequested(
           localStorage.getItem(App.LOCAL_STORAGE_SHOULD_FETCH_TEAM_MEMBERS_KEY),
         );
-        const storedTeamMembers = await teamRepository.loadStoredTeamMembers(selfUser.teamId);
+        storedTeamMembers = await teamRepository.loadStoredTeamMembers(selfUser.teamId);
         if (shouldFetchTeamMembers) {
           fetchedTeamMembers = await teamRepository.fetchInitialTeamMembers(selfUser.teamId);
         }
-        const fetchedTeamMemberIds = new Set(
-          fetchedTeamMembers.map(fetchedTeamMember => {
-            return fetchedTeamMember.id;
-          }),
-        );
-        storedOnlyTeamMembers = storedTeamMembers.filter(storedTeamMember => {
-          return !fetchedTeamMemberIds.has(storedTeamMember.id);
+        teamMembers = uniq([...fetchedTeamMembers, ...storedTeamMembers], false, teamMember => {
+          return teamMember.id;
         });
-        teamMembers = [...fetchedTeamMembers, ...storedOnlyTeamMembers];
       } else {
         const commonFeatures = (await this.core.service?.team.getCommonFeatureConfig()) ?? {};
         teamFeatures = {
@@ -811,7 +806,7 @@ export class App {
       eventLogger.log(AppInitializationStep.ConversationsLoaded);
       // We load all the users the self user is connected with
       await userRepository.loadUsers(selfUser, connections, conversations, fetchedTeamMembers);
-      await userRepository.restoreStoredUsers(storedOnlyTeamMembers);
+      await userRepository.restoreStoredUsers(storedTeamMembers);
       // Only cleared once the members and their profiles were fetched, so an interrupted start retries.
       localStorage.removeItem(App.LOCAL_STORAGE_SHOULD_FETCH_TEAM_MEMBERS_KEY);
 

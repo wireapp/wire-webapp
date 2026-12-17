@@ -259,14 +259,22 @@ export class UserRepository extends TypedEventEmitter<Events> {
 
   /**
    * Adds users to the known users from their local database records, without fetching their profiles.
-   * Has to run after `loadUsers`, which replaces the known users. Users that are already known are kept as they are.
+   * Has to run after `loadUsers`, which replaces the known users. Users that are already known are skipped.
    */
   async restoreStoredUsers(userIds: QualifiedId[]): Promise<User[]> {
-    if (userIds.length === 0) {
+    const knownUserIds = new Set(
+      this.userState.users().map(user => {
+        return user.id;
+      }),
+    );
+    const unknownUserIds = userIds.filter(userId => {
+      return !knownUserIds.has(userId.id);
+    });
+    if (unknownUserIds.length === 0) {
       return [];
     }
     const dbUsers = await this.userService.loadUsersFromDb();
-    return this.saveUsers(this.mapUserResponse([], userIds, dbUsers));
+    return this.saveUsers(this.mapUserResponse([], unknownUserIds, dbUsers));
   }
 
   /**
