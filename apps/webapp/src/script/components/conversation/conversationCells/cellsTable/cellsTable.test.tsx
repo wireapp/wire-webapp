@@ -1184,11 +1184,9 @@ describe('CellsTable selection', () => {
     expect(screen.getByText('Moving 1 items')).toBeInTheDocument();
     await act(async () => {
       clock.advanceByMilliseconds(1000);
-      await waitFor(() => {
-        expect(getBackgroundActionInfo).toHaveBeenCalledTimes(2);
-      });
     });
 
+    expect(getBackgroundActionInfo).toHaveBeenCalledTimes(2);
     expect(screen.getByText('Moved 1 items')).toBeInTheDocument();
     expect(onRefreshAfterBulkMoveToBinOutcome).not.toHaveBeenCalled();
     table.showTable();
@@ -2151,10 +2149,8 @@ describe('CellsTable selection', () => {
       expect(screen.getByText('1 selected')).toBeInTheDocument();
       await act(async () => {
         clock.advanceByMilliseconds(1000);
-        await waitFor(() => {
-          expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(2);
-        });
       });
+      expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(2);
 
       await waitFor(() => {
         expect(screen.queryByText('cells.bulkDelete.status.deleting')).not.toBeInTheDocument();
@@ -2489,20 +2485,16 @@ describe('CellsTable selection', () => {
 
       await act(async () => {
         clock.advanceByMilliseconds(1000);
-        await waitFor(() => {
-          expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(2);
-        });
       });
+      expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(2);
       expect(screen.getByText('1 selected')).toBeInTheDocument();
       expect(screen.getByText('cells.bulkDelete.status.deleting')).toBeInTheDocument();
       expect(screen.queryByRole('button', {name: 'Refresh Bin'})).not.toBeInTheDocument();
 
       await act(async () => {
         clock.advanceByMilliseconds(1000);
-        await waitFor(() => {
-          expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(3);
-        });
       });
+      expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(3);
       await waitFor(() => {
         expect(screen.queryByText('1 selected')).not.toBeInTheDocument();
       });
@@ -3447,10 +3439,8 @@ describe('CellsTable selection', () => {
 
     await act(async () => {
       clock.advanceByMilliseconds(1000);
-      await waitFor(() => {
-        expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(4);
-      });
     });
+    expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(4);
     expect(onRefresh).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -3631,10 +3621,8 @@ describe('CellsTable selection', () => {
     expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(1);
     await act(async () => {
       clock.advanceByMilliseconds(1);
-      await waitFor(() => {
-        expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(2);
-      });
     });
+    expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(2);
 
     await act(async () => {
       clock.advanceByMilliseconds(2499);
@@ -3643,10 +3631,8 @@ describe('CellsTable selection', () => {
     expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(2);
     await act(async () => {
       clock.advanceByMilliseconds(1);
-      await waitFor(() => {
-        expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(3);
-      });
     });
+    expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(3);
   });
 
   it('keeps normal polling steady and resets the retry backoff after a known status', async () => {
@@ -3681,18 +3667,14 @@ describe('CellsTable selection', () => {
 
     await act(async () => {
       clock.advanceByMilliseconds(1000);
-      await waitFor(() => {
-        expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(2);
-      });
     });
+    expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(2);
     expect(random).toHaveBeenCalledTimes(1);
 
     await act(async () => {
       clock.advanceByMilliseconds(1000);
-      await waitFor(() => {
-        expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(3);
-      });
     });
+    expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(3);
     expect(random).toHaveBeenCalledTimes(2);
 
     await act(async () => {
@@ -3702,10 +3684,8 @@ describe('CellsTable selection', () => {
     expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(3);
     await act(async () => {
       clock.advanceByMilliseconds(1);
-      await waitFor(() => {
-        expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(4);
-      });
     });
+    expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(4);
   });
 
   it('keeps retry blocked after a mixed terminal result despite loading or refreshed rows', async () => {
@@ -3892,10 +3872,8 @@ describe('CellsTable selection', () => {
 
     await act(async () => {
       clock.advanceByMilliseconds(1000);
-      await waitFor(() => {
-        expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(2);
-      });
     });
+    expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(2);
     expect(onRefresh).toHaveBeenCalledTimes(1);
     expect(screen.getByText('Moved 1 items')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -3935,10 +3913,8 @@ describe('CellsTable selection', () => {
       expect(screen.getByText('Moving 1 items')).toBeInTheDocument();
       await act(async () => {
         clock.advanceByMilliseconds(1000);
-        await waitFor(() => {
-          expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(2);
-        });
       });
+      expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(2);
 
       expect(screen.getByText('Moved 1 items')).toBeInTheDocument();
       expect(onRefresh).not.toHaveBeenCalled();
@@ -4179,10 +4155,8 @@ describe('CellsTable selection', () => {
 
     await act(async () => {
       clock.advanceByMilliseconds(1000);
-      await waitFor(() => {
-        expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(2);
-      });
     });
+    expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(2);
     expect(screen.queryByText('Moving 1 items')).not.toBeInTheDocument();
     expect(repository.moveNodes).toHaveBeenCalledTimes(1);
     window.location.hash = originalHash;
@@ -4609,10 +4583,8 @@ describe('CellsTable internal drag and drop', () => {
 
     await act(async () => {
       clock.advanceByMilliseconds(1000);
-      await waitFor(() => {
-        expect(getBackgroundMoveInfo).toHaveBeenCalledTimes(2);
-      });
     });
+    expect(getBackgroundMoveInfo).toHaveBeenCalledTimes(2);
     expect(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'})).toBeEnabled();
     fireEvent.click(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'}));
     expect(remountedSource).toHaveAttribute('draggable', 'true');
@@ -5016,10 +4988,8 @@ describe('CellsTable restoring selected Bin items', () => {
     table.hideTable();
     await act(async () => {
       clock.advanceByMilliseconds(1000);
-      await waitFor(() => {
-        expect(getBackgroundActionInfo).toHaveBeenCalledTimes(2);
-      });
     });
+    expect(getBackgroundActionInfo).toHaveBeenCalledTimes(2);
 
     expect(screen.getByText('cells.bulkRestore.status.restored')).toBeInTheDocument();
     expect(onRefreshAndReportSuccess).not.toHaveBeenCalled();
