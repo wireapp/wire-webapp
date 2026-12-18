@@ -17,8 +17,6 @@
  *
  */
 
-import '../../../../../test/vitest/webappLegacyTestSetup';
-
 import {createMeetingPrepSpeakerTest, MEETING_PREP_SPEAKER_TEST_SOURCE} from './createMeetingPrepSpeakerTest';
 import {describe, expect, it, vi} from 'vitest';
 import {meetingPrepSpeakerTestErrors} from './meetingPrepTypes';

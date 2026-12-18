@@ -17,8 +17,6 @@
  *
  */
 
-import '../../../../../test/vitest/webappLegacyTestSetup';
-
 import {
   type CameraHealth,
   getCameraHealth,
