@@ -866,6 +866,26 @@ const noEnumDeclarationsRule = {
   },
 };
 
+const noClassDeclarationsRule = {
+  meta: {
+    type: 'suggestion',
+    docs: {
+      description: 'Disallow class declarations except error subclasses',
+    },
+    messages: {
+      forbidden: 'Class declarations and expressions are not allowed except for extending errors.',
+    },
+    schema: [],
+  },
+  create(ruleContext) {
+    return {
+      ':matches(ClassDeclaration, ClassExpression):not([superClass.name=/Error$/])'(classDeclarationOrExpression) {
+        ruleContext.report({node: classDeclarationOrExpression, messageId: 'forbidden'});
+      },
+    };
+  },
+};
+
 const testLinterOptions = {
   reportUnusedInlineConfigs: 'error',
 };
@@ -1207,6 +1227,19 @@ export default [
     rules: {
       'no-barrel-files/no-barrel-files': 'error',
       'no-barrel-files/prefer-source-imports': 'error',
+    },
+  },
+  {
+    files: ['**/*.{js,jsx,cjs,mjs,ts,tsx,mts,cts}'],
+    plugins: {
+      'class-syntax': {
+        rules: {
+          'no-classes': noClassDeclarationsRule,
+        },
+      },
+    },
+    rules: {
+      'class-syntax/no-classes': 'warn',
     },
   },
 ];
