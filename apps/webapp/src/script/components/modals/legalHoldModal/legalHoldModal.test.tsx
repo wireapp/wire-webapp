@@ -34,7 +34,7 @@ import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import en from '../../../../i18n/en-US.json';
 import si from '../../../../i18n/si-LK.json';
 import {ClientEntity} from '../../../repositories/client/clientEntity';
-import {useLegalHoldModalState} from './legalHoldModal.state';
+import {LegalHoldModalType, useLegalHoldModalState} from './legalHoldModal.state';
 import {ClientRepository} from '../../../repositories/client/clientRepository';
 import {ConversationRepository} from '../../../repositories/conversation/conversationRepository';
 import {MessageRepository} from '../../../repositories/conversation/messageRepository';
@@ -53,7 +53,7 @@ import {
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
 
-import {LegalHoldModal, LegalHoldModalProps, LegalHoldModalType} from './legalHoldModal';
+import {LegalHoldModal, LegalHoldModalProps} from './legalHoldModal';
 
 import {TestFactory} from '../../../../../test/helper/testFactory';
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
