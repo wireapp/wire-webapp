@@ -16,10 +16,14 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '@testing-library/jest-dom/vitest';
+import '../../../../test/vitest/testIdAttributeTestSetup';
+import '../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
 
 import '../../../../test/vitest/reactCleanupTestSetup';
-
-import '../../../../test/vitest/webappLegacyTestSetup';
+import './../../../../test/vitest/reactActTestSetup';
 
 import {fireEvent, render} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
@@ -42,7 +46,23 @@ import {translate} from '../../util/localizerUtil/translate';
 
 import {GroupVideoGrid, GroupVideoGripProps} from './groupVideoGrid';
 
-import {buildMediaDevicesHandler} from '../../auth/util/test/testUtil';
+import {createMediaDevicesHandlerForTest} from '../../repositories/media/testSupport/mediaDevicesHandlerTestSupport';
+
+Object.defineProperty(window, 'matchMedia', {
+  value: vi.fn((query: string): MediaQueryList => {
+    return {
+      addEventListener: vi.fn(),
+      addListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+      matches: true,
+      media: query,
+      onchange: null,
+      removeEventListener: vi.fn(),
+      removeListener: vi.fn(),
+    } as MediaQueryList;
+  }),
+  writable: true,
+});
 import {translateForTest} from '../../util/test/translateForTest';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 import {registerCallCanvasContextForTest} from '../../util/test/mock/callCanvas.mock';
@@ -72,7 +92,7 @@ const createMockCall = (): Call => {
     0,
     new Participant(new User('', '', translateForTest), ''),
     CALL_TYPE.NORMAL,
-    buildMediaDevicesHandler(),
+    createMediaDevicesHandlerForTest(),
   );
 };
 

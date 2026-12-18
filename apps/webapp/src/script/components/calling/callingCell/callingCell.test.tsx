@@ -16,8 +16,12 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '../../../../../test/vitest/testIdAttributeTestSetup';
 
-import '../../../../../test/vitest/webappLegacyTestSetup';
+import '../../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+import './../../../../../test/vitest/reactActTestSetup';
 
 import {act} from 'react';
 
@@ -46,7 +50,7 @@ import {createUuid} from '../../../util/uuid';
 
 import {CallingCell, CallingCellProps} from './callingCell';
 
-import {buildMediaDevicesHandler} from '../../../auth/util/test/testUtil';
+import {createMediaDevicesHandlerForTest} from '../../../repositories/media/testSupport/mediaDevicesHandlerTestSupport';
 import {translateForTest} from '../../../util/test/translateForTest';
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
 import {registerCallCanvasContextForTest} from '../../../util/test/mock/callCanvas.mock';
@@ -63,7 +67,7 @@ const createCall = (
     0,
     selfParticipant,
     CALL_TYPE.NORMAL,
-    buildMediaDevicesHandler(),
+    createMediaDevicesHandlerForTest(),
   );
   call.state(state);
   return call;

@@ -1,5 +1,3 @@
-import '../../../../test/vitest/webappLegacyTestSetup';
-
 /*
  * Wire
  * Copyright (C) 2019 Wire Swiss GmbH
@@ -18,6 +16,15 @@ import '../../../../test/vitest/webappLegacyTestSetup';
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '@testing-library/jest-dom/vitest';
+import '../../../../test/vitest/testIdAttributeTestSetup';
+
+import '../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+import '../../../../test/vitest/teamStateTestSetup';
+import './../../../../test/vitest/reactActTestSetup';
+
 import '../../../../test/runnerFixtures/fullscreenVideoCall.mocks';
 
 import {act, cleanup, fireEvent, render} from '@testing-library/react';
@@ -38,18 +45,17 @@ import {noop} from 'noop-esm';
 
 import {Call} from '../../repositories/calling/call';
 import {Participant} from '../../repositories/calling/participant';
+import type {CallingRepository} from '../../repositories/calling/callingRepository';
 import {Grid} from '../../repositories/calling/videoGridHandler';
 import {Conversation} from '../../repositories/entity/conversation';
 import {User} from '../../repositories/entity/user/user';
 import {PropertiesRepository} from '../../repositories/properties/propertiesRepository';
 import {PropertiesService} from '../../repositories/properties/propertiesService';
 import {SelfService} from '../../repositories/self/selfService';
-import {
-  buildCallingRepository,
-  buildMediaDevicesHandler,
-  withTheme,
-  withThemeAndRootContext,
-} from '../../auth/util/test/testUtil';
+import {createMediaDevicesHandlerForTest} from '../../repositories/media/testSupport/mediaDevicesHandlerTestSupport';
+import {BackgroundEffectsController} from '../../repositories/media/backgroundEffects/backgroundEffectsController';
+import {BackgroundEffectsHandler} from '../../repositories/media/backgroundEffectsHandler';
+import {ThemeProvider} from '../../uiKit/identity/theme/theme';
 import {translateForTest} from '../../util/test/translateForTest';
 import {
   createRootContextValueForTest,
@@ -71,6 +77,24 @@ const useMatchMediaMock = useMatchMedia as Mock;
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),
 );
+
+function createCallingRepositoryForTest(): CallingRepository {
+  const backgroundEffectsController: BackgroundEffectsController = {
+    getQuality: vi.fn(),
+    getCapabilityInfo: vi.fn(),
+  } as unknown as BackgroundEffectsController;
+  const backgroundEffectsHandler = new BackgroundEffectsHandler(
+    backgroundEffectsController,
+    createExecutingFireAndForgetInvokerForTest(),
+  );
+
+  return {
+    getBackgroundEffectsHandler: () => {
+      return backgroundEffectsHandler;
+    },
+    isSuperhighQualityTierAllowed: vi.fn(),
+  } as unknown as CallingRepository;
+}
 
 const meetingStore = createStore<MeetingStoreState>(() => {
   return {
@@ -113,7 +137,7 @@ describe('connection statistics integration', () => {
         0,
         new Participant(selfUser, ''),
         0,
-        buildMediaDevicesHandler(),
+        createMediaDevicesHandlerForTest(),
       );
       const props: Partial<FullscreenVideoCallProps> = {
         call,
@@ -127,8 +151,8 @@ describe('connection statistics integration', () => {
           translateForTest,
           createExecutingFireAndForgetInvokerForTest(),
         ),
-        mediaDevicesHandler: buildMediaDevicesHandler(),
-        callingRepository: buildCallingRepository(),
+        mediaDevicesHandler: createMediaDevicesHandlerForTest(),
+        callingRepository: createCallingRepositoryForTest(),
         videoGrid: {grid: [], thumbnail: null} as Grid,
       };
       return props as FullscreenVideoCallProps;
@@ -152,7 +176,7 @@ describe('connection statistics integration', () => {
 
     it('opens statistics from the header and switches between details and participants', () => {
       const props = createProps();
-      const view = render(withTheme(<FullscreenVideoCallWithMeetingStore {...props} />), {
+      const view = render(<ThemeProvider>{<FullscreenVideoCallWithMeetingStore {...props} />}</ThemeProvider>, {
         wrapper: rootProviderWrapper,
       });
       const stats = view.getByRole('button', {name: 'videoCallStatsTitle: videoCallStatsGood'});
@@ -185,7 +209,7 @@ describe('connection statistics integration', () => {
       });
       const props = createProps();
       Object.defineProperty(props.callingRepository, 'networkQualityIntervalSeconds', {value: observable(0)});
-      const view = render(withTheme(<FullscreenVideoCallWithMeetingStore {...props} />), {
+      const view = render(<ThemeProvider>{<FullscreenVideoCallWithMeetingStore {...props} />}</ThemeProvider>, {
         wrapper: rootProviderWrapper,
       });
       fireEvent.click(view.getByRole('button', {name: 'videoCallStatsTitle: videoCallStatsOff'}));
@@ -201,7 +225,9 @@ describe('connection statistics integration', () => {
 
     it('always shows the security line in the timer', () => {
       const {getByTestId} = render(
-        withThemeAndRootContext(<FullscreenVideoCallWithMeetingStore {...createProps()} />, rootProviderWrapper),
+        <ThemeProvider>
+          {rootProviderWrapper({children: <FullscreenVideoCallWithMeetingStore {...createProps()} />})}
+        </ThemeProvider>,
       );
 
       expect(getByTestId('video-timer').contains(getByTestId('call-security-line'))).toBe(true);
@@ -209,9 +235,12 @@ describe('connection statistics integration', () => {
 
     it('has no active speaker toggle for calls with more less than 3 participants', () => {
       const props = createProps();
-      const {queryByTestId} = render(withTheme(<FullscreenVideoCallWithMeetingStore {...props} />), {
-        wrapper: rootProviderWrapper,
-      });
+      const {queryByTestId} = render(
+        <ThemeProvider>{<FullscreenVideoCallWithMeetingStore {...props} />}</ThemeProvider>,
+        {
+          wrapper: rootProviderWrapper,
+        },
+      );
 
       expect(queryByTestId('do-call-controls-video-call-view')).toBeNull();
     });
@@ -229,9 +258,12 @@ describe('connection statistics integration', () => {
       props.call.addParticipant(new Participant(new User('c', '', translateForTest), 'd'));
       props.call.addParticipant(new Participant(new User('e', '', translateForTest), 'f'));
 
-      const {getByTestId, getByText} = render(withTheme(<FullscreenVideoCallWithMeetingStore {...props} />), {
-        wrapper: rootProviderWrapper,
-      });
+      const {getByTestId, getByText} = render(
+        <ThemeProvider>{<FullscreenVideoCallWithMeetingStore {...props} />}</ThemeProvider>,
+        {
+          wrapper: rootProviderWrapper,
+        },
+      );
       const callViewToggleButton = getByTestId('do-call-controls-video-call-view');
 
       act(() => {
@@ -254,7 +286,9 @@ describe('connection statistics integration', () => {
       callState.viewMode(CallingViewMode.FULL_SCREEN);
       props.callState = callState;
 
-      render(withTheme(<FullscreenVideoCallWithMeetingStore {...props} />), {wrapper: rootProviderWrapper});
+      render(<ThemeProvider>{<FullscreenVideoCallWithMeetingStore {...props} />}</ThemeProvider>, {
+        wrapper: rootProviderWrapper,
+      });
 
       const wrapper = document.querySelector('[data-uie-name="fullscreen-video-call"]') as HTMLElement;
 
@@ -281,7 +315,9 @@ describe('connection statistics integration', () => {
       callState.viewMode(CallingViewMode.FULL_SCREEN);
       props.callState = callState;
 
-      render(withTheme(<FullscreenVideoCallWithMeetingStore {...props} />), {wrapper: rootProviderWrapper});
+      render(<ThemeProvider>{<FullscreenVideoCallWithMeetingStore {...props} />}</ThemeProvider>, {
+        wrapper: rootProviderWrapper,
+      });
 
       const wrapper = document.querySelector('[data-uie-name="fullscreen-video-call"]') as HTMLElement;
 
