@@ -19,7 +19,7 @@
 
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {isNonEmptyArray} from '@sindresorhus/is';
-import {Task, result, task} from 'true-myth';
+import {Maybe, Task, result, task} from 'true-myth';
 
 import {
   CipherSuite as Ciphersuite,
@@ -152,6 +152,7 @@ type Events = {
 };
 
 const MLS_CONVERSATION_RECOVERY_KEY = 'required';
+const KEY_PACKAGE_UPLOAD_BATCH_SIZE = 100;
 export class MLSService extends TypedEventEmitter<Events> {
   logger = getLogger('@wireapp/core/MLSService');
   private _config?: ConfiguredMLSConfig;
@@ -161,6 +162,7 @@ export class MLSService extends TypedEventEmitter<Events> {
   private initialKeyPackageUploadDeferred = false;
   private readonly mlsTransport: MlsTransport;
   private readonly pendingProposalRetries = new Set<string>();
+  private readonly keyPackageSyncs = new Map<string, Task<void, unknown>>();
   private readonly bufferedMessageRecoveryTracker = new BufferedMlsMessageRecoveryTracker();
 
   constructor(
@@ -301,7 +303,7 @@ export class MLSService extends TypedEventEmitter<Events> {
     if (!this.isEnabled || this.initialKeyPackageUploadDeferred) {
       return;
     }
-    await this.verifyRemoteMLSKeyPackagesAmount(clientId, true);
+    await this.verifyRemoteMLSKeyPackagesAmount(clientId);
   }
 
   /**
@@ -355,7 +357,7 @@ export class MLSService extends TypedEventEmitter<Events> {
       switch (mlsDeviceStatus) {
         case MLSDeviceStatus.REGISTERED:
           if (!this.initialKeyPackageUploadDeferred) {
-            await this.verifyRemoteMLSKeyPackagesAmount(client.id, true);
+            await this.verifyRemoteMLSKeyPackagesAmount(client.id);
           } else {
             this.logger.info(`Blocked initial key package upload for client ${client.id} as E2EI is enabled`);
           }
@@ -368,8 +370,14 @@ export class MLSService extends TypedEventEmitter<Events> {
           if (!this.initialKeyPackageUploadDeferred) {
             await this.uploadMLSPublicKeys(client);
             // Initial registration needs packages immediately, without triggering exhaustion recovery.
-            const keyPackages = await this.generateKeyPackages(this.keyPackageUploadAmount);
-            await this.uploadMLSKeyPackages(client.id, keyPackages);
+            await this.synchronizeKeyPackages(client.id, async () => {
+              if (this.keyPackageUploadAmount > this.config.nbKeyPackages) {
+                await this.replenishRemoteMLSKeyPackages(client.id, false);
+              } else {
+                const keyPackages = await this.generateKeyPackages(this.keyPackageUploadAmount);
+                await this.uploadMLSKeyPackages(client.id, keyPackages);
+              }
+            });
           } else {
             this.logger.info(`Blocked initial key package upload for client ${client.id} as E2EI is enabled`);
           }
@@ -1168,6 +1176,10 @@ export class MLSService extends TypedEventEmitter<Events> {
    * @param clientId id of the client
    */
   private async verifyLocalMLSKeyPackagesAmount(clientId: string): Promise<void> {
+    // Local packages cannot tell us how many uploaded packages have already been claimed.
+    if (this.keyPackageUploadAmount > this.config.nbKeyPackages) {
+      return this.verifyRemoteMLSKeyPackagesAmount(clientId);
+    }
     const keyPackagesCount = await this.countValidKeyPackages();
 
     if (keyPackagesCount <= this.minRequiredKeyPackages) {
@@ -1175,16 +1187,61 @@ export class MLSService extends TypedEventEmitter<Events> {
     }
   }
 
-  private async verifyRemoteMLSKeyPackagesAmount(
-    clientId: string,
-    requireFullIncreasedAllowance = false,
-  ): Promise<void> {
+  private verifyRemoteMLSKeyPackagesAmount(clientId: string, allowRecovery = true): Promise<void> {
+    return this.synchronizeKeyPackages(clientId, () => {
+      return this.replenishRemoteMLSKeyPackages(clientId, allowRecovery);
+    });
+  }
+
+  /** Queue pool mutations and fresh count checks for this client, including E2EI replacement. */
+  private async synchronizeKeyPackages(clientId: string, synchronize: () => Promise<void>): Promise<void> {
+    const predecessor = Maybe.of(this.keyPackageSyncs.get(clientId)).match<Task<void, unknown>>({
+      Just: pending => {
+        // A failed operation must not discard a later trigger or certificate replacement.
+        return pending.orElse(() => {
+          return task.resolve(undefined);
+        });
+      },
+      Nothing: () => {
+        return task.resolve(undefined);
+      },
+    });
+    const operation = predecessor
+      .andThen(() => {
+        return task.tryOrElse(error => {
+          return error;
+        }, synchronize);
+      })
+      .map(value => {
+        if (this.keyPackageSyncs.get(clientId) === operation) {
+          this.keyPackageSyncs.delete(clientId);
+        }
+        return value;
+      })
+      .mapRejected(error => {
+        if (this.keyPackageSyncs.get(clientId) === operation) {
+          this.keyPackageSyncs.delete(clientId);
+        }
+        return error;
+      });
+    this.keyPackageSyncs.set(clientId, operation);
+    const syncResult = await operation;
+
+    // Preserve the Promise-based service boundary while keeping errors explicit internally.
+    return syncResult.match({
+      Ok: () => {
+        return Promise.resolve();
+      },
+      Err: error => {
+        return Promise.reject(error);
+      },
+    });
+  }
+
+  private async replenishRemoteMLSKeyPackages(clientId: string, allowRecovery: boolean): Promise<void> {
     const uploadAmount = this.keyPackageUploadAmount;
     const increasedAllowance = uploadAmount > this.config.nbKeyPackages;
-    const threshold =
-      requireFullIncreasedAllowance && increasedAllowance
-        ? uploadAmount
-        : Math.floor(uploadAmount / keyPackageReplenishmentDivisor);
+    const threshold = increasedAllowance ? uploadAmount : Math.floor(uploadAmount / keyPackageReplenishmentDivisor);
     const backendKeyPackagesCount = await this.getRemoteMLSKeyPackageCount(clientId);
     let isConversationRecoveryRequired = await this.isMLSConversationRecoveryRequired();
 
@@ -1196,16 +1253,37 @@ export class MLSService extends TypedEventEmitter<Events> {
       return;
     }
 
-    const keyPackages = await this.generateKeyPackages(uploadAmount);
-    await this.uploadMLSKeyPackages(clientId, keyPackages);
+    let remaining = increasedAllowance ? uploadAmount - backendKeyPackagesCount : uploadAmount;
+    while (remaining > 0) {
+      // Stop an in-progress migration refill if the feature is disabled or its deadline passes.
+      if (increasedAllowance && this.keyPackageUploadAmount <= this.config.nbKeyPackages) {
+        break;
+      }
+      const batchSize = Math.min(remaining, KEY_PACKAGE_UPLOAD_BATCH_SIZE);
+      const keyPackages = await this.generateKeyPackages(batchSize);
+      // On failure, stop. The next check reads the backend count before uploading again,
+      // including when a request reached the backend but its response was lost.
+      await this.uploadMLSKeyPackages(clientId, keyPackages);
+      remaining -= batchSize;
 
-    // Mark recovery only after a successful upload, so the marker never outlives a failed refill attempt.
-    if (backendKeyPackagesCount === 0 && !isConversationRecoveryRequired) {
-      try {
-        await this.coreDatabase.put('mlsConversationRecovery', {required: true}, MLS_CONVERSATION_RECOVERY_KEY);
-        isConversationRecoveryRequired = true;
-      } catch (error: unknown) {
-        this.logger.error('Failed to persist MLS conversation recovery marker', {error});
+      // Mark recovery only after a successful upload, so the marker never outlives a failed refill attempt.
+      if (allowRecovery && backendKeyPackagesCount === 0 && !isConversationRecoveryRequired) {
+        const recoveryResult = await task.tryOrElse(
+          error => {
+            return error;
+          },
+          () => {
+            return this.coreDatabase.put('mlsConversationRecovery', {required: true}, MLS_CONVERSATION_RECOVERY_KEY);
+          },
+        );
+        recoveryResult.match({
+          Ok: () => {
+            isConversationRecoveryRequired = true;
+          },
+          Err: error => {
+            this.logger.error('Failed to persist MLS conversation recovery marker', {error});
+          },
+        });
       }
     }
 
@@ -1545,11 +1623,14 @@ export class MLSService extends TypedEventEmitter<Events> {
     getAllConversations: getAllConversationsCallback,
   ): Promise<void> {
     const isCertificateRenewal = await this.hasCredential(CredentialType.X509);
+    const enrollmentKeyPackages = this.config.getNbKeyPackages?.() ?? nbPrekeys;
     const e2eiServiceInternal = new E2EIServiceInternal(
       this.coreDatabase,
       this.coreCryptoClient,
       certificateTtl,
-      this.config.getNbKeyPackages?.() ?? nbPrekeys,
+      this.keyPackageUploadAmount > this.config.nbKeyPackages
+        ? Math.min(enrollmentKeyPackages, KEY_PACKAGE_UPLOAD_BATCH_SIZE)
+        : enrollmentKeyPackages,
       {user, clientId: client.id, discoveryUrl},
     );
 
@@ -1564,10 +1645,11 @@ export class MLSService extends TypedEventEmitter<Events> {
       // we only upload public keys for the initial certification process if the device is not already a registered MLS device.
       await this.uploadMLSPublicKeys(client);
     }
-    // replace old key packages with new key packages with x509 certificate
-    await this.replaceKeyPackages(client.id, keyPackages);
-    this.initialKeyPackageUploadDeferred = false;
-    // Verify that we have enough key packages
-    await this.verifyRemoteMLSKeyPackagesAmount(client.id);
+    await this.synchronizeKeyPackages(client.id, async () => {
+      // Replacement resets the pool, so it must finish before any new count or refill.
+      await this.replaceKeyPackages(client.id, keyPackages);
+      this.initialKeyPackageUploadDeferred = false;
+      await this.replenishRemoteMLSKeyPackages(client.id, true);
+    });
   }
 }
