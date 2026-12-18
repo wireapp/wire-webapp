@@ -17,6 +17,7 @@
  *
  */
 
+import is from '@sindresorhus/is';
 import type {AddedClient, PublicClient} from '@wireapp/api-client/lib/client';
 import {
   UserEvent,
@@ -35,6 +36,7 @@ import {
   UserAsset as APIClientUserAsset,
   UserAssetType as APIClientUserAssetType,
 } from '@wireapp/api-client/lib/user';
+import {stringifyQualifiedId} from '@wireapp/core/lib/util/qualifiedIdUtil';
 import {amplify} from 'amplify';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 import {container} from 'tsyringe';
@@ -71,7 +73,7 @@ import {isAxiosError, isBackendError} from 'Util/TypePredicateUtil';
 import {showAvailabilityModal} from './AvailabilityModal';
 import {ConsentValue} from './ConsentValue';
 import {UserMapper} from './UserMapper';
-import type {UserService} from './UserService';
+import type {StoredTeamMemberRoles, UserService} from './UserService';
 import {UserState} from './UserState';
 
 import {SIGN_OUT_REASON} from '../../auth/SignOutReason';
@@ -189,6 +191,46 @@ export class UserRepository extends TypedEventEmitter<Events> {
       }
     }
   };
+
+  loadTeamMemberRoles<Role extends string>(): Promise<StoredTeamMemberRoles<Role> | undefined> {
+    return this.userService.loadTeamMemberRolesFromDb<Role>();
+  }
+
+  saveTeamMemberRoles(teamMemberRoles: StoredTeamMemberRoles): Promise<void> {
+    return this.userService.saveTeamMemberRolesInDb(teamMemberRoles);
+  }
+
+  /**
+   * Returns the team members already stored in the local database (excluding the self user).
+   */
+  async getStoredTeamMembers(teamId: string): Promise<UserRecord[]> {
+    const selfUser = this.userState.self();
+    const dbUsers = await this.userService.loadUsersFromDb();
+    return dbUsers.filter(user => {
+      return (
+        user.team === teamId &&
+        user.deleted !== true &&
+        !is.nullOrUndefined(user.qualified_id) &&
+        !matchQualifiedIds(user.qualified_id, selfUser.qualifiedId)
+      );
+    });
+  }
+
+  /**
+   * Adds users to the known users from their local database records, without fetching their profiles.
+   * Has to run after `loadUsers`, which replaces the known users. Users that are already known are skipped.
+   */
+  restoreStoredUsers(storedUsers: UserRecord[]): User[] {
+    const knownUserIds = new Set(this.userState.users().map(user => stringifyQualifiedId(user.qualifiedId)));
+    const unknownUsers = storedUsers.filter(
+      storedUser => !knownUserIds.has(stringifyQualifiedId(storedUser.qualified_id)),
+    );
+    if (is.emptyArray(unknownUsers)) {
+      return [];
+    }
+    const unknownUserIds = unknownUsers.map(unknownUser => unknownUser.qualified_id);
+    return this.saveUsers(this.mapUserResponse([], unknownUserIds, unknownUsers));
+  }
 
   /**
    * Will load all the users in memory (and save new users to the database).

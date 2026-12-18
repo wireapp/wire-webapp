@@ -17,18 +17,23 @@
  *
  */
 
+import is from '@sindresorhus/is';
 import {ClientClassification, ClientType, RegisteredClient} from '@wireapp/api-client/lib/client/';
 import {FEATURE_KEY, FEATURE_STATUS} from '@wireapp/api-client/lib/team';
 import {ClientInfo, ClientRemovedError} from '@wireapp/core/lib/client/';
+import {requestTeamMembersFetch} from '@wireapp/core/lib/util/teamMembersFetchRequest';
 
 import {Runtime} from '@wireapp/commons';
 
 import {getClientMLSConfig} from 'Repositories/client/clientMLSConfig';
+import {getLogger} from 'Util/Logger';
 
 import {ClientActionCreator} from './creator/';
 
 import * as StringUtil from '../../util/stringUtil';
 import type {ThunkAction} from '../reducer';
+
+const logger = getLogger('ClientAction');
 
 export class ClientAction {
   doGetAllClients = (): ThunkAction<Promise<RegisteredClient[]>> => {
@@ -64,7 +69,7 @@ export class ClientAction {
     verificationCode?: string,
     entropyData?: Uint8Array,
   ): ThunkAction => {
-    return async (dispatch, getState, {core, actions: {clientAction}}) => {
+    return async (dispatch, getState, {core, localStorage, actions: {clientAction}}) => {
       const localClient = await core.getLocalClient()?.catch((error): undefined => {
         if (error instanceof ClientRemovedError) {
           return undefined;
@@ -92,6 +97,9 @@ export class ClientAction {
           };
 
       await core.initClient(creationStatus.client, getClientMLSConfig(commonConfig));
+      if (!is.undefined(localStorage)) {
+        requestTeamMembersFetch(localStorage, logger);
+      }
       dispatch(ClientActionCreator.successfulInitializeClient(creationStatus));
     };
   };

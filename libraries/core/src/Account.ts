@@ -93,6 +93,7 @@ import {TeamService} from './team/';
 import {UserService} from './user/';
 import {LocalStorageStore} from './util/LocalStorageStore';
 import {RecurringTaskScheduler} from './util/RecurringTaskScheduler';
+import {requestTeamMembersFetch} from './util/teamMembersFetchRequest';
 
 export type ProcessedEventPayload = HandledEventPayload;
 export type WebSocketConnectionContext = Pick<WebSocketReconnectContext, 'attemptId' | 'wrapperGeneration'>;
@@ -160,6 +161,11 @@ interface AccountOptions {
    *    - make it likely that all prekeys get consumed while the device is offline and the last resort prekey will be used to create new session
    */
   nbPrekeys: number;
+
+  /** Storage that survives an application reload (defaults to the browser's local storage) */
+  storage?: Storage;
+  /** Reloads the application (defaults to reloading the page) */
+  reloadApplication?: () => void;
 }
 
 type InitOptions = {
@@ -184,8 +190,6 @@ export enum EVENTS {
 type Events = {
   [EVENTS.NEW_SESSION]: NewClient;
 };
-
-export const AccountLocalStorageStore = LocalStorageStore('core_account');
 
 export class Account extends TypedEventEmitter<Events> {
   private readonly apiClient: APIClient;
@@ -1403,7 +1407,7 @@ export class Account extends TypedEventEmitter<Events> {
    *
    * On first detection of the missed notification:
    * - We set a local storage flag (`has_missing_notification`) to mark that we've
-   *   entered this state.
+   *   entered this state, and request the team members to be fetched again.
    * - We reload the application so the state can be re-fetched from scratch.
    *
    * On the next load:
@@ -1411,22 +1415,38 @@ export class Account extends TypedEventEmitter<Events> {
    * the WebSocket transport, unblocking the backend so it resumes sending updates
    * then we remove the flag.
    */
+  private readonly localStorageStore = LocalStorageStore('core_account', () => this.getStorage());
+
+  private getStorage(): Storage {
+    return this.options.storage ?? localStorage;
+  }
+
+  private reloadApplication(): void {
+    if (this.options.reloadApplication) {
+      this.options.reloadApplication();
+      return;
+    }
+    window.location.reload();
+  }
+
   private readonly reactToMissedNotification = () => {
     this.logger.info('Reacting to missed notification from consumable async websocket');
     const localStorageKey = 'has_missing_notification';
 
     // First-time handling: set flag and reload to trigger full re-fetch of state.
-    if (!AccountLocalStorageStore.has(localStorageKey)) {
+    if (!this.localStorageStore.has(localStorageKey)) {
       this.logger.info('First missed notification detected, reloading to recover state');
-      AccountLocalStorageStore.add(localStorageKey, 'true');
-      window.location.reload();
+      this.localStorageStore.add(localStorageKey, 'true');
+      // Writing the request must not block the reload, the missed notification marker is already set.
+      requestTeamMembersFetch(this.getStorage(), this.logger);
+      this.reloadApplication();
       return;
     }
 
     this.logger.info('Missed notification previously detected, acknowledging to resume updates');
     // After reload: acknowledge the missed notification so backend resumes notifications.
     this.apiClient.transport.ws.acknowledgeMissedNotification();
-    AccountLocalStorageStore.remove(localStorageKey);
+    this.localStorageStore.remove(localStorageKey);
   };
 
   public getClientCapabilities = () => {

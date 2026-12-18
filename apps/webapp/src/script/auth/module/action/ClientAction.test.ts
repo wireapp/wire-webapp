@@ -17,6 +17,8 @@
  *
  */
 
+import {ClientType} from '@wireapp/api-client/lib/client/';
+import {isTeamMembersFetchRequested} from '@wireapp/core/lib/util/teamMembersFetchRequest';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 
 import {mockStoreFactory} from '../../util/test/mockStoreFactory';
@@ -24,7 +26,74 @@ import {ClientActionCreator} from '../action/creator/';
 
 import {actionRoot} from '.';
 
+class MemoryStorage implements Storage {
+  private readonly values = new Map<string, string>();
+
+  get length(): number {
+    return this.values.size;
+  }
+
+  clear(): void {
+    this.values.clear();
+  }
+
+  getItem(key: string): string | null {
+    return this.values.get(key) ?? null;
+  }
+
+  key(index: number): string | null {
+    return [...this.values.keys()][index] ?? null;
+  }
+
+  removeItem(key: string): void {
+    this.values.delete(key);
+  }
+
+  setItem(key: string, value: string): void {
+    this.values.set(key, value);
+  }
+}
+
+class FullStorage extends MemoryStorage {
+  override setItem(): void {
+    throw new Error('QuotaExceededError');
+  }
+}
+
+const localClient = {id: 'client-id'};
+
+function createStoreWithLocalClient(localStorage: Storage) {
+  return mockStoreFactory({
+    actions: actionRoot,
+    localStorage,
+    core: {
+      getLocalClient: jest.fn().mockResolvedValue(localClient),
+      service: {team: {getCommonFeatureConfig: jest.fn().mockResolvedValue({})}},
+      initClient: jest.fn().mockResolvedValue(localClient),
+    } as any,
+  })({});
+}
+
 describe('ClientAction', () => {
+  it('requests fetching the team members once the client is initialized', async () => {
+    const localStorage = new MemoryStorage();
+    const store = createStoreWithLocalClient(localStorage);
+
+    await store.dispatch(actionRoot.clientAction.doInitializeClient(ClientType.PERMANENT));
+
+    expect(isTeamMembersFetchRequested(localStorage)).toBe(true);
+  });
+
+  it('still initializes the client when the team members fetch cannot be requested', async () => {
+    const store = createStoreWithLocalClient(new FullStorage());
+
+    await store.dispatch(actionRoot.clientAction.doInitializeClient(ClientType.PERMANENT));
+
+    expect(store.getActions()).toEqual([
+      ClientActionCreator.successfulInitializeClient({isNew: false, client: localClient as any}),
+    ]);
+  });
+
   it('fetches all self clients', async () => {
     const mockedActions = {};
     const mockedApiClient = {

@@ -19,9 +19,9 @@
 
 const prependKey = (key: string, pKey: string) => `${pKey}_${key}`;
 
-export const LocalStorageStore = <T = string>(pKey: string) => ({
+export const LocalStorageStore = <T = string>(pKey: string, getStorage: () => Storage = () => localStorage) => ({
   get: (key: string): T | undefined => {
-    const value = localStorage.getItem(prependKey(key, pKey));
+    const value = getStorage().getItem(prependKey(key, pKey));
     if (value) {
       if (!Number.isNaN(Number(value))) {
         return Number(value) as T;
@@ -30,7 +30,7 @@ export const LocalStorageStore = <T = string>(pKey: string) => ({
     }
     return undefined;
   },
-  add: (key: string, value: T) => localStorage.setItem(prependKey(key, pKey), String(value)),
-  remove: (key: string) => localStorage.removeItem(prependKey(key, pKey)),
-  has: (key: string) => !!localStorage.getItem(prependKey(key, pKey)),
+  add: (key: string, value: T) => getStorage().setItem(prependKey(key, pKey), String(value)),
+  remove: (key: string) => getStorage().removeItem(prependKey(key, pKey)),
+  has: (key: string) => !!getStorage().getItem(prependKey(key, pKey)),
 });
