@@ -32,6 +32,8 @@ import {
 import type {Account} from '../../../core/account';
 import {ClientRemovedError} from '../../../core/client/clientRemovedError';
 import type {MetaClient} from '../../../core/client/clientService';
+import {isTeamMembersFetchRequested} from '../../../core/teamMembersFetchRequest/teamMembersFetchRequest';
+import {MemoryStorage} from '../../../commons/test/memoryStorage';
 
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 
@@ -40,7 +42,53 @@ import {ClientActionCreator} from './creator/clientActionCreator';
 
 import {actionRoot} from '.';
 
+class FullStorage extends MemoryStorage {
+  override setItem(): void {
+    throw new Error('QuotaExceededError');
+  }
+}
+
+function createStoreWithLocalClient(localStorage: Storage): ReturnType<ReturnType<typeof mockStoreFactory>> {
+  const client = {id: 'client-id'} as MetaClient;
+  return mockStoreFactory({
+    actions: actionRoot,
+    localStorage,
+    core: {
+      getLocalClient(): Task<Maybe<MetaClient>, Error> {
+        return task.resolve(Maybe.just(client));
+      },
+      service: {
+        team: {
+          getCommonFeatureConfig: async () => {
+            return {};
+          },
+        },
+      } as Account['service'],
+      initClient: vi.fn().mockResolvedValue(client),
+    },
+  })({});
+}
+
 describe('ClientAction', () => {
+  it('requests fetching the team members once the client is initialized', async () => {
+    const localStorage = new MemoryStorage();
+    const store = createStoreWithLocalClient(localStorage);
+
+    await store.dispatch(actionRoot.clientAction.doInitializeClient(ClientType.PERMANENT));
+
+    expect(isTeamMembersFetchRequested(localStorage)).toBe(true);
+  });
+
+  it('still initializes the client when the team members fetch cannot be requested', async () => {
+    const store = createStoreWithLocalClient(new FullStorage());
+
+    await store.dispatch(actionRoot.clientAction.doInitializeClient(ClientType.PERMANENT));
+
+    expect(store.getActions()).toEqual([
+      ClientActionCreator.successfulInitializeClient({isNew: false, client: {id: 'client-id'} as MetaClient}),
+    ]);
+  });
+
   it('registers a new client only for confirmed absence', async () => {
     const client = {id: 'new-client'} as MetaClient;
     const registerClient = vi.fn().mockResolvedValue(client);

@@ -17,7 +17,7 @@
  *
  */
 
-import {isNonEmptyString} from '@sindresorhus/is';
+import {isNonEmptyString, isUndefined} from '@sindresorhus/is';
 import {Maybe, result} from 'true-myth';
 
 import {ClientActionCreator} from './creator/clientActionCreator';
@@ -29,10 +29,14 @@ import {FEATURE_KEY, FEATURE_STATUS} from '../../../apiClient/team/feature/featu
 import {Runtime} from '../../../commons/util/runtime';
 import type {ClientInfo} from '../../../core/client/clientInfo';
 import {ClientRemovedError} from '../../../core/client/clientRemovedError';
+import {requestTeamMembersFetch} from '../../../core/teamMembersFetchRequest/teamMembersFetchRequest';
 import {getClientMLSConfig} from '../../../repositories/client/clientMlsConfig';
+import {getLogger} from '../../../util/logger';
 import {toError} from '../../../util/toError';
 import * as StringUtil from '../../util/stringUtil';
 import type {ThunkAction} from '../reducer';
+
+const logger = getLogger('ClientAction');
 
 export class ClientAction {
   doGetAllClients = (): ThunkAction<Promise<RegisteredClient[]>> => {
@@ -68,7 +72,7 @@ export class ClientAction {
     verificationCode?: string,
     entropyData?: Uint8Array,
   ): ThunkAction => {
-    return async (dispatch, getState, {core, clock, actions: {clientAction}}) => {
+    return async (dispatch, getState, {core, clock, localStorage, actions: {clientAction}}) => {
       const localClientResult = await core.getLocalClient().orElse(error => {
         if (error instanceof ClientRemovedError) {
           return result.ok(Maybe.nothing());
@@ -100,6 +104,9 @@ export class ClientAction {
           };
 
       await core.initClient(creationStatus.client, getClientMLSConfig(commonConfig, clock));
+      if (!isUndefined(localStorage)) {
+        requestTeamMembersFetch(localStorage, logger);
+      }
       dispatch(ClientActionCreator.successfulInitializeClient(creationStatus));
     };
   };

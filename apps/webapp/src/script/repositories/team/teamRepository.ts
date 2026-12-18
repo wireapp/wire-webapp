@@ -18,7 +18,7 @@
  */
 
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
-import {isNonEmptyArray, isNonEmptyString, isNullOrUndefined, isUndefined} from '@sindresorhus/is';
+import {isEmptyArray, isNonEmptyArray, isNonEmptyString, isNullOrUndefined, isUndefined} from '@sindresorhus/is';
 import {amplify} from 'amplify';
 import {task} from 'true-myth';
 import {isDefined, objectEntries, objectHasOwn} from 'ts-extras';
@@ -79,7 +79,8 @@ import {UserState} from '../user/userState';
 const teamRefreshIntervalInMinutes = 5;
 const minimumDesktopDownloadPathMinorVersion = 20;
 const minimumDesktopDownloadPathMajorVersion = 3;
-type TeamInitializationResult = {team: TeamEntity | undefined; features: FeatureList; members: QualifiedId[]};
+export const INITIAL_TEAM_MEMBERS_PAGE_SIZE = 100;
+type TeamInitializationResult = {team: TeamEntity | undefined; features: FeatureList};
 type UpdatedFeatureConfig = {newFeatureList: FeatureList; prevFeatureList?: FeatureList};
 
 export const HAS_PERSISTED_SUPPORTED_PROTOCOLS = 'HAS_PERSISTED_SUPPORTED_PROTOCOLS';
@@ -198,7 +199,7 @@ export class TeamRepository extends TypedEventEmitter<Events> {
     }
 
     if (!isNonEmptyString(teamId)) {
-      return {team: undefined, features: {}, members: []};
+      return {team: undefined, features: {}};
     }
     // Subscribe to team members change and update the user role and guest status
     this.teamState.teamMembers.subscribe(members => {
@@ -211,9 +212,8 @@ export class TeamRepository extends TypedEventEmitter<Events> {
       });
     });
 
-    const members = await this.loadInitialTeamMembers(teamId);
     await this.scheduleTeamRefresh();
-    return {team, features: newFeatureList, members};
+    return {team, features: newFeatureList};
   }
 
   private async updateFeatureConfig(): Promise<UpdatedFeatureConfig> {
@@ -389,19 +389,17 @@ export class TeamRepository extends TypedEventEmitter<Events> {
   };
 
   private async getInitialTeamMembers(teamId: string): Promise<TeamMemberEntity[]> {
-    const {members} = await this.teamService.getAllTeamMembers(teamId);
+    const {members} = await this.teamService.getAllTeamMembers(teamId, INITIAL_TEAM_MEMBERS_PAGE_SIZE);
     return this.teamMapper.mapMembers(members);
   }
 
   /**
-   * will load the first 2000 team members in order to fill the initial state of the team
+   * will load the first page of team members in order to fill the initial state of the team
    * This way a new user won't end up with an empty list of team members
    * @param teamId
    */
-  private async loadInitialTeamMembers(teamId: string): Promise<QualifiedId[]> {
+  async fetchInitialTeamMembers(teamId: string): Promise<QualifiedId[]> {
     const teamMembers = await this.getInitialTeamMembers(teamId);
-    this.teamState.memberRoles({});
-    this.teamState.memberInviters({});
 
     this.updateMemberRoles(teamMembers);
     return teamMembers
@@ -411,6 +409,43 @@ export class TeamRepository extends TypedEventEmitter<Events> {
       .map(memberEntity => {
         return {domain: this.teamState.teamDomain() ?? '', id: memberEntity.userId};
       });
+  }
+
+  /**
+   * Restores the team member roles and inviters stored in previous sessions, without contacting the backend.
+   * Has to run before `initTeam`, which stores the self role and would otherwise replace the stored roles.
+   * @returns whether stored roles were found
+   */
+  async restoreStoredTeamMemberRoles(): Promise<boolean> {
+    const storedRoles = await this.userRepository.loadTeamMemberRoles<ROLE>();
+
+    if (storedRoles.isErr) {
+      this.logger.warn('Failed to restore the team member roles', {error: storedRoles.error});
+      return false;
+    }
+    if (storedRoles.value.isNothing) {
+      return false;
+    }
+
+    const {roles, inviters} = storedRoles.value.value;
+    this.teamState.memberRoles({...roles, ...this.teamState.memberRoles()});
+    this.teamState.memberInviters({...inviters, ...this.teamState.memberInviters()});
+    return true;
+  }
+
+  /**
+   * Looks up by ID the roles of the given team members that have no role yet, without paging through the whole team.
+   * Used for the stored members outside the first page, which would otherwise have no role.
+   */
+  async fetchMissingTeamMemberRoles(teamId: string, memberIds: string[]): Promise<void> {
+    const memberRoles = this.teamState.memberRoles();
+    const memberIdsWithoutRole = memberIds.filter(memberId => {
+      return isUndefined(memberRoles[memberId]);
+    });
+    if (isEmptyArray(memberIdsWithoutRole)) {
+      return;
+    }
+    await this.updateTeamMembersByIds(teamId, memberIdsWithoutRole, true);
   }
 
   async getTeam(): Promise<TeamEntity> {
@@ -446,6 +481,8 @@ export class TeamRepository extends TypedEventEmitter<Events> {
     if (memberEntity.permissions !== undefined) {
       this.updateUserRole(this.userState.self(), memberEntity.permissions);
     }
+    // The self member is not necessarily part of the first page of team members.
+    this.updateMemberRoles([memberEntity]);
     return memberEntity;
   }
 
@@ -767,6 +804,10 @@ export class TeamRepository extends TypedEventEmitter<Events> {
     this.teamState.supportsLegalHold(supportsLegalHold);
     this.teamState.memberRoles(memberRoles);
     this.teamState.memberInviters(memberInvites);
+
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.userRepository.saveTeamMemberRoles({roles: memberRoles, inviters: memberInvites});
+    });
   }
 
   private onUnhandled(eventJson: TeamEvent): void {

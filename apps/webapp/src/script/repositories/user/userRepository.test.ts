@@ -490,6 +490,83 @@ describe('UserRepository', () => {
       });
     });
 
+    describe('restoreStoredUsers', () => {
+      const localUsers = [
+        generateAPIUser(undefined, {assets: []}),
+        generateAPIUser(undefined, {assets: []}),
+        generateAPIUser(undefined, {assets: []}),
+      ];
+      let userRepository: UserRepository;
+      let userState: UserState;
+      let userService: UserService;
+
+      beforeEach(async () => {
+        [userRepository, {userState, userService}] = await buildUserRepository(translateForTest);
+        vi.resetAllMocks();
+        vi.spyOn(userService, 'loadUsersFromDb').mockResolvedValue(localUsers);
+        const selfUser = new User('self', '', translateForTest);
+        selfUser.isMe = true;
+        userState.self(selfUser);
+        userState.users([selfUser]);
+      });
+
+      it('adds the stored users without fetching or reading them again', () => {
+        const fetchUserSpy = vi.spyOn(userService, 'getUsers');
+
+        userRepository.restoreStoredUsers(localUsers);
+
+        expect(fetchUserSpy).not.toHaveBeenCalled();
+        expect(userService.loadUsersFromDb).not.toHaveBeenCalled();
+        expect(userState.users()).toHaveLength(localUsers.length + 1);
+        localUsers.forEach(storedUser => {
+          const restoredUser = userState.users().find(user => {
+            return matchQualifiedIds(user.qualifiedId, storedUser.qualified_id);
+          });
+          expect(restoredUser?.name()).toBe(storedUser.name);
+        });
+      });
+
+      it('keeps users that are already known', async () => {
+        const [loadedUser, ...storedUsers] = localUsers;
+        vi.spyOn(userService, 'getUsers').mockResolvedValue({found: [loadedUser]});
+        await userRepository.loadUsers(new User('self', '', translateForTest), createConnections([loadedUser]), [], []);
+        const knownUser = userState.users().find(user => {
+          return matchQualifiedIds(user.qualifiedId, loadedUser.qualified_id);
+        });
+
+        userRepository.restoreStoredUsers([loadedUser, ...storedUsers]);
+
+        expect(userState.users()).toHaveLength(localUsers.length + 1);
+        expect(
+          userState.users().find(user => {
+            return matchQualifiedIds(user.qualifiedId, loadedUser.qualified_id);
+          }),
+        ).toBe(knownUser);
+      });
+    });
+
+    describe('getStoredTeamMembers', () => {
+      it('returns the stored members of the given team except the self user and deleted users', async () => {
+        const [userRepository, {userState, userService}] = await buildUserRepository(translateForTest);
+        const selfUser = new User('self', 'self-domain', translateForTest);
+        userState.self(selfUser);
+        const teamMember = generateAPIUser({id: 'member', domain: 'self-domain'}, {team: 'team-id'});
+        const deletedMember = generateAPIUser({id: 'deleted', domain: 'self-domain'}, {team: 'team-id', deleted: true});
+        const otherTeamUser = generateAPIUser({id: 'other', domain: 'self-domain'}, {team: 'other-team-id'});
+        const storedSelf = generateAPIUser({id: 'self', domain: 'self-domain'}, {team: 'team-id'});
+        vi.spyOn(userService, 'loadUsersFromDb').mockResolvedValue([
+          teamMember,
+          deletedMember,
+          otherTeamUser,
+          storedSelf,
+        ]);
+
+        const storedTeamMembers = await userRepository.getStoredTeamMembers('team-id');
+
+        expect(storedTeamMembers).toEqual([teamMember]);
+      });
+    });
+
     describe('assignAllClients', () => {
       it('assigns all available clients to the users', async () => {
         const [userRepository, {clientRepository}] = await buildUserRepository(translateForTest);

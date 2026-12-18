@@ -32,6 +32,13 @@ import type {UserRecord} from '../storage/record/userRecord';
 import {StorageSchemata} from '../storage/storageSchemata';
 import {StorageService} from '../storage/storageService';
 
+const TEAM_MEMBER_ROLES_KEY = 'z.storage.StorageKey.TEAM.MEMBER_ROLES';
+
+export type StoredTeamMemberRoles<Role extends string = string> = {
+  roles: Record<string, Role>;
+  inviters: Record<string, string>;
+};
+
 type UserDirectoryLookupResult = {
   found: APIClientUser[];
   failed?: QualifiedId[];
@@ -104,6 +111,17 @@ export class UserService {
   async removeUserFromDb(user: {id: string; domain: string}): Promise<void> {
     const primaryKey = constructUserPrimaryKey(user);
     await this.storageService.delete(this.USER_STORE_NAME, primaryKey);
+  }
+
+  loadTeamMemberRolesFromDb<Role extends string>(): Promise<StoredTeamMemberRoles<Role> | undefined> {
+    return this.storageService.load<StoredTeamMemberRoles<Role>>(
+      StorageSchemata.OBJECT_STORE.AMPLIFY,
+      TEAM_MEMBER_ROLES_KEY,
+    );
+  }
+
+  async saveTeamMemberRolesInDb(teamMemberRoles: StoredTeamMemberRoles): Promise<void> {
+    await this.storageService.save(StorageSchemata.OBJECT_STORE.AMPLIFY, TEAM_MEMBER_ROLES_KEY, teamMemberRoles);
   }
 
   /**

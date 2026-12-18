@@ -29,6 +29,7 @@ import platform from 'platform';
 import {pdfjs} from 'react-pdf';
 import {task, type Maybe} from 'true-myth';
 import {container} from 'tsyringe';
+import {uniq} from 'underscore';
 
 import {refreshApplication} from './applicationRefresh';
 import {startGuestCleanup} from './guestCleanup';
@@ -49,6 +50,12 @@ import {PrimaryModal} from '../components/modals/primaryModal';
 import {Config, Configuration} from '../config';
 import {EVENTS as CoreEvents} from '../core/account';
 import {MLSServiceEvents} from '../core/messagingProtocols/mls/mlsService/mlsService';
+import {
+  clearTeamMembersFetchRequest,
+  isTeamMembersFetchRequested,
+  requestTeamMembersFetch,
+} from '../core/teamMembersFetchRequest/teamMembersFetchRequest';
+import {stringifyQualifiedId} from '../core/util/qualifiedIdUtil';
 import {E2EIHandler} from '../e2eIdentity/e2eIdentityEnrollment';
 import {getModalOptions, ModalType} from '../e2eIdentity/modals/modals';
 import {AccessTokenError} from '../error/accessTokenError';
@@ -134,6 +141,7 @@ import {PropertiesService} from '../repositories/properties/propertiesService';
 import {SearchRepository} from '../repositories/search/searchRepository';
 import {SelfRepository} from '../repositories/self/selfRepository';
 import {SelfService} from '../repositories/self/selfService';
+import type {UserRecord} from '../repositories/storage/record/userRecord';
 import {StorageRepository} from '../repositories/storage/storageRepository';
 import {StorageService} from '../repositories/storage/storageService';
 import {TeamRepository} from '../repositories/team/teamRepository';
@@ -680,12 +688,27 @@ export class App {
       const localClient = localClientResult.value;
 
       let teamFeatures: FeatureList = {};
+      let fetchedTeamMembers: QualifiedId[] = [];
+      let storedTeamMembers: UserRecord[] = [];
       let teamMembers: QualifiedId[] = [];
+      let isTeamMembersFetchNeeded = false;
 
       if (isNonEmptyString(selfUser.teamId)) {
-        const {features, members} = await teamRepository.initTeam(selfUser.teamId);
+        const hasStoredTeamMemberRoles = await teamRepository.restoreStoredTeamMemberRoles();
+        storedTeamMembers = await userRepository.getStoredTeamMembers(selfUser.teamId);
+        const {features} = await teamRepository.initTeam(selfUser.teamId);
         teamFeatures = features;
-        teamMembers = members;
+        isTeamMembersFetchNeeded = isTeamMembersFetchRequested(localStorage) || !hasStoredTeamMemberRoles;
+        if (isTeamMembersFetchNeeded) {
+          // Without stored roles (e.g. first start after an update) the members have to be fetched once.
+          // `initTeam` already stored the self role, so the request makes the next start retry if this start fails.
+          requestTeamMembersFetch(localStorage, this.logger);
+          fetchedTeamMembers = await teamRepository.fetchInitialTeamMembers(selfUser.teamId);
+        }
+        const storedTeamMemberIds = storedTeamMembers.map(storedTeamMember => {
+          return storedTeamMember.qualified_id;
+        });
+        teamMembers = uniq([...fetchedTeamMembers, ...storedTeamMemberIds], false, stringifyQualifiedId);
       } else {
         const commonFeatures = (await this.core.service?.team.getCommonFeatureConfig()) ?? {};
         teamFeatures = {
@@ -791,7 +814,31 @@ export class App {
       const conversations = await conversationRepository.loadConversations(connections, deadConnections);
       eventLogger.log(AppInitializationStep.ConversationsLoaded);
       // We load all the users the self user is connected with
-      await userRepository.loadUsers(selfUser, connections, conversations, teamMembers);
+      await userRepository.loadUsers(selfUser, connections, conversations, fetchedTeamMembers);
+      userRepository.restoreStoredUsers(storedTeamMembers);
+      // Only cleared once the members and their profiles were fetched, so an interrupted start retries.
+      clearTeamMembersFetchRequest(localStorage);
+
+      if (isNonEmptyString(selfUser.teamId)) {
+        const teamId = selfUser.teamId;
+        const fetchedTeamMemberIds = new Set(fetchedTeamMembers.map(stringifyQualifiedId));
+        const storedTeamMemberIds = storedTeamMembers
+          .filter(storedTeamMember => {
+            return !fetchedTeamMemberIds.has(stringifyQualifiedId(storedTeamMember.qualified_id));
+          })
+          .map(storedTeamMember => {
+            return storedTeamMember.id;
+          });
+        fireAndForgetInvoker.fireAndForget(() => {
+          // When the members were fetched, the stored roles of members outside the first page may be stale.
+          const updateRoles = isTeamMembersFetchNeeded
+            ? teamRepository.updateTeamMembersByIds(teamId, storedTeamMemberIds, true)
+            : teamRepository.fetchMissingTeamMemberRoles(teamId, storedTeamMemberIds);
+          return updateRoles.catch((error: unknown) => {
+            this.logger.warn('Failed to update the roles of the stored team members', {error});
+          });
+        });
+      }
 
       fireAndForgetInvoker.fireAndForget(() => {
         return bgEffectsHandler.preloadResources().catch((error: unknown) => {
