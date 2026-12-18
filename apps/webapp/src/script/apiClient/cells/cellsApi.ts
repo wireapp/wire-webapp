@@ -60,6 +60,130 @@ const DEFAULT_OFFSET = 0;
 const USER_META_TAGS_NAMESPACE = 'usermeta-tags';
 const USER_META_OWNER_UUID_NAMESPACE = 'usermeta-owner-uuid';
 const MIME_NAMESPACE = 'mime';
+const ZIP_SIGNATURE_LENGTH = 4;
+const INVALID_ZIP_SIGNATURE = 'Cells returned an invalid ZIP archive signature';
+const ZIP_SIGNATURE_PK = 0x50;
+const ZIP_SIGNATURE_K = 0x4b;
+const ZIP_SIGNATURE_LOCAL_FILE = 0x03;
+const ZIP_SIGNATURE_EMPTY_ARCHIVE = 0x05;
+const ZIP_SIGNATURE_HEADER_END = 0x04;
+const ZIP_SIGNATURE_EMPTY_END = 0x06;
+const ZIP_LOCAL_FILE_HEADER_SIGNATURE = [
+  ZIP_SIGNATURE_PK,
+  ZIP_SIGNATURE_K,
+  ZIP_SIGNATURE_LOCAL_FILE,
+  ZIP_SIGNATURE_HEADER_END,
+] as const;
+const ZIP_EMPTY_ARCHIVE_SIGNATURE = [
+  ZIP_SIGNATURE_PK,
+  ZIP_SIGNATURE_K,
+  ZIP_SIGNATURE_EMPTY_ARCHIVE,
+  ZIP_SIGNATURE_EMPTY_END,
+] as const;
+const ZIP_SIGNATURES = [ZIP_LOCAL_FILE_HEADER_SIGNATURE, ZIP_EMPTY_ARCHIVE_SIGNATURE] as const;
+
+const isZipPrefix = (bytes: Uint8Array): boolean => {
+  return ZIP_SIGNATURES.some(signature => {
+    return signature.every((byte, index) => {
+      return bytes[index] === byte;
+    });
+  });
+};
+
+const readZipPrefix = async (reader: ReadableStreamDefaultReader<Uint8Array>): Promise<Uint8Array[]> => {
+  const prefix = new Uint8Array(ZIP_SIGNATURE_LENGTH);
+  const chunks: Uint8Array[] = [];
+  let offset = 0;
+
+  while (offset < prefix.length) {
+    const {done, value} = await reader.read();
+    if (done) {
+      throw new Error(INVALID_ZIP_SIGNATURE);
+    }
+    if (value.byteLength === 0) {
+      continue;
+    }
+
+    const bytes = value.subarray(0, prefix.length - offset);
+    prefix.set(bytes, offset);
+    offset += bytes.byteLength;
+    chunks.push(value);
+  }
+
+  if (!isZipPrefix(prefix)) {
+    throw new Error(INVALID_ZIP_SIGNATURE);
+  }
+  return chunks;
+};
+
+const createZipChunkReader = (
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+): {read: () => Promise<ReadableStreamReadResult<Uint8Array>>; clear: () => void} => {
+  let prefixChunks: Uint8Array[] | undefined;
+
+  return {
+    async read(): Promise<ReadableStreamReadResult<Uint8Array>> {
+      prefixChunks ??= await readZipPrefix(reader);
+      const chunk = prefixChunks.shift();
+      return chunk === undefined ? reader.read() : {done: false, value: chunk};
+    },
+    clear(): void {
+      prefixChunks = [];
+    },
+  };
+};
+
+/** Validates ordinary ZIP local-file and empty-archive signatures without draining the body. */
+const validateZipStream = (source: ReadableStream<Uint8Array>): ReadableStream<Uint8Array> => {
+  const reader = source.getReader();
+  const chunks = createZipChunkReader(reader);
+  let cancelled = false;
+  let sourceCancellation: Promise<void> | undefined;
+
+  const cancelSource = (reason?: unknown): Promise<void> => {
+    sourceCancellation ??= reader.cancel(reason).finally(() => {
+      reader.releaseLock();
+    });
+    return sourceCancellation;
+  };
+
+  return new ReadableStream<Uint8Array>(
+    {
+      async pull(controller) {
+        try {
+          const {done, value} = await chunks.read();
+          if (cancelled) {
+            return;
+          }
+          if (done) {
+            reader.releaseLock();
+            controller.close();
+            return;
+          }
+          controller.enqueue(value);
+        } catch (error) {
+          if (cancelled) {
+            return;
+          }
+          await cancelSource().catch(() => {
+            // Keep the validation or read error, even if cancellation fails.
+            return undefined;
+          });
+          if (!cancelled) {
+            controller.error(error);
+          }
+        }
+      },
+      cancel(reason) {
+        cancelled = true;
+        return cancelSource(reason).finally(() => {
+          chunks.clear();
+        });
+      },
+    },
+    {highWaterMark: 0},
+  );
+};
 
 const uploadNetworkRetryConfig = {
   // Uploads have their own retry action, so keep automatic retries bounded while allowing transient recovery.
@@ -958,7 +1082,7 @@ export class CellsAPI {
       );
     }
 
-    return body;
+    return validateZipStream(body);
   }
 
   async getAllTags(): Promise<RestNamespaceValuesResponse> {
