@@ -17,7 +17,7 @@
  *
  */
 
-import '../../../../test/vitest/webappLegacyTestSetup';
+import '../../util/test/mock/wireEnvMock';
 
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 

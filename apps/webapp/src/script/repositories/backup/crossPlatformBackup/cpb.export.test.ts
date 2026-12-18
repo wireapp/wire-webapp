@@ -17,7 +17,11 @@
  *
  */
 
-import '../../../../../test/vitest/webappLegacyTestSetup';
+import 'core-js/full/reflect';
+import 'core-js/stable/structured-clone';
+import 'fake-indexeddb/auto';
+
+import '../../../util/test/mock/wireEnvMock';
 
 import {maybe as Maybe} from 'true-myth';
 

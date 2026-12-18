@@ -17,7 +17,9 @@
  *
  */
 
-import '../../../../test/vitest/webappLegacyTestSetup';
+import 'core-js/full/reflect';
+
+import '../../util/test/mock/wireEnvMock';
 
 import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 import {amplify} from 'amplify';

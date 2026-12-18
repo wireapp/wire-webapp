@@ -20,7 +20,6 @@
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {amplify} from 'amplify';
 import ko from 'knockout';
-import {container} from 'tsyringe';
 import {vi} from 'vitest';
 
 import {CALL_TYPE, CONV_TYPE} from '@wireapp/avs';
@@ -35,7 +34,6 @@ import {CallState} from '../repositories/calling/callState';
 import {Conversation} from '../repositories/entity/conversation';
 import {MediaDevicesHandler} from '../repositories/media/mediaDevicesHandler';
 import type {MediaStreamHandler} from '../repositories/media/mediaStreamHandler';
-import {Core} from '../service/coreSingleton';
 import type {Translate} from '../util/localizerUtil/translationTypes';
 import {WebAppEvents} from '../webAppEvents';
 
@@ -96,8 +94,7 @@ export function buildCall(conversation: Conversation, convType = CONV_TYPE.ONEON
 export function buildCallingViewModel(
   translate: Translate,
   fireAndForgetInvoker: FireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest(),
-): readonly [CallingViewModel, {readonly core: Core; readonly fireAndForgetInvoker: FireAndForgetInvoker}] {
-  const mockCore = container.resolve(Core);
+): readonly [CallingViewModel, {readonly fireAndForgetInvoker: FireAndForgetInvoker}] {
   const subscriptionSpy = vi.spyOn(amplify, 'subscribe');
 
   try {
@@ -134,7 +131,7 @@ export function buildCallingViewModel(
 
     callingViewModelSubscriptions.push([topic, subscriptionCallback]);
 
-    return [callingViewModel, {core: mockCore, fireAndForgetInvoker}] as const;
+    return [callingViewModel, {fireAndForgetInvoker}] as const;
   } finally {
     subscriptionSpy.mockRestore();
   }

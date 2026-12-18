@@ -17,8 +17,6 @@
  *
  */
 
-import '../../../../test/vitest/webappLegacyTestSetup';
-
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {describe, expect, it, vi} from 'vitest';
 import {result, task} from 'true-myth';

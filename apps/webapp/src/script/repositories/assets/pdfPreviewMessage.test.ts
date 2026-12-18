@@ -17,7 +17,9 @@
  *
  */
 
-import '../../../../test/vitest/webappLegacyTestSetup';
+import '../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
 
 import {GenericMessage} from '@wireapp/protocol-messaging';
 
@@ -29,10 +31,12 @@ import {requireValueForTest} from '../../page/testSupport/rootContextTestSupport
 import {createCoreTestFixture} from '../../util/test/createCoreTestFixture';
 import {translateForTest} from '../../util/test/translateForTest';
 import {createMessageAddEvent} from '../../../../test/helper/eventGenerator';
+import type {APIClient} from '../../service/apiClientSingleton';
 import {describe, expect, it} from 'vitest';
 
 describe('PDF preview message mapping', () => {
   it('restores independent preview encryption data through protobuf and event mapping', async () => {
+    const apiClientForEventMapper = {context: {domain: 'example.com'}} as unknown as APIClient;
     const previewKey = new Uint8Array(32).fill(3);
     const previewHash = new Uint8Array(32).fill(4);
     const message = buildFileDataMessage(
@@ -69,7 +73,7 @@ describe('PDF preview message mapping', () => {
       throw new Error('Expected a file asset event');
     }
     const asset = requireValueForTest(
-      new EventMapper(undefined, translateForTest)._mapAsset({...event, ephemeral_expires: undefined}),
+      new EventMapper(apiClientForEventMapper, translateForTest)._mapAsset({...event, ephemeral_expires: undefined}),
     );
 
     expect(asset.file_type).toBe('application/pdf');

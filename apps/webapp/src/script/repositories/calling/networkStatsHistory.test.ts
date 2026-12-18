@@ -1,4 +1,4 @@
-import '../../../../test/vitest/webappLegacyTestSetup';
+import '../../util/test/mock/wireEnvMock';
 
 import {createDeterministicClock, type DeterministicClock} from '@enormora/clock/deterministic-clock';
 

@@ -17,7 +17,11 @@
  *
  */
 
-import '../../../../test/vitest/webappLegacyTestSetup';
+import 'core-js/full/reflect';
+
+import 'fake-indexeddb/auto';
+
+import '../../util/test/mock/wireEnvMock';
 
 import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 

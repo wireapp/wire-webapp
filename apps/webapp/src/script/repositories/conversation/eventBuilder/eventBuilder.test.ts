@@ -17,7 +17,9 @@
  *
  */
 
-import '../../../../../test/vitest/webappLegacyTestSetup';
+import '../../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
 
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
@@ -38,11 +40,13 @@ import {EventBuilder} from './eventBuilder';
 import {EventMapper} from '../eventMapper';
 import {translateForTest} from '../../../util/test/translateForTest';
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
+import type {APIClient} from '../../../service/apiClientSingleton';
 
 describe('EventBuilder', () => {
   afterEach(vi.restoreAllMocks);
 
-  let event_mapper: EventMapper = new EventMapper(undefined, translate);
+  const apiClientForEventMapper = {context: {domain: 'example.com'}} as unknown as APIClient;
+  let event_mapper: EventMapper = new EventMapper(apiClientForEventMapper, translate);
   let conversation_et: Conversation = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
   let self_user_et: User = new User('', '', translateForTest);
 
@@ -53,7 +57,7 @@ describe('EventBuilder', () => {
     conversation_et = new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
     conversation_et.selfUser(self_user_et);
 
-    event_mapper = new EventMapper(undefined, translate);
+    event_mapper = new EventMapper(apiClientForEventMapper, translate);
   });
 
   it('buildAllVerified', () => {

@@ -17,7 +17,9 @@
  *
  */
 
-import '../../../../../test/vitest/webappLegacyTestSetup';
+import '../../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
 
 import {describe, expect, it, type Mocked, vi} from 'vitest';
 import {Quote} from '@wireapp/protocol-messaging';
