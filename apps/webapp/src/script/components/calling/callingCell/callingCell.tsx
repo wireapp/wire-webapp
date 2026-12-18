@@ -47,6 +47,7 @@ import {generateConversationUrl} from '../../../router/routeGenerator';
 import {TabIndex} from '../../../uiKit/utils/enums';
 import {useKoSubscribableChildren} from '../../../util/componentUtil';
 import {isEnterKey, isSpaceOrEnterKey} from '../../../util/keyboardUtil';
+import {getLogger} from '../../../util/logger';
 import {CallActions, CallViewTab} from '../../../viewModel/callingViewModel';
 import {WebAppEvents} from '../../../webAppEvents';
 import {useAppNotification} from '../../appNotification/appNotification';
@@ -79,6 +80,7 @@ export type CallingCellProps = VideoCallProps & AnsweringControlsProps;
 
 export type CallLabel = {dataUieName: string; text: string};
 
+const logger = getLogger('CallingCell');
 export const CallingCell: FunctionComponent<CallingCellProps> = ({
   classifiedDomains,
   isTemporaryUser,
@@ -169,6 +171,25 @@ export const CallingCell: FunctionComponent<CallingCellProps> = ({
   const isIncoming = state === CALL_STATE.INCOMING;
   const isConnecting = state === CALL_STATE.ANSWERED;
   const isOngoing = state === CALL_STATE.MEDIA_ESTAB;
+
+  useEffect(() => {
+    logger.info('Call popup mounted', {conversationId: conversation.qualifiedId});
+    return () => {
+      logger.info('Call popup unmounted', {conversationId: conversation.qualifiedId});
+    };
+  }, [call, conversation]);
+
+  useEffect(() => {
+    logger.info('Call popup display state', {
+      conversationId: conversation.qualifiedId,
+      state,
+      reason,
+      viewMode,
+      isFullUi,
+      visible: !isFullScreen && (!isDeclined || isTemporaryUser === true),
+      notificationsDisabled: conversation.showNotificationsNothing(),
+    });
+  }, [call, conversation, state, reason, viewMode, isFullUi, isFullScreen, isDeclined, isTemporaryUser]);
 
   // Reset local state when call state changes from incoming
   if (isAnsweringRef.current && !isIncoming) {
