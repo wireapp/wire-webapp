@@ -66,7 +66,15 @@ const thresholdSteps = Array.from({length: stepCount + 1}, (arrayElement, thresh
 });
 
 const options: IntersectionObserverInit = {root: null, rootMargin: '0px', threshold: thresholdSteps};
-const observer = new IntersectionObserver(onIntersect, options);
+let observer: IntersectionObserver | undefined;
+
+function getObserver(): IntersectionObserver {
+  if (observer === undefined) {
+    observer = new IntersectionObserver(onIntersect, options);
+  }
+
+  return observer;
+}
 
 /**
  * Will track an element and trigger the callback only once when the element appears in viewport.
@@ -83,7 +91,7 @@ const onElementInViewport = (
   allowBiggerThanViewport?: boolean,
 ): void => {
   observedElements.set(element, {allowBiggerThanViewport, onVisible, requireFullyInView});
-  return observer.observe(element);
+  return getObserver().observe(element);
 };
 
 /**
@@ -105,12 +113,12 @@ const trackElement = (
     onVisibilityChange,
     requireFullyInView,
   });
-  return observer.observe(element);
+  return getObserver().observe(element);
 };
 
 const removeElement = (element: Element): void => {
   observedElements.delete(element);
-  observer.unobserve(element);
+  observer?.unobserve(element);
 };
 
 export const viewportObserver = {
