@@ -994,6 +994,7 @@ jobs:
       github_release_action: ${{ steps.ensure_github_release.outputs.github_release_action }}
       github_release_state: ${{ steps.ensure_github_release.outputs.github_release_state }}
       github_release_url: ${{ steps.ensure_github_release.outputs.github_release_url }}
+      release_notes: ${{ steps.notes.outputs.release_notes }}
 
     steps:
       - name: Checkout release tooling
@@ -1018,6 +1019,46 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           PRODUCTION_TAG_NAME: ${{ needs.create_production_tag.outputs.production_tag_name || needs.production_preflight.outputs.production_tag_name }}
         run: node ./tools/releaseCli/ensureProductionGitHubRelease.mts "${PRODUCTION_TAG_NAME}" >> "${GITHUB_OUTPUT}"
+
+      - name: Read draft notes for Release Manager
+        id: notes
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRODUCTION_TAG: ${{ steps.ensure_github_release.outputs.production_tag_name }}
+        run: |
+          set -o pipefail
+          notes="$(gh release view "$PRODUCTION_TAG" --repo "$GITHUB_REPOSITORY" --json name,body | jq -c .)"
+          printf 'release_notes=%s\n' "$notes" >> "$GITHUB_OUTPUT"
+
+  notify_release_manager:
+    name: Register Production release with RM
+    continue-on-error: true
+    runs-on: ubuntu-26.04
+    needs: [build_artifact, create_production_tag, publish_production_distribution, ensure_github_release]
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Notify Release Manager
+        uses: wireapp/wire-rm-actions/notify-rm@1879eef853f3b9c5d55872c9fcfe04583db9d9bf # v0.2.0
+        with:
+          rm-prod-url: ${{ secrets.RM_PROD_URL }}
+          rm-prod-token: ${{ secrets.RM_PROD_TOKEN }}
+          rm-staging-url: ${{ secrets.RM_STAGING_URL }}
+          rm-staging-token: ${{ secrets.RM_STAGING_TOKEN }}
+          component: webapp
+          version: ${{ needs.publish_production_distribution.outputs.helm_chart_version }}
+          kind: ga
+          repository: oci://quay.io/wire/charts/stable/webapp
+          digest: ${{ needs.publish_production_distribution.outputs.chart_digest }}
+          release-url: ${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ needs.create_production_tag.outputs.production_tag_name }}
+          released-at: ${{ needs.publish_production_distribution.outputs.released_at }}
+          release-note-title: ${{ fromJSON(needs.ensure_github_release.outputs.release_notes || '{}').name || needs.create_production_tag.outputs.production_tag_name }}
+          release-note-description: ${{ fromJSON(needs.ensure_github_release.outputs.release_notes || '{}').body || '' }}
+          meta: |
+            commit=${{ needs.build_artifact.outputs.release_commit_sha }}
+            branch=${{ needs.build_artifact.outputs.release_branch }}
 
   synchronize_webapp_version:
     name: Synchronize WebApp version

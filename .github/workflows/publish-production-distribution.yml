@@ -22,7 +22,7 @@ on:
         type: string
     outputs:
       docker_image_tag:
-        description: 'Immutable Quay image tag'
+        description: 'Production Quay image tag'
         value: ${{ jobs.publish_distribution.outputs.docker_image_tag }}
       helm_chart_version:
         description: 'Selected WebApp Helm chart version'
@@ -33,6 +33,12 @@ on:
       distribution_result:
         description: 'Distribution result'
         value: ${{ jobs.publish_distribution.outputs.distribution_result }}
+      chart_digest:
+        description: Published OCI chart digest
+        value: ${{ jobs.publish_distribution.outputs.chart_digest }}
+      released_at:
+        description: Immutable Production tag date
+        value: ${{ jobs.publish_distribution.outputs.released_at }}
     secrets:
       WEBTEAM_QUAY_USERNAME:
         required: true
@@ -69,6 +75,8 @@ jobs:
       docker_image_tag: ${{ steps.publish_docker.outputs.docker_image_tag }}
       helm_chart_version: ${{ steps.publish_helm.outputs.helm_chart_version }}
       wire_builds_commit_sha: ${{ steps.update_wire_builds.outputs.wire_builds_commit_sha }}
+      chart_digest: ${{ steps.publish_helm.outputs.chart_digest }}
+      released_at: ${{ steps.validate_identity.outputs.released_at }}
       distribution_result: ${{ steps.distribution_result.outputs.distribution_result }}
 
     steps:
@@ -130,21 +138,25 @@ jobs:
           DOCKER_USERNAME: ${{ secrets.WEBTEAM_QUAY_USERNAME }}
           DOCKER_REPOSITORY: ${{ env.DOCKER_REPOSITORY }}
           PRODUCTION_IMAGE_TAG_OUTPUT_PATH: ${{ runner.temp }}/production-image-tag.txt
-          PRODUCTION_TAG: ${{ inputs.production_tag }}
+          PRODUCTION_TAG: ${{ steps.validate_identity.outputs.release_version }}
           RELEASE_COMMIT_SHA: ${{ steps.validate_identity.outputs.production_tag_commit_sha }}
           WIRE_WEBAPP_CONFIG_MANIFEST_PATH: ${{ github.workspace }}/selected-release/apps/webapp/app-config/package.json
           WIRE_WEBAPP_DOCKER_CONTEXT_PATH: ${{ env.DISTRIBUTION_CONTEXT_PATH }}
           WIRE_WEBAPP_RELEASE_COMMIT_SHA: ${{ steps.validate_identity.outputs.production_tag_commit_sha }}
         run: ./workflow-source/tools/dockerPublication/publishProductionDocker.sh
 
-      - name: Publish or reuse Helm chart
+      - name: Package and publish Helm chart to S3 and OCI
         id: publish_helm
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.CHARTS_WEBAPP_AUTOMATION_AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.CHARTS_WEBAPP_AUTOMATION_AWS_SECRET_ACCESS_KEY }}
           DOCKER_IMAGE_TAG: ${{ steps.publish_docker.outputs.docker_image_tag }}
+          HELM_CHART_VERSION: ${{ steps.validate_identity.outputs.release_version }}
           CHART_REPOSITORY_NAME: ${{ env.CHART_REPOSITORY_NAME }}
           CHART_REPOSITORY_URL: ${{ env.CHART_REPOSITORY_URL }}
+          OCI_REPOSITORY: oci://quay.io/wire/charts/stable
+          QUAY_USERNAME: ${{ secrets.WEBTEAM_QUAY_USERNAME }}
+          QUAY_PASSWORD: ${{ secrets.WEBTEAM_QUAY_PASSWORD }}
         working-directory: selected-release
         run: ../workflow-source/tools/helmPublication/publishProductionHelm.sh
 
