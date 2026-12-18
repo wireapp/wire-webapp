@@ -17,6 +17,8 @@
  *
  */
 
+import type {ReactNode} from 'react';
+
 import '../../../util/test/mock/wireEnvMock';
 import 'core-js/full/reflect';
 import '@testing-library/jest-dom/vitest';
@@ -24,13 +26,10 @@ import '../../../../../test/vitest/testIdAttributeTestSetup';
 
 import {translate as translateForRootContext} from '../../../util/localizerUtil/translate';
 
-import {
-  createRootContextValueForTest,
-  createRootProviderWrapperForTest,
-} from '../../../page/testSupport/rootContextTestSupport';
+import {createRootContextValueForTest} from '../../../page/testSupport/rootContextTestSupport';
+import {RootProvider} from '../../../page/rootProvider';
 
-import '../../../../../test/vitest/reactActTestSetup';
-import '../../../../../test/vitest/reactCleanupTestSetup';
+import '../../../../../test/vitest/reactTestSetup';
 
 import {render, screen} from '@testing-library/react';
 
@@ -42,9 +41,19 @@ import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
 import {FilePreviews} from './filePreviews';
 import {describe, expect, it} from 'vitest';
 
-const defaultTranslateRootProviderWrapper = createRootProviderWrapperForTest(
-  createRootContextValueForTest({translate: translateForRootContext}),
-);
+const rootContextValue = createRootContextValueForTest({translate: translateForRootContext});
+
+type FilePreviewsTestProviderProperties = {
+  readonly children: ReactNode;
+};
+
+function FilePreviewsTestProvider(properties: FilePreviewsTestProviderProperties): ReactNode {
+  return (
+    <ThemeProvider>
+      <RootProvider value={rootContextValue}>{properties.children}</RootProvider>
+    </ThemeProvider>
+  );
+}
 
 describe('FilePreviews', () => {
   const conversationId = 'local-conversation-id';
@@ -65,17 +74,12 @@ describe('FilePreviews', () => {
     const heicFile = createFileWithPreview(new File(['heic'], 'photo.heic', {type: 'image/heic'}));
 
     render(
-      <ThemeProvider>
-        {defaultTranslateRootProviderWrapper({
-          children: (
-            <FilePreviews
-              files={[heicFile]}
-              conversationId={conversationId}
-              conversationQualifiedId={conversationQualifiedId}
-            />
-          ),
-        })}
-      </ThemeProvider>,
+      <FilePreviews
+        files={[heicFile]}
+        conversationId={conversationId}
+        conversationQualifiedId={conversationQualifiedId}
+      />,
+      {wrapper: FilePreviewsTestProvider},
     );
 
     expect(screen.getByTestId('file-preview-card')).toBeInTheDocument();
@@ -86,17 +90,12 @@ describe('FilePreviews', () => {
     const pngFile = createFileWithPreview(new File(['png'], 'photo.png', {type: 'image/png'}));
 
     render(
-      <ThemeProvider>
-        {defaultTranslateRootProviderWrapper({
-          children: (
-            <FilePreviews
-              files={[pngFile]}
-              conversationId={conversationId}
-              conversationQualifiedId={conversationQualifiedId}
-            />
-          ),
-        })}
-      </ThemeProvider>,
+      <FilePreviews
+        files={[pngFile]}
+        conversationId={conversationId}
+        conversationQualifiedId={conversationQualifiedId}
+      />,
+      {wrapper: FilePreviewsTestProvider},
     );
 
     expect(screen.getByTestId('image-preview-card')).toBeInTheDocument();
