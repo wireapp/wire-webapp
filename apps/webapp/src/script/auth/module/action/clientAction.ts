@@ -29,7 +29,7 @@ import {FEATURE_KEY, FEATURE_STATUS} from '../../../apiClient/team/feature/featu
 import {Runtime} from '../../../commons/util/runtime';
 import type {ClientInfo} from '../../../core/client/clientInfo';
 import {ClientRemovedError} from '../../../core/client/clientRemovedError';
-import {requestTeamMembersFetch} from '../../../core/teamMembersFetchRequest/teamMembersFetchRequest';
+import {tryRequestTeamMembersFetch} from '../../../core/teamMembersFetchRequest/teamMembersFetchRequest';
 import {getClientMLSConfig} from '../../../repositories/client/clientMlsConfig';
 import {getLogger} from '../../../util/logger';
 import {toError} from '../../../util/toError';
@@ -42,12 +42,8 @@ function requestTeamMembersFetchAfterLogin(localStorage: Storage | undefined): v
   if (isUndefined(localStorage)) {
     return;
   }
-  try {
-    requestTeamMembersFetch(localStorage);
-  } catch (error: unknown) {
-    // Losing the request only skips fetching the team members once, it must not fail the login.
-    logger.warn('Failed to request fetching the team members', {error});
-  }
+  // Losing the request only skips fetching the team members once, it must not fail the login.
+  tryRequestTeamMembersFetch(localStorage, logger);
 }
 
 export class ClientAction {

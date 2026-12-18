@@ -18,7 +18,7 @@
  */
 
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
-import {isNonEmptyArray, isNonEmptyString, isNullOrUndefined, isUndefined} from '@sindresorhus/is';
+import {isEmptyArray, isNonEmptyArray, isNonEmptyString, isNullOrUndefined, isUndefined} from '@sindresorhus/is';
 import {amplify} from 'amplify';
 import {task} from 'true-myth';
 import {isDefined, objectEntries, objectHasOwn} from 'ts-extras';
@@ -431,6 +431,21 @@ export class TeamRepository extends TypedEventEmitter<Events> {
     this.teamState.memberRoles({...roles, ...this.teamState.memberRoles()});
     this.teamState.memberInviters({...inviters, ...this.teamState.memberInviters()});
     return true;
+  }
+
+  /**
+   * Looks up by ID the roles of the given team members that have no role yet, without paging through the whole team.
+   * Used for the stored members outside the first page, which would otherwise have no role.
+   */
+  async fetchMissingTeamMemberRoles(teamId: string, memberIds: string[]): Promise<void> {
+    const memberRoles = this.teamState.memberRoles();
+    const memberIdsWithoutRole = memberIds.filter(memberId => {
+      return isUndefined(memberRoles[memberId]);
+    });
+    if (isEmptyArray(memberIdsWithoutRole)) {
+      return;
+    }
+    await this.updateTeamMembersByIds(teamId, memberIdsWithoutRole, true);
   }
 
   async getTeam(): Promise<TeamEntity> {

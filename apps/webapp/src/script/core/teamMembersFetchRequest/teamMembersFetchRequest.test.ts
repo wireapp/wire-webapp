@@ -17,12 +17,13 @@
  *
  */
 
-import {describe, expect, it} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 
 import {
   clearTeamMembersFetchRequest,
   isTeamMembersFetchRequested,
   requestTeamMembersFetch,
+  tryRequestTeamMembersFetch,
 } from './teamMembersFetchRequest';
 import {MemoryStorage} from '../../commons/test/memoryStorage';
 
@@ -55,4 +56,18 @@ describe('teamMembersFetchRequest', () => {
       expect(isTeamMembersFetchRequested(storage)).toBe(true);
     },
   );
+
+  it('logs instead of throwing when the request cannot be stored', () => {
+    const storage = new MemoryStorage();
+    const error = new Error('QuotaExceededError');
+    vi.spyOn(storage, 'setItem').mockImplementation(() => {
+      throw error;
+    });
+    const logger = {warn: vi.fn()};
+
+    expect(() => {
+      tryRequestTeamMembersFetch(storage, logger);
+    }).not.toThrow();
+    expect(logger.warn).toHaveBeenCalledWith('Failed to request fetching the team members', {error});
+  });
 });

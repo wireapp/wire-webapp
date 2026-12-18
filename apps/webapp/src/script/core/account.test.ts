@@ -558,9 +558,7 @@ describe('Account', () => {
     });
 
     describe('missed notifications', () => {
-      it('requests the team members to be fetched again before reloading', async () => {
-        const storage = new MemoryStorage();
-        const reloadApplication = vi.fn();
+      async function receiveMissedNotification(storage: Storage, reloadApplication: () => void): Promise<() => void> {
         await initializeAccount({storage, reloadApplication});
         const {account, apiClient} = dependencies;
         const websocket = apiClient.transport.ws;
@@ -579,11 +577,39 @@ describe('Account', () => {
         });
 
         websocket['onMessage'](JSON.stringify({type: ConsumableEvent.MISSED}));
+        return disconnect;
+      }
+
+      it('requests the team members to be fetched again before reloading', async () => {
+        const storage = new MemoryStorage();
+        const reloadApplication = vi.fn();
+
+        const disconnect = await receiveMissedNotification(storage, reloadApplication);
 
         await waitFor(() => {
           expect(reloadApplication).toHaveBeenCalledTimes(1);
         });
         expect(isTeamMembersFetchRequested(storage)).toBe(true);
+        disconnect();
+      });
+
+      it('reloads even when the team members fetch request cannot be stored', async () => {
+        const storage = new MemoryStorage();
+        const setItem = storage.setItem.bind(storage);
+        vi.spyOn(storage, 'setItem').mockImplementation((key, value) => {
+          if (key === 'SHOULD_FETCH_TEAM_MEMBERS') {
+            throw new Error('QuotaExceededError');
+          }
+          setItem(key, value);
+        });
+        const reloadApplication = vi.fn();
+
+        const disconnect = await receiveMissedNotification(storage, reloadApplication);
+
+        await waitFor(() => {
+          expect(reloadApplication).toHaveBeenCalledTimes(1);
+        });
+        expect(isTeamMembersFetchRequested(storage)).toBe(false);
         disconnect();
       });
     });

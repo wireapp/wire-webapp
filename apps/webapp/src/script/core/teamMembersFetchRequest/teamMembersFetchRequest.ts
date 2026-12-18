@@ -19,6 +19,8 @@
 
 import {isNull, isPlainObject} from '@sindresorhus/is';
 
+import type {Logger} from '../../logger/logger';
+
 const TEAM_MEMBERS_FETCH_REQUEST_KEY = 'SHOULD_FETCH_TEAM_MEMBERS';
 
 /**
@@ -27,6 +29,18 @@ const TEAM_MEMBERS_FETCH_REQUEST_KEY = 'SHOULD_FETCH_TEAM_MEMBERS';
  */
 export function requestTeamMembersFetch(storage: Pick<Storage, 'setItem'>): void {
   storage.setItem(TEAM_MEMBERS_FETCH_REQUEST_KEY, JSON.stringify({data: true}));
+}
+
+/**
+ * Requests the team members to be fetched on the next app start, without throwing.
+ * Losing the request only skips fetching the team members once, it must not block the caller.
+ */
+export function tryRequestTeamMembersFetch(storage: Pick<Storage, 'setItem'>, logger: Pick<Logger, 'warn'>): void {
+  try {
+    requestTeamMembersFetch(storage);
+  } catch (error: unknown) {
+    logger.warn('Failed to request fetching the team members', {error});
+  }
 }
 
 /**

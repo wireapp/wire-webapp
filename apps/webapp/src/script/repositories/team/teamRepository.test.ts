@@ -398,6 +398,33 @@ describe('TeamRepository', () => {
     });
   });
 
+  describe('fetchMissingTeamMemberRoles', () => {
+    it('looks up by ID only the members without a role', async () => {
+      const [teamRepo, {teamService, teamState, userRepository}] = buildConnectionRepository();
+      userRepository.saveTeamMemberRoles = vi.fn().mockResolvedValue(undefined);
+      teamState.memberRoles({'member-id': ROLE.MEMBER});
+      const getTeamMembersByIds = vi
+        .spyOn(teamService, 'getTeamMembersByIds')
+        .mockResolvedValue([{user: 'partner-id', permissions: {copy: 1025, self: 1025}, created_by: 'inviter-id'}]);
+
+      await teamRepo.fetchMissingTeamMemberRoles(team_metadata.id, ['member-id', 'partner-id']);
+
+      expect(getTeamMembersByIds).toHaveBeenCalledWith(team_metadata.id, ['partner-id']);
+      expect(teamState.memberRoles()).toEqual({'member-id': ROLE.MEMBER, 'partner-id': ROLE.PARTNER});
+      expect(teamState.memberInviters()).toEqual({'partner-id': 'inviter-id'});
+    });
+
+    it('does not look up members when all of them have a role', async () => {
+      const [teamRepo, {teamService, teamState}] = buildConnectionRepository();
+      teamState.memberRoles({'member-id': ROLE.MEMBER});
+      const getTeamMembersByIds = vi.spyOn(teamService, 'getTeamMembersByIds');
+
+      await teamRepo.fetchMissingTeamMemberRoles(team_metadata.id, ['member-id']);
+
+      expect(getTeamMembersByIds).not.toHaveBeenCalled();
+    });
+  });
+
   describe('feature refresh', () => {
     const appLock = {
       status: FEATURE_STATUS.ENABLED,

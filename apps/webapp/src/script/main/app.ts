@@ -53,6 +53,7 @@ import {MLSServiceEvents} from '../core/messagingProtocols/mls/mlsService/mlsSer
 import {
   clearTeamMembersFetchRequest,
   isTeamMembersFetchRequested,
+  tryRequestTeamMembersFetch,
 } from '../core/teamMembersFetchRequest/teamMembersFetchRequest';
 import {stringifyQualifiedId} from '../core/util/qualifiedIdUtil';
 import {E2EIHandler} from '../e2eIdentity/e2eIdentityEnrollment';
@@ -690,14 +691,18 @@ export class App {
       let fetchedTeamMembers: QualifiedId[] = [];
       let storedTeamMembers: UserRecord[] = [];
       let teamMembers: QualifiedId[] = [];
+      let isTeamMembersFetchNeeded = false;
 
       if (isNonEmptyString(selfUser.teamId)) {
         const hasStoredTeamMemberRoles = await teamRepository.restoreStoredTeamMemberRoles();
         storedTeamMembers = await userRepository.getStoredTeamMembers(selfUser.teamId);
         const {features} = await teamRepository.initTeam(selfUser.teamId);
         teamFeatures = features;
-        // Without stored roles (e.g. first start after an update) the members have to be fetched once.
-        if (isTeamMembersFetchRequested(localStorage) || !hasStoredTeamMemberRoles) {
+        isTeamMembersFetchNeeded = isTeamMembersFetchRequested(localStorage) || !hasStoredTeamMemberRoles;
+        if (isTeamMembersFetchNeeded) {
+          // Without stored roles (e.g. first start after an update) the members have to be fetched once.
+          // `initTeam` already stored the self role, so the request makes the next start retry if this start fails.
+          tryRequestTeamMembersFetch(localStorage, this.logger);
           fetchedTeamMembers = await teamRepository.fetchInitialTeamMembers(selfUser.teamId);
         }
         const storedTeamMemberIds = storedTeamMembers.map(storedTeamMember => {
@@ -813,6 +818,27 @@ export class App {
       userRepository.restoreStoredUsers(storedTeamMembers);
       // Only cleared once the members and their profiles were fetched, so an interrupted start retries.
       clearTeamMembersFetchRequest(localStorage);
+
+      if (isNonEmptyString(selfUser.teamId)) {
+        const teamId = selfUser.teamId;
+        const fetchedTeamMemberIds = new Set(fetchedTeamMembers.map(stringifyQualifiedId));
+        const storedTeamMemberIds = storedTeamMembers
+          .filter(storedTeamMember => {
+            return !fetchedTeamMemberIds.has(stringifyQualifiedId(storedTeamMember.qualified_id));
+          })
+          .map(storedTeamMember => {
+            return storedTeamMember.id;
+          });
+        fireAndForgetInvoker.fireAndForget(() => {
+          // When the members were fetched, the stored roles of members outside the first page may be stale.
+          const updateRoles = isTeamMembersFetchNeeded
+            ? teamRepository.updateTeamMembersByIds(teamId, storedTeamMemberIds, true)
+            : teamRepository.fetchMissingTeamMemberRoles(teamId, storedTeamMemberIds);
+          return updateRoles.catch((error: unknown) => {
+            this.logger.warn('Failed to update the roles of the stored team members', {error});
+          });
+        });
+      }
 
       fireAndForgetInvoker.fireAndForget(() => {
         return bgEffectsHandler.preloadResources().catch((error: unknown) => {
