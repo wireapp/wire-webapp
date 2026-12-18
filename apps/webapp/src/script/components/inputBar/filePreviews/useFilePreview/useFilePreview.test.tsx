@@ -7,7 +7,10 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {act, cleanup, renderHook} from '@testing-library/react';
 
 import {FileWithPreview, useFileUploadState} from '../../../conversation/useFilesUploadState/useFilesUploadState';
-import {createExecutingFireAndForgetInvokerForTest} from '../../../../commons/util/testUtils';
+import {
+  createExecutingFireAndForgetInvokerForTest,
+  expectFireAndForgetInvokerErrorsForTest,
+} from '../../../../commons/util/testUtils';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -108,6 +111,36 @@ describe('useFilePreview', () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:local-id');
     expect(cellsRepository.deleteNodeDraft).not.toHaveBeenCalled();
     expect(useFileUploadState.getState().getFiles({conversationId})).toEqual([]);
+  });
+
+  it('reports a repository lookup failure when cancelling without revoking or removing the preview', async () => {
+    const repositoryError = new Error('repository is unavailable');
+    const getCellsRepository = vi.fn(() => {
+      throw repositoryError;
+    });
+    const file = createFile({uploadStatus: 'uploading'});
+    useFileUploadState.getState().addFiles({conversationId, files: [file]});
+    const {result} = renderHook(
+      () => {
+        return useFilePreview({
+          file,
+          getCellsRepository,
+          conversationId,
+          conversationQualifiedId: conversation,
+        });
+      },
+      {wrapper},
+    );
+
+    act(() => {
+      return result.current.handleDelete();
+    });
+    await act(async () => {
+      await expectFireAndForgetInvokerErrorsForTest(fireAndForgetInvoker, [repositoryError]);
+    });
+
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+    expect(useFileUploadState.getState().getFiles({conversationId})).toEqual([file]);
   });
 
   it('revokes the preview and discards a completed remote draft', async () => {
@@ -226,6 +259,32 @@ describe('useFilePreview', () => {
       return result.current.handleRetry();
     });
 
+    expect(useFileUploadState.getState().getFiles({conversationId})[0].uploadStatus).toBe('error');
+  });
+
+  it('keeps a failed state when resolving the cells repository for a retry fails', async () => {
+    const getCellsRepository = vi.fn(() => {
+      throw new Error('repository is unavailable');
+    });
+    const file = createFile({uploadStatus: 'error'});
+    useFileUploadState.getState().addFiles({conversationId, files: [file]});
+    const {result} = renderHook(
+      () => {
+        return useFilePreview({
+          file,
+          getCellsRepository,
+          conversationId,
+          conversationQualifiedId: conversation,
+        });
+      },
+      {wrapper},
+    );
+
+    await act(async () => {
+      await expect(result.current.handleRetry()).resolves.toBeUndefined();
+    });
+
+    expect(getCellsRepository).toHaveBeenCalledOnce();
     expect(useFileUploadState.getState().getFiles({conversationId})[0].uploadStatus).toBe('error');
   });
 });

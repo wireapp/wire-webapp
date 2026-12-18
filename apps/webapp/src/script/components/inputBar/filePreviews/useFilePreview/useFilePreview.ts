@@ -60,33 +60,28 @@ export const useFilePreview = ({
 
   const transformedName = isError ? `Upload failed: ${name}` : name;
 
-  const cancelUpload = (): void => {
-    const repositoryForCancellation = getCellsRepository();
-    repositoryForCancellation.cancelUpload(file.id);
-    deleteFile({conversationId, fileId: file.id});
-  };
-
   const handleDelete = (): void => {
-    if (isNonEmptyString(file.preview)) {
-      URL.revokeObjectURL(file.preview);
-    }
-
-    if (isLoading) {
-      cancelUpload();
-      return;
-    }
-
-    const repositoryForDelete = getCellsRepository();
-    deleteFile({conversationId, fileId: file.id});
     fireAndForgetInvoker.fireAndForget(async (): Promise<void> => {
-      await repositoryForDelete.deleteNodeDraft({uuid: file.remoteUuid, versionId: file.remoteVersionId});
+      const cellsRepository = getCellsRepository();
+
+      if (isNonEmptyString(file.preview)) {
+        URL.revokeObjectURL(file.preview);
+      }
+
+      if (isLoading) {
+        cellsRepository.cancelUpload(file.id);
+        deleteFile({conversationId, fileId: file.id});
+        return;
+      }
+
+      deleteFile({conversationId, fileId: file.id});
+      await cellsRepository.deleteNodeDraft({uuid: file.remoteUuid, versionId: file.remoteVersionId});
     });
   };
 
   const handleRetry = async (): Promise<void> => {
-    const repositoryForRetry = getCellsRepository();
-
     try {
+      const repositoryForRetry = getCellsRepository();
       updateFile({conversationId, fileId: file.id, data: {uploadStatus: 'uploading'}});
       const path = buildCellsUploadPath({
         conversationId,
