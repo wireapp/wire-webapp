@@ -29,7 +29,7 @@ import {FEATURE_KEY, FEATURE_STATUS} from '../../../apiClient/team/feature/featu
 import {Runtime} from '../../../commons/util/runtime';
 import type {ClientInfo} from '../../../core/client/clientInfo';
 import {ClientRemovedError} from '../../../core/client/clientRemovedError';
-import {tryRequestTeamMembersFetch} from '../../../core/teamMembersFetchRequest/teamMembersFetchRequest';
+import {requestTeamMembersFetch} from '../../../core/teamMembersFetchRequest/teamMembersFetchRequest';
 import {getClientMLSConfig} from '../../../repositories/client/clientMlsConfig';
 import {getLogger} from '../../../util/logger';
 import {toError} from '../../../util/toError';
@@ -37,14 +37,6 @@ import * as StringUtil from '../../util/stringUtil';
 import type {ThunkAction} from '../reducer';
 
 const logger = getLogger('ClientAction');
-
-function requestTeamMembersFetchAfterLogin(localStorage: Storage | undefined): void {
-  if (isUndefined(localStorage)) {
-    return;
-  }
-  // Losing the request only skips fetching the team members once, it must not fail the login.
-  tryRequestTeamMembersFetch(localStorage, logger);
-}
 
 export class ClientAction {
   doGetAllClients = (): ThunkAction<Promise<RegisteredClient[]>> => {
@@ -112,7 +104,9 @@ export class ClientAction {
           };
 
       await core.initClient(creationStatus.client, getClientMLSConfig(commonConfig, clock));
-      requestTeamMembersFetchAfterLogin(localStorage);
+      if (!isUndefined(localStorage)) {
+        requestTeamMembersFetch(localStorage, logger);
+      }
       dispatch(ClientActionCreator.successfulInitializeClient(creationStatus));
     };
   };

@@ -79,7 +79,7 @@ import {CoreDatabase, deleteDB, openDB} from './storage/coreDb';
 import {CRUDEngine} from './storage/engine/crudEngine';
 import {MemoryEngine} from './storage/engine/memoryEngine';
 import {TeamService} from './team/teamService';
-import {tryRequestTeamMembersFetch} from './teamMembersFetchRequest/teamMembersFetchRequest';
+import {requestTeamMembersFetch} from './teamMembersFetchRequest/teamMembersFetchRequest';
 import {UserService} from './user/userService';
 import {LocalStorageStore} from './util/localStorageStore';
 import {RecurringTaskScheduler} from './util/recurringTaskScheduler/recurringTaskScheduler';
@@ -1781,7 +1781,7 @@ export class Account extends TypedEventEmitter<Events> {
       this.logger.info('First missed notification detected, reloading to recover state');
       this.localStorageStore.add(localStorageKey, 'true');
       // Writing the request must not block the reload, the missed notification marker is already set.
-      tryRequestTeamMembersFetch(this.getStorage(), this.logger);
+      requestTeamMembersFetch(this.getStorage(), this.logger);
       this.reloadApplication();
       return;
     }

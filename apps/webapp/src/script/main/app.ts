@@ -53,7 +53,7 @@ import {MLSServiceEvents} from '../core/messagingProtocols/mls/mlsService/mlsSer
 import {
   clearTeamMembersFetchRequest,
   isTeamMembersFetchRequested,
-  tryRequestTeamMembersFetch,
+  requestTeamMembersFetch,
 } from '../core/teamMembersFetchRequest/teamMembersFetchRequest';
 import {stringifyQualifiedId} from '../core/util/qualifiedIdUtil';
 import {E2EIHandler} from '../e2eIdentity/e2eIdentityEnrollment';
@@ -702,7 +702,7 @@ export class App {
         if (isTeamMembersFetchNeeded) {
           // Without stored roles (e.g. first start after an update) the members have to be fetched once.
           // `initTeam` already stored the self role, so the request makes the next start retry if this start fails.
-          tryRequestTeamMembersFetch(localStorage, this.logger);
+          requestTeamMembersFetch(localStorage, this.logger);
           fetchedTeamMembers = await teamRepository.fetchInitialTeamMembers(selfUser.teamId);
         }
         const storedTeamMemberIds = storedTeamMembers.map(storedTeamMember => {

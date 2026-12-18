@@ -23,7 +23,6 @@ import {
   clearTeamMembersFetchRequest,
   isTeamMembersFetchRequested,
   requestTeamMembersFetch,
-  tryRequestTeamMembersFetch,
 } from './teamMembersFetchRequest';
 import {MemoryStorage} from '../../commons/test/memoryStorage';
 
@@ -35,7 +34,7 @@ describe('teamMembersFetchRequest', () => {
   it('requests a fetch until the request is cleared', () => {
     const storage = new MemoryStorage();
 
-    requestTeamMembersFetch(storage);
+    requestTeamMembersFetch(storage, {warn: vi.fn()});
     expect(isTeamMembersFetchRequested(storage)).toBe(true);
 
     clearTeamMembersFetchRequest(storage);
@@ -66,7 +65,7 @@ describe('teamMembersFetchRequest', () => {
     const logger = {warn: vi.fn()};
 
     expect(() => {
-      tryRequestTeamMembersFetch(storage, logger);
+      requestTeamMembersFetch(storage, logger);
     }).not.toThrow();
     expect(logger.warn).toHaveBeenCalledWith('Failed to request fetching the team members', {error});
   });

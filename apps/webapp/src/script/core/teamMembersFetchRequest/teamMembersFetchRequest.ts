@@ -26,18 +26,11 @@ const TEAM_MEMBERS_FETCH_REQUEST_KEY = 'SHOULD_FETCH_TEAM_MEMBERS';
 /**
  * Requests the team members to be fetched on the next app start.
  * Used on login and before reloading to recover from missed notifications.
+ * Never throws: losing the request only skips fetching the team members once, it must not block the caller.
  */
-export function requestTeamMembersFetch(storage: Pick<Storage, 'setItem'>): void {
-  storage.setItem(TEAM_MEMBERS_FETCH_REQUEST_KEY, JSON.stringify({data: true}));
-}
-
-/**
- * Requests the team members to be fetched on the next app start, without throwing.
- * Losing the request only skips fetching the team members once, it must not block the caller.
- */
-export function tryRequestTeamMembersFetch(storage: Pick<Storage, 'setItem'>, logger: Pick<Logger, 'warn'>): void {
+export function requestTeamMembersFetch(storage: Pick<Storage, 'setItem'>, logger: Pick<Logger, 'warn'>): void {
   try {
-    requestTeamMembersFetch(storage);
+    storage.setItem(TEAM_MEMBERS_FETCH_REQUEST_KEY, JSON.stringify({data: true}));
   } catch (error: unknown) {
     logger.warn('Failed to request fetching the team members', {error});
   }
