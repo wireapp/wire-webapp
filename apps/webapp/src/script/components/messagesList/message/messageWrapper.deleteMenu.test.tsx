@@ -25,7 +25,7 @@ import '../../../../../test/vitest/reactTestSetup';
 
 import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
-import {render} from '@testing-library/react';
+import {cleanup, render} from '@testing-library/react';
 import {noop} from 'noop-esm';
 import type {ComponentProps} from 'react';
 
@@ -176,6 +176,7 @@ describe('MessageWrapper delete menu', () => {
     };
 
     afterEach(() => {
+      cleanup();
       useNoInternetState.setState({hasNoInternet: false});
     });
 

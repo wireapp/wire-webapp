@@ -25,7 +25,7 @@ import '../../../../../test/vitest/teamStateTestSetup';
 
 import '../../../../../test/vitest/reactTestSetup';
 
-import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {act, cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import {Maybe, task} from 'true-myth';
@@ -144,6 +144,7 @@ describe('MeetingPrepSurface', () => {
   });
 
   afterEach(() => {
+    cleanup();
     act(() => {
       const store = mediaDevicesStore.getState();
       store.resetDevices();

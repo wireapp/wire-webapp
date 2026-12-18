@@ -2083,6 +2083,7 @@ describe('CellsTable selection', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
     const user = userEvent.setup();
+    const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
     let resolveFirstRefresh: (wasSuccessful: boolean) => void = () => {
       return undefined;
@@ -2115,8 +2116,16 @@ describe('CellsTable selection', () => {
         .mockResolvedValueOnce({Name: 'delete', JobUuid: 'delete-job', Status: JobsTaskStatus.Finished}),
     } as unknown as CellsRepository;
 
+    let unmountTable: () => void = noop;
+
     try {
-      const view = renderCellsTable({cellsRepository: repository, onRefreshAndReportSuccess, clock});
+      const view = renderCellsTable({
+        cellsRepository: repository,
+        onRefreshAndReportSuccess,
+        clock,
+        fireAndForgetInvoker,
+      });
+      unmountTable = view.unmount;
       rerenderWithNodes = view.rerenderWithNodes;
       rerenderAfterSuccessfulRefresh = () => {
         return rerenderWithNodes([]);
@@ -2143,22 +2152,22 @@ describe('CellsTable selection', () => {
       await act(async () => {
         rerenderWithNodes([view.file]);
         resolveFirstRefresh(true);
-        await Promise.resolve();
+        await fireAndForgetInvoker.waitUntilAllSettled();
       });
       expect(screen.getByText('cells.bulkDelete.status.deleting')).toBeInTheDocument();
       expect(screen.getByText('1 selected')).toBeInTheDocument();
       await act(async () => {
         clock.advanceByMilliseconds(1000);
+        await fireAndForgetInvoker.waitUntilAllSettled();
       });
       expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(2);
 
-      await waitFor(() => {
-        expect(screen.queryByText('cells.bulkDelete.status.deleting')).not.toBeInTheDocument();
-      });
+      expect(screen.queryByText('cells.bulkDelete.status.deleting')).not.toBeInTheDocument();
       expect(screen.queryByText('1 selected')).not.toBeInTheDocument();
       expect(repository.getBackgroundActionInfo).toHaveBeenCalledTimes(2);
       expect(repository.deleteNodes).toHaveBeenCalledTimes(1);
     } finally {
+      unmountTable();
       window.location.hash = originalHash;
     }
   });
@@ -3259,6 +3268,7 @@ describe('CellsTable selection', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/wire-cells-web';
     const user = userEvent.setup();
+    const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
     const onRefresh = vi.fn();
     const backgroundResponse = {Status: 'Background', BackgroundActions: [{JobUuid: 'move-job', Name: 'move'}]};
     const repository = {
@@ -3266,8 +3276,9 @@ describe('CellsTable selection', () => {
       moveNodes: vi.fn().mockResolvedValue(backgroundResponse),
       getBackgroundMoveInfo: vi.fn().mockResolvedValue({Status: 'Running'}),
     } as unknown as CellsRepository;
-    const {rerenderWithSelectionScope} = renderCellsTable({
+    const {rerenderWithSelectionScope, unmount} = renderCellsTable({
       cellsRepository: repository,
+      fireAndForgetInvoker,
       folderPath: 'wire-cells-web/Marketing images',
       onRefresh,
     });
@@ -3278,9 +3289,10 @@ describe('CellsTable selection', () => {
     await user.click(within(dialog).getByRole('button', {name: 'cells.breadcrumb.files'}));
     await user.click(within(dialog).getByRole('button', {name: 'Move'}));
 
-    await waitFor(() => {
-      expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await fireAndForgetInvoker.waitUntilAllSettled();
     });
+    expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(1);
     expect(screen.getByText('Move to folder')).toBeInTheDocument();
     expect(screen.getByText('Moving 1 items')).toBeInTheDocument();
     expect(repository.moveNodes).toHaveBeenCalledTimes(1);
@@ -3294,6 +3306,7 @@ describe('CellsTable selection', () => {
     expect(screen.getByText('Moving 1 items')).toBeInTheDocument();
     expect(repository.moveNodes).toHaveBeenCalledTimes(1);
     expect(onRefresh).not.toHaveBeenCalled();
+    unmount();
     window.location.hash = originalHash;
   });
 
@@ -3692,6 +3705,7 @@ describe('CellsTable selection', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/wire-cells-web';
     const user = userEvent.setup();
+    const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
     const movedFile = createNode({
       id: 'moved-file',
@@ -3725,6 +3739,7 @@ describe('CellsTable selection', () => {
     } as unknown as CellsRepository;
     const table = renderCellsTable({
       cellsRepository: repository,
+      fireAndForgetInvoker,
       initialNodes: [movedFile, failedFile],
       onRefresh,
       clock,
@@ -3737,9 +3752,10 @@ describe('CellsTable selection', () => {
     await user.click(within(dialog).getByRole('button', {name: 'cells.breadcrumb.files'}));
     await user.click(within(dialog).getByRole('button', {name: 'Move'}));
 
-    await waitFor(() => {
-      expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      await fireAndForgetInvoker.waitUntilAllSettled();
     });
+    expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(2);
     expect(onRefresh).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent(
@@ -3756,6 +3772,7 @@ describe('CellsTable selection', () => {
     table.rerenderWithNodes([failedFile]);
     expect(screen.queryByRole('button', {name: 'Move'})).not.toBeInTheDocument();
     expect(repository.moveNodes).toHaveBeenCalledTimes(1);
+    table.unmount();
     window.location.hash = originalHash;
   });
 

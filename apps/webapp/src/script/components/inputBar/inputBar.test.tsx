@@ -407,6 +407,7 @@ describe('InputBar', () => {
     };
 
     afterEach(() => {
+      cleanup();
       useNoInternetState.setState({hasNoInternet: false});
     });
 
