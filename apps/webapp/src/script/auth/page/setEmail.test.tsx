@@ -16,14 +16,19 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '../../../../test/vitest/testIdAttributeTestSetup';
+
+import './../../util/test/mock/wireEnvMock';
 
 import '../../../../test/vitest/reactCleanupTestSetup';
+import './../../../../test/vitest/reactActTestSetup';
 
-import '../../../../test/vitest/webappLegacyTestSetup';
-
-import {act, fireEvent, waitFor} from '@testing-library/react';
+import {act, fireEvent, render, waitFor} from '@testing-library/react';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import * as ReactRouter from 'react-router';
+import {IntlProvider} from 'react-intl';
+import {Provider} from 'react-redux';
+import {HashRouter} from 'react-router';
 
 import {SetEmail} from './setEmail';
 
@@ -31,18 +36,50 @@ import {actionRoot} from '../module/action';
 import {ValidationError} from '../module/action/validationError';
 import {initialRootState} from '../module/reducer';
 import {mockStoreFactory} from '../util/test/mockStoreFactory';
-import {mountComponent} from '../util/test/testUtil';
-import {requireValueForTest} from '../../page/testSupport/rootContextTestSupport';
+import {
+  requireValueForTest,
+  createRootContextValueForTest,
+  createRootProviderWrapperForTest,
+} from '../../page/testSupport/rootContextTestSupport';
+import {ThemeProvider} from '../../uiKit/identity/theme/theme';
+import en from '../../../i18n/en-US.json';
+import {setStrings, translate} from '../../util/localizerUtil/translate';
 
 const emailInputId = 'enter-email';
 const verifyButtonId = 'do-verify-email';
 const errorMessageId = 'error-message';
 
+const defaultRootProviderWrapper = createRootProviderWrapperForTest(createRootContextValueForTest({translate}));
+
+function renderSetEmail(store: ReturnType<ReturnType<typeof mockStoreFactory>>): ReturnType<typeof render> {
+  setStrings({en});
+
+  return render(<SetEmail />, {
+    wrapper: ({children}) => {
+      return (
+        <HashRouter>
+          <ThemeProvider>
+            {defaultRootProviderWrapper({
+              children: (
+                <Provider store={store}>
+                  <IntlProvider locale="en" messages={en}>
+                    {children}
+                  </IntlProvider>
+                </Provider>
+              ),
+            })}
+          </ThemeProvider>
+        </HashRouter>
+      );
+    },
+  });
+}
+
 describe('SetEmail', () => {
   afterEach(vi.restoreAllMocks);
 
   it('has disabled submit button as long as there is no input', async () => {
-    const {getByTestId} = mountComponent(<SetEmail />, mockStoreFactory()(initialRootState));
+    const {getByTestId} = renderSetEmail(mockStoreFactory()(initialRootState));
 
     await waitFor(() => {
       return getByTestId(emailInputId);
@@ -57,7 +94,7 @@ describe('SetEmail', () => {
   });
 
   it('handles invalid email', async () => {
-    const {getByTestId, container} = mountComponent(<SetEmail />, mockStoreFactory()(initialRootState));
+    const {getByTestId, container} = renderSetEmail(mockStoreFactory()(initialRootState));
 
     await waitFor(() => {
       return getByTestId(emailInputId);
@@ -82,7 +119,7 @@ describe('SetEmail', () => {
 
     const email = 'e@e.com';
 
-    const {getByTestId} = mountComponent(<SetEmail />, mockStoreFactory()(initialRootState));
+    const {getByTestId} = renderSetEmail(mockStoreFactory()(initialRootState));
 
     await waitFor(() => {
       return getByTestId(emailInputId);

@@ -18,14 +18,16 @@
  */
 
 import '../../../../test/vitest/reactCleanupTestSetup';
-
 import '../../../../test/vitest/webappLegacyTestSetup';
 
 import '../../../../test/runnerFixtures/index.mocks';
 
-import {act, waitFor} from '@testing-library/react';
+import {act, render, waitFor} from '@testing-library/react';
+import type {ReactNode} from 'react';
+import {IntlProvider} from 'react-intl';
+import {Provider} from 'react-redux';
 import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
-import {Navigate} from 'react-router';
+import {HashRouter, Navigate} from 'react-router';
 import {Maybe, task} from 'true-myth';
 import {container} from 'tsyringe';
 
@@ -40,7 +42,6 @@ import {initialRootState} from '../module/reducer';
 import {initialAuthState} from '../module/reducer/authReducer';
 import {ROUTE} from '../route';
 import {mockStoreFactory} from '../util/test/mockStoreFactory';
-import {mountComponent, mountComponentWithRootProvider} from '../util/test/testUtil';
 import {getPrefixedSSOCode} from '../util/urlUtil';
 import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 import {
@@ -48,6 +49,42 @@ import {
   createRootProviderWrapperForTest,
 } from '../../page/testSupport/rootContextTestSupport';
 import {translateForTest} from '../../util/test/translateForTest';
+import {ThemeProvider} from '../../uiKit/identity/theme/theme';
+import en from '../../../i18n/en-US.json';
+import {setStrings, translate} from '../../util/localizerUtil/translate';
+
+type RenderIndexOptions = {
+  readonly component: ReactNode;
+  readonly rootProviderWrapperForTest?: ReturnType<typeof createRootProviderWrapperForTest>;
+  readonly store: ReturnType<ReturnType<typeof mockStoreFactory>>;
+};
+
+const defaultRootProviderWrapper = createRootProviderWrapperForTest(createRootContextValueForTest({translate}));
+
+function renderIndex(options: RenderIndexOptions): ReturnType<typeof render> {
+  const {component, rootProviderWrapperForTest = defaultRootProviderWrapper, store} = options;
+  setStrings({en});
+
+  return render(component, {
+    wrapper: ({children}) => {
+      return (
+        <HashRouter>
+          <ThemeProvider>
+            {rootProviderWrapperForTest({
+              children: (
+                <Provider store={store}>
+                  <IntlProvider locale="en" messages={en}>
+                    {children}
+                  </IntlProvider>
+                </Provider>
+              ),
+            })}
+          </ThemeProvider>
+        </HashRouter>
+      );
+    },
+  });
+}
 
 type ConfigurationOverrides = Omit<Partial<Configuration>, 'FEATURE'> & {
   readonly FEATURE: Partial<Configuration['FEATURE']>;
@@ -85,7 +122,10 @@ describe('when visiting the index page', () => {
     vi.restoreAllMocks();
   });
   it('shows the logo', () => {
-    const {getByTestId} = mountComponent(<Index />, mockStoreFactory()(initialRootState));
+    const {getByTestId} = renderIndex({
+      component: <Index />,
+      store: mockStoreFactory()(initialRootState),
+    });
 
     const logo = getByTestId('ui-wire-logo');
     expect(logo).not.toBeNull();
@@ -112,7 +152,7 @@ describe('when visiting the index page', () => {
 
       try {
         await act(async () => {
-          mountComponentWithRootProvider({
+          renderIndex({
             component: <IndexComponent doInit={doInit} defaultSSOCode={undefined} />,
             rootProviderWrapperForTest: rootProviderWrapper,
             store: mockStoreFactory()(initialRootState),
@@ -136,9 +176,9 @@ describe('when visiting the index page', () => {
   it('redirects to SSO login if default SSO code is set', async () => {
     const defaultSSOCode = 'default-a4b0-4c59-a31d-303a7f5eb5ab';
 
-    mountComponent(
-      <Index />,
-      mockStoreFactory()({
+    renderIndex({
+      component: <Index />,
+      store: mockStoreFactory()({
         ...initialRootState,
         authState: {
           ...initialAuthState,
@@ -147,13 +187,16 @@ describe('when visiting the index page', () => {
           },
         },
       }),
-    );
+    });
 
     expect(Navigate).toHaveBeenCalledWith({to: `${ROUTE.SSO}/${getPrefixedSSOCode(defaultSSOCode)}`}, undefined);
   });
 
   it('shows the welcome text with default backend name', () => {
-    const {getByTestId} = mountComponent(<Index />, mockStoreFactory()(initialRootState));
+    const {getByTestId} = renderIndex({
+      component: <Index />,
+      store: mockStoreFactory()(initialRootState),
+    });
 
     const welcomeText = getByTestId('welcome-text');
     expect(welcomeText.textContent).toBe('Welcome to mybrand!');
@@ -171,7 +214,10 @@ describe('when visiting the index page', () => {
         },
       }),
     );
-    const {getByTestId} = mountComponent(<Index />, mockStoreFactory()(initialRootState));
+    const {getByTestId} = renderIndex({
+      component: <Index />,
+      store: mockStoreFactory()(initialRootState),
+    });
 
     const welcomeText = getByTestId('welcome-text');
 
@@ -181,7 +227,10 @@ describe('when visiting the index page', () => {
   it('navigates to login page when clicking login button', async () => {
     const historyPushSpy = vi.spyOn(history, 'pushState');
 
-    const {getByTestId} = mountComponent(<Index />, mockStoreFactory()(initialRootState));
+    const {getByTestId} = renderIndex({
+      component: <Index />,
+      store: mockStoreFactory()(initialRootState),
+    });
 
     const loginButton = getByTestId('go-login');
     act(() => {
@@ -206,7 +255,10 @@ describe('when visiting the index page', () => {
 
     const historyPushSpy = vi.spyOn(history, 'pushState');
 
-    const {getByTestId} = mountComponent(<Index />, mockStoreFactory()(initialRootState));
+    const {getByTestId} = renderIndex({
+      component: <Index />,
+      store: mockStoreFactory()(initialRootState),
+    });
 
     const ssoLogin = getByTestId('go-sso-login');
     expect(ssoLogin).not.toBeNull();
@@ -231,7 +283,10 @@ describe('when visiting the index page', () => {
     });
 
     it('does not show create account button', () => {
-      const {queryByTestId} = mountComponent(<Index />, mockStoreFactory()(initialRootState));
+      const {queryByTestId} = renderIndex({
+        component: <Index />,
+        store: mockStoreFactory()(initialRootState),
+      });
 
       const createAccountButton = queryByTestId('go-set-account-type');
       expect(createAccountButton).toBeNull();
@@ -253,7 +308,10 @@ describe('when visiting the index page', () => {
     it('show create account button and navigates to account type selection on click', async () => {
       const historyPushSpy = vi.spyOn(history, 'pushState');
 
-      const {getByTestId} = mountComponent(<Index />, mockStoreFactory()(initialRootState));
+      const {getByTestId} = renderIndex({
+        component: <Index />,
+        store: mockStoreFactory()(initialRootState),
+      });
 
       const createAccount = getByTestId('go-set-account-type');
       expect(createAccount).not.toBeNull();
@@ -285,7 +343,10 @@ describe('when visiting the index page', () => {
     });
 
     it('does not show SSO login button', () => {
-      const {queryByTestId} = mountComponent(<Index />, mockStoreFactory()(initialRootState));
+      const {queryByTestId} = renderIndex({
+        component: <Index />,
+        store: mockStoreFactory()(initialRootState),
+      });
 
       expect(queryByTestId('go-sso-login')).toBeNull();
     });
@@ -306,7 +367,10 @@ describe('when visiting the index page', () => {
     });
 
     it('navigates directly to email login', async () => {
-      mountComponent(<Index />, mockStoreFactory()(initialRootState));
+      renderIndex({
+        component: <Index />,
+        store: mockStoreFactory()(initialRootState),
+      });
 
       expect(Navigate).toHaveBeenCalledWith({to: ROUTE.LOGIN}, undefined);
     });

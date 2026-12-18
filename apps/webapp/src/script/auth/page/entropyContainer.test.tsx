@@ -16,35 +16,69 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '@testing-library/jest-dom/vitest';
+
+import {setStrings, translate as translateForRootContext} from '../../util/localizerUtil/translate';
+
+import {
+  createRootContextValueForTest,
+  createRootProviderWrapperForTest,
+} from '../../page/testSupport/rootContextTestSupport';
 
 import '../../../../test/vitest/reactCleanupTestSetup';
-
-import '../../../../test/vitest/webappLegacyTestSetup';
+import './../../../../test/vitest/reactActTestSetup';
 
 import '../../../../test/runnerFixtures/entropyContainer.mocks';
 
 import {fireEvent, render, screen} from '@testing-library/react';
+import {IntlProvider} from 'react-intl';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {EntropyContainer} from './entropyContainer';
 
-import {withIntl, withTheme} from '../util/test/testUtil';
+import {ThemeProvider} from '../../uiKit/identity/theme/theme';
+import en from '../../../i18n/en-US.json';
+
+const defaultTranslateRootProviderWrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({translate: translateForRootContext}),
+);
 describe('EntropyContainer', () => {
   const mockonSetEntropy = vi.fn<() => void>();
 
   beforeEach(() => {
     mockonSetEntropy.mockClear();
+    setStrings({en});
   });
 
   it('renders elements', () => {
-    const {getByText, queryByText} = render(withTheme(withIntl(<EntropyContainer onSetEntropy={mockonSetEntropy} />)));
+    const {getByText, queryByText} = render(
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: (
+            <IntlProvider locale="en" messages={en}>
+              <EntropyContainer onSetEntropy={mockonSetEntropy} />
+            </IntlProvider>
+          ),
+        })}
+      </ThemeProvider>,
+    );
     expect(getByText(/Increase your account’s security/i)).toBeTruthy();
     expect(getByText(/move your mouse/i)).toBeTruthy();
     expect(queryByText(/success/i)).toBeNull();
   });
 
   it('exposes accessible labels for entropy input and progress bar', () => {
-    render(withTheme(withIntl(<EntropyContainer onSetEntropy={mockonSetEntropy} />)));
+    render(
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: (
+            <IntlProvider locale="en" messages={en}>
+              <EntropyContainer onSetEntropy={mockonSetEntropy} />
+            </IntlProvider>
+          ),
+        })}
+      </ThemeProvider>,
+    );
 
     expect(
       screen.getByRole('button', {
@@ -59,7 +93,17 @@ describe('EntropyContainer', () => {
   });
 
   it('announces progress milestones when entropy collection advances', () => {
-    render(withTheme(withIntl(<EntropyContainer onSetEntropy={mockonSetEntropy} />)));
+    render(
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: (
+            <IntlProvider locale="en" messages={en}>
+              <EntropyContainer onSetEntropy={mockonSetEntropy} />
+            </IntlProvider>
+          ),
+        })}
+      </ThemeProvider>,
+    );
 
     fireEvent.click(
       screen.getByRole('button', {
