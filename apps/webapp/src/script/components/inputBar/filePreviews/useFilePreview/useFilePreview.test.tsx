@@ -69,7 +69,9 @@ describe('useFilePreview', () => {
       () => {
         return useFilePreview({
           file: createFile({uploadStatus: 'error'}),
-          cellsRepository: {} as never,
+          getCellsRepository: () => {
+            return {} as never;
+          },
           conversationId,
           conversationQualifiedId: conversation,
         });
@@ -88,7 +90,9 @@ describe('useFilePreview', () => {
       () => {
         return useFilePreview({
           file,
-          cellsRepository: cellsRepository as never,
+          getCellsRepository: () => {
+            return cellsRepository as never;
+          },
           conversationId,
           conversationQualifiedId: conversation,
         });
@@ -114,7 +118,9 @@ describe('useFilePreview', () => {
       () => {
         return useFilePreview({
           file,
-          cellsRepository: cellsRepository as never,
+          getCellsRepository: () => {
+            return cellsRepository as never;
+          },
           conversationId,
           conversationQualifiedId: conversation,
         });
@@ -144,7 +150,9 @@ describe('useFilePreview', () => {
       () => {
         return useFilePreview({
           file,
-          cellsRepository: cellsRepository as never,
+          getCellsRepository: () => {
+            return cellsRepository as never;
+          },
           conversationId,
           conversationQualifiedId: conversation,
         });
@@ -177,7 +185,9 @@ describe('useFilePreview', () => {
       () => {
         return useFilePreview({
           file,
-          cellsRepository: cellsRepository as never,
+          getCellsRepository: () => {
+            return cellsRepository as never;
+          },
           conversationId,
           conversationQualifiedId: conversation,
         });
@@ -202,7 +212,9 @@ describe('useFilePreview', () => {
       () => {
         return useFilePreview({
           file,
-          cellsRepository: cellsRepository as never,
+          getCellsRepository: () => {
+            return cellsRepository as never;
+          },
           conversationId,
           conversationQualifiedId: conversation,
         });
