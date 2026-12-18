@@ -3125,6 +3125,14 @@ export class CallingRepository {
       }
     }
     const canRing = !conversation.showNotificationsNothing() && shouldRing !== 0 && !isNan(shouldRing) && this.isReady;
+    this.logger.info('Incoming call notification decision', {
+      conversationId: conversation.qualifiedId,
+      notificationState: conversation.notificationState(),
+      notificationsDisabled: conversation.showNotificationsNothing(),
+      shouldRing,
+      isReady: this.isReady,
+      canRing,
+    });
     const selfParticipant = new Participant(this.selfUser, this.selfClientId, this.clock);
     const isVideoCall = hasVideo !== 0 && !isNan(hasVideo);
     const isMuted =
