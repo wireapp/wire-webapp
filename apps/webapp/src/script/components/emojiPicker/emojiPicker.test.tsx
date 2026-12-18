@@ -18,7 +18,8 @@
  */
 import '@testing-library/jest-dom/vitest';
 
-import './../../../../test/vitest/testIdAttributeTestSetup';
+import '../../../../test/vitest/testIdAttributeTestSetup';
+import '../../../../test/vitest/intersectionObserverTestSetup';
 
 import {translate as translateForRootContext} from '../../util/localizerUtil/translate';
 
@@ -27,8 +28,7 @@ import {
   createRootProviderWrapperForTest,
 } from '../../page/testSupport/rootContextTestSupport';
 
-import '../../../../test/vitest/reactCleanupTestSetup';
-import './../../../../test/vitest/reactActTestSetup';
+import '../../../../test/vitest/reactTestSetup';
 
 import {describe, expect, it, vi} from 'vitest';
 import React from 'react';

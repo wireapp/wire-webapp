@@ -19,6 +19,7 @@
 
 import '../../../../../test/vitest/reactCleanupTestSetup';
 import '../../../../../test/vitest/webappLegacyTestSetup';
+import '../../../../../test/vitest/intersectionObserverTestSetup';
 
 import {act, render, waitFor} from '@testing-library/react';
 import {afterEach, describe, expect, it, vi} from 'vitest';
