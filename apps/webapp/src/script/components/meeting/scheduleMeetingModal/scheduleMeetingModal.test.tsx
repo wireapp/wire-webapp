@@ -23,6 +23,7 @@ import '../../../../../test/vitest/webappLegacyTestSetup';
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import ko from 'knockout';
 import {container} from 'tsyringe';
@@ -178,6 +179,70 @@ const renderModal = (
 };
 
 describe('ScheduleMeetingModal', () => {
+  it('preserves the date and selected times while replacing the year one digit at a time', async () => {
+    const user = userEvent.setup();
+    renderModal();
+    const initialStart = new Date(2026, 7, 12, 13, 30);
+    const initialEnd = new Date(2026, 7, 12, 15, 0);
+    act(() => {
+      useScheduleMeetingModal.getState().setStart(maybe.just(initialStart));
+      useScheduleMeetingModal.getState().setEnd(maybe.just(initialEnd));
+    });
+    const yearSegment = screen.getByRole('spinbutton', {name: /year/i});
+    act(() => {
+      yearSegment.focus();
+    });
+
+    for (const [digit, year] of [
+      ['2', 2],
+      ['0', 20],
+      ['2', 202],
+      ['7', 2027],
+    ] as const) {
+      await user.keyboard(digit);
+      expect(screen.getByRole('spinbutton', {name: /month/i})).toHaveAttribute('aria-valuenow', '8');
+      expect(screen.getByRole('spinbutton', {name: /day/i})).toHaveAttribute('aria-valuenow', '12');
+      expect(yearSegment).toHaveAttribute('aria-valuenow', String(year));
+      const {start, end} = useScheduleMeetingModal.getState().formState;
+      expect(start.isJust).toBe(true);
+      expect(end.isJust).toBe(true);
+      const startDate = start.unwrapOr(initialStart);
+      const endDate = end.unwrapOr(initialEnd);
+      expect(startDate.getFullYear()).toBe(year);
+      expect(startDate.getMonth()).toBe(7);
+      expect(startDate.getDate()).toBe(12);
+      expect([startDate.getHours(), startDate.getMinutes()]).toEqual([13, 30]);
+      expect([endDate.getHours(), endDate.getMinutes()]).toEqual([15, 0]);
+      expect(endDate.getTime() - startDate.getTime()).toBe(initialEnd.getTime() - initialStart.getTime());
+    }
+  });
+
+  it('moves focus through the date segments, calendar button and start-time control in both directions', async () => {
+    const user = userEvent.setup();
+    renderModal();
+    const segments = screen.getAllByRole('spinbutton');
+    const firstSegment = segments[0];
+    act(() => {
+      firstSegment.focus();
+    });
+    for (const segment of segments.slice(1)) {
+      await user.tab();
+      expect(segment).toHaveFocus();
+    }
+    await user.tab();
+    const calendarButton = screen.getByRole('button', {name: /openCalendarAriaLabel/});
+    expect(calendarButton).toHaveFocus();
+    await user.tab();
+    expect(
+      document.activeElement?.contains(screen.getByRole('combobox', {name: 'meetings.scheduleModal.startsLabel'})),
+    ).toBe(true);
+    await user.tab({shift: true});
+    expect(calendarButton).toHaveFocus();
+    for (const segment of segments.toReversed()) {
+      await user.tab({shift: true});
+      expect(segment).toHaveFocus();
+    }
+  });
   it('requires confirmation after submit and clears the error when it matches', () => {
     useScheduleMeetingModal.getState().openCreate(clock);
     useScheduleMeetingModal.getState().setPassword('ValidPassword1!');
