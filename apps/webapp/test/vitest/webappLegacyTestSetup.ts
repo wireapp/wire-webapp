@@ -21,8 +21,12 @@ import 'core-js/full/reflect';
 import 'core-js/stable/structured-clone';
 import 'fake-indexeddb/auto';
 
-import './webappLegacyBrowserMocks';
-import './webappTestSetup';
+import '@testing-library/jest-dom/vitest';
+
+import './reactActTestSetup';
+import './testIdAttributeTestSetup';
+import '../../src/script/util/test/mock/wireEnvMock';
+import './teamStateTestSetup';
 
 import {act} from '@testing-library/react';
 import {container} from 'tsyringe';
