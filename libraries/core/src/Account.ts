@@ -93,7 +93,7 @@ import {TeamService} from './team/';
 import {UserService} from './user/';
 import {LocalStorageStore} from './util/LocalStorageStore';
 import {RecurringTaskScheduler} from './util/RecurringTaskScheduler';
-import {tryRequestTeamMembersFetch} from './util/teamMembersFetchRequest';
+import {requestTeamMembersFetch} from './util/teamMembersFetchRequest';
 
 export type ProcessedEventPayload = HandledEventPayload;
 export type WebSocketConnectionContext = Pick<WebSocketReconnectContext, 'attemptId' | 'wrapperGeneration'>;
@@ -1438,7 +1438,7 @@ export class Account extends TypedEventEmitter<Events> {
       this.logger.info('First missed notification detected, reloading to recover state');
       this.localStorageStore.add(localStorageKey, 'true');
       // Writing the request must not block the reload, the missed notification marker is already set.
-      tryRequestTeamMembersFetch(this.getStorage(), this.logger);
+      requestTeamMembersFetch(this.getStorage(), this.logger);
       this.reloadApplication();
       return;
     }

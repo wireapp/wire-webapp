@@ -21,7 +21,7 @@ import is from '@sindresorhus/is';
 import {ClientClassification, ClientType, RegisteredClient} from '@wireapp/api-client/lib/client/';
 import {FEATURE_KEY, FEATURE_STATUS} from '@wireapp/api-client/lib/team';
 import {ClientInfo, ClientRemovedError} from '@wireapp/core/lib/client/';
-import {tryRequestTeamMembersFetch} from '@wireapp/core/lib/util/teamMembersFetchRequest';
+import {requestTeamMembersFetch} from '@wireapp/core/lib/util/teamMembersFetchRequest';
 
 import {Runtime} from '@wireapp/commons';
 
@@ -34,14 +34,6 @@ import * as StringUtil from '../../util/stringUtil';
 import type {ThunkAction} from '../reducer';
 
 const logger = getLogger('ClientAction');
-
-function requestTeamMembersFetchAfterLogin(localStorage: Storage | undefined): void {
-  if (is.undefined(localStorage)) {
-    return;
-  }
-  // Losing the request only skips fetching the team members once, it must not fail the login.
-  tryRequestTeamMembersFetch(localStorage, logger);
-}
 
 export class ClientAction {
   doGetAllClients = (): ThunkAction<Promise<RegisteredClient[]>> => {
@@ -105,7 +97,9 @@ export class ClientAction {
           };
 
       await core.initClient(creationStatus.client, getClientMLSConfig(commonConfig));
-      requestTeamMembersFetchAfterLogin(localStorage);
+      if (!is.undefined(localStorage)) {
+        requestTeamMembersFetch(localStorage, logger);
+      }
       dispatch(ClientActionCreator.successfulInitializeClient(creationStatus));
     };
   };
