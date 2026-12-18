@@ -1,5 +1,3 @@
-import '../../../../test/vitest/webappLegacyTestSetup';
-
 /*
  * Wire
  * Copyright (C) 2026 Wire Swiss GmbH
@@ -18,6 +16,13 @@ import '../../../../test/vitest/webappLegacyTestSetup';
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+
+import 'fake-indexeddb/auto';
+
+import '../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {CONVERSATION_TYPE} from '../../apiClient/conversation/conversation';
@@ -30,17 +35,36 @@ import {generateConversation} from '../../../../test/helper/conversationGenerato
 import {createMessageAddEvent} from '../../../../test/helper/eventGenerator';
 import {TestFactory} from '../../../../test/helper/testFactory';
 import {generateUser} from '../../../../test/helper/userGenerator';
+import {expectFireAndForgetInvokerErrorsForTest} from '../../commons/util/testUtils';
 
 describe('the outbox state of messages loaded when a conversation is opened', () => {
   let testFactory: TestFactory;
+  let requestedUrls: string[] = [];
+  let expectedConversationUrl: string | undefined;
 
   beforeEach(async () => {
     testFactory = new TestFactory(createCoreTestFixture({backendFeatures: {isFederated: false}}));
+    requestedUrls = [];
+    testFactory.getApiClientForTest().transport.http.client.defaults.adapter = async config => {
+      if (expectedConversationUrl === undefined) {
+        throw new Error('A conversation request started before the expected conversation URL was set');
+      }
+
+      if (config.url !== expectedConversationUrl) {
+        throw new Error(`Unexpected API request: ${config.url ?? ''}`);
+      }
+
+      requestedUrls.push(config.url ?? '');
+
+      return {config, data: {}, headers: {}, status: 200, statusText: 'OK'};
+    };
     await testFactory.exposeConversationActors();
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     testFactory.dispose();
+    await expectFireAndForgetInvokerErrorsForTest(testFactory.getFireAndForgetInvokerForTest());
+    expect(requestedUrls).toEqual([expectedConversationUrl]);
   });
 
   it('shows a message that still waits in the paused outbox as pending, without another change of its operation', async () => {
@@ -51,6 +75,7 @@ describe('the outbox state of messages loaded when a conversation is opened', ()
     vi.spyOn(conversationRepository['userState'], 'self').mockReturnValue(selfUser);
     vi.spyOn(conversationRepository['userRepository'], 'getUserById').mockResolvedValue(selfUser);
     const conversation = generateConversation({type: CONVERSATION_TYPE.REGULAR});
+    expectedConversationUrl = `/conversations/${conversation.qualifiedId.domain}/${conversation.id}`;
     const waiting = createMessageAddEvent({
       text: 'written offline',
       overrides: {conversation: conversation.id, from: selfUser.id, status: StatusType.SENDING},
