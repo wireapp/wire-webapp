@@ -17,7 +17,9 @@
  *
  */
 
-import '../../../../test/vitest/webappLegacyTestSetup';
+import '../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
 
 import {createFireAndForgetInvoker, type FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {afterEach, describe, expect, it, type Mock, type MockInstance, vi} from 'vitest';
@@ -34,6 +36,7 @@ import {StatusType} from '../../message/statusType';
 import type {AttemptOutcome, Kind, Outbox} from '../../outbox/types';
 import {serverTimeHandler} from '../../time/serverTimeHandler';
 import {createCoreTestFixture} from '../../util/test/createCoreTestFixture';
+import type {APIClient} from '../../service/apiClientSingleton';
 import {translateForTest} from '../../util/test/translateForTest';
 import {WebAppEvents} from '../../webAppEvents';
 import {AssetRepository} from '../assets/assetRepository';
@@ -53,6 +56,7 @@ import {UserState} from '../user/userState';
 
 import {ConversationRepository} from './conversationRepository';
 import {ConversationState} from './conversationState';
+import {EventMapper} from './eventMapper';
 import {MessageRepository} from './messageRepository';
 import type {MessagePayload} from './outbox/messageOutboxTypes';
 import {createSimpleStorage} from './outbox/testing/createOutboxRepository';
@@ -89,12 +93,15 @@ function buildMessageRepositoryParts(outbox?: Outbox): MessageRepositoryParts {
   const invoker = createFireAndForgetInvoker({reportError: vi.fn()});
   const eventRepository = new EventRepository(eventService, {} as any, {} as any, invoker);
   const send = vi.fn();
+  const core = createCoreTestFixture({service: {conversation: {send, messageTimer: new MessageTimer()}}});
+  const apiClientForEventMapper = {context: undefined} as unknown as APIClient;
+  const eventMapper = new EventMapper(apiClientForEventMapper, translateForTest);
 
   const repository = new MessageRepository(
     () => {
       return {checkMessageTimer: vi.fn()} as unknown as ConversationRepository;
     },
-    new CryptographyRepository({} as any),
+    new CryptographyRepository(core),
     eventRepository,
     new PropertiesRepository({} as any, {} as any, translateForTest, invoker),
     serverTimeHandler,
@@ -108,7 +115,8 @@ function buildMessageRepositoryParts(outbox?: Outbox): MessageRepositoryParts {
     clientState,
     conversationState,
     new TeamState(),
-    createCoreTestFixture({service: {conversation: {send, messageTimer: new MessageTimer()}}}),
+    core,
+    eventMapper,
   );
   return {repository, conversation, conversationState, eventService, eventRepository, send, invoker};
 }

@@ -17,7 +17,9 @@
  *
  */
 
-import '../../../../test/vitest/webappLegacyTestSetup';
+import '../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {assertNotNullOrUndefined} from '@sindresorhus/is';
@@ -34,6 +36,7 @@ import {EventBuilder} from './eventBuilder/eventBuilder';
 import {Conversation} from '../entity/conversation';
 import {ContentMessage} from '../entity/message/contentMessage';
 import {VerificationMessage} from '../entity/message/verificationMessage';
+import {MediumImage} from '../entity/message/mediumImage';
 import {User} from '../entity/user/user';
 import {MentionEntity} from '../../message/mentionEntity';
 import {StatusType} from '../../message/statusType';
@@ -51,10 +54,12 @@ import {ConversationMapper, type ConversationDatabaseData} from './conversationM
 import {translateForTest} from '../../util/test/translateForTest';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 import {CONVERSATION_EVENT} from '../../apiClient/event/conversationEvent';
+import type {APIClient} from '../../service/apiClientSingleton';
 
 describe('Event Mapper', () => {
   let conversation: Conversation;
-  const eventMapper = new EventMapper(undefined, translate);
+  const apiClient = {context: {domain: 'example.com'}} as unknown as APIClient;
+  const eventMapper = new EventMapper(apiClient, translate);
 
   beforeEach(() => {
     conversation = new Conversation(createUuid(), '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
@@ -214,7 +219,7 @@ describe('Event Mapper', () => {
         from: 'resetting-user-id',
         time: clock.currentDate.toISOString(),
       };
-      const mapper = new EventMapper(undefined, translateForTest);
+      const mapper = new EventMapper(apiClient, translateForTest);
 
       const message = mapper.mapJsonEvent(event, conversation) as SystemMessage;
 
@@ -328,6 +333,37 @@ describe('Event Mapper', () => {
       expect(messageEntity).toBeDefined();
     });
 
+    it('uses the APIClient context domain when the image event omits its asset domain', () => {
+      const event = {
+        category: 128,
+        conversation: conversation.id,
+        data: {
+          content_length: 1,
+          content_type: 'image/jpeg',
+          id: 'asset-id',
+          info: {height: 1, width: 1},
+          key: 'asset-key',
+          otr_key: new Uint8Array([1]),
+          sha256: new Uint8Array([2]),
+          token: 'asset-token',
+        },
+        from: 'sender-id',
+        id: 'asset-id',
+        primary_key: 1,
+        status: 1,
+        time: '2017-05-18T10:32:22.639Z',
+        type: 'conversation.asset-add',
+      } as any;
+
+      const messageEntity = eventMapper.mapJsonEvent(event, conversation) as ContentMessage;
+      const imageAsset = messageEntity.getFirstAsset();
+      expect(imageAsset).toBeInstanceOf(MediumImage);
+
+      if (imageAsset instanceof MediumImage) {
+        expect(imageAsset.resource().urlData.assetDomain).toBe('example.com');
+      }
+    });
+
     it('copies the failed reason and the written time onto the entity', () => {
       const event = {
         ...createMessageAddEvent(),
@@ -436,7 +472,7 @@ describe('Event Mapper', () => {
         return `translated:${translationKey}`;
       });
       const teamMember = new User(createUuid(), '', translateForTest);
-      const mapperWithTranslate = new EventMapper(undefined, translate);
+      const mapperWithTranslate = new EventMapper(apiClient, translate);
       const event = EventBuilder.buildTeamMemberLeave(conversation, teamMember, Date.now());
       event.data.name = '';
 

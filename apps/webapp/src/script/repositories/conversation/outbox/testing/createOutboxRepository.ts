@@ -30,6 +30,7 @@ import type {EncryptedAssetUploaded} from '../../../../core/cryptography/assetCr
 import {StatusType} from '../../../../message/statusType';
 import {createOutboxTestKit, type OutboxTestKit} from '../../../../outbox/testing/createOutboxTestKit';
 import type {AttemptOutcome, Kind, KindHandle, OperationState, OperationView} from '../../../../outbox/types';
+import type {APIClient} from '../../../../service/apiClientSingleton';
 import {serverTimeHandler} from '../../../../time/serverTimeHandler';
 import {createCoreTestFixture} from '../../../../util/test/createCoreTestFixture';
 import {translateForTest} from '../../../../util/test/translateForTest';
@@ -51,6 +52,7 @@ import {UserState} from '../../../user/userState';
 import {ConversationRepository} from '../../conversationRepository';
 import {ConversationState} from '../../conversationState';
 import {ConversationVerificationState} from '../../conversationVerificationState';
+import {EventMapper} from '../../eventMapper';
 import {MessageRepository} from '../../messageRepository';
 import type {FailedReason} from '../failedReason';
 import type {MessageChangePayload, MessagePayload, PingPayload, ReceiptPayload} from '../messageOutboxTypes';
@@ -314,12 +316,17 @@ export function createOutboxRepository({maxOperations}: {maxOperations?: number}
   const send = vi.fn().mockImplementation(async () => {
     return sentResult();
   });
+  const core = createCoreTestFixture({
+    service: {conversation: {send, messageTimer: new MessageTimer()}, linkPreview: {uploadLinkPreviewImage}},
+  });
+  const apiClientForEventMapper = {context: undefined} as unknown as APIClient;
+  const eventMapper = new EventMapper(apiClientForEventMapper, translateForTest);
 
   const repository = new MessageRepository(
     () => {
       return {checkMessageTimer: vi.fn()} as unknown as ConversationRepository;
     },
-    new CryptographyRepository({} as any),
+    new CryptographyRepository(core),
     eventRepository,
     propertiesRepository,
     serverTimeHandler,
@@ -333,9 +340,8 @@ export function createOutboxRepository({maxOperations}: {maxOperations?: number}
     clientState,
     conversationState,
     new TeamState(),
-    createCoreTestFixture({
-      service: {conversation: {send, messageTimer: new MessageTimer()}, linkPreview: {uploadLinkPreviewImage}},
-    }),
+    core,
+    eventMapper,
   );
   const clientMismatch = vi.fn().mockResolvedValue(true);
   repository.setClientMismatchHandler(clientMismatch);

@@ -403,6 +403,7 @@ export class ConversationRepository {
     private readonly connectionState = container.resolve(ConnectionState),
     private readonly core = container.resolve(Core),
     private readonly navigateToMeetingJoin = replaceBrowserLocation,
+    eventMapper?: EventMapper,
   ) {
     this.eventService = eventRepository.eventService;
     // we register a client mismatch handler agains the message repository so that we can react to missing members
@@ -508,7 +509,7 @@ export class ConversationRepository {
 
     this.logger = getLogger('ConversationRepository');
 
-    this.event_mapper = new EventMapper(undefined, this.translate);
+    this.event_mapper = eventMapper ?? new EventMapper(undefined, this.translate);
 
     // we register and store a handler, that we can manually trigger for incoming events from proteus and mixed conversations
     this.proteusVerificationStateHandler = new ProteusConversationVerificationStateHandler(

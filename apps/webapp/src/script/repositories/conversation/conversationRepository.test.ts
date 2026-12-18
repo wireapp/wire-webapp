@@ -16,10 +16,13 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import 'fake-indexeddb/auto';
+import '../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
 
 import '../../../../test/vitest/reactCleanupTestSetup';
-
-import '../../../../test/vitest/webappLegacyTestSetup';
+import './../../../../test/vitest/reactActTestSetup';
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
@@ -70,7 +73,7 @@ import {CALL_TYPE, CONV_TYPE, STATE as CALL_STATE} from '@wireapp/avs';
 import {WebAppEvents} from '../../webAppEvents';
 
 import {PrimaryModal} from '../../components/modals/primaryModal';
-import {buildMediaDevicesHandler, createSelfParticipant} from '../../auth/util/test/testUtil';
+import {createMediaDevicesHandlerForTest} from '../media/testSupport/mediaDevicesHandlerTestSupport';
 import {SystemMessageType} from '../../message/systemMessageType';
 import {Call} from '../calling/call';
 import type {CallingRepository} from '../calling/callingRepository';
@@ -85,6 +88,7 @@ import {CompositeMessage} from '../entity/message/compositeMessage';
 import {ContentMessage} from '../entity/message/contentMessage';
 import {Message} from '../entity/message/message';
 import {User} from '../entity/user/user';
+import {Participant} from '../calling/participant';
 import {ClientEvent, CONVERSATION} from '../event/client';
 import {EventSource} from '../event/eventSource';
 import {EventRepository} from '../event/eventRepository';
@@ -107,6 +111,7 @@ import {
 } from '../../../../test/helper/conversationGenerator';
 import {createDeleteEvent, createMessageAddEvent} from '../../../../test/helper/eventGenerator';
 import type {Translate} from '../../util/localizerUtil/translationTypes';
+import type {APIClient} from '../../service/apiClientSingleton';
 import {translateForTest} from '../../util/test/translateForTest';
 import {escapeRegex} from '../../util/sanitizationUtil';
 import {
@@ -121,6 +126,7 @@ import {ConversationDatabaseData, ConversationMapper} from './conversationMapper
 import {CONVERSATION_READONLY_STATE, ConversationRepository} from './conversationRepository';
 import {ConversationService} from './conversationService';
 import {ConversationState} from './conversationState';
+import {EventMapper} from './eventMapper';
 import {ConversationStatus} from './conversationStatus';
 import {ConversationVerificationState} from './conversationVerificationState';
 import {
@@ -256,6 +262,8 @@ function buildConversationRepository(
   const userState = new UserState();
   const core = createConversationCoreForTest();
   const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+  const apiClientForEventMapper = {context: undefined} as unknown as APIClient;
+  const eventMapper = new EventMapper(apiClientForEventMapper, translate);
 
   const conversationRepository = new ConversationRepository(
     conversationService,
@@ -277,6 +285,7 @@ function buildConversationRepository(
     {} as any,
     core,
     navigateToMeetingJoin,
+    eventMapper,
   );
   conversationRepositoriesForSubscriptionCleanup.add(conversationRepository);
 
@@ -3150,13 +3159,16 @@ describe('ConversationRepository', () => {
         const conversationRepository = requireValueForTest(testFactory.conversation_repository);
         const meetingConversation = await saveMeetingConversation();
         const callState = container.resolve(CallState);
+        const selfUser = new User('', '', translateForTest);
+        selfUser.isMe = true;
+        const selfParticipant = new Participant(selfUser, 'client1');
         const call = new Call(
           {domain: 'caller.com', id: 'caller-id'},
           meetingConversation,
           CONV_TYPE.CONFERENCE_MLS,
-          createSelfParticipant(),
+          selfParticipant,
           CALL_TYPE.NORMAL,
-          buildMediaDevicesHandler(),
+          createMediaDevicesHandlerForTest(),
         );
         call.state(CALL_STATE.MEDIA_ESTAB);
         callState.calls.push(call);
@@ -3893,6 +3905,20 @@ describe('ConversationRepository', () => {
       expect(message.selectedButtonId()).toBeFalsy();
 
       // when
+      const requestUrl = `/conversations/${conversationEntity.qualifiedId.domain}/${conversationEntity.id}`;
+      testFactory.getApiClientForTest().transport.http.client.defaults.adapter = async config => {
+        if (config.url !== requestUrl) {
+          throw new Error(`Unexpected API request: ${config.url ?? ''}`);
+        }
+
+        return {
+          config,
+          data: generateAPIConversation({id: conversationEntity.qualifiedId}),
+          headers: {},
+          status: 200,
+          statusText: 'OK',
+        };
+      };
       await testFactory.conversation_repository['handleConversationEvent'](buttonActionEvent);
 
       // then - should remain unchanged since the event was from another user
