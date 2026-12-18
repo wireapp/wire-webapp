@@ -22,8 +22,7 @@ import '../../../../../test/vitest/testIdAttributeTestSetup';
 
 import 'core-js/full/reflect';
 
-import '../../../../../test/vitest/reactActTestSetup';
-import '../../../../../test/vitest/reactCleanupTestSetup';
+import '../../../../../test/vitest/reactTestSetup';
 
 import {render, screen, fireEvent} from '@testing-library/react';
 import {afterAll, beforeAll, describe, expect, it, type Mock, vi} from 'vitest';

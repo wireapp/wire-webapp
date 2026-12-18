@@ -19,7 +19,7 @@
 import '../../../util/test/mock/wireEnvMock';
 
 import 'core-js/full/reflect';
-import './../../../../../test/vitest/reactActTestSetup';
+import '../../../../../test/vitest/reactActTestSetup';
 
 import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 

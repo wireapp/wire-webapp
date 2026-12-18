@@ -22,8 +22,7 @@ import '../../../../../../test/vitest/testIdAttributeTestSetup';
 
 import 'core-js/full/reflect';
 
-import '../../../../../../test/vitest/reactActTestSetup';
-import '../../../../../../test/vitest/reactCleanupTestSetup';
+import '../../../../../../test/vitest/reactTestSetup';
 
 import {fireEvent, render} from '@testing-library/react';
 import {describe, expect, it, vi} from 'vitest';

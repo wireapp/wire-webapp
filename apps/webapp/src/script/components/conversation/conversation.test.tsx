@@ -22,7 +22,7 @@ import '../../util/test/mock/resizeObserver.mock';
 import '../../util/test/mock/wireEnvMock';
 
 import 'core-js/full/reflect';
-import './../../../../test/vitest/reactActTestSetup';
+import '../../../../test/vitest/reactActTestSetup';
 
 import {memo, useEffect, type ComponentProps, type ReactElement} from 'react';
 

@@ -20,8 +20,7 @@ import '../../../../util/test/mock/wireEnvMock';
 
 import 'core-js/full/reflect';
 
-import '../../../../../../test/vitest/reactActTestSetup';
-import '../../../../../../test/vitest/reactCleanupTestSetup';
+import '../../../../../../test/vitest/reactTestSetup';
 
 import {$convertFromMarkdownString} from '@lexical/markdown';
 import {describe, expect, it, type Mock, vi} from 'vitest';

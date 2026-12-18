@@ -14,8 +14,7 @@ import 'core-js/full/reflect';
 
 import {translate as translateForRootContext} from '../../util/localizerUtil/translate';
 
-import '../../../../test/vitest/reactCleanupTestSetup';
-import './../../../../test/vitest/reactActTestSetup';
+import '../../../../test/vitest/reactTestSetup';
 
 import {afterEach, describe, expect, it, vi} from 'vitest';
 

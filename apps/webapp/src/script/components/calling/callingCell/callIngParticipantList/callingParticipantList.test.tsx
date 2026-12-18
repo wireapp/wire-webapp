@@ -4,8 +4,7 @@ import '@testing-library/jest-dom/vitest';
 
 import 'core-js/full/reflect';
 
-import '../../../../../../test/vitest/reactActTestSetup';
-import '../../../../../../test/vitest/reactCleanupTestSetup';
+import '../../../../../../test/vitest/reactTestSetup';
 
 import {noop} from 'noop-esm';
 import {render, screen} from '@testing-library/react';

@@ -27,8 +27,7 @@ import {
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
 
-import '../../../../../test/vitest/reactCleanupTestSetup';
-import './../../../../../test/vitest/reactActTestSetup';
+import '../../../../../test/vitest/reactTestSetup';
 
 import {fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {beforeEach, describe, expect, it, vi} from 'vitest';

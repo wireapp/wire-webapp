@@ -21,10 +21,9 @@ import '../../../../../test/vitest/testIdAttributeTestSetup';
 
 import 'core-js/full/reflect';
 
-import './../../../util/test/mock/wireEnvMock';
+import '../../../util/test/mock/wireEnvMock';
 
-import '../../../../../test/vitest/reactCleanupTestSetup';
-import './../../../../../test/vitest/reactActTestSetup';
+import '../../../../../test/vitest/reactTestSetup';
 
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 

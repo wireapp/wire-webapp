@@ -17,8 +17,7 @@
  *
  */
 
-import '../../../../../test/vitest/reactActTestSetup';
-import '../../../../../test/vitest/reactCleanupTestSetup';
+import '../../../../../test/vitest/reactTestSetup';
 
 import {fireEvent, renderHook} from '@testing-library/react';
 

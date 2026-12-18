@@ -24,8 +24,7 @@ import '../../../../test/vitest/intersectionObserverTestSetup';
 
 import 'core-js/full/reflect';
 
-import '../../../../test/vitest/reactActTestSetup';
-import '../../../../test/vitest/reactCleanupTestSetup';
+import '../../../../test/vitest/reactTestSetup';
 import '@testing-library/jest-dom/vitest';
 
 import {beforeEach, describe, expect, it, vi} from 'vitest';

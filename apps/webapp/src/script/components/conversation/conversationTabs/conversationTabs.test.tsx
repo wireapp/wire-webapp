@@ -20,8 +20,7 @@ import 'core-js/full/reflect';
 
 import '../../../util/test/mock/wireEnvMock';
 
-import '../../../../../test/vitest/reactCleanupTestSetup';
-import '../../../../../test/vitest/reactActTestSetup';
+import '../../../../../test/vitest/reactTestSetup';
 import '@testing-library/jest-dom/vitest';
 
 import {describe, expect, it, type MockedFunction, vi} from 'vitest';

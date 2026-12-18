@@ -21,7 +21,7 @@ import '../../../../../test/vitest/testIdAttributeTestSetup';
 import '../../../util/test/mock/wireEnvMock';
 
 import 'core-js/full/reflect';
-import './../../../../../test/vitest/reactActTestSetup';
+import '../../../../../test/vitest/reactActTestSetup';
 
 import {act} from 'react';
 

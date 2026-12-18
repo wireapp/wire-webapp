@@ -23,8 +23,7 @@ import '../../../util/test/mock/wireEnvMock';
 
 import '../../../../../test/vitest/teamStateTestSetup';
 
-import '../../../../../test/vitest/reactActTestSetup';
-import '../../../../../test/vitest/reactCleanupTestSetup';
+import '../../../../../test/vitest/reactTestSetup';
 
 import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import type {ReactNode} from 'react';

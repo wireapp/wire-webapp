@@ -25,8 +25,7 @@ import '@testing-library/jest-dom/vitest';
 
 import 'core-js/full/reflect';
 
-import '../../../../../test/vitest/reactActTestSetup';
-import '../../../../../test/vitest/reactCleanupTestSetup';
+import '../../../../../test/vitest/reactTestSetup';
 
 import {render} from '@testing-library/react';
 

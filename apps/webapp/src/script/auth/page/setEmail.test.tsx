@@ -18,10 +18,9 @@
  */
 import '../../../../test/vitest/testIdAttributeTestSetup';
 
-import './../../util/test/mock/wireEnvMock';
+import '../../util/test/mock/wireEnvMock';
 
-import '../../../../test/vitest/reactCleanupTestSetup';
-import './../../../../test/vitest/reactActTestSetup';
+import '../../../../test/vitest/reactTestSetup';
 
 import {act, fireEvent, render, waitFor} from '@testing-library/react';
 import {afterEach, describe, expect, it, vi} from 'vitest';

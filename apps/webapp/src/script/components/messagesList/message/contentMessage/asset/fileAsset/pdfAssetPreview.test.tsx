@@ -22,7 +22,7 @@ import '../../../../../../../../test/vitest/intersectionObserverTestSetup';
 import '../../../../../../util/test/mock/wireEnvMock';
 
 import 'core-js/full/reflect';
-import './../../../../../../../../test/vitest/reactActTestSetup';
+import '../../../../../../../../test/vitest/reactActTestSetup';
 
 import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import {useMemo, useState, type FunctionComponent, type ReactElement} from 'react';

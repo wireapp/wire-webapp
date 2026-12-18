@@ -21,8 +21,7 @@ import 'core-js/full/reflect';
 
 import '../../../../util/test/mock/wireEnvMock';
 
-import '../../../../../../test/vitest/reactActTestSetup';
-import '../../../../../../test/vitest/reactCleanupTestSetup';
+import '../../../../../../test/vitest/reactTestSetup';
 import '@testing-library/jest-dom/vitest';
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';

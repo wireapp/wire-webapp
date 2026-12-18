@@ -20,8 +20,7 @@ import '../../../util/test/mock/wireEnvMock';
 
 import 'core-js/full/reflect';
 
-import '../../../../../test/vitest/reactCleanupTestSetup';
-import './../../../../../test/vitest/reactActTestSetup';
+import '../../../../../test/vitest/reactTestSetup';
 
 import {act, renderHook} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it} from 'vitest';

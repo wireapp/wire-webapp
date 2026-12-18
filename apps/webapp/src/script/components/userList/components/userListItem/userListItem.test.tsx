@@ -23,8 +23,7 @@ import '../../../../../../test/vitest/testIdAttributeTestSetup';
 
 import 'core-js/full/reflect';
 
-import '../../../../../../test/vitest/reactActTestSetup';
-import '../../../../../../test/vitest/reactCleanupTestSetup';
+import '../../../../../../test/vitest/reactTestSetup';
 
 import {render, type RenderResult} from '@testing-library/react';
 import {noop} from 'noop-esm';

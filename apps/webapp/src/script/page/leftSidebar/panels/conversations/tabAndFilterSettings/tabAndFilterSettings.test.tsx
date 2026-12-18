@@ -16,8 +16,8 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
-import './../../../../../../../test/vitest/reactActTestSetup';
-import './../../../../../util/test/mock/wireEnvMock';
+import '../../../../../../../test/vitest/reactActTestSetup';
+import '../../../../../util/test/mock/wireEnvMock';
 
 import {translate as translateForRootContext} from '../../../../../util/localizerUtil/translate';
 

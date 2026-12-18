@@ -21,8 +21,7 @@ import '../../util/test/mock/wireEnvMock';
 
 import 'core-js/full/reflect';
 
-import '../../../../test/vitest/reactCleanupTestSetup';
-import './../../../../test/vitest/reactActTestSetup';
+import '../../../../test/vitest/reactTestSetup';
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';

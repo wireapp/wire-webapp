@@ -18,10 +18,9 @@
  */
 import '@testing-library/jest-dom/vitest';
 
-import './../../util/test/mock/wireEnvMock';
+import '../../util/test/mock/wireEnvMock';
 
-import '../../../../test/vitest/reactCleanupTestSetup';
-import './../../../../test/vitest/reactActTestSetup';
+import '../../../../test/vitest/reactTestSetup';
 
 import {afterEach, beforeEach, describe, expect, it, type MockInstance, vi} from 'vitest';
 import type {ReactElement} from 'react';

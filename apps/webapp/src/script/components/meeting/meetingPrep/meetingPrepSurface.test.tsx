@@ -23,8 +23,7 @@ import '../../../util/test/mock/wireEnvMock';
 import 'core-js/full/reflect';
 import '../../../../../test/vitest/teamStateTestSetup';
 
-import '../../../../../test/vitest/reactCleanupTestSetup';
-import './../../../../../test/vitest/reactActTestSetup';
+import '../../../../../test/vitest/reactTestSetup';
 
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';

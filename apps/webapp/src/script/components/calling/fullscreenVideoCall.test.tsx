@@ -23,7 +23,7 @@ import '../../util/test/mock/wireEnvMock';
 
 import 'core-js/full/reflect';
 import '../../../../test/vitest/teamStateTestSetup';
-import './../../../../test/vitest/reactActTestSetup';
+import '../../../../test/vitest/reactActTestSetup';
 
 import '../../../../test/runnerFixtures/fullscreenVideoCall.mocks';
 

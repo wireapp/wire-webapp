@@ -22,8 +22,7 @@ import 'fake-indexeddb/auto';
 
 import 'core-js/full/reflect';
 
-import '../../../../test/vitest/reactActTestSetup';
-import '../../../../test/vitest/reactCleanupTestSetup';
+import '../../../../test/vitest/reactTestSetup';
 
 import {afterEach, beforeAll, beforeEach, describe, expect, it, type Mock, type MockInstance, vi} from 'vitest';
 

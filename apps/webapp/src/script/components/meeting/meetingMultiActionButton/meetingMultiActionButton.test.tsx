@@ -18,8 +18,7 @@
  */
 import '@testing-library/jest-dom/vitest';
 
-import '../../../../../test/vitest/reactCleanupTestSetup';
-import './../../../../../test/vitest/reactActTestSetup';
+import '../../../../../test/vitest/reactTestSetup';
 
 import {fireEvent, render, screen} from '@testing-library/react';
 

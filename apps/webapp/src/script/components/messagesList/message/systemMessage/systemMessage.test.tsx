@@ -29,8 +29,7 @@ import {
   createRootProviderWrapperForTest,
 } from '../../../../page/testSupport/rootContextTestSupport';
 
-import '../../../../../../test/vitest/reactCleanupTestSetup';
-import './../../../../../../test/vitest/reactActTestSetup';
+import '../../../../../../test/vitest/reactTestSetup';
 
 import {describe, expect, it, vi} from 'vitest';
 

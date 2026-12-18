@@ -24,7 +24,7 @@ import '../../../../util/test/mock/resizeObserver.mock';
 import '../../../../util/test/mock/wireEnvMock';
 
 import 'core-js/full/reflect';
-import './../../../../../../test/vitest/reactActTestSetup';
+import '../../../../../../test/vitest/reactActTestSetup';
 
 import {translate as translateForRootContext} from '../../../../util/localizerUtil/translate';
 

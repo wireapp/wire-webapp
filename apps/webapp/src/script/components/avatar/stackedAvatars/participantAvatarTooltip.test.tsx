@@ -23,8 +23,7 @@ import '@testing-library/jest-dom/vitest';
 
 import 'core-js/full/reflect';
 
-import '../../../../../test/vitest/reactActTestSetup';
-import '../../../../../test/vitest/reactCleanupTestSetup';
+import '../../../../../test/vitest/reactTestSetup';
 
 import {act, fireEvent, render, screen, waitFor, type RenderResult} from '@testing-library/react';
 import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
