@@ -17,9 +17,12 @@
  *
  */
 
-import '../../../../../test/vitest/reactCleanupTestSetup';
+import '../../../util/test/mock/wireEnvMock';
 
-import '../../../../../test/vitest/webappLegacyTestSetup';
+import 'core-js/full/reflect';
+
+import '../../../../../test/vitest/reactActTestSetup';
+import '../../../../../test/vitest/reactCleanupTestSetup';
 
 import {act, renderHook} from '@testing-library/react';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';

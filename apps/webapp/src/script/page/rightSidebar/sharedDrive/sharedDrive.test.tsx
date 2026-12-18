@@ -17,9 +17,16 @@
  *
  */
 
-import '../../../../../test/vitest/reactCleanupTestSetup';
+import '../../../util/test/mock/wireEnvMock';
+import '../../../../../test/vitest/intersectionObserverTestSetup';
+import '@testing-library/jest-dom/vitest';
+import '../../../../../test/vitest/testIdAttributeTestSetup';
+import '@testing-library/jest-dom/vitest';
 
-import '../../../../../test/vitest/webappLegacyTestSetup';
+import 'core-js/full/reflect';
+
+import '../../../../../test/vitest/reactActTestSetup';
+import '../../../../../test/vitest/reactCleanupTestSetup';
 
 import {render} from '@testing-library/react';
 

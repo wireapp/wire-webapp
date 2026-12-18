@@ -17,9 +17,13 @@
  *
  */
 
-import '../../../../test/vitest/reactCleanupTestSetup';
+import '../../util/test/mock/wireEnvMock';
+import 'fake-indexeddb/auto';
 
-import '../../../../test/vitest/webappLegacyTestSetup';
+import 'core-js/full/reflect';
+
+import '../../../../test/vitest/reactActTestSetup';
+import '../../../../test/vitest/reactCleanupTestSetup';
 
 import {afterEach, beforeAll, beforeEach, describe, expect, it, type Mock, type MockInstance, vi} from 'vitest';
 

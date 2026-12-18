@@ -17,9 +17,10 @@
  *
  */
 
-import '../../../../test/vitest/reactCleanupTestSetup';
+import 'core-js/full/reflect';
 
-import '../../../../test/vitest/webappLegacyTestSetup';
+import '../../../../test/vitest/reactActTestSetup';
+import '../../../../test/vitest/reactCleanupTestSetup';
 
 import {windowTitleLoggerDebug as mockWindowTitleLoggerDebug} from '../../../../test/runnerFixtures/windowTitleUpdater.mocks';
 

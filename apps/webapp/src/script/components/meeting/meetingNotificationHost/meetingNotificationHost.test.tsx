@@ -17,9 +17,11 @@
  *
  */
 
-import '../../../../../test/vitest/reactCleanupTestSetup';
+import 'core-js/full/reflect';
+import '@testing-library/jest-dom/vitest';
 
-import '../../../../../test/vitest/webappLegacyTestSetup';
+import '../../../../../test/vitest/reactActTestSetup';
+import '../../../../../test/vitest/reactCleanupTestSetup';
 
 import {fireEvent, render, screen, type RenderResult} from '@testing-library/react';
 import {afterAll, beforeEach, describe, expect, it, vi} from 'vitest';

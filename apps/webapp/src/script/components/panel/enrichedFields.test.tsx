@@ -17,9 +17,13 @@
  *
  */
 
-import '../../../../test/vitest/reactCleanupTestSetup';
+import '../../util/test/mock/wireEnvMock';
 
-import '../../../../test/vitest/webappLegacyTestSetup';
+import 'core-js/full/reflect';
+
+import '../../../../test/vitest/reactActTestSetup';
+import '../../../../test/vitest/reactCleanupTestSetup';
+import '../../../../test/vitest/testIdAttributeTestSetup';
 
 import {render, waitFor} from '@testing-library/react';
 import {describe, expect, it, vi} from 'vitest';
@@ -28,6 +32,7 @@ import type {RichInfo} from '../../apiClient/user/richInfo';
 
 import {User} from '../../repositories/entity/user/user';
 import {RichProfileRepository} from '../../repositories/user/richProfileRepository';
+import {APIClient} from '../../service/apiClientSingleton';
 import {translateForTest} from '../../util/test/translateForTest';
 import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 import {
@@ -53,8 +58,8 @@ const richInfo: Partial<RichInfo> = {
   ],
 };
 
-const createRichProfileRepository = (): RichProfileRepository => {
-  const richProfileRepository = new RichProfileRepository();
+const createRichProfileRepository = (apiClient: APIClient): RichProfileRepository => {
+  const richProfileRepository = new RichProfileRepository(apiClient);
   vi.spyOn(richProfileRepository, 'getUserRichProfile').mockImplementation(() => {
     return Promise.resolve(richInfo as RichInfo);
   });
@@ -63,7 +68,8 @@ const createRichProfileRepository = (): RichProfileRepository => {
 
 describe('EnrichedFields', () => {
   it('displays all the given fields', async () => {
-    const richProfileRepository = createRichProfileRepository();
+    using apiClient = new APIClient({fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest()});
+    const richProfileRepository = createRichProfileRepository(apiClient);
     const user = new User(createUuid(), '', translateForTest);
 
     const props = {richProfileRepository, user};
@@ -78,7 +84,8 @@ describe('EnrichedFields', () => {
   });
 
   it('displays the email if set on user', async () => {
-    const richProfileRepository = createRichProfileRepository();
+    using apiClient = new APIClient({fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest()});
+    const richProfileRepository = createRichProfileRepository(apiClient);
     const user = new User(createUuid(), '', translateForTest);
     user.email('user@inter.net');
 
@@ -94,7 +101,8 @@ describe('EnrichedFields', () => {
   });
 
   it('displays the domain of a user when the federation feature flag is turned on', async () => {
-    const richProfileRepository = createRichProfileRepository();
+    using apiClient = new APIClient({fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest()});
+    const richProfileRepository = createRichProfileRepository(apiClient);
     const domain = 'wire.com';
     const user = new User(createUuid(), domain, translateForTest);
 
@@ -114,7 +122,8 @@ describe('EnrichedFields', () => {
   });
 
   it('does NOT display the domain of a user when the federation feature flag is turned off', async () => {
-    const richProfileRepository = createRichProfileRepository();
+    using apiClient = new APIClient({fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest()});
+    const richProfileRepository = createRichProfileRepository(apiClient);
     const domain = 'wire.com';
     const user = new User(createUuid(), domain, translateForTest);
 
@@ -134,7 +143,8 @@ describe('EnrichedFields', () => {
   });
 
   it('calls the `onFieldsLoaded` function when fields are loaded', async () => {
-    const richProfileRepository = createRichProfileRepository();
+    using apiClient = new APIClient({fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest()});
+    const richProfileRepository = createRichProfileRepository(apiClient);
     const user = new User(createUuid(), '', translateForTest);
     const onFieldsLoaded = vi.fn();
 

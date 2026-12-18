@@ -17,9 +17,10 @@
  *
  */
 
-import '../../../../../test/vitest/reactCleanupTestSetup';
+import '../../../../../test/vitest/testIdAttributeTestSetup';
 
-import '../../../../../test/vitest/webappLegacyTestSetup';
+import '../../../../../test/vitest/reactActTestSetup';
+import '../../../../../test/vitest/reactCleanupTestSetup';
 
 import '../../../../../test/runnerFixtures/callMessage.mocks';
 

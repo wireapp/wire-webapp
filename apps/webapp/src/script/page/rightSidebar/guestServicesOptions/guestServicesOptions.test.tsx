@@ -17,9 +17,13 @@
  *
  */
 
-import '../../../../../test/vitest/reactCleanupTestSetup';
+import '../../../util/test/mock/wireEnvMock';
+import '@testing-library/jest-dom/vitest';
 
-import '../../../../../test/vitest/webappLegacyTestSetup';
+import 'core-js/full/reflect';
+
+import '../../../../../test/vitest/reactActTestSetup';
+import '../../../../../test/vitest/reactCleanupTestSetup';
 
 import {act, render, waitFor} from '@testing-library/react';
 import {afterAll, beforeAll, describe, expect, it, type Mock, vi} from 'vitest';

@@ -18,6 +18,7 @@
  */
 
 import '../../../../test/vitest/reactCleanupTestSetup';
+import '../../../../test/vitest/intersectionObserverTestSetup';
 
 import '../../../../test/vitest/webappLegacyTestSetup';
 

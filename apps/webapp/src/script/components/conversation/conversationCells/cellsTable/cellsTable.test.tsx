@@ -17,7 +17,12 @@
  *
  */
 
-import '../../../../../../test/vitest/webappLegacyTestSetup';
+import 'core-js/full/reflect';
+import '../../../../../../test/vitest/reactActTestSetup';
+
+import '../../../../util/test/mock/wireEnvMock';
+import '@testing-library/jest-dom/vitest';
+import '../../../../../../test/vitest/testIdAttributeTestSetup';
 
 import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import {ReadableStream as NodeReadableStream} from 'node:stream/web';

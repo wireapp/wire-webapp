@@ -17,9 +17,8 @@
  *
  */
 
+import '../../../../../../../test/vitest/reactActTestSetup';
 import '../../../../../../../test/vitest/reactCleanupTestSetup';
-
-import '../../../../../../../test/vitest/webappLegacyTestSetup';
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {describe, expect, it, type Mock, vi} from 'vitest';

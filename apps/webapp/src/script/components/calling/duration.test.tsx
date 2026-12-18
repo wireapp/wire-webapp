@@ -17,9 +17,8 @@
  *
  */
 
+import '../../../../test/vitest/reactActTestSetup';
 import '../../../../test/vitest/reactCleanupTestSetup';
-
-import '../../../../test/vitest/webappLegacyTestSetup';
 
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 

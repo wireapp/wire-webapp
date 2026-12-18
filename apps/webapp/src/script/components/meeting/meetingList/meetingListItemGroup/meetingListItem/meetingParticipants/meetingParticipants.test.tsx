@@ -17,9 +17,16 @@
  *
  */
 
-import '../../../../../../../../test/vitest/reactCleanupTestSetup';
+import '../../../../../../util/test/mock/wireEnvMock';
+import '../../../../../../../../test/vitest/intersectionObserverTestSetup';
+import '../../../../../../../../test/vitest/testIdAttributeTestSetup';
+import '@testing-library/jest-dom/vitest';
+import '../../../../../../../../test/vitest/teamStateTestSetup';
 
-import '../../../../../../../../test/vitest/webappLegacyTestSetup';
+import 'core-js/full/reflect';
+
+import '../../../../../../../../test/vitest/reactActTestSetup';
+import '../../../../../../../../test/vitest/reactCleanupTestSetup';
 
 import {act, fireEvent, render, screen} from '@testing-library/react';
 import type {QualifiedId} from '../../../../../../apiClient/user/qualifiedId';

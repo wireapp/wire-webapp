@@ -1,4 +1,7 @@
-import '../../../../../test/vitest/webappLegacyTestSetup';
+import 'core-js/full/reflect';
+import '../../../../../test/vitest/reactActTestSetup';
+
+import '../../../util/test/mock/wireEnvMock';
 
 import {isUndefined} from '@sindresorhus/is';
 import {act, cleanup, renderHook, waitFor} from '@testing-library/react';
