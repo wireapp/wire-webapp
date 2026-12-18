@@ -17,7 +17,7 @@
  *
  */
 
-import '../../../../test/vitest/webappLegacyTestSetup';
+import '../../../../test/vitest/reactActTestSetup';
 
 import {act, cleanup, fireEvent, render} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
@@ -28,7 +28,7 @@ import {copyText} from '../../util/clipboardUtil';
 
 import {CopyToClipboardButton} from './copyToClipboardButton';
 
-import {withTheme} from '../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../uiKit/identity/theme/theme';
 
 const copyTextMock = copyText as Mock<typeof copyText>;
 
@@ -55,23 +55,21 @@ describe('CopyToClipboardButton', () => {
 
   it('renders the button with the correct text', () => {
     const {getByText} = render(
-      withTheme(
-        <CopyToClipboardButton textToCopy={textToCopy} displayText={displayText} copySuccessText={copySuccessText} />,
-      ),
+      <CopyToClipboardButton textToCopy={textToCopy} displayText={displayText} copySuccessText={copySuccessText} />,
+      {wrapper: ThemeProvider},
     );
     expect(getByText(displayText)).toBeTruthy();
   });
 
   it('copies text to clipboard and displays success message', async () => {
     const {getByText} = render(
-      withTheme(
-        <CopyToClipboardButton
-          textToCopy={textToCopy}
-          displayText={displayText}
-          copySuccessText={copySuccessText}
-          onCopySuccess={onCopySuccess}
-        />,
-      ),
+      <CopyToClipboardButton
+        textToCopy={textToCopy}
+        displayText={displayText}
+        copySuccessText={copySuccessText}
+        onCopySuccess={onCopySuccess}
+      />,
+      {wrapper: ThemeProvider},
     );
 
     const button = getByText(displayText);

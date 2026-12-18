@@ -17,9 +17,9 @@
  *
  */
 
-import '../../../../../test/vitest/reactCleanupTestSetup';
-
-import '../../../../../test/vitest/webappLegacyTestSetup';
+import '../../../../../test/vitest/reactTestSetup';
+import '../../../../../test/vitest/testIdAttributeTestSetup';
+import '@testing-library/jest-dom/vitest';
 
 import {act, fireEvent, render, screen} from '@testing-library/react';
 import {describe, expect, it, type Mock, vi} from 'vitest';
