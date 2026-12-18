@@ -17,8 +17,6 @@
  *
  */
 
-import './test/mock/wireEnvMock';
-
 import {getGroupAvatarColors} from './avatarUtil';
 import {describe, expect, it} from 'vitest';
 describe('AvatarUtil', () => {

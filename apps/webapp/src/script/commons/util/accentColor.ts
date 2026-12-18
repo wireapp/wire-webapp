@@ -34,6 +34,17 @@ export enum AccentColorID {
 }
 /* eslint-enable @typescript-eslint/no-magic-numbers */
 
+type AccentIdNames = 'AMBER' | 'BLUE' | 'GREEN' | 'PURPLE' | 'RED' | 'TURQUOISE';
+
+export const ACCENT_ID: Record<AccentIdNames, number> = {
+  AMBER: AccentColorID.BRIGHT_ORANGE,
+  BLUE: AccentColorID.STRONG_BLUE,
+  GREEN: AccentColorID.STRONG_LIME_GREEN,
+  PURPLE: AccentColorID.VIOLET,
+  RED: AccentColorID.VIVID_RED,
+  TURQUOISE: AccentColorID.SOFT_PINK,
+};
+
 export interface AccentColor {
   color: string;
   id: AccentColorID;
