@@ -31,6 +31,7 @@ import {stringifyQualifiedId} from '@wireapp/core/lib/util/qualifiedIdUtil';
 import {
   clearTeamMembersFetchRequest,
   isTeamMembersFetchRequested,
+  tryRequestTeamMembersFetch,
 } from '@wireapp/core/lib/util/teamMembersFetchRequest';
 import {LowDiskSpaceError} from '@wireapp/store-engine/lib/engine/error';
 import {amplify} from 'amplify';
@@ -460,14 +461,18 @@ export class App {
       let fetchedTeamMembers: QualifiedId[] = [];
       let storedTeamMembers: UserRecord[] = [];
       let teamMembers: QualifiedId[] = [];
+      let isTeamMembersFetchNeeded = false;
 
       if (selfUser.teamId) {
         const hasStoredTeamMemberRoles = await teamRepository.restoreStoredTeamMemberRoles();
         storedTeamMembers = await userRepository.getStoredTeamMembers(selfUser.teamId);
         const {features} = await teamRepository.initTeam(selfUser.teamId);
         teamFeatures = features;
-        // Without stored roles (e.g. first start after an update) the members have to be fetched once.
-        if (isTeamMembersFetchRequested(localStorage) || !hasStoredTeamMemberRoles) {
+        isTeamMembersFetchNeeded = isTeamMembersFetchRequested(localStorage) || !hasStoredTeamMemberRoles;
+        if (isTeamMembersFetchNeeded) {
+          // Without stored roles (e.g. first start after an update) the members have to be fetched once.
+          // `initTeam` already stored the self role, so the request makes the next start retry if this start fails.
+          tryRequestTeamMembersFetch(localStorage, this.logger);
           fetchedTeamMembers = await teamRepository.fetchInitialTeamMembers(selfUser.teamId);
         }
         const storedTeamMemberIds = storedTeamMembers.map(storedTeamMember => storedTeamMember.qualified_id);
@@ -538,6 +543,20 @@ export class App {
       userRepository.restoreStoredUsers(storedTeamMembers);
       // Only cleared once the members and their profiles were fetched, so an interrupted start retries.
       clearTeamMembersFetchRequest(localStorage);
+
+      if (selfUser.teamId) {
+        const fetchedTeamMemberIds = new Set(fetchedTeamMembers.map(stringifyQualifiedId));
+        const storedTeamMemberIds = storedTeamMembers
+          .filter(storedTeamMember => !fetchedTeamMemberIds.has(stringifyQualifiedId(storedTeamMember.qualified_id)))
+          .map(storedTeamMember => storedTeamMember.id);
+        // When the members were fetched, the stored roles of members outside the first page may be stale.
+        const updateStoredTeamMemberRoles = isTeamMembersFetchNeeded
+          ? teamRepository.updateTeamMembersByIds(selfUser.teamId, storedTeamMemberIds, true)
+          : teamRepository.fetchMissingTeamMemberRoles(selfUser.teamId, storedTeamMemberIds);
+        void updateStoredTeamMemberRoles.catch(error => {
+          this.logger.warn('Failed to update the roles of the stored team members', error);
+        });
+      }
 
       if (this.core.hasMLSDevice) {
         //if mls is supported, we need to initialize the callbacks (they are used when decrypting messages)

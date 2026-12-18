@@ -470,6 +470,36 @@ describe('Account', () => {
           });
         });
       });
+
+      it('reloads even when the team members fetch request cannot be stored', async () => {
+        storage.clear();
+        reloadApplication.mockClear();
+        const setItem = storage.setItem.bind(storage);
+        jest.spyOn(storage, 'setItem').mockImplementation((key, value) => {
+          if (key === 'SHOULD_FETCH_TEAM_MEMBERS') {
+            throw new Error('QuotaExceededError');
+          }
+          setItem(key, value);
+        });
+        jest
+          .spyOn(dependencies.account, 'getClientCapabilities')
+          .mockReturnValue([ClientCapability.CONSUMABLE_NOTIFICATIONS]);
+        mockNotifications(0);
+
+        await new Promise<void>(async resolve => {
+          await dependencies.account.listen({
+            useLegacy: false,
+            onConnectionStateChanged: callWhen(ConnectionState.LIVE, async () => {
+              await server.connected;
+              server.send(JSON.stringify({type: ConsumableEvent.MISSED}));
+
+              await waitFor(() => expect(reloadApplication).toHaveBeenCalledTimes(1));
+              expect(isTeamMembersFetchRequested(storage)).toBe(false);
+              resolve();
+            }),
+          });
+        });
+      });
     });
 
     describe('listen', () => {

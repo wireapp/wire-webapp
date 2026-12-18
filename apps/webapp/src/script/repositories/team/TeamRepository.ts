@@ -296,6 +296,19 @@ export class TeamRepository extends TypedEventEmitter<Events> {
     return true;
   }
 
+  /**
+   * Looks up by ID the roles of the given team members that have no role yet, without paging through the whole team.
+   * Used for the stored members outside the first page, which would otherwise have no role.
+   */
+  async fetchMissingTeamMemberRoles(teamId: string, memberIds: string[]): Promise<void> {
+    const memberRoles = this.teamState.memberRoles();
+    const memberIdsWithoutRole = memberIds.filter(memberId => is.undefined(memberRoles[memberId]));
+    if (is.emptyArray(memberIdsWithoutRole)) {
+      return;
+    }
+    await this.updateTeamMembersByIds(teamId, memberIdsWithoutRole, true);
+  }
+
   async getTeam(): Promise<TeamEntity> {
     const teamId = this.userState.self().teamId;
     const teamData = !!teamId && (await this.getTeamById(teamId));

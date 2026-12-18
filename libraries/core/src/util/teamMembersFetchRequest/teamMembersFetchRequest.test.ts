@@ -21,6 +21,7 @@ import {
   clearTeamMembersFetchRequest,
   isTeamMembersFetchRequested,
   requestTeamMembersFetch,
+  tryRequestTeamMembersFetch,
 } from './teamMembersFetchRequest';
 
 function createStorage(entries: Record<string, string> = {}): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
@@ -65,4 +66,17 @@ describe('teamMembersFetchRequest', () => {
       expect(isTeamMembersFetchRequested(storage)).toBe(true);
     },
   );
+
+  it('logs instead of throwing when the request cannot be stored', () => {
+    const error = new Error('QuotaExceededError');
+    const storage = {
+      setItem: () => {
+        throw error;
+      },
+    };
+    const logger = {warn: jest.fn()};
+
+    expect(() => tryRequestTeamMembersFetch(storage, logger)).not.toThrow();
+    expect(logger.warn).toHaveBeenCalledWith('Failed to request fetching the team members', error);
+  });
 });

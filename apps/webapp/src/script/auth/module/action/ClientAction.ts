@@ -21,7 +21,7 @@ import is from '@sindresorhus/is';
 import {ClientClassification, ClientType, RegisteredClient} from '@wireapp/api-client/lib/client/';
 import {FEATURE_KEY, FEATURE_STATUS} from '@wireapp/api-client/lib/team';
 import {ClientInfo, ClientRemovedError} from '@wireapp/core/lib/client/';
-import {requestTeamMembersFetch} from '@wireapp/core/lib/util/teamMembersFetchRequest';
+import {tryRequestTeamMembersFetch} from '@wireapp/core/lib/util/teamMembersFetchRequest';
 
 import {Runtime} from '@wireapp/commons';
 
@@ -39,12 +39,8 @@ function requestTeamMembersFetchAfterLogin(localStorage: Storage | undefined): v
   if (is.undefined(localStorage)) {
     return;
   }
-  try {
-    requestTeamMembersFetch(localStorage);
-  } catch (error) {
-    // Losing the request only skips fetching the team members once, it must not fail the login.
-    logger.warn('Failed to request fetching the team members', error);
-  }
+  // Losing the request only skips fetching the team members once, it must not fail the login.
+  tryRequestTeamMembersFetch(localStorage, logger);
 }
 
 export class ClientAction {

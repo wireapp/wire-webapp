@@ -28,6 +28,21 @@ export function requestTeamMembersFetch(storage: Pick<Storage, 'setItem'>): void
 }
 
 /**
+ * Requests the team members to be fetched on the next app start, without throwing.
+ * Losing the request only skips fetching the team members once, it must not block the caller.
+ */
+export function tryRequestTeamMembersFetch(
+  storage: Pick<Storage, 'setItem'>,
+  logger: {warn(message: string, ...details: unknown[]): void},
+): void {
+  try {
+    requestTeamMembersFetch(storage);
+  } catch (error) {
+    logger.warn('Failed to request fetching the team members', error);
+  }
+}
+
+/**
  * Whether the team members have to be fetched on this app start.
  * A missing request means a regular start. A request that cannot be read is treated as a request to fetch.
  */
