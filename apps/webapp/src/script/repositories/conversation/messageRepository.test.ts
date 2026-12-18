@@ -17,7 +17,9 @@
  *
  */
 
-import '../../../../test/vitest/webappLegacyTestSetup';
+import 'core-js/full/reflect';
+
+import '../../util/test/mock/wireEnvMock';
 
 import {afterEach, describe, expect, it, type Mock, type MockInstance, vi} from 'vitest';
 
@@ -68,10 +70,12 @@ import {
   expectFireAndForgetInvokerErrorsForTest,
 } from '../../commons/util/testUtils';
 import {createUuid} from '../../util/uuid';
+import type {APIClient} from '../../service/apiClientSingleton';
 
 import {ConversationRepository} from './conversationRepository';
 import {ConversationMapper} from './conversationMapper';
 import {ConversationState} from './conversationState';
+import {EventMapper} from './eventMapper';
 import {MessageRepository} from './messageRepository';
 import {ConversationVerificationState} from './conversationVerificationState';
 
@@ -101,6 +105,7 @@ type MessageRepositoryDependencies = {
   userState: UserState;
   conversationState: ConversationState;
   fireAndForgetInvoker: FireAndForgetInvoker;
+  eventMapper: EventMapper;
 };
 
 type MessageRepositoryPrivateMethodsForTest = {
@@ -149,6 +154,8 @@ async function buildMessageRepository(
 
   const teamState = new TeamState();
   const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+  const apiClientForEventMapper = {context: undefined} as unknown as APIClient;
+  const eventMapper = new EventMapper(apiClientForEventMapper, translate);
 
   const conversationState = new ConversationState(userState);
   const selfConversation = new Conversation(selfUser.id, '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
@@ -159,7 +166,7 @@ async function buildMessageRepository(
     conversationRepository: () => {
       return conversationRepository;
     },
-    cryptographyRepository: new CryptographyRepository({} as any),
+    cryptographyRepository: new CryptographyRepository(core),
     eventRepository: new EventRepository(new EventService({} as any), {} as any, {} as any, fireAndForgetInvoker),
     propertiesRepository: new PropertiesRepository({} as any, {} as any, translate, fireAndForgetInvoker),
     serverTimeHandler: serverTimeHandler,
@@ -177,6 +184,7 @@ async function buildMessageRepository(
     conversationState,
     teamState,
     core,
+    eventMapper,
   };
 
   const deps = Object.values(dependencies) as ConstructorParameters<typeof MessageRepository>;

@@ -16,10 +16,12 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '@testing-library/jest-dom/vitest';
+import '../../../../../util/test/mock/wireEnvMock';
 
-import '../../../../../../../test/vitest/reactCleanupTestSetup';
+import 'core-js/full/reflect';
 
-import '../../../../../../../test/vitest/webappLegacyTestSetup';
+import '../../../../../../../test/vitest/reactTestSetup';
 
 import {describe, expect, it, type Mock, vi} from 'vitest';
 import {createRef} from 'react';
@@ -30,7 +32,8 @@ import {act, render, screen} from '@testing-library/react';
 import {createDeterministicClock, type DeterministicClock} from '@enormora/clock/deterministic-clock';
 
 import {User} from '../../../../../repositories/entity/user/user';
-import {withThemeAndRootContext} from '../../../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../../../uiKit/identity/theme/theme';
+
 import {translateForTest} from '../../../../../util/test/translateForTest';
 import {
   createRootContextValueForTest,
@@ -62,24 +65,27 @@ describe('ConversationHeader', () => {
       createRootContextValueForTest({translate: translateForTest, clock}),
     );
     render(
-      withThemeAndRootContext(
-        <ConversationHeaderComponent
-          currentTab={SidebarTabs.RECENT}
-          selfUser={new User('', '', translateForTest)}
-          showSearchInput
-          searchValue={searchValue}
-          onSearchChange={onSearchChange}
-          searchInputPlaceholder="Search conversations"
-          currentFolder={undefined}
-          onSearchEnterClick={onSearchEnterClick}
-          onSearchTab={onSearchTab}
-          hasSearchTabResult={hasSearchTabResult}
-          onBeforeSearchTab={vi.fn()}
-          jumpToRecentSearch={vi.fn()}
-          searchInputRef={createRef()}
-        />,
-        wrapper,
-      ),
+      <ThemeProvider>
+        {wrapper({
+          children: (
+            <ConversationHeaderComponent
+              currentTab={SidebarTabs.RECENT}
+              selfUser={new User('', '', translateForTest)}
+              showSearchInput
+              searchValue={searchValue}
+              onSearchChange={onSearchChange}
+              searchInputPlaceholder="Search conversations"
+              currentFolder={undefined}
+              onSearchEnterClick={onSearchEnterClick}
+              onSearchTab={onSearchTab}
+              hasSearchTabResult={hasSearchTabResult}
+              onBeforeSearchTab={vi.fn()}
+              jumpToRecentSearch={vi.fn()}
+              searchInputRef={createRef()}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     return {onSearchTab, onSearchEnterClick, onSearchChange, clock};

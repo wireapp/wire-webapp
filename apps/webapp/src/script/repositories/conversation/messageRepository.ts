@@ -388,11 +388,12 @@ export class MessageRepository {
     private readonly conversationState = container.resolve(ConversationState),
     private readonly teamState = container.resolve(TeamState),
     private readonly core = container.resolve(Core),
+    eventMapper?: EventMapper,
   ) {
     this.logger = getLogger('MessageRepository');
 
     this.eventService = eventRepository.eventService;
-    this.event_mapper = new EventMapper(undefined, this.translate);
+    this.event_mapper = eventMapper ?? new EventMapper(undefined, this.translate);
 
     this.isBlockingNotificationHandling = true;
 

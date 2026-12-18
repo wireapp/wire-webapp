@@ -29,7 +29,7 @@ import {buildCellsUploadPath} from '../../../conversation/utils/buildCellsUpload
 
 interface FilePreviewParams {
   file: FileWithPreview;
-  cellsRepository: CellsRepository;
+  getCellsRepository: () => CellsRepository;
   conversationId: string;
   conversationQualifiedId: QualifiedId;
 }
@@ -44,7 +44,7 @@ type UseFilePreviewResult = {
 };
 export const useFilePreview = ({
   file,
-  cellsRepository,
+  getCellsRepository,
   conversationId,
   conversationQualifiedId,
 }: FilePreviewParams): UseFilePreviewResult => {
@@ -60,29 +60,28 @@ export const useFilePreview = ({
 
   const transformedName = isError ? `Upload failed: ${name}` : name;
 
-  const cancelUpload = (): void => {
-    cellsRepository.cancelUpload(file.id);
-    deleteFile({conversationId, fileId: file.id});
-  };
-
   const handleDelete = (): void => {
-    if (isNonEmptyString(file.preview)) {
-      URL.revokeObjectURL(file.preview);
-    }
-
-    if (isLoading) {
-      cancelUpload();
-      return;
-    }
-
-    deleteFile({conversationId, fileId: file.id});
     fireAndForgetInvoker.fireAndForget(async (): Promise<void> => {
+      const cellsRepository = getCellsRepository();
+
+      if (isNonEmptyString(file.preview)) {
+        URL.revokeObjectURL(file.preview);
+      }
+
+      if (isLoading) {
+        cellsRepository.cancelUpload(file.id);
+        deleteFile({conversationId, fileId: file.id});
+        return;
+      }
+
+      deleteFile({conversationId, fileId: file.id});
       await cellsRepository.deleteNodeDraft({uuid: file.remoteUuid, versionId: file.remoteVersionId});
     });
   };
 
   const handleRetry = async (): Promise<void> => {
     try {
+      const repositoryForRetry = getCellsRepository();
       updateFile({conversationId, fileId: file.id, data: {uploadStatus: 'uploading'}});
       const path = buildCellsUploadPath({
         conversationId,
@@ -91,7 +90,7 @@ export const useFilePreview = ({
         isDevelopment: process.env.NODE_ENV === 'development',
       });
 
-      const {uuid, versionId} = await cellsRepository.uploadNodeDraft({
+      const {uuid, versionId} = await repositoryForRetry.uploadNodeDraft({
         uuid: file.id,
         file,
         path,

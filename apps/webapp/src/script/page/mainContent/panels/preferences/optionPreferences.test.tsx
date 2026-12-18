@@ -15,10 +15,12 @@
  * You should have received a copy of the GNU General Public License
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
+import '@testing-library/jest-dom/vitest';
+import '../../../../util/test/mock/wireEnvMock';
 
-import '../../../../../../test/vitest/reactCleanupTestSetup';
+import 'core-js/full/reflect';
 
-import '../../../../../../test/vitest/webappLegacyTestSetup';
+import '../../../../../../test/vitest/reactTestSetup';
 
 import {render} from '@testing-library/react';
 
@@ -27,7 +29,8 @@ import {describe, expect, it, vi} from 'vitest';
 import en from '../../../../../i18n/en-US.json';
 import {User} from '../../../../repositories/entity/user/user';
 import type {PropertiesRepository} from '../../../../repositories/properties/propertiesRepository';
-import {withThemeAndRootContext} from '../../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../../uiKit/identity/theme/theme';
+
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -97,18 +100,37 @@ function createSelfUserForTest(): User {
   return new User(createUuid(), '', translateForTest);
 }
 
+Object.defineProperty(window, 'matchMedia', {
+  value: vi.fn((query: string): MediaQueryList => {
+    return {
+      addEventListener: vi.fn(),
+      addListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+      matches: true,
+      media: query,
+      onchange: null,
+      removeEventListener: vi.fn(),
+      removeListener: vi.fn(),
+    } as MediaQueryList;
+  }),
+  writable: true,
+});
+
 describe('OptionPreferences', () => {
   it(
     'renders the emoji detail icon as a React node',
     withTranslationStrings(en, () => {
       const {container} = render(
-        withThemeAndRootContext(
-          <OptionPreferences
-            propertiesRepository={createPropertiesRepositoryForTest()}
-            selfUser={createSelfUserForTest()}
-          />,
-          translationRootProviderWrapper,
-        ),
+        <ThemeProvider>
+          {translationRootProviderWrapper({
+            children: (
+              <OptionPreferences
+                propertiesRepository={createPropertiesRepositoryForTest()}
+                selfUser={createSelfUserForTest()}
+              />
+            ),
+          })}
+        </ThemeProvider>,
       );
 
       expect(container.querySelector('.icon-emoji')).toBeTruthy();
@@ -124,13 +146,16 @@ describe('OptionPreferences', () => {
       },
       () => {
         const {container} = render(
-          withThemeAndRootContext(
-            <OptionPreferences
-              propertiesRepository={createPropertiesRepositoryForTest()}
-              selfUser={createSelfUserForTest()}
-            />,
-            translationRootProviderWrapper,
-          ),
+          <ThemeProvider>
+            {translationRootProviderWrapper({
+              children: (
+                <OptionPreferences
+                  propertiesRepository={createPropertiesRepositoryForTest()}
+                  selfUser={createSelfUserForTest()}
+                />
+              ),
+            })}
+          </ThemeProvider>,
         );
 
         const emojiDetail = container.querySelector('.preferences-detail-intended');
@@ -148,13 +173,16 @@ describe('OptionPreferences', () => {
       },
       () => {
         const {container} = render(
-          withThemeAndRootContext(
-            <OptionPreferences
-              propertiesRepository={createPropertiesRepositoryForTest()}
-              selfUser={createSelfUserForTest()}
-            />,
-            translationRootProviderWrapper,
-          ),
+          <ThemeProvider>
+            {translationRootProviderWrapper({
+              children: (
+                <OptionPreferences
+                  propertiesRepository={createPropertiesRepositoryForTest()}
+                  selfUser={createSelfUserForTest()}
+                />
+              ),
+            })}
+          </ThemeProvider>,
         );
 
         const emojiDetail = container.querySelector('.preferences-detail-intended');

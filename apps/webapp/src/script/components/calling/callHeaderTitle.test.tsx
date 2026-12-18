@@ -36,7 +36,8 @@ import {createStore, type StoreApi} from 'zustand/vanilla';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {STATE as CALL_STATE} from '@wireapp/avs';
 
-import {withThemeAndRootContext} from '../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../uiKit/identity/theme/theme';
+
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -98,7 +99,9 @@ const renderTitle = (
   );
   const view = detachedDocument ? createPortal(title, detachedDocument.body) : title;
   const result = render(
-    withThemeAndRootContext(<MeetingStoreProvider store={store}>{view}</MeetingStoreProvider>, wrapper),
+    <ThemeProvider>
+      {wrapper({children: <MeetingStoreProvider store={store}>{view}</MeetingStoreProvider>})}
+    </ThemeProvider>,
   );
   return {store, onOpen, ...result};
 };
@@ -230,7 +233,7 @@ describe('CallHeaderTitle', () => {
         </MeetingStoreProvider>
       );
     };
-    render(withThemeAndRootContext(<Header />, rootWrapper));
+    render(<ThemeProvider>{rootWrapper({children: <Header />})}</ThemeProvider>);
     fireEvent.click(screen.getByTestId('call-meeting-link-trigger'));
     expect(screen.getByTestId('call-meeting-link-popover')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('call-security-line'));

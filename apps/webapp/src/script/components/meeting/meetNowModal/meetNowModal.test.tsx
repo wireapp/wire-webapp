@@ -16,10 +16,14 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '@testing-library/jest-dom/vitest';
+import '../../../../../test/vitest/testIdAttributeTestSetup';
 
-import '../../../../../test/vitest/reactCleanupTestSetup';
+import '../../../util/test/mock/wireEnvMock';
 
-import '../../../../../test/vitest/webappLegacyTestSetup';
+import 'core-js/full/reflect';
+
+import '../../../../../test/vitest/reactTestSetup';
 
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -40,7 +44,8 @@ import {User} from '../../../repositories/entity/user/user';
 import {TeamState} from '../../../repositories/team/teamState';
 import {teamStateToken} from '../../../repositories/team/teamStateToken';
 import {UserState} from '../../../repositories/user/userState';
-import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
+
 import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {
   createRootContextValueForTest,
@@ -236,12 +241,15 @@ const renderMeetNowModal = ({
   );
 
   render(
-    withThemeAndRootContext(
-      <MeetingStoreProvider store={store}>
-        <MeetNowModal />
-      </MeetingStoreProvider>,
-      rootProviderWrapper,
-    ),
+    <ThemeProvider>
+      {rootProviderWrapper({
+        children: (
+          <MeetingStoreProvider store={store}>
+            <MeetNowModal />
+          </MeetingStoreProvider>
+        ),
+      })}
+    </ThemeProvider>,
   );
 
   return {

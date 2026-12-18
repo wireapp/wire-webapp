@@ -18,6 +18,7 @@
  */
 
 import '../../../../../../../../test/vitest/webappLegacyTestSetup';
+import '../../../../../../../../test/vitest/intersectionObserverTestSetup';
 
 import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import type {ComponentProps, ReactElement} from 'react';

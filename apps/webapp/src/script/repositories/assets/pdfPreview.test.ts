@@ -17,8 +17,6 @@
  *
  */
 
-import '../../../../test/vitest/webappLegacyTestSetup';
-
 import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import type {pdfjs} from 'react-pdf';
 import {noop} from 'noop-esm';

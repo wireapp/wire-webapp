@@ -73,13 +73,15 @@ interface FilePreviewProps {
 
 const FilePreview: FunctionComponent<FilePreviewProps> = ({
   file,
-  cellsRepository = container.resolve(CellsRepository),
+  cellsRepository,
   conversationId,
   conversationQualifiedId,
 }: FilePreviewProps) => {
   const {name, extension, size, isError, handleDelete, handleRetry} = useFilePreview({
     file,
-    cellsRepository,
+    getCellsRepository: () => {
+      return cellsRepository ?? container.resolve(CellsRepository);
+    },
     conversationId,
     conversationQualifiedId,
   });

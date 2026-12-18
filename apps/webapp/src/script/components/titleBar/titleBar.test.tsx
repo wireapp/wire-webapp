@@ -16,8 +16,13 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '@testing-library/jest-dom/vitest';
+import '../../../../test/vitest/testIdAttributeTestSetup';
 
-import '../../../../test/vitest/webappLegacyTestSetup';
+import 'core-js/full/reflect';
+
+import '../../../../test/vitest/reactActTestSetup';
+import '../../util/test/mock/wireEnvMock';
 
 import {act, cleanup, fireEvent, render} from '@testing-library/react';
 import {
@@ -56,8 +61,8 @@ import {ConversationVerificationState} from '../../repositories/conversation/con
 import {Conversation} from '../../repositories/entity/conversation';
 import {User} from '../../repositories/entity/user/user';
 import {TeamState} from '../../repositories/team/teamState';
-import {withTheme} from '../../auth/util/test/testUtil';
-import {withThemeAndRootContext} from '../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../uiKit/identity/theme/theme';
+
 import {ContentState} from '../../page/useAppState';
 import {
   createRootContextValueForTest,
@@ -70,6 +75,10 @@ import {PanelState} from '../../page/rightSidebar/rightSidebar';
 import {ViewModelRepositories} from '../../viewModel/mainViewModel';
 import {translateForTest} from '../../util/test/translateForTest';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
+
+const defaultTranslateRootProviderWrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({translate: translate}),
+);
 
 const mockedUseMatchMedia = useMatchMedia as unknown as Mock<typeof useMatchMedia>;
 
@@ -203,7 +212,13 @@ describe('TitleBar', () => {
     subscribeSpy = vi.spyOn(amplify, 'subscribe').mockReturnValue(undefined);
     const conversation = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
 
-    render(withTheme(<TitleBar {...getDefaultProps(callingRepository, conversation)} />));
+    render(
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: <TitleBar {...getDefaultProps(callingRepository, conversation)} />,
+        })}
+      </ThemeProvider>,
+    );
     expect(amplify.subscribe).toHaveBeenCalledWith(WebAppEvents.SHORTCUT.PEOPLE, expect.anything());
     expect(amplify.subscribe).toHaveBeenCalledWith(WebAppEvents.SHORTCUT.ADD_PEOPLE, expect.anything());
   });
@@ -213,7 +228,11 @@ describe('TitleBar', () => {
     const conversation = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
 
     const {queryByText} = render(
-      withTheme(<TitleBar {...getDefaultProps(callingRepository, conversation)} selfUser={selfUser} />),
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: <TitleBar {...getDefaultProps(callingRepository, conversation)} selfUser={selfUser} />,
+        })}
+      </ThemeProvider>,
     );
 
     expect(queryByText('tooltipConversationSearch')).toBeNull();
@@ -224,7 +243,11 @@ describe('TitleBar', () => {
     const conversation = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
 
     const {getByText} = render(
-      withTheme(<TitleBar {...getDefaultProps(callingRepository, conversation)} selfUser={selfUser} />),
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: <TitleBar {...getDefaultProps(callingRepository, conversation)} selfUser={selfUser} />,
+        })}
+      </ThemeProvider>,
     );
 
     const searchButton = getByText('tooltipConversationSearch');
@@ -244,7 +267,11 @@ describe('TitleBar', () => {
       }),
     });
     const props = getDefaultProps(callingRepository, conversation);
-    const {getByText} = render(withTheme(<TitleBar {...props} selfUser={selfUser} />));
+    const {getByText} = render(
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({children: <TitleBar {...props} selfUser={selfUser} />})}
+      </ThemeProvider>,
+    );
 
     const conversationName = getByText(displayName);
     expect(conversationName).toBeDefined();
@@ -260,7 +287,11 @@ describe('TitleBar', () => {
 
     mockedUseMatchMedia.mockReturnValue(false);
 
-    const {getByLabelText} = render(withTheme(<TitleBar {...props} selfUser={selfUser} />));
+    const {getByLabelText} = render(
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({children: <TitleBar {...props} selfUser={selfUser} />})}
+      </ThemeProvider>,
+    );
 
     const infoButton = getByLabelText('tooltipConversationInfo');
     expect(infoButton).toBeDefined();
@@ -273,7 +304,13 @@ describe('TitleBar', () => {
     mockedUseMatchMedia.mockReturnValue(true);
     const conversation = new Conversation('', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
 
-    const {queryByLabelText} = render(withTheme(<TitleBar {...getDefaultProps(callingRepository, conversation)} />));
+    const {queryByLabelText} = render(
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: <TitleBar {...getDefaultProps(callingRepository, conversation)} />,
+        })}
+      </ThemeProvider>,
+    );
 
     const infoButton = queryByLabelText('tooltipConversationInfo');
     const videoCallButton = queryByLabelText('tooltipConversationVideoCall');
@@ -290,7 +327,11 @@ describe('TitleBar', () => {
     });
 
     const {container} = render(
-      withTheme(<TitleBar {...getDefaultProps(callingRepository, conversation)} selfUser={selfUser} />),
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: <TitleBar {...getDefaultProps(callingRepository, conversation)} selfUser={selfUser} />,
+        })}
+      </ThemeProvider>,
     );
 
     const legalHoldDotButton = container.querySelector('button[data-uie-name="status-legal-hold-conversation"]');
@@ -306,7 +347,11 @@ describe('TitleBar', () => {
     });
 
     const {container} = render(
-      withTheme(<TitleBar {...getDefaultProps(callingRepository, conversation)} selfUser={selfUser} />),
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: <TitleBar {...getDefaultProps(callingRepository, conversation)} selfUser={selfUser} />,
+        })}
+      </ThemeProvider>,
     );
 
     const legalHoldDotButton = container.querySelector('button[data-uie-name="status-legal-hold-conversation"]');
@@ -322,7 +367,11 @@ describe('TitleBar', () => {
       });
 
       const {queryByTestId} = render(
-        withTheme(<TitleBar {...getDefaultProps(callingRepository, conversation)} selfUser={selfUser} />),
+        <ThemeProvider>
+          {defaultTranslateRootProviderWrapper({
+            children: <TitleBar {...getDefaultProps(callingRepository, conversation)} selfUser={selfUser} />,
+          })}
+        </ThemeProvider>,
       );
 
       const verifiedIcon = queryByTestId('proteus-conversations-verified');
@@ -337,7 +386,11 @@ describe('TitleBar', () => {
     });
 
     const {getByTestId} = render(
-      withTheme(<TitleBar {...getDefaultProps(callingRepository, conversation)} selfUser={selfUser} />),
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: <TitleBar {...getDefaultProps(callingRepository, conversation)} selfUser={selfUser} />,
+        })}
+      </ThemeProvider>,
     );
 
     const verifiedIcon = getByTestId('proteus-conversation-verified');
@@ -358,7 +411,13 @@ describe('TitleBar', () => {
         {domain: '', id: ''},
       ] as QualifiedId[]),
     });
-    const {getByLabelText} = render(withTheme(<TitleBar {...getDefaultProps(callingRepository, conversation)} />));
+    const {getByLabelText} = render(
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: <TitleBar {...getDefaultProps(callingRepository, conversation)} />,
+        })}
+      </ThemeProvider>,
+    );
 
     const audioCallButton = getByLabelText('tooltipConversationCall');
     expect(audioCallButton).toBeDefined();
@@ -393,7 +452,9 @@ describe('TitleBar', () => {
         }),
       );
       return render(
-        withThemeAndRootContext(<TitleBar {...getDefaultProps(callingRepository, conversation)} />, wrapper),
+        <ThemeProvider>
+          {wrapper({children: <TitleBar {...getDefaultProps(callingRepository, conversation)} />})}
+        </ThemeProvider>,
       );
     };
 
@@ -449,7 +510,11 @@ describe('TitleBar', () => {
     });
 
     const {queryByLabelText} = render(
-      withTheme(<TitleBar {...getDefaultProps(callingRepository, conversation)} teamState={teamState} />),
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: <TitleBar {...getDefaultProps(callingRepository, conversation)} teamState={teamState} />,
+        })}
+      </ThemeProvider>,
     );
 
     const videoCallButton = queryByLabelText('tooltipConversationVideoCall');
@@ -467,7 +532,11 @@ describe('TitleBar', () => {
     });
 
     const {container, getByText} = render(
-      withTheme(<TitleBar {...getDefaultProps(callingRepository, conversation)} />),
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: <TitleBar {...getDefaultProps(callingRepository, conversation)} />,
+        })}
+      </ThemeProvider>,
     );
 
     expect(getByText('guestRoomConversationBadge')).toBeDefined();
@@ -491,10 +560,11 @@ describe('TitleBar', () => {
         });
 
         const {container} = render(
-          withThemeAndRootContext(
-            <TitleBar {...getDefaultProps(callingRepository, conversation)} />,
-            translationRootProviderWrapper,
-          ),
+          <ThemeProvider>
+            {translationRootProviderWrapper({
+              children: <TitleBar {...getDefaultProps(callingRepository, conversation)} />,
+            })}
+          </ThemeProvider>,
         );
 
         const warningBadge = getWarningBadge(container);
@@ -526,10 +596,11 @@ describe('TitleBar', () => {
         });
 
         const {container} = render(
-          withThemeAndRootContext(
-            <TitleBar {...getDefaultProps(callingRepository, conversation)} />,
-            translationRootProviderWrapper,
-          ),
+          <ThemeProvider>
+            {translationRootProviderWrapper({
+              children: <TitleBar {...getDefaultProps(callingRepository, conversation)} />,
+            })}
+          </ThemeProvider>,
         );
 
         const warningBadge = getWarningBadge(container);
@@ -555,10 +626,11 @@ describe('TitleBar', () => {
       });
 
       const {container} = render(
-        withThemeAndRootContext(
-          <TitleBar {...getDefaultProps(callingRepository, conversation)} />,
-          translationRootProviderWrapper,
-        ),
+        <ThemeProvider>
+          {translationRootProviderWrapper({
+            children: <TitleBar {...getDefaultProps(callingRepository, conversation)} />,
+          })}
+        </ThemeProvider>,
       );
 
       const warningBadge = getWarningBadge(container);
@@ -592,10 +664,9 @@ describe('TitleBar', () => {
     });
 
     const {container} = render(
-      withThemeAndRootContext(
-        <TitleBar {...getDefaultProps(callingRepository, conversation)} />,
-        translationRootProviderWrapper,
-      ),
+      <ThemeProvider>
+        {translationRootProviderWrapper({children: <TitleBar {...getDefaultProps(callingRepository, conversation)} />})}
+      </ThemeProvider>,
     );
 
     expect(container.querySelector('[data-uie-name="status-indication-badge"]')).toBeNull();
@@ -617,7 +688,13 @@ describe('TitleBar', () => {
         }),
       });
 
-      const {queryByText} = render(withTheme(<TitleBar {...getDefaultProps(callingRepository, conversation)} />));
+      const {queryByText} = render(
+        <ThemeProvider>
+          {defaultTranslateRootProviderWrapper({
+            children: <TitleBar {...getDefaultProps(callingRepository, conversation)} />,
+          })}
+        </ThemeProvider>,
+      );
 
       expect(queryByText('guestRoomConversationBadgeApps')).toBeInTheDocument();
     },

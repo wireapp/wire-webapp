@@ -99,13 +99,13 @@ const useCanCreatePublicChannels = (): boolean => {
 export const useChannelsFeatureFlag = (): ChannelsFeatureFlagState => {
   const canCreatePublicChannels = useCanCreatePublicChannels();
   const channelFeature = useChannelFeature();
-  const core = container.resolve(Core);
   const conversationState = container.resolve(ConversationState);
   const {channelConversations} = useKoSubscribableChildren(conversationState, ['channelConversations']);
 
   const isChannelsEnabled =
     Config.getConfig().FEATURE.ENABLE_CHANNELS &&
-    core.backendFeatures.version >= Config.getConfig().MIN_ENTERPRISE_LOGIN_V2_AND_CHANNELS_SUPPORTED_API_VERSION;
+    container.resolve(Core).backendFeatures.version >=
+      Config.getConfig().MIN_ENTERPRISE_LOGIN_V2_AND_CHANNELS_SUPPORTED_API_VERSION;
   const canCreateChannels = useCanCreateChannels();
   const isChannelsFeatureEnabled = channelFeature?.status === FEATURE_STATUS.ENABLED;
 

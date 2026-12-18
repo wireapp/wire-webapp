@@ -16,10 +16,14 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '@testing-library/jest-dom/vitest';
+import '../../../util/test/mock/wireEnvMock';
 
-import '../../../../../test/vitest/reactCleanupTestSetup';
+import 'core-js/full/reflect';
 
-import '../../../../../test/vitest/webappLegacyTestSetup';
+import {translate as translateForRootContext} from '../../../util/localizerUtil/translate';
+
+import '../../../../../test/vitest/reactTestSetup';
 
 import {render, screen} from '@testing-library/react';
 import {describe, expect, it, vi} from 'vitest';
@@ -27,7 +31,8 @@ import {container} from 'tsyringe';
 
 import {User} from '../../../repositories/entity/user/user';
 import {TeamState} from '../../../repositories/team/teamState';
-import {withTheme} from '../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
+
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -35,6 +40,10 @@ import {
 import {translateForTest} from '../../../util/test/translateForTest';
 
 import {ConversationHistory} from './conversationHistory';
+
+const defaultTranslateRootProviderWrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({translate: translateForRootContext}),
+);
 
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),
@@ -59,7 +68,13 @@ function withConferenceCallingDisabled(testFunction: TestFunction): IsolatedTest
 function renderConversationHistory(selfUser: User): ReturnType<typeof render> {
   const teamState = container.resolve(TeamState);
   return render(
-    withTheme(<ConversationHistory onClose={vi.fn()} onGoBack={vi.fn()} selfUser={selfUser} teamState={teamState} />),
+    <ThemeProvider>
+      {defaultTranslateRootProviderWrapper({
+        children: (
+          <ConversationHistory onClose={vi.fn()} onGoBack={vi.fn()} selfUser={selfUser} teamState={teamState} />
+        ),
+      })}
+    </ThemeProvider>,
     {
       wrapper: rootProviderWrapper,
     },

@@ -16,10 +16,15 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '../../../../../test/vitest/intersectionObserverTestSetup';
+import '@testing-library/jest-dom/vitest';
+import '../../../util/test/mock/wireEnvMock';
 
-import '../../../../../test/vitest/reactCleanupTestSetup';
+import 'core-js/full/reflect';
 
-import '../../../../../test/vitest/webappLegacyTestSetup';
+import {translate as translateForRootContext} from '../../../util/localizerUtil/translate';
+
+import '../../../../../test/vitest/reactTestSetup';
 
 import {fireEvent, render} from '@testing-library/react';
 import {afterEach, describe, expect, it, type MockedFunction, type MockInstance, vi} from 'vitest';
@@ -32,7 +37,8 @@ import {ContentMessage as ContentMessageEntity} from '../../../repositories/enti
 import {MemberMessage as MemberMessageEntity} from '../../../repositories/entity/message/memberMessage';
 import {Text} from '../../../repositories/entity/message/text';
 import {User} from '../../../repositories/entity/user/user';
-import {withTheme, withThemeAndRootContext} from '../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
+
 import {markAsUnreadFeatureToggleName} from '../../../featureToggles/startupFeatureToggleNames';
 import type {StartupFeatureToggleName} from '../../../featureToggles/startupFeatureToggleNames';
 import {SystemMessageType} from '../../../message/systemMessageType';
@@ -45,6 +51,10 @@ import {generateUser} from '../../../../../test/helper/userGenerator';
 import {createUuid} from '../../../util/uuid';
 
 import {MessageWrapper} from './messageWrapper';
+
+const defaultTranslateRootProviderWrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({translate: translateForRootContext}),
+);
 
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),
@@ -137,7 +147,10 @@ describe('MessageWrapper', () => {
       ]);
       const props = createBaseProps(conversation, message);
 
-      const {getByTitle} = render(withTheme(<MessageWrapper {...props} />), {wrapper: rootProviderWrapper});
+      const {getByTitle} = render(
+        <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <MessageWrapper {...props} />})}</ThemeProvider>,
+        {wrapper: rootProviderWrapper},
+      );
 
       expect(getByTitle('conversationCellsConversationEnabledEditor')).toBeInTheDocument();
     });
@@ -156,7 +169,10 @@ describe('MessageWrapper', () => {
       ]);
       const props = createBaseProps(conversation, message);
 
-      const {getByTitle} = render(withTheme(<MessageWrapper {...props} />), {wrapper: rootProviderWrapper});
+      const {getByTitle} = render(
+        <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <MessageWrapper {...props} />})}</ThemeProvider>,
+        {wrapper: rootProviderWrapper},
+      );
 
       expect(getByTitle('conversationCellsConversationEnabledEditor')).toBeInTheDocument();
     });
@@ -175,7 +191,10 @@ describe('MessageWrapper', () => {
       ]);
       const props = createBaseProps(conversation, message);
 
-      const {queryByText} = render(withTheme(<MessageWrapper {...props} />), {wrapper: rootProviderWrapper});
+      const {queryByText} = render(
+        <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <MessageWrapper {...props} />})}</ThemeProvider>,
+        {wrapper: rootProviderWrapper},
+      );
 
       expect(queryByText('conversationCellsConversationEnabledEditor')).not.toBeInTheDocument();
     });
@@ -195,7 +214,10 @@ describe('MessageWrapper', () => {
       ]);
       const props = createBaseProps(conversation, message);
 
-      const {getByTitle} = render(withTheme(<MessageWrapper {...props} />), {wrapper: rootProviderWrapper});
+      const {getByTitle} = render(
+        <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <MessageWrapper {...props} />})}</ThemeProvider>,
+        {wrapper: rootProviderWrapper},
+      );
 
       expect(getByTitle('conversationCellsConversationEnabledViewer')).toBeInTheDocument();
     });
@@ -217,7 +239,10 @@ describe('MessageWrapper', () => {
       ]);
       const props = createBaseProps(conversation, message);
 
-      const {getByText} = render(withTheme(<MessageWrapper {...props} />), {wrapper: rootProviderWrapper});
+      const {getByText} = render(
+        <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <MessageWrapper {...props} />})}</ThemeProvider>,
+        {wrapper: rootProviderWrapper},
+      );
 
       expect(getByText('conversationDetailsActionTimedMessagesDisabled')).toBeInTheDocument();
     });
@@ -237,7 +262,10 @@ describe('MessageWrapper', () => {
       ]);
       const props = createBaseProps(conversation, message);
 
-      const {getByText} = render(withTheme(<MessageWrapper {...props} />), {wrapper: rootProviderWrapper});
+      const {getByText} = render(
+        <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <MessageWrapper {...props} />})}</ThemeProvider>,
+        {wrapper: rootProviderWrapper},
+      );
 
       expect(getByText('conversationDetailsActionTimedMessagesDisabled')).toBeInTheDocument();
     });
@@ -257,7 +285,10 @@ describe('MessageWrapper', () => {
       ]);
       const props = createBaseProps(conversation, message);
 
-      const {queryByText} = render(withTheme(<MessageWrapper {...props} />), {wrapper: rootProviderWrapper});
+      const {queryByText} = render(
+        <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <MessageWrapper {...props} />})}</ThemeProvider>,
+        {wrapper: rootProviderWrapper},
+      );
 
       expect(queryByText('conversationDetailsActionTimedMessagesDisabled')).not.toBeInTheDocument();
     });
@@ -277,7 +308,10 @@ describe('MessageWrapper', () => {
       ]);
       const props = createBaseProps(conversation, message);
 
-      const {getByText, getByTitle} = render(withTheme(<MessageWrapper {...props} />), {wrapper: rootProviderWrapper});
+      const {getByText, getByTitle} = render(
+        <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <MessageWrapper {...props} />})}</ThemeProvider>,
+        {wrapper: rootProviderWrapper},
+      );
 
       expect(getByTitle('conversationCellsConversationEnabledEditor')).toBeInTheDocument();
       expect(getByText('conversationDetailsActionTimedMessagesDisabled')).toBeInTheDocument();
@@ -334,7 +368,9 @@ describe('MessageWrapper', () => {
               }),
             )
           : rootProviderWrapper;
-      const view = render(withThemeAndRootContext(<MessageWrapper {...props} />, rootProviderWrapperForMessage));
+      const view = render(
+        <ThemeProvider>{rootProviderWrapperForMessage({children: <MessageWrapper {...props} />})}</ThemeProvider>,
+      );
       fireEvent.click(view.getByLabelText('accessibility.conversationContextMenuOpenLabel'));
 
       return {

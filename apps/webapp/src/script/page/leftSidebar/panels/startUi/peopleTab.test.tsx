@@ -16,16 +16,21 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '../../../../../../test/vitest/intersectionObserverTestSetup';
+import '@testing-library/jest-dom/vitest';
+import '../../../../../../test/vitest/testIdAttributeTestSetup';
+import '../../../../util/test/mock/wireEnvMock';
 
-import '../../../../../../test/vitest/reactCleanupTestSetup';
+import 'core-js/full/reflect';
 
-import '../../../../../../test/vitest/webappLegacyTestSetup';
+import '../../../../../../test/vitest/reactTestSetup';
 
 import {fireEvent, render, screen, waitFor, within} from '@testing-library/react';
 import {describe, expect, it, vi} from 'vitest';
 import ko from 'knockout';
 
-import {withThemeAndRootContext} from '../../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../../uiKit/identity/theme/theme';
+
 import {createExecutingFireAndForgetInvokerForTest} from '../../../../commons/util/testUtils';
 import {
   createRootContextValueForTest,
@@ -175,7 +180,7 @@ describe('PeopleTab', () => {
     };
 
     const {rerender} = render(
-      withThemeAndRootContext(<PeopleTab {...properties} searchQuery="" />, rootProviderWrapper),
+      <ThemeProvider>{rootProviderWrapper({children: <PeopleTab {...properties} searchQuery="" />})}</ThemeProvider>,
     );
 
     expect(screen.getByText('Alice Example')).toBeInTheDocument();
@@ -188,7 +193,11 @@ describe('PeopleTab', () => {
 
     onSearchResults.mockClear();
 
-    rerender(withThemeAndRootContext(<PeopleTab {...properties} searchQuery="test" />, rootProviderWrapper));
+    rerender(
+      <ThemeProvider>
+        {rootProviderWrapper({children: <PeopleTab {...properties} searchQuery="test" />})}
+      </ThemeProvider>,
+    );
 
     await waitFor(() => {
       expect(screen.queryByText('Alice Example')).toBeNull();
@@ -258,7 +267,7 @@ describe('PeopleTab', () => {
     };
 
     const {rerender} = render(
-      withThemeAndRootContext(<PeopleTab {...properties} searchQuery="" />, rootProviderWrapper),
+      <ThemeProvider>{rootProviderWrapper({children: <PeopleTab {...properties} searchQuery="" />})}</ThemeProvider>,
     );
 
     // TeamRepository.loadTeamAppsAndCollaborators is triggered on mount so TeamState.teamApps gets populated
@@ -273,7 +282,11 @@ describe('PeopleTab', () => {
     fireEvent.click(screen.getByText('Emma App'));
     expect(onClickApp).toHaveBeenCalledWith(emmaApp, expect.anything());
 
-    rerender(withThemeAndRootContext(<PeopleTab {...properties} searchQuery="olivia" />, rootProviderWrapper));
+    rerender(
+      <ThemeProvider>
+        {rootProviderWrapper({children: <PeopleTab {...properties} searchQuery="olivia" />})}
+      </ThemeProvider>,
+    );
 
     await waitFor(() => {
       expect(screen.queryByText('Emma App')).toBeNull();
@@ -351,7 +364,7 @@ describe('PeopleTab', () => {
       userState: new UserState(),
     };
 
-    render(withThemeAndRootContext(<PeopleTab {...properties} />, rootProviderWrapper));
+    render(<ThemeProvider>{rootProviderWrapper({children: <PeopleTab {...properties} />})}</ThemeProvider>);
 
     const findUserItem = async (userName: string): Promise<HTMLElement> => {
       const userItems = await screen.findAllByTestId('item-user');

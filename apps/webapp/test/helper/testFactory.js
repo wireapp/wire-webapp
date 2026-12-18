@@ -120,6 +120,16 @@ export class TestFactory {
     this.conversation_repository = Object.create(ConversationRepository.prototype);
   }
 
+  /** @returns {APIClient} */
+  getApiClientForTest() {
+    return this.#apiClient;
+  }
+
+  /** @returns {import('@enormora/fire-and-forget').FireAndForgetInvoker} */
+  getFireAndForgetInvokerForTest() {
+    return this.#fireAndForgetInvoker;
+  }
+
   /** @returns {void} */
   dispose() {
     this.#apiClient.dispose();

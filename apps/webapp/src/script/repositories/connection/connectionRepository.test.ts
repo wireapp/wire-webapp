@@ -17,13 +17,18 @@
  *
  */
 
-import '../../../../test/vitest/webappLegacyTestSetup';
+import 'core-js/full/reflect';
 
-import {afterEach, describe, expect, it, vi} from 'vitest';
+import '../../util/test/mock/wireEnvMock';
+
+import {afterAll, afterEach, describe, expect, it, vi} from 'vitest';
 
 import {ConnectionStatus} from '../../apiClient/connection/connectionStatus';
 import {BackendError} from '../../apiClient/http/backendError';
 import {BackendErrorLabel} from '../../apiClient/http/backendErrorLabel';
+import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
+import {APIClient} from '../../service/apiClientSingleton';
+import {createCoreTestFixture} from '../../util/test/createCoreTestFixture';
 import {amplify} from 'amplify';
 import {StatusCodes} from 'http-status-codes';
 
@@ -47,6 +52,8 @@ import {ConnectionService} from './connectionService';
 import {ConnectionState} from './connectionState';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 
+const apiClientForTest = new APIClient({fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest()});
+
 function buildConnectionRepository(translate: Translate): readonly [
   ConnectionRepository,
   {
@@ -56,9 +63,9 @@ function buildConnectionRepository(translate: Translate): readonly [
   },
 ] {
   const connectionState = new ConnectionState();
-  const connectionService = new ConnectionService();
-  const selfService = new SelfService();
-  const teamService = new TeamService();
+  const connectionService = new ConnectionService(apiClientForTest);
+  const selfService = new SelfService(apiClientForTest, createCoreTestFixture({}));
+  const teamService = new TeamService(apiClientForTest);
   const userRepository = {refreshUser: vi.fn()} as unknown as UserRepository;
   return [
     new ConnectionRepository(connectionService, userRepository, selfService, teamService, translate, connectionState),
@@ -77,6 +84,10 @@ function createConnection(): User {
 
 describe('ConnectionRepository', () => {
   const originalPrimaryModalShow = PrimaryModal.show;
+
+  afterAll(() => {
+    apiClientForTest.dispose();
+  });
 
   afterEach(() => {
     PrimaryModal.show = originalPrimaryModalShow;

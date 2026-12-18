@@ -16,10 +16,18 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '../../../util/test/mock/wireEnvMock';
 
-import '../../../../../test/vitest/reactCleanupTestSetup';
+import 'core-js/full/reflect';
 
-import '../../../../../test/vitest/webappLegacyTestSetup';
+import {translate as translateForRootContext} from '../../../util/localizerUtil/translate';
+
+import {
+  createRootContextValueForTest,
+  createRootProviderWrapperForTest,
+} from '../../../page/testSupport/rootContextTestSupport';
+
+import '../../../../../test/vitest/reactTestSetup';
 
 import {render} from '@testing-library/react';
 import {describe, expect, it, vi} from 'vitest';
@@ -32,10 +40,14 @@ import {ConnectionEntity} from '../../../repositories/connection/connectionEntit
 import {CONVERSATION_READONLY_STATE} from '../../../repositories/conversation/conversationRepository';
 import {Conversation} from '../../../repositories/entity/conversation';
 import {User} from '../../../repositories/entity/user/user';
-import {withTheme} from '../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
 
 import {ReadOnlyConversationMessage} from './readOnlyConversationMessage';
 import {translateForTest} from '../../../util/test/translateForTest';
+
+const defaultTranslateRootProviderWrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({translate: translateForRootContext}),
+);
 
 const generateConversation = (
   readOnlyState: CONVERSATION_READONLY_STATE | null = null,
@@ -70,7 +82,13 @@ describe('ReadOnlyConversationMessage', () => {
       false,
     );
 
-    const {getByText} = render(withTheme(<ReadOnlyConversationMessage conversation={conversation} reloadApp={noop} />));
+    const {getByText} = render(
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: <ReadOnlyConversationMessage conversation={conversation} reloadApp={noop} />,
+        })}
+      </ThemeProvider>,
+    );
 
     expect(getByText('otherUserNotSupportMLSMsg')).toBeDefined();
   });
@@ -84,7 +102,11 @@ describe('ReadOnlyConversationMessage', () => {
     const reloadAppMock = vi.fn();
 
     const {getByText} = render(
-      withTheme(<ReadOnlyConversationMessage reloadApp={reloadAppMock} conversation={conversation} />),
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: <ReadOnlyConversationMessage reloadApp={reloadAppMock} conversation={conversation} />,
+        })}
+      </ThemeProvider>,
     );
 
     const reloadButton = getByText('downloadLatestMLS');
@@ -101,7 +123,13 @@ describe('ReadOnlyConversationMessage', () => {
   it('renders a conversation with a blocked user', () => {
     const conversation = generateConversation(null, true);
 
-    const {getByText} = render(withTheme(<ReadOnlyConversationMessage reloadApp={noop} conversation={conversation} />));
+    const {getByText} = render(
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: <ReadOnlyConversationMessage reloadApp={noop} conversation={conversation} />,
+        })}
+      </ThemeProvider>,
+    );
 
     expect(getByText('conversationWithBlockedUser')).toBeDefined();
   });
@@ -109,7 +137,13 @@ describe('ReadOnlyConversationMessage', () => {
   it("renders a conversation with a user that don't have any key pakages available", () => {
     const conversation = generateConversation(CONVERSATION_READONLY_STATE.READONLY_ONE_TO_ONE_NO_KEY_PACKAGES, false);
 
-    const {getByText} = render(withTheme(<ReadOnlyConversationMessage reloadApp={noop} conversation={conversation} />));
+    const {getByText} = render(
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: <ReadOnlyConversationMessage reloadApp={noop} conversation={conversation} />,
+        })}
+      </ThemeProvider>,
+    );
 
     expect(getByText('otherUserNoAvailableKeyPackages')).toBeDefined();
   });

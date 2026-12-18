@@ -17,7 +17,9 @@
  *
  */
 
-import '../../../../../../test/vitest/webappLegacyTestSetup';
+import '../../../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
 
 import {createDeterministicClock, type DeterministicClock} from '@enormora/clock/deterministic-clock';
 import {describe, expect, it, type Mock, vi} from 'vitest';

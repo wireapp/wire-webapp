@@ -16,10 +16,13 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '../../../../../../../../../test/vitest/testIdAttributeTestSetup';
 
-import '../../../../../../../../../test/vitest/reactCleanupTestSetup';
+import '../../../../../../../util/test/mock/wireEnvMock';
 
-import '../../../../../../../../../test/vitest/webappLegacyTestSetup';
+import 'core-js/full/reflect';
+
+import '../../../../../../../../../test/vitest/reactTestSetup';
 
 import {act, render, waitFor} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
@@ -32,7 +35,8 @@ import {task} from 'true-myth';
 
 import {User} from '../../../../../../../repositories/entity/user/user';
 import {UserState} from '../../../../../../../repositories/user/userState';
-import {withThemeAndRootContext} from '../../../../../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../../../../../uiKit/identity/theme/theme';
+
 import {E2EIHandler} from '../../../../../../../e2eIdentity/e2eIdentityEnrollment';
 import {MLSStatuses} from '../../../../../../../e2eIdentity/mlsStatus';
 import type {WireIdentity} from '../../../../../../../e2eIdentity/e2eIdentityVerification';
@@ -119,7 +123,9 @@ describe('E2EICertificateDetails', () => {
 
   describe('idicates the state of the e2ei identity', () => {
     it('is e2ei identity not downloaded', async () => {
-      const {getByTestId} = render(withThemeAndRootContext(<E2EICertificateDetails />, rootProviderWrapper));
+      const {getByTestId} = render(
+        <ThemeProvider>{rootProviderWrapper({children: <E2EICertificateDetails />})}</ThemeProvider>,
+      );
 
       const E2EIdentityStatus = getByTestId('e2ei-identity-status');
       expect(E2EIdentityStatus.getAttribute('data-uie-value')).toEqual(MLSStatuses.NOT_ACTIVATED);
@@ -129,7 +135,9 @@ describe('E2EICertificateDetails', () => {
       const identity = generateIdentity(MLSStatuses.VALID, CredentialType.Basic);
 
       const {getByTestId} = render(
-        withThemeAndRootContext(<E2EICertificateDetails identity={identity} />, rootProviderWrapper),
+        <ThemeProvider>
+          {rootProviderWrapper({children: <E2EICertificateDetails identity={identity} />})}
+        </ThemeProvider>,
       );
 
       const E2EIdentityStatus = getByTestId('e2ei-identity-status');
@@ -140,7 +148,9 @@ describe('E2EICertificateDetails', () => {
       const identity = generateIdentity(MLSStatuses.EXPIRED);
 
       const {getByTestId} = render(
-        withThemeAndRootContext(<E2EICertificateDetails identity={identity} />, rootProviderWrapper),
+        <ThemeProvider>
+          {rootProviderWrapper({children: <E2EICertificateDetails identity={identity} />})}
+        </ThemeProvider>,
       );
 
       const E2EIdentityStatus = getByTestId('e2ei-identity-status');
@@ -151,7 +161,9 @@ describe('E2EICertificateDetails', () => {
       const identity = generateIdentity(MLSStatuses.REVOKED);
 
       const {getByTestId} = render(
-        withThemeAndRootContext(<E2EICertificateDetails identity={identity} />, rootProviderWrapper),
+        <ThemeProvider>
+          {rootProviderWrapper({children: <E2EICertificateDetails identity={identity} />})}
+        </ThemeProvider>,
       );
 
       const E2EIdentityStatus = getByTestId('e2ei-identity-status');
@@ -162,7 +174,9 @@ describe('E2EICertificateDetails', () => {
       const identity = generateIdentity(MLSStatuses.VALID);
 
       const {getByTestId} = render(
-        withThemeAndRootContext(<E2EICertificateDetails identity={identity} />, rootProviderWrapper),
+        <ThemeProvider>
+          {rootProviderWrapper({children: <E2EICertificateDetails identity={identity} />})}
+        </ThemeProvider>,
       );
 
       const E2EIdentityStatus = getByTestId('e2ei-identity-status');
@@ -180,7 +194,9 @@ describe('E2EICertificateDetails', () => {
       const identity = generateIdentity(status);
 
       const {getByText} = render(
-        withThemeAndRootContext(<E2EICertificateDetails identity={identity} isCurrentDevice />, rootProviderWrapper),
+        <ThemeProvider>
+          {rootProviderWrapper({children: <E2EICertificateDetails identity={identity} isCurrentDevice />})}
+        </ThemeProvider>,
       );
 
       await waitFor(() => {
@@ -191,7 +207,7 @@ describe('E2EICertificateDetails', () => {
 
     it('does not show update certificate button when certificate is not activated', async () => {
       const {queryByText} = render(
-        withThemeAndRootContext(<E2EICertificateDetails isCurrentDevice />, rootProviderWrapper),
+        <ThemeProvider>{rootProviderWrapper({children: <E2EICertificateDetails isCurrentDevice />})}</ThemeProvider>,
       );
 
       expect(queryByText('E2EI.updateCertificate')).toBeNull();
@@ -201,7 +217,9 @@ describe('E2EICertificateDetails', () => {
       const identity = generateIdentity(MLSStatuses.NOT_ACTIVATED);
 
       const {getByText} = render(
-        withThemeAndRootContext(<E2EICertificateDetails identity={identity} isCurrentDevice />, rootProviderWrapper),
+        <ThemeProvider>
+          {rootProviderWrapper({children: <E2EICertificateDetails identity={identity} isCurrentDevice />})}
+        </ThemeProvider>,
       );
 
       await act(async () => {

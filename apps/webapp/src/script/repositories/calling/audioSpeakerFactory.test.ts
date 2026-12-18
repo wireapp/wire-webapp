@@ -1,5 +1,3 @@
-import '../../../../test/vitest/webappLegacyTestSetup';
-
 import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {AudioSpeakerFactory} from './audioSpeakerFactory';

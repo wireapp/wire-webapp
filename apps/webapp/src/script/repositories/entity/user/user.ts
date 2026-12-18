@@ -28,7 +28,7 @@ import {ConnectionStatus} from '../../../apiClient/connection/connectionStatus';
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
 import {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import {UserType} from '../../../apiClient/user/user';
-import {ACCENT_ID} from '../../../config';
+import {ACCENT_ID} from '../../../commons/util/accentColor';
 import type {Translate} from '../../../util/localizerUtil/translationTypes';
 import {clamp} from '../../../util/numberUtil';
 import {getFirstChar} from '../../../util/stringUtil';

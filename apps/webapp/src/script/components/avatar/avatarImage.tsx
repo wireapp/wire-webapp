@@ -49,7 +49,7 @@ interface AvatarImageProps {
 }
 
 const AvatarImage: React.FunctionComponent<AvatarImageProps> = ({
-  assetRepository = container.resolve(AssetRepository),
+  assetRepository,
   avatarAlt,
   avatarSize,
   backgroundColor = 'currentColor',
@@ -79,6 +79,8 @@ const AvatarImage: React.FunctionComponent<AvatarImageProps> = ({
       return undefined;
     }
 
+    const resolvedAssetRepository = assetRepository ?? container.resolve(AssetRepository);
+
     let cancelled = false;
     const isCached = pictureResource.downloadProgress === completedDownloadPercentage;
     setShowTransition(!isCached && !isSmall);
@@ -86,7 +88,7 @@ const AvatarImage: React.FunctionComponent<AvatarImageProps> = ({
     fireAndForgetInvoker.fireAndForget(async () => {
       await (async () => {
         try {
-          const url = await assetRepository.getObjectUrl(pictureResource);
+          const url = await resolvedAssetRepository.getObjectUrl(pictureResource);
           if (!cancelled && isNonEmptyString(url)) {
             setAvatarImage(url);
           }

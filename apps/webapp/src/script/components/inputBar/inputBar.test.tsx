@@ -16,8 +16,12 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '@testing-library/jest-dom/vitest';
+import '../../../../test/vitest/testIdAttributeTestSetup';
+import '../../util/test/mock/wireEnvMock';
 
-import '../../../../test/vitest/webappLegacyTestSetup';
+import 'core-js/full/reflect';
+import '../../../../test/vitest/reactActTestSetup';
 
 import {act, cleanup, fireEvent, render, waitFor, type RenderResult} from '@testing-library/react';
 import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
@@ -42,7 +46,8 @@ import {SearchRepository} from '../../repositories/search/searchRepository';
 import {SelfService} from '../../repositories/self/selfService';
 import {StorageRepository} from '../../repositories/storage/storageRepository';
 import {TeamState} from '../../repositories/team/teamState';
-import {withThemeAndRootContext} from '../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../uiKit/identity/theme/theme';
+
 import {Config} from '../../config';
 import {
   disableMessagePreprocessingFeatureToggleName,
@@ -185,7 +190,9 @@ describe('InputBar', () => {
     const rootProviderWrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({fireAndForgetInvoker, translate: translateForTest}),
     );
-    const renderedInputBar = render(withThemeAndRootContext(<InputBar {...properties} />, rootProviderWrapper));
+    const renderedInputBar = render(
+      <ThemeProvider>{rootProviderWrapper({children: <InputBar {...properties} />})}</ThemeProvider>,
+    );
 
     return {...renderedInputBar, fireAndForgetInvoker};
   }
@@ -274,7 +281,11 @@ describe('InputBar', () => {
       });
       const featureToggleRootProviderWrapper = createRootProviderWrapperForTest(featureToggleRootContextValue);
 
-      return render(withThemeAndRootContext(<InputBar {...getDefaultProps()} />, featureToggleRootProviderWrapper));
+      return render(
+        <ThemeProvider>
+          {featureToggleRootProviderWrapper({children: <InputBar {...getDefaultProps()} />})}
+        </ThemeProvider>,
+      );
     };
 
     const preprocessingEnabled = renderWithMessagePreprocessingDisabled(false);
@@ -383,7 +394,9 @@ describe('InputBar', () => {
           },
         }),
       );
-      const {getByTestId, container} = render(withThemeAndRootContext(<InputBar {...props} />, wrapper));
+      const {getByTestId, container} = render(
+        <ThemeProvider>{wrapper({children: <InputBar {...props} />})}</ThemeProvider>,
+      );
       await act(async () => {
         await vi.runOnlyPendingTimersAsync();
       });

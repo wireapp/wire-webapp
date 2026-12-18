@@ -16,9 +16,11 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-import '../../../../../../test/vitest/reactCleanupTestSetup';
+import '../../../../util/test/mock/wireEnvMock';
 
-import '../../../../../../test/vitest/webappLegacyTestSetup';
+import 'core-js/full/reflect';
+
+import '../../../../../../test/vitest/reactTestSetup';
 
 import {describe, expect, it, vi} from 'vitest';
 import type {KeyboardEvent, MouseEvent} from 'react';

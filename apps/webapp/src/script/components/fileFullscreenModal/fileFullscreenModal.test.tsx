@@ -17,9 +17,11 @@
  *
  */
 
-import '../../../../test/vitest/reactCleanupTestSetup';
+import '../../util/test/mock/wireEnvMock';
+import '@testing-library/jest-dom/vitest';
+import '../../../../test/vitest/testIdAttributeTestSetup';
 
-import '../../../../test/vitest/webappLegacyTestSetup';
+import '../../../../test/vitest/reactTestSetup';
 
 import type {ReactNode} from 'react';
 

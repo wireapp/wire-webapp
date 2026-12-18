@@ -17,12 +17,16 @@
  *
  */
 
-import '../../../../test/vitest/webappLegacyTestSetup';
+import 'core-js/full/reflect';
+
+import '../../util/test/mock/wireEnvMock';
 
 import {MemoryEngine} from '../../core/storage/engine/memoryEngine';
 
 import {StorageService} from '../storage/storageService';
 import {StorageSchemata} from '../storage/storageSchemata';
+import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
+import {APIClient} from '../../service/apiClientSingleton';
 
 import {NotificationService} from './notificationService';
 import {describe, expect, it} from 'vitest';
@@ -43,7 +47,8 @@ describe('NotificationService persisted cursor', () => {
     const storageService = new StorageService();
     storageService.init(engine);
     await engine.create(StorageSchemata.OBJECT_STORE.AMPLIFY, NotificationService.CONFIG.PRIMARY_KEY_MISSED, {value});
-    const service = new NotificationService(storageService);
+    using apiClient = new APIClient({fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest()});
+    const service = new NotificationService(storageService, apiClient);
 
     const actualCursor = await service.getMissedIdFromDb();
 
@@ -55,7 +60,8 @@ describe('NotificationService persisted cursor', () => {
     await engine.init('notification-cursor-test');
     const storageService = new StorageService();
     storageService.init(engine);
-    const service = new NotificationService(storageService);
+    using apiClient = new APIClient({fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest()});
+    const service = new NotificationService(storageService, apiClient);
 
     const actualCursor = await service.getMissedIdFromDb();
 

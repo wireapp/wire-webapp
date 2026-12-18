@@ -17,8 +17,6 @@
  *
  */
 
-import '../../../../test/vitest/webappLegacyTestSetup';
-
 import {afterEach, beforeEach, describe, expect, it, type Mock, type MockInstance, vi} from 'vitest';
 
 import '../../../../test/runnerFixtures/backgroundEffectsHandler.mocks';

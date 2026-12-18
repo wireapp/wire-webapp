@@ -17,9 +17,13 @@
  *
  */
 
-import '../../../../../../test/vitest/reactCleanupTestSetup';
+import 'core-js/full/reflect';
 
-import '../../../../../../test/vitest/webappLegacyTestSetup';
+import '../../../../util/test/mock/wireEnvMock';
+
+import '../../../../../../test/vitest/reactTestSetup';
+import '../../../../../../test/vitest/testIdAttributeTestSetup';
+import '@testing-library/jest-dom/vitest';
 
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
@@ -27,8 +31,6 @@ import '../../../../../../test/runnerFixtures/collection.mocks';
 
 import {fireEvent, render, waitFor, act} from '@testing-library/react';
 import {noop} from 'noop-esm';
-import {container} from 'tsyringe';
-
 import {AssetRepository} from '../../../../repositories/assets/assetRepository';
 import {MessageRepository} from '../../../../repositories/conversation/messageRepository';
 import {Conversation} from '../../../../repositories/entity/conversation';
@@ -38,7 +40,8 @@ import {LinkPreview} from '../../../../repositories/entity/message/linkPreview';
 import {MediumImage} from '../../../../repositories/entity/message/mediumImage';
 import {Text} from '../../../../repositories/entity/message/text';
 import {User} from '../../../../repositories/entity/user/user';
-import {withThemeAndRootContext} from '../../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../../uiKit/identity/theme/theme';
+
 import {MessageCategory} from '../../../../message/messageCategory';
 import {
   createRootContextValueForTest,
@@ -56,6 +59,9 @@ import {FullSearch} from './fullSearch';
 import {CONVERSATION_PROTOCOL} from '../../../../apiClient/team/feature/featureList.types';
 import {CONVERSATION_CELLS_STATE} from '../../../../apiClient/conversation/conversation';
 import {Config} from '../../../../config';
+import {TeamState} from '../../../../repositories/team/teamState';
+import {UserState} from '../../../../repositories/user/userState';
+import {createCoreTestFixture} from '../../../../util/test/createCoreTestFixture';
 
 function useFakeSearchTimers(): void {
   vi.useFakeTimers({toFake: ['Date', 'setTimeout', 'clearTimeout']});
@@ -119,7 +125,7 @@ describe('Collection', () => {
     getEventsForCategory: vi.fn().mockResolvedValue(messages),
     searchInConversation: vi.fn().mockResolvedValue({messageEntities: [createLinkMessage()], query: 'term'}),
   };
-  const mockAssetRepository = container.resolve(AssetRepository);
+  const mockAssetRepository = new AssetRepository(createCoreTestFixture({}), new TeamState(new UserState()));
   const mockMessageRepository = {} as MessageRepository;
   const mockSelfUser = new User(createUuid(), '', translateForTest);
 
@@ -143,16 +149,19 @@ describe('Collection', () => {
     vi.spyOn(Config, 'getConfig').mockReturnValue({...config, FEATURE: {...config.FEATURE, ENABLE_CELLS: true}});
     conversation.cellsState(CONVERSATION_CELLS_STATE.READY);
     const view = render(
-      withThemeAndRootContext(
-        <Collection
-          assetRepository={mockAssetRepository}
-          conversation={conversation}
-          conversationRepository={mockConversationRepository as any}
-          messageRepository={mockMessageRepository}
-          selfUser={mockSelfUser}
-        />,
-        rootProviderWrapper,
-      ),
+      <ThemeProvider>
+        {rootProviderWrapper({
+          children: (
+            <Collection
+              assetRepository={mockAssetRepository}
+              conversation={conversation}
+              conversationRepository={mockConversationRepository as any}
+              messageRepository={mockMessageRepository}
+              selfUser={mockSelfUser}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     await act(async () => {
@@ -168,16 +177,19 @@ describe('Collection', () => {
     const config = Config.getConfig();
     vi.spyOn(Config, 'getConfig').mockReturnValue({...config, FEATURE: {...config.FEATURE, ENABLE_CELLS: true}});
     const view = render(
-      withThemeAndRootContext(
-        <Collection
-          assetRepository={mockAssetRepository}
-          conversation={conversation}
-          conversationRepository={mockConversationRepository as any}
-          messageRepository={mockMessageRepository}
-          selfUser={mockSelfUser}
-        />,
-        rootProviderWrapper,
-      ),
+      <ThemeProvider>
+        {rootProviderWrapper({
+          children: (
+            <Collection
+              assetRepository={mockAssetRepository}
+              conversation={conversation}
+              conversationRepository={mockConversationRepository as any}
+              messageRepository={mockMessageRepository}
+              selfUser={mockSelfUser}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     await act(async () => {
@@ -191,16 +203,19 @@ describe('Collection', () => {
 
   it('displays all image assets', async () => {
     const {getAllByText, getByText, queryByText} = render(
-      withThemeAndRootContext(
-        <Collection
-          assetRepository={mockAssetRepository}
-          conversation={conversation}
-          conversationRepository={mockConversationRepository as any}
-          messageRepository={mockMessageRepository}
-          selfUser={mockSelfUser}
-        />,
-        rootProviderWrapper,
-      ),
+      <ThemeProvider>
+        {rootProviderWrapper({
+          children: (
+            <Collection
+              assetRepository={mockAssetRepository}
+              conversation={conversation}
+              conversationRepository={mockConversationRepository as any}
+              messageRepository={mockMessageRepository}
+              selfUser={mockSelfUser}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     await act(async () => {
@@ -223,16 +238,19 @@ describe('Collection', () => {
     mockConversationRepository.getEventsForCategory.mockResolvedValueOnce(imageMessages);
 
     const {getAllByText, getByText} = render(
-      withThemeAndRootContext(
-        <Collection
-          assetRepository={mockAssetRepository}
-          messageRepository={mockMessageRepository}
-          conversation={conversation}
-          conversationRepository={mockConversationRepository as any}
-          selfUser={mockSelfUser}
-        />,
-        rootProviderWrapper,
-      ),
+      <ThemeProvider>
+        {rootProviderWrapper({
+          children: (
+            <Collection
+              assetRepository={mockAssetRepository}
+              messageRepository={mockMessageRepository}
+              conversation={conversation}
+              conversationRepository={mockConversationRepository as any}
+              selfUser={mockSelfUser}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     await act(async () => {
@@ -249,16 +267,19 @@ describe('Collection', () => {
 
   it('should display search results when term is typed', async () => {
     const {getAllByText, queryByText, getByTestId} = render(
-      withThemeAndRootContext(
-        <Collection
-          assetRepository={mockAssetRepository}
-          messageRepository={mockMessageRepository}
-          conversation={conversation}
-          conversationRepository={mockConversationRepository as any}
-          selfUser={mockSelfUser}
-        />,
-        rootProviderWrapper,
-      ),
+      <ThemeProvider>
+        {rootProviderWrapper({
+          children: (
+            <Collection
+              assetRepository={mockAssetRepository}
+              messageRepository={mockMessageRepository}
+              conversation={conversation}
+              conversationRepository={mockConversationRepository as any}
+              selfUser={mockSelfUser}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     await act(async () => {
@@ -290,16 +311,19 @@ describe('Collection', () => {
 
   it('hides collection content immediately when the parent search term changes', async () => {
     const {getAllByText, getByTestId, queryByText} = render(
-      withThemeAndRootContext(
-        <Collection
-          assetRepository={mockAssetRepository}
-          messageRepository={mockMessageRepository}
-          conversation={conversation}
-          conversationRepository={mockConversationRepository as any}
-          selfUser={mockSelfUser}
-        />,
-        rootProviderWrapper,
-      ),
+      <ThemeProvider>
+        {rootProviderWrapper({
+          children: (
+            <Collection
+              assetRepository={mockAssetRepository}
+              messageRepository={mockMessageRepository}
+              conversation={conversation}
+              conversationRepository={mockConversationRepository as any}
+              selfUser={mockSelfUser}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     await waitFor(() => {
@@ -338,7 +362,9 @@ describe('FullSearch', () => {
     });
 
     const {getByTestId} = render(
-      withThemeAndRootContext(<FullSearch change={change} searchProvider={searchProvider} />, rootProviderWrapper),
+      <ThemeProvider>
+        {rootProviderWrapper({children: <FullSearch change={change} searchProvider={searchProvider} />})}
+      </ThemeProvider>,
     );
 
     await act(async () => {
@@ -361,7 +387,7 @@ describe('FullSearch', () => {
     const searchProvider = vi.fn().mockResolvedValue({messageEntities: [], query: 'term'});
 
     const {getByTestId, getByText, queryByText} = render(
-      withThemeAndRootContext(<FullSearch searchProvider={searchProvider} />, rootProviderWrapper),
+      <ThemeProvider>{rootProviderWrapper({children: <FullSearch searchProvider={searchProvider} />})}</ThemeProvider>,
     );
 
     await act(async () => {
@@ -395,7 +421,7 @@ describe('FullSearch', () => {
     });
 
     const {container: renderedContainer, getByTestId} = render(
-      withThemeAndRootContext(<FullSearch searchProvider={searchProvider} />, rootProviderWrapper),
+      <ThemeProvider>{rootProviderWrapper({children: <FullSearch searchProvider={searchProvider} />})}</ThemeProvider>,
     );
     const input = getByTestId('full-search-header-input');
 

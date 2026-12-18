@@ -16,10 +16,11 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '../../../util/test/mock/wireEnvMock';
 
-import '../../../../../test/vitest/reactCleanupTestSetup';
+import 'core-js/full/reflect';
 
-import '../../../../../test/vitest/webappLegacyTestSetup';
+import '../../../../../test/vitest/reactTestSetup';
 
 import {act, renderHook} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it} from 'vitest';
@@ -30,7 +31,7 @@ import {container} from 'tsyringe';
 import {useMeetingPrepConversation} from './useMeetingPrepConversation';
 
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
-import {buildMediaDevicesHandler} from '../../../auth/util/test/testUtil';
+import {createMediaDevicesHandlerForTest} from '../../../repositories/media/testSupport/mediaDevicesHandlerTestSupport';
 import {Call} from '../../../repositories/calling/call';
 import {CallState} from '../../../repositories/calling/callState';
 import {Participant} from '../../../repositories/calling/participant';
@@ -67,7 +68,7 @@ const createCall = (conversation: Conversation): Call => {
     CONV_TYPE.CONFERENCE,
     new Participant(createUser('self'), 'self-device'),
     CALL_TYPE.NORMAL,
-    buildMediaDevicesHandler(),
+    createMediaDevicesHandlerForTest(),
   );
 };
 

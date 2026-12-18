@@ -1,4 +1,4 @@
-import '../../../../test/vitest/webappLegacyTestSetup';
+import '../../util/test/mock/wireEnvMock';
 
 import {observableArray} from 'knockout';
 import type {Call} from './call';

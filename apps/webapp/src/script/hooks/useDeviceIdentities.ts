@@ -46,7 +46,7 @@ type UseUserIdentityOptions = {
 
 export function useUserIdentity(options: UseUserIdentityOptions): UserIdentityState {
   const {userId, groupId, updateAfterEnrollment, fireAndForgetInvoker} = options;
-  const core = container.resolve(Core);
+  const core = isNonEmptyString(groupId) ? container.resolve(Core) : undefined;
   const [deviceIdentities, setDeviceIdentities] = useState<WireIdentity[] | undefined>();
   const getDeviceIdentity = (deviceId: string): WireIdentity | undefined => {
     return deviceIdentities?.find(identity => {
@@ -55,7 +55,15 @@ export function useUserIdentity(options: UseUserIdentityOptions): UserIdentitySt
   };
 
   const refreshDeviceIdentities = useCallback(async () => {
-    if (!isNonEmptyString(groupId) || !isTruthy(core.isMLSActiveForClient())) {
+    if (!isNonEmptyString(groupId)) {
+      return;
+    }
+
+    if (isUndefined(core)) {
+      return;
+    }
+
+    if (!isTruthy(core.isMLSActiveForClient())) {
       return;
     }
 

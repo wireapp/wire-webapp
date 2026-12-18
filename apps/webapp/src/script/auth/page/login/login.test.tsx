@@ -17,8 +17,9 @@
  *
  */
 
-import '../../../../../test/vitest/reactCleanupTestSetup';
+import {setStrings, translate as translateForRootContext} from '../../../util/localizerUtil/translate';
 
+import '../../../../../test/vitest/reactCleanupTestSetup';
 import '../../../../../test/vitest/webappLegacyTestSetup';
 
 import {act, fireEvent, render, waitFor, screen} from '@testing-library/react';
@@ -32,6 +33,8 @@ import type {RecursivePartial} from '../../../commons/util/typeUtil';
 import {StatusCodes} from 'http-status-codes';
 import {Provider} from 'react-redux';
 import {HashRouter as Router, Route, Routes} from 'react-router';
+import {IntlProvider} from 'react-intl';
+import type {ComponentProps, ReactNode} from 'react';
 
 import {Login} from './login';
 import * as authHelpers from '../../util/helpers';
@@ -44,15 +47,72 @@ import {LabeledError} from '../../module/action/labeledError';
 import {initialRootState, ThunkDispatch} from '../../module/reducer';
 import {ROUTE} from '../../route';
 import {mockStoreFactory} from '../../util/test/mockStoreFactory';
-import {mountComponent, mountComponentWithRootProvider, withIntl, withTheme} from '../../util/test/testUtil';
+import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
 import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
 import {translateForTest} from '../../../util/test/translateForTest';
+import en from '../../../../i18n/en-US.json';
+
+const defaultTranslateRootProviderWrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({translate: translateForRootContext}),
+);
+
+type RenderLoginOptions = {
+  readonly component: ReactNode;
+  readonly rootProviderWrapperForTest?: ReturnType<typeof createRootProviderWrapperForTest>;
+  readonly store: ComponentProps<typeof Provider>['store'];
+};
+
+function renderLogin(options: RenderLoginOptions): ReturnType<typeof render> {
+  const {component, rootProviderWrapperForTest = defaultTranslateRootProviderWrapper, store} = options;
+  setStrings({en});
+
+  return render(component, {
+    wrapper: ({children}) => {
+      return (
+        <Router>
+          <ThemeProvider>
+            {rootProviderWrapperForTest({
+              children: (
+                <Provider store={store}>
+                  <IntlProvider locale="en" messages={en}>
+                    {children}
+                  </IntlProvider>
+                </Provider>
+              ),
+            })}
+          </ThemeProvider>
+        </Router>
+      );
+    },
+  });
+}
 
 const configurationSource: {readonly getConfig: () => RecursivePartial<Configuration>} = Config;
+
+Object.defineProperty(window, 'matchMedia', {
+  value: vi.fn((query: string): MediaQueryList => {
+    return {
+      addEventListener: vi.fn(),
+      addListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+      matches: true,
+      media: query,
+      onchange: null,
+      removeEventListener: vi.fn(),
+      removeListener: vi.fn(),
+    } as MediaQueryList;
+  }),
+  writable: true,
+});
+
+Object.defineProperty(window, 'scrollTo', {
+  value: vi.fn(),
+  writable: true,
+});
 
 describe('Login', () => {
   afterEach(vi.restoreAllMocks);
@@ -81,7 +141,10 @@ describe('Login', () => {
       return Promise.resolve();
     });
 
-    const {getByTestId} = mountComponent(<Login />, mockStoreFactory()(initialRootState));
+    const {getByTestId} = renderLogin({
+      component: <Login />,
+      store: mockStoreFactory()(initialRootState),
+    });
 
     const emailInput = getByTestId('enter-email');
     const passwordInput = getByTestId('enter-password');
@@ -119,7 +182,10 @@ describe('Login', () => {
       );
     });
 
-    const {getByTestId} = mountComponent(<Login />, mockStoreFactory()(initialRootState));
+    const {getByTestId} = renderLogin({
+      component: <Login />,
+      store: mockStoreFactory()(initialRootState),
+    });
 
     const emailInput = getByTestId('enter-email');
     const passwordInput = getByTestId('enter-password');
@@ -151,7 +217,10 @@ describe('Login', () => {
       return Promise.resolve();
     });
 
-    const {getByTestId} = mountComponent(<Login />, mockStoreFactory()(initialRootState));
+    const {getByTestId} = renderLogin({
+      component: <Login />,
+      store: mockStoreFactory()(initialRootState),
+    });
 
     const emailInput = getByTestId('enter-email');
     const passwordInput = getByTestId('enter-password');
@@ -191,9 +260,7 @@ describe('Login', () => {
       authErrorTransitions.push(store.getState().authState.error);
     });
 
-    const {getByTestId} = render(
-      <Router>{withTheme(<Provider store={store}>{withIntl(<Login />)}</Provider>)}</Router>,
-    );
+    const {getByTestId} = renderLogin({component: <Login />, store});
 
     fireEvent.change(getByTestId('enter-email'), {target: {value: 'email@mail.com'}});
     fireEvent.change(getByTestId('enter-password'), {target: {value: 'wrong-password'}});
@@ -234,9 +301,7 @@ describe('Login', () => {
         dispatch(AuthActionCreator.successfulLogin());
       });
 
-    const {getByTestId} = render(
-      <Router>{withTheme(<Provider store={configureStore()}>{withIntl(<Login />)}</Provider>)}</Router>,
-    );
+    const {getByTestId} = renderLogin({component: <Login />, store: configureStore()});
 
     fireEvent.change(getByTestId('enter-email'), {target: {value: 'email@mail.com'}});
     fireEvent.change(getByTestId('enter-password'), {target: {value: 'password'}});
@@ -262,7 +327,10 @@ describe('Login', () => {
   });
 
   it('has disabled submit button as long as one input is empty', () => {
-    const {getByTestId} = mountComponent(<Login />, mockStoreFactory()(initialRootState));
+    const {getByTestId} = renderLogin({
+      component: <Login />,
+      store: mockStoreFactory()(initialRootState),
+    });
 
     const emailInput = getByTestId('enter-email');
     const passwordInput = getByTestId('enter-password');
@@ -286,7 +354,10 @@ describe('Login', () => {
           ENABLE_SSO: false,
         },
       });
-      const {queryByTestId} = mountComponent(<Login />, mockStoreFactory()(initialRootState));
+      const {queryByTestId} = renderLogin({
+        component: <Login />,
+        store: mockStoreFactory()(initialRootState),
+      });
 
       const backButton = queryByTestId('go-index');
       expect(backButton).toBeNull();
@@ -300,7 +371,10 @@ describe('Login', () => {
           ENABLE_ACCOUNT_REGISTRATION: true,
         },
       });
-      const {getByTestId} = mountComponent(<Login />, mockStoreFactory()(initialRootState));
+      const {getByTestId} = renderLogin({
+        component: <Login />,
+        store: mockStoreFactory()(initialRootState),
+      });
 
       const backButton = getByTestId('go-index');
       expect(backButton).not.toBeNull();
@@ -326,7 +400,7 @@ describe.each([
     vi.spyOn(actionRoot.authAction, 'doInit').mockReturnValue(() => {
       return Promise.reject(new Error('No existing session'));
     });
-    mountComponentWithRootProvider({
+    renderLogin({
       component: <Login />,
       rootProviderWrapperForTest: createRootProviderWrapperForTest(
         createRootContextValueForTest({
@@ -354,7 +428,7 @@ describe.each([
       );
     });
     const push = vi.spyOn(history, 'pushState').mockReturnValue(undefined);
-    mountComponentWithRootProvider({
+    renderLogin({
       component: <Login />,
       rootProviderWrapperForTest: createRootProviderWrapperForTest(
         createRootContextValueForTest({
@@ -381,7 +455,7 @@ describe.each([
     });
 
     await act(async () => {
-      mountComponentWithRootProvider({
+      renderLogin({
         component: (
           <Routes>
             <Route path={`${ROUTE.LOGIN}/*`} element={<Login />} />

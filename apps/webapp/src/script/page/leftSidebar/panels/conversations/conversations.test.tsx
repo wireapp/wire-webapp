@@ -16,8 +16,17 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '../../../../../../test/vitest/intersectionObserverTestSetup';
+import '@testing-library/jest-dom/vitest';
+import '../../../../../../test/vitest/testIdAttributeTestSetup';
+import '../../../../util/test/mock/resizeObserver.mock';
 
-import '../../../../../../test/vitest/webappLegacyTestSetup';
+import '../../../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+import '../../../../../../test/vitest/reactActTestSetup';
+
+import {translate as translateForRootContext} from '../../../../util/localizerUtil/translate';
 
 import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import React from 'react';
@@ -40,7 +49,8 @@ import {User} from '../../../../repositories/entity/user/user';
 import {ConversationState} from '../../../../repositories/conversation/conversationState';
 import {SearchRepository} from '../../../../repositories/search/searchRepository';
 import {UserRepository} from '../../../../repositories/user/userRepository';
-import {withTheme, withThemeAndRootContext} from '../../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../../uiKit/identity/theme/theme';
+
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -53,6 +63,10 @@ import {TestFactory} from '../../../../../../test/helper/testFactory';
 import {Conversations, shouldClearDeepLinkForTab} from './conversations';
 import {SidebarTabs, useSidebarStore} from './useSidebarStore';
 import {translateForTest} from '../../../../util/test/translateForTest';
+
+const defaultTranslateRootProviderWrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({translate: translateForRootContext}),
+);
 
 type ConversationsProps = React.ComponentProps<typeof Conversations>;
 
@@ -92,6 +106,22 @@ const defaultParams: Omit<ConversationsProps, 'conversationRepository' | 'search
   } as unknown as ConversationsProps['userRepository'],
   isConversationListCollapseEnabled: false,
 };
+
+Object.defineProperty(window, 'matchMedia', {
+  value: vi.fn((query: string): MediaQueryList => {
+    return {
+      addEventListener: vi.fn(),
+      addListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+      matches: true,
+      media: query,
+      onchange: null,
+      removeEventListener: vi.fn(),
+      removeListener: vi.fn(),
+    } as MediaQueryList;
+  }),
+  writable: true,
+});
 
 describe('Conversations', () => {
   let testFactory: TestFactory;
@@ -152,15 +182,19 @@ describe('Conversations', () => {
       return undefined;
     });
     const {container, getByRole} = render(
-      withTheme(
-        <Conversations
-          {...defaultParams}
-          callState={callState}
-          conversationState={conversationState}
-          searchRepository={searchRepository}
-          conversationRepository={conversationRepository}
-        />,
-      ),
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: (
+            <Conversations
+              {...defaultParams}
+              callState={callState}
+              conversationState={conversationState}
+              searchRepository={searchRepository}
+              conversationRepository={conversationRepository}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
     const user = userEvent.setup();
     const searchInput = getByRole('textbox');
@@ -224,15 +258,19 @@ describe('Conversations', () => {
     const callState = {activeCalls: observable([]), joinableCalls: observable([])} as unknown as CallState;
     window.HTMLElement.prototype.scrollTo = vi.fn();
     const {container, getByRole} = render(
-      withTheme(
-        <Conversations
-          {...defaultParams}
-          callState={callState}
-          conversationState={conversationState}
-          searchRepository={searchRepository}
-          conversationRepository={conversationRepository}
-        />,
-      ),
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: (
+            <Conversations
+              {...defaultParams}
+              callState={callState}
+              conversationState={conversationState}
+              searchRepository={searchRepository}
+              conversationRepository={conversationRepository}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
     const user = userEvent.setup();
     const searchInput = getByRole('textbox');
@@ -269,16 +307,19 @@ describe('Conversations', () => {
     window.HTMLElement.prototype.scrollTo = vi.fn();
 
     const {getByRole, queryByText, unmount} = render(
-      withThemeAndRootContext(
-        <Conversations
-          {...defaultParams}
-          callState={callState}
-          conversationState={conversationState}
-          searchRepository={searchRepository}
-          conversationRepository={conversationRepository}
-        />,
-        rootWrapper,
-      ),
+      <ThemeProvider>
+        {rootWrapper({
+          children: (
+            <Conversations
+              {...defaultParams}
+              callState={callState}
+              conversationState={conversationState}
+              searchRepository={searchRepository}
+              conversationRepository={conversationRepository}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
     const user = userEvent.setup();
     const searchInput = getByRole('textbox');
@@ -337,16 +378,19 @@ describe('Conversations', () => {
     window.HTMLElement.prototype.scrollIntoView = vi.fn();
 
     const {getByRole} = render(
-      withThemeAndRootContext(
-        <Conversations
-          {...defaultParams}
-          callState={callState}
-          conversationState={conversationState}
-          searchRepository={searchRepository}
-          conversationRepository={conversationRepository}
-        />,
-        createRootProviderWrapperForTest(rootContext),
-      ),
+      <ThemeProvider>
+        {createRootProviderWrapperForTest(rootContext)({
+          children: (
+            <Conversations
+              {...defaultParams}
+              callState={callState}
+              conversationState={conversationState}
+              searchRepository={searchRepository}
+              conversationRepository={conversationRepository}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
     const user = userEvent.setup();
     const searchInput = getByRole('textbox');
@@ -376,16 +420,19 @@ describe('Conversations', () => {
     window.HTMLElement.prototype.scrollIntoView = vi.fn();
 
     const {container, getByRole} = render(
-      withThemeAndRootContext(
-        <Conversations
-          {...defaultParams}
-          callState={callState}
-          conversationState={conversationState}
-          searchRepository={searchRepository}
-          conversationRepository={conversationRepository}
-        />,
-        createRootProviderWrapperForTest(rootContext),
-      ),
+      <ThemeProvider>
+        {createRootProviderWrapperForTest(rootContext)({
+          children: (
+            <Conversations
+              {...defaultParams}
+              callState={callState}
+              conversationState={conversationState}
+              searchRepository={searchRepository}
+              conversationRepository={conversationRepository}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
     const user = userEvent.setup();
     const searchInput = getByRole('textbox');
@@ -409,16 +456,19 @@ describe('Conversations', () => {
     window.HTMLElement.prototype.scrollTo = vi.fn();
 
     const {getByRole} = render(
-      withThemeAndRootContext(
-        <Conversations
-          {...defaultParams}
-          callState={callState}
-          conversationState={conversationState}
-          searchRepository={searchRepository}
-          conversationRepository={conversationRepository}
-        />,
-        createRootProviderWrapperForTest(rootContext),
-      ),
+      <ThemeProvider>
+        {createRootProviderWrapperForTest(rootContext)({
+          children: (
+            <Conversations
+              {...defaultParams}
+              callState={callState}
+              conversationState={conversationState}
+              searchRepository={searchRepository}
+              conversationRepository={conversationRepository}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
     const user = userEvent.setup();
 
@@ -447,16 +497,19 @@ describe('Conversations', () => {
     window.HTMLElement.prototype.scrollTo = vi.fn();
 
     const {getByRole, getByTitle} = render(
-      withThemeAndRootContext(
-        <Conversations
-          {...defaultParams}
-          callState={callState}
-          conversationState={conversationState}
-          searchRepository={searchRepository}
-          conversationRepository={conversationRepository}
-        />,
-        createRootProviderWrapperForTest(rootContext),
-      ),
+      <ThemeProvider>
+        {createRootProviderWrapperForTest(rootContext)({
+          children: (
+            <Conversations
+              {...defaultParams}
+              callState={callState}
+              conversationState={conversationState}
+              searchRepository={searchRepository}
+              conversationRepository={conversationRepository}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
     const user = userEvent.setup();
 
@@ -478,15 +531,19 @@ describe('Conversations', () => {
     const callState = {activeCalls: observable([]), joinableCalls: observable([])} as unknown as CallState;
     window.HTMLElement.prototype.scrollTo = vi.fn();
     const {container, getByRole, unmount} = render(
-      withTheme(
-        <Conversations
-          {...defaultParams}
-          callState={callState}
-          conversationState={conversationState}
-          searchRepository={searchRepository}
-          conversationRepository={conversationRepository}
-        />,
-      ),
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: (
+            <Conversations
+              {...defaultParams}
+              callState={callState}
+              conversationState={conversationState}
+              searchRepository={searchRepository}
+              conversationRepository={conversationRepository}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
     const user = userEvent.setup();
     const searchInput = getByRole('textbox');
@@ -532,15 +589,19 @@ describe('Conversations', () => {
     const callState = {activeCalls: observable([]), joinableCalls: observable([])} as unknown as CallState;
     window.HTMLElement.prototype.scrollTo = vi.fn();
     const {container, getByRole, getByTitle} = render(
-      withTheme(
-        <Conversations
-          {...defaultParams}
-          callState={callState}
-          conversationState={conversationState}
-          searchRepository={searchRepository}
-          conversationRepository={conversationRepository}
-        />,
-      ),
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: (
+            <Conversations
+              {...defaultParams}
+              callState={callState}
+              conversationState={conversationState}
+              searchRepository={searchRepository}
+              conversationRepository={conversationRepository}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
     const user = userEvent.setup();
     const searchInput = getByRole('textbox');
@@ -576,15 +637,19 @@ describe('Conversations', () => {
     const callState = {activeCalls: observable([]), joinableCalls: observable([])} as unknown as CallState;
     window.HTMLElement.prototype.scrollTo = vi.fn();
     const {getByRole} = render(
-      withTheme(
-        <Conversations
-          {...defaultParams}
-          callState={callState}
-          conversationState={conversationState}
-          searchRepository={searchRepository}
-          conversationRepository={conversationRepository}
-        />,
-      ),
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: (
+            <Conversations
+              {...defaultParams}
+              callState={callState}
+              conversationState={conversationState}
+              searchRepository={searchRepository}
+              conversationRepository={conversationRepository}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
     const user = userEvent.setup();
     const searchInput = getByRole('textbox');
@@ -600,13 +665,17 @@ describe('Conversations', () => {
 
   it('Opens preferences when clicked', () => {
     const {getByTitle} = render(
-      withTheme(
-        <Conversations
-          {...defaultParams}
-          searchRepository={searchRepository}
-          conversationRepository={conversationRepository}
-        />,
-      ),
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: (
+            <Conversations
+              {...defaultParams}
+              searchRepository={searchRepository}
+              conversationRepository={conversationRepository}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
     const openPrefButton = getByTitle('preferencesHeadline');
     vi.useFakeTimers();
@@ -639,23 +708,27 @@ describe('Conversations', () => {
     useSidebarStore.setState({currentTab: SidebarTabs.PREFERENCES});
 
     const {getByTestId} = render(
-      withTheme(
-        <Conversations
-          {...defaultParams}
-          selfUser={selfUser}
-          listViewModel={listViewModel}
-          preferenceNotificationRepository={
-            {
-              notifications: observable([]),
-              getNotifications: () => {
-                return [];
-              },
-            } as unknown as ConversationsProps['preferenceNotificationRepository']
-          }
-          searchRepository={searchRepository}
-          conversationRepository={conversationRepository}
-        />,
-      ),
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: (
+            <Conversations
+              {...defaultParams}
+              selfUser={selfUser}
+              listViewModel={listViewModel}
+              preferenceNotificationRepository={
+                {
+                  notifications: observable([]),
+                  getNotifications: () => {
+                    return [];
+                  },
+                } as unknown as ConversationsProps['preferenceNotificationRepository']
+              }
+              searchRepository={searchRepository}
+              conversationRepository={conversationRepository}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     act(() => {
@@ -681,13 +754,17 @@ describe('Conversations', () => {
     useAppState.setState({listState: ListState.PREFERENCES});
     const setHistoryParam = vi.spyOn(Router, 'setHistoryParam');
     const {getByTitle} = render(
-      withTheme(
-        <Conversations
-          {...defaultParams}
-          searchRepository={searchRepository}
-          conversationRepository={conversationRepository}
-        />,
-      ),
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: (
+            <Conversations
+              {...defaultParams}
+              searchRepository={searchRepository}
+              conversationRepository={conversationRepository}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     act(() => {
@@ -703,13 +780,17 @@ describe('Conversations', () => {
     const setHistoryParam = vi.spyOn(Router, 'setHistoryParam');
     setHistoryParam.mockClear();
     const {getByTitle} = render(
-      withTheme(
-        <Conversations
-          {...defaultParams}
-          searchRepository={searchRepository}
-          conversationRepository={conversationRepository}
-        />,
-      ),
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: (
+            <Conversations
+              {...defaultParams}
+              searchRepository={searchRepository}
+              conversationRepository={conversationRepository}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     act(() => {
@@ -722,13 +803,17 @@ describe('Conversations', () => {
   it('keeps Connect selected on the first click when a conversation is shown', () => {
     const switchList = defaultParams.listViewModel.switchList as Mock;
     const {getByTitle} = render(
-      withTheme(
-        <Conversations
-          {...defaultParams}
-          searchRepository={searchRepository}
-          conversationRepository={conversationRepository}
-        />,
-      ),
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: (
+            <Conversations
+              {...defaultParams}
+              searchRepository={searchRepository}
+              conversationRepository={conversationRepository}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     act(() => {
@@ -750,13 +835,17 @@ describe('Conversations', () => {
 
       const switchList = defaultParams.listViewModel.switchList as Mock;
       const {getByTitle} = render(
-        withTheme(
-          <Conversations
-            {...defaultParams}
-            searchRepository={searchRepository}
-            conversationRepository={conversationRepository}
-          />,
-        ),
+        <ThemeProvider>
+          {defaultTranslateRootProviderWrapper({
+            children: (
+              <Conversations
+                {...defaultParams}
+                searchRepository={searchRepository}
+                conversationRepository={conversationRepository}
+              />
+            ),
+          })}
+        </ThemeProvider>,
       );
 
       act(() => {

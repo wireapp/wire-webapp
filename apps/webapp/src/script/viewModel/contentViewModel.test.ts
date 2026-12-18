@@ -17,7 +17,9 @@
  *
  */
 
-import '../../../test/vitest/webappLegacyTestSetup';
+import '../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
 
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import ko from 'knockout';

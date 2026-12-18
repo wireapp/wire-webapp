@@ -16,6 +16,12 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '../../../../test/vitest/intersectionObserverTestSetup';
+import '../../../../src/script/util/test/mock/cryptoMock';
+import '../../../../src/script/util/test/mock/resizeObserver.mock';
+import '../../../../src/script/util/test/mock/webRtcMock';
+
+import {translate as translateForRootContext} from '../../util/localizerUtil/translate';
 
 import '../../../../test/vitest/testIdAttributeTestSetup';
 
@@ -28,9 +34,10 @@ import '@testing-library/jest-dom/vitest';
 
 import {BackendError} from '../../apiClient/http/backendError';
 import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
-import '../../../../test/vitest/webappLegacyBrowserMocks';
 import {BackendErrorLabel} from '../../apiClient/http/backendErrorLabel';
 import {fireEvent, render, type RenderResult, waitFor} from '@testing-library/react';
+import {IntlProvider} from 'react-intl';
+import type {ComponentProps, ReactNode} from 'react';
 import {asyncNoop} from 'noop-esm';
 import {Provider} from 'react-redux';
 import {HashRouter} from 'react-router';
@@ -57,8 +64,66 @@ import {MeetingAdmissionError} from '../module/action/authAction';
 import {type AppActions} from '../module/action/creator';
 import {initialRootState, reducers, type RootState} from '../module/reducer';
 import {mockStoreFactory} from '../util/test/mockStoreFactory';
-import {mountComponent, mountComponentWithRootProvider, withIntl, withTheme} from '../util/test/testUtil';
+import {ThemeProvider} from '../../uiKit/identity/theme/theme';
 import {clearMeetingJoinParameters} from '../util/joinLink';
+import en from '../../../i18n/en-US.json';
+import {setStrings} from '../../util/localizerUtil/translate';
+
+const defaultTranslateRootProviderWrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({translate: translateForRootContext}),
+);
+
+Object.defineProperty(window, 'matchMedia', {
+  value: vi.fn((query: string): MediaQueryList => {
+    return {
+      addEventListener: vi.fn(),
+      addListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+      matches: true,
+      media: query,
+      onchange: null,
+      removeEventListener: vi.fn(),
+      removeListener: vi.fn(),
+    } as MediaQueryList;
+  }),
+  writable: true,
+});
+
+Object.defineProperty(window, 'scrollTo', {
+  value: vi.fn(),
+  writable: true,
+});
+
+type RenderMeetingJoinOptions = {
+  readonly component: ReactNode;
+  readonly rootProviderWrapperForTest?: ReturnType<typeof createRootProviderWrapperForTest>;
+  readonly store: ComponentProps<typeof Provider>['store'];
+};
+
+function renderMeetingJoinFlow(options: RenderMeetingJoinOptions): RenderResult {
+  const {component, rootProviderWrapperForTest = defaultTranslateRootProviderWrapper, store} = options;
+  setStrings({en});
+
+  return render(component, {
+    wrapper: ({children}) => {
+      return (
+        <Provider store={store}>
+          <HashRouter>
+            <ThemeProvider>
+              {rootProviderWrapperForTest({
+                children: (
+                  <IntlProvider locale="en" messages={en}>
+                    {children}
+                  </IntlProvider>
+                ),
+              })}
+            </ThemeProvider>
+          </HashRouter>
+        </Provider>
+      );
+    },
+  });
+}
 
 const conversation = {id: 'conversation-id', domain: 'example.com'};
 const metadata = {
@@ -102,12 +167,14 @@ describe('dedicated meeting link flow', () => {
       apiClient: {backendFeatures: {version: apiVersion}, transport: {http: {sendJSON}}},
       actions: actionRoot,
     })({...initialRootState, authState: {...initialRootState.authState, isAuthenticated}});
-    return mountComponent(
-      <MeetingLinkSession>
-        <MeetingJoin />
-      </MeetingLinkSession>,
-      store,
-    );
+    return renderMeetingJoinFlow({
+      component: (
+        <MeetingLinkSession>
+          <MeetingJoin />
+        </MeetingLinkSession>
+      ),
+      store: store,
+    });
   };
 
   const setupRestoredSession = (
@@ -146,19 +213,14 @@ describe('dedicated meeting link flow', () => {
         }),
       ),
     );
-    const page = render(
-      <Provider store={store}>
-        <HashRouter>
-          {withTheme(
-            withIntl(
-              <MeetingLinkSession>
-                <MeetingJoin />
-              </MeetingLinkSession>,
-            ),
-          )}
-        </HashRouter>
-      </Provider>,
-    );
+    const page = renderMeetingJoinFlow({
+      component: (
+        <MeetingLinkSession>
+          <MeetingJoin />
+        </MeetingLinkSession>
+      ),
+      store,
+    });
     return {page, logout};
   };
 
@@ -229,14 +291,16 @@ describe('dedicated meeting link flow', () => {
         account: {...initialRootState.authState.account, shouldDisplayWarning: true},
       },
     });
-    const page = mountComponent(
-      <MeetingLinkSession>
-        <MeetingLinkGate>
-          <Login embedded />
-        </MeetingLinkGate>
-      </MeetingLinkSession>,
-      store,
-    );
+    const page = renderMeetingJoinFlow({
+      component: (
+        <MeetingLinkSession>
+          <MeetingLinkGate>
+            <Login embedded />
+          </MeetingLinkGate>
+        </MeetingLinkSession>
+      ),
+      store: store,
+    });
 
     fireEvent.change(await page.findByTestId('enter-email'), {target: {value: 'member@example.com'}});
     fireEvent.change(page.getByTestId('enter-password'), {target: {value: 'login-password'}});
@@ -489,7 +553,7 @@ describe('dedicated meeting link flow', () => {
       apiClient: {backendFeatures: {version: 19}, transport: {http: {sendJSON}}},
       actions: actionRoot,
     })(initialRootState);
-    const page = mountComponentWithRootProvider({
+    const page = renderMeetingJoinFlow({
       component: (
         <MeetingLinkSession>
           <MeetingLinkGate>
@@ -543,7 +607,7 @@ describe('dedicated meeting link flow', () => {
       apiClient: {backendFeatures: {version: 19}, transport: {http: {sendJSON}}},
       actions: actionRoot,
     })(initialRootState);
-    const page = mountComponentWithRootProvider({
+    const page = renderMeetingJoinFlow({
       component: (
         <MeetingLinkSession>
           <MeetingLinkGate>

@@ -34,7 +34,7 @@ import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
-import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
 
 import {MeetingConversationsSearchableList} from './meetingConversationsSearchableList';
 import {translateForTest} from '../../../util/test/translateForTest';
@@ -70,17 +70,20 @@ describe('MeetingConversationsSearchableList', () => {
     const onSelectConversation = vi.fn();
 
     render(
-      withThemeAndRootContext(
-        <MeetingConversationsSearchableList
-          id="participants"
-          conversations={conversations}
-          selectedConversationIds={new Set(['example.com-group'])}
-          onSelectConversation={onSelectConversation}
-          isOpen
-          onOpenChange={vi.fn()}
-        />,
-        rootProviderWrapper,
-      ),
+      <ThemeProvider>
+        {rootProviderWrapper({
+          children: (
+            <MeetingConversationsSearchableList
+              id="participants"
+              conversations={conversations}
+              selectedConversationIds={new Set(['example.com-group'])}
+              onSelectConversation={onSelectConversation}
+              isOpen
+              onOpenChange={vi.fn()}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     expect(screen.getByText('Project group')).toBeInTheDocument();
@@ -97,17 +100,20 @@ describe('MeetingConversationsSearchableList', () => {
     const onOpenChange = vi.fn();
 
     render(
-      withThemeAndRootContext(
-        <MeetingConversationsSearchableList
-          id="participants"
-          conversations={[createConversation('group', 'Project group')]}
-          selectedConversationIds={new Set()}
-          onSelectConversation={vi.fn()}
-          isOpen
-          onOpenChange={onOpenChange}
-        />,
-        rootProviderWrapper,
-      ),
+      <ThemeProvider>
+        {rootProviderWrapper({
+          children: (
+            <MeetingConversationsSearchableList
+              id="participants"
+              conversations={[createConversation('group', 'Project group')]}
+              selectedConversationIds={new Set()}
+              onSelectConversation={vi.fn()}
+              isOpen
+              onOpenChange={onOpenChange}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     fireEvent.click(screen.getByRole('button'));
@@ -116,17 +122,20 @@ describe('MeetingConversationsSearchableList', () => {
 
   it('renders nothing when there are no matching conversations', () => {
     render(
-      withThemeAndRootContext(
-        <MeetingConversationsSearchableList
-          id="participants"
-          conversations={[]}
-          selectedConversationIds={new Set()}
-          onSelectConversation={vi.fn()}
-          isOpen
-          onOpenChange={vi.fn()}
-        />,
-        rootProviderWrapper,
-      ),
+      <ThemeProvider>
+        {rootProviderWrapper({
+          children: (
+            <MeetingConversationsSearchableList
+              id="participants"
+              conversations={[]}
+              selectedConversationIds={new Set()}
+              onSelectConversation={vi.fn()}
+              isOpen
+              onOpenChange={vi.fn()}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     expect(screen.queryByRole('button')).not.toBeInTheDocument();

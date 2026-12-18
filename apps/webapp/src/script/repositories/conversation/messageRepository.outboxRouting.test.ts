@@ -17,7 +17,9 @@
  *
  */
 
-import '../../../../test/vitest/webappLegacyTestSetup';
+import '../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
 
 import {afterEach, beforeEach, describe, expect, it, type Mock, type MockInstance, vi} from 'vitest';
 import {amplify} from 'amplify';
@@ -42,6 +44,7 @@ import type {InMemoryOutboxStore} from '../../outbox/testing/createInMemoryOutbo
 import {createStoredSnapshot} from '../../outbox/testing/createOutboxTestKit';
 import {serverTimeHandler} from '../../time/serverTimeHandler';
 import {createCoreTestFixture} from '../../util/test/createCoreTestFixture';
+import type {APIClient} from '../../service/apiClientSingleton';
 import {translateForTest} from '../../util/test/translateForTest';
 import {TIME_IN_MILLIS} from '../../util/timeUtil';
 import {WebAppEvents} from '../../webAppEvents';
@@ -62,6 +65,7 @@ import {UserState} from '../user/userState';
 
 import {ConversationRepository} from './conversationRepository';
 import {ConversationState} from './conversationState';
+import {EventMapper} from './eventMapper';
 import {MessageRepository} from './messageRepository';
 import {
   assetBytes,
@@ -1213,11 +1217,14 @@ describe('MessageRepository without an outbox keeps sending directly', () => {
     vi.spyOn(audioRepository, 'play').mockResolvedValue(undefined as never);
     const send = vi.fn().mockResolvedValue(sentResult());
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+    const core = createCoreTestFixture({service: {conversation: {send, messageTimer: new MessageTimer()}}});
+    const apiClientForEventMapper = {context: undefined} as unknown as APIClient;
+    const eventMapper = new EventMapper(apiClientForEventMapper, translateForTest);
     const repository = new MessageRepository(
       () => {
         return {checkMessageTimer: vi.fn()} as unknown as ConversationRepository;
       },
-      new CryptographyRepository({} as any),
+      new CryptographyRepository(core),
       new EventRepository(eventService, {} as any, {} as any, fireAndForgetInvoker),
       new PropertiesRepository({} as any, {} as any, translateForTest, fireAndForgetInvoker),
       serverTimeHandler,
@@ -1231,7 +1238,8 @@ describe('MessageRepository without an outbox keeps sending directly', () => {
       new ClientState(),
       new ConversationState(userState),
       new TeamState(),
-      createCoreTestFixture({service: {conversation: {send, messageTimer: new MessageTimer()}}}),
+      core,
+      eventMapper,
     );
     return {repository, conversation, updateEvent, send};
   }

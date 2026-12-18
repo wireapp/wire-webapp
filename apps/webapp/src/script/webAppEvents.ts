@@ -188,6 +188,9 @@ export const WebAppEvents = {
       SHOW: 'wire.webapp.profile.settings.show',
     },
   },
+  RIGHT_SIDEBAR: {
+    OPEN_CONVERSATION_DETAILS: 'OPEN_CONVERSATION_DETAILS',
+  },
   PROPERTIES: {
     UPDATE: {
       CALL: {

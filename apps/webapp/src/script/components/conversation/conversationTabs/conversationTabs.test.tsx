@@ -16,10 +16,12 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import 'core-js/full/reflect';
 
-import '../../../../../test/vitest/reactCleanupTestSetup';
+import '../../../util/test/mock/wireEnvMock';
 
-import '../../../../../test/vitest/webappLegacyTestSetup';
+import '../../../../../test/vitest/reactTestSetup';
+import '@testing-library/jest-dom/vitest';
 
 import {describe, expect, it, type MockedFunction, vi} from 'vitest';
 import {useState, type ReactElement} from 'react';

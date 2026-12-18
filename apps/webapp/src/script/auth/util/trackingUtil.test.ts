@@ -17,7 +17,7 @@
  *
  */
 
-import '../../../../test/vitest/webappLegacyTestSetup';
+import '../../util/test/mock/wireEnvMock';
 
 import '../../../../test/runnerFixtures/trackingUtil.mocks';
 

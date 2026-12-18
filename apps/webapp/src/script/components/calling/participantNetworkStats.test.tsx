@@ -1,6 +1,6 @@
-import '../../../../test/vitest/reactCleanupTestSetup';
+import '@testing-library/jest-dom/vitest';
 
-import '../../../../test/vitest/webappLegacyTestSetup';
+import '../../../../test/vitest/reactTestSetup';
 
 import {describe, expect, it, vi} from 'vitest';
 

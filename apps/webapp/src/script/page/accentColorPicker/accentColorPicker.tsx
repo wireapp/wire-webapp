@@ -22,7 +22,7 @@ import React from 'react';
 import {CSSObject} from '@emotion/serialize';
 import {objectKeys} from 'ts-extras';
 
-import {ACCENT_ID} from '../../config';
+import {ACCENT_ID} from '../../commons/util/accentColor';
 import {User} from '../../repositories/entity/user/user';
 import {useKoSubscribableChildren} from '../../util/componentUtil';
 import {CSS_SQUARE} from '../../util/cssMixin';

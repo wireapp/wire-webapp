@@ -17,7 +17,9 @@
  *
  */
 
-import '../../../../test/vitest/webappLegacyTestSetup';
+import 'fake-indexeddb/auto';
+
+import '../../util/test/mock/wireEnvMock';
 
 import {afterAll, afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 

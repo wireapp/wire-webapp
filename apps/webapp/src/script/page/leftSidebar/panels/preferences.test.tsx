@@ -17,9 +17,10 @@
  *
  */
 
-import '../../../../../test/vitest/reactCleanupTestSetup';
+import '../../../util/test/mock/wireEnvMock';
+import '@testing-library/jest-dom/vitest';
 
-import '../../../../../test/vitest/webappLegacyTestSetup';
+import '../../../../../test/vitest/reactTestSetup';
 
 import {render} from '@testing-library/react';
 

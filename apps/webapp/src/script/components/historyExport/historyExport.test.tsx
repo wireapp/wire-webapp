@@ -17,9 +17,11 @@
  *
  */
 
-import '../../../../test/vitest/reactCleanupTestSetup';
+import 'core-js/full/reflect';
 
-import '../../../../test/vitest/webappLegacyTestSetup';
+import '../../util/test/mock/wireEnvMock';
+
+import '../../../../test/vitest/reactTestSetup';
 
 import {render, waitFor} from '@testing-library/react';
 

@@ -16,10 +16,17 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '../../../../test/vitest/intersectionObserverTestSetup';
+import '@testing-library/jest-dom/vitest';
+import '../../../../test/vitest/testIdAttributeTestSetup';
 
-import '../../../../test/vitest/reactCleanupTestSetup';
+import '../../util/test/mock/wireEnvMock';
 
-import '../../../../test/vitest/webappLegacyTestSetup';
+import 'core-js/full/reflect';
+
+import {translate as translateForRootContext} from '../../util/localizerUtil/translate';
+
+import '../../../../test/vitest/reactTestSetup';
 
 import {afterAll, afterEach, beforeAll, describe, expect, it, vi} from 'vitest';
 import React from 'react';
@@ -40,7 +47,11 @@ import {
 } from '../../page/testSupport/rootContextTestSupport';
 
 import {TestFactory} from '../../../../test/helper/testFactory';
-import {withTheme, withThemeAndRootContext} from '../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../uiKit/identity/theme/theme';
+
+const defaultTranslateRootProviderWrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({translate: translateForRootContext}),
+);
 
 const testFactory = new TestFactory();
 let conversationRepository: ConversationRepository;
@@ -79,7 +90,10 @@ describe('UserList', () => {
       isSelectable: true,
     };
 
-    const {getByRole, getByTestId} = render(withTheme(<UserList {...props} />), {wrapper: rootProviderWrapper});
+    const {getByRole, getByTestId} = render(
+      <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <UserList {...props} />})}</ThemeProvider>,
+      {wrapper: rootProviderWrapper},
+    );
     const selectedSearchList = getByTestId('selected-search-list');
     expect(selectedSearchList.getAttribute('data-uie-value')).toEqual('4');
     const selectedToggle = getByRole('button', {name: 'userListSelectedContacts'});
@@ -101,10 +115,13 @@ describe('UserList', () => {
       return `${key}:${substitutions?.count ?? ''}`;
     };
     const {getByRole} = render(
-      withThemeAndRootContext(
-        <UserList conversationRepository={conversationRepository} isSelectable selfUser={selfUser} users={users} />,
-        createRootProviderWrapperForTest(createRootContextValueForTest({translate: translateWithCount})),
-      ),
+      <ThemeProvider>
+        {createRootProviderWrapperForTest(createRootContextValueForTest({translate: translateWithCount}))({
+          children: (
+            <UserList conversationRepository={conversationRepository} isSelectable selfUser={selfUser} users={users} />
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     expect(getByRole('button', {name: 'userListContactsWithCount:70'})).toBeInTheDocument();
@@ -138,7 +155,10 @@ describe('UserList', () => {
       isSelectable: true,
     };
 
-    const {getAllByTestId} = render(withTheme(<UserList {...props} />), {wrapper: rootProviderWrapper});
+    const {getAllByTestId} = render(
+      <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <UserList {...props} />})}</ThemeProvider>,
+      {wrapper: rootProviderWrapper},
+    );
     const contactsList = getAllByTestId('item-user');
 
     expect(contactsList).toHaveLength(4);
@@ -159,9 +179,14 @@ describe('UserList', () => {
       users: [user],
     };
 
-    const {getByTestId, queryByTestId} = render(withTheme(<UserList {...userListProperties} />), {
-      wrapper: rootProviderWrapper,
-    });
+    const {getByTestId, queryByTestId} = render(
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({children: <UserList {...userListProperties} />})}
+      </ThemeProvider>,
+      {
+        wrapper: rootProviderWrapper,
+      },
+    );
     const membersList = getByTestId('list-members');
     expect(membersList).toContainElement(getByTestId('item-user'));
 

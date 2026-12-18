@@ -7,10 +7,14 @@
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  */
+import '@testing-library/jest-dom/vitest';
+import '../../util/test/mock/wireEnvMock';
 
-import '../../../../test/vitest/reactCleanupTestSetup';
+import 'core-js/full/reflect';
 
-import '../../../../test/vitest/webappLegacyTestSetup';
+import {translate as translateForRootContext} from '../../util/localizerUtil/translate';
+
+import '../../../../test/vitest/reactTestSetup';
 
 import {afterEach, describe, expect, it, vi} from 'vitest';
 
@@ -22,7 +26,8 @@ import {container} from 'tsyringe';
 
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 import type {QualifiedId} from '../../apiClient/user/qualifiedId';
-import {withTheme, withThemeAndRootContext} from '../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../uiKit/identity/theme/theme';
+
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -42,6 +47,10 @@ import {
 
 import {ConfigToolbar} from './configToolbar';
 import {openDebugToolbar} from './debugToolbarEvents';
+
+const defaultTranslateRootProviderWrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({translate: translateForRootContext}),
+);
 
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),
@@ -71,7 +80,7 @@ describe('ConfigToolbar', () => {
         navigateTo,
       },
     });
-    render(withThemeAndRootContext(<ConfigToolbar />, wrapper));
+    render(<ThemeProvider>{wrapper({children: <ConfigToolbar />})}</ThemeProvider>);
     act(() => {
       openDebugToolbar();
     });
@@ -129,7 +138,9 @@ describe('ConfigToolbar', () => {
 
     try {
       conversationState.activeConversation(undefined);
-      render(withTheme(<ConfigToolbar />), {wrapper: rootProviderWrapper});
+      render(<ThemeProvider>{defaultTranslateRootProviderWrapper({children: <ConfigToolbar />})}</ThemeProvider>, {
+        wrapper: rootProviderWrapper,
+      });
       act(() => {
         openDebugToolbar();
       });
@@ -157,7 +168,9 @@ describe('ConfigToolbar', () => {
   });
 
   it('opens the developer menu when requested', () => {
-    render(withTheme(<ConfigToolbar />), {wrapper: rootProviderWrapper});
+    render(<ThemeProvider>{defaultTranslateRootProviderWrapper({children: <ConfigToolbar />})}</ThemeProvider>, {
+      wrapper: rootProviderWrapper,
+    });
 
     expect(screen.queryByRole('heading', {name: 'Developer Menu'})).not.toBeInTheDocument();
 
@@ -185,7 +198,7 @@ describe('ConfigToolbar', () => {
         navigateTo,
       },
     });
-    render(withThemeAndRootContext(<ConfigToolbar />, wrapper));
+    render(<ThemeProvider>{wrapper({children: <ConfigToolbar />})}</ThemeProvider>);
     act(() => {
       openDebugToolbar();
     });

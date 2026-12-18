@@ -16,7 +16,9 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
-import '../../../test/vitest/webappLegacyTestSetup';
+import '../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
 
 import {beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 

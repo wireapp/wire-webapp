@@ -28,7 +28,10 @@ import '../../util/test/mock/wireEnvMock';
 import '../../../../test/vitest/reactTestSetup';
 
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import {fireEvent, waitFor} from '@testing-library/react';
+import {fireEvent, render, waitFor} from '@testing-library/react';
+import {IntlProvider} from 'react-intl';
+import {Provider} from 'react-redux';
+import {HashRouter} from 'react-router';
 import {ClientClassification} from '../../apiClient/client/clientClassification';
 import {ClientType} from '../../apiClient/client/clientType';
 
@@ -38,7 +41,15 @@ import {actionRoot} from '../module/action';
 import {initialRootState} from '../module/reducer';
 import {ROUTE} from '../route';
 import {mockStoreFactory} from '../util/test/mockStoreFactory';
-import {mountComponent} from '../util/test/testUtil';
+import {ThemeProvider} from '../../uiKit/identity/theme/theme';
+import en from '../../../i18n/en-US.json';
+import {
+  createRootContextValueForTest,
+  createRootProviderWrapperForTest,
+} from '../../page/testSupport/rootContextTestSupport';
+import {setStrings, translate} from '../../util/localizerUtil/translate';
+
+const defaultRootProviderWrapper = createRootProviderWrapperForTest(createRootContextValueForTest({translate}));
 
 const queries = [
   '',
@@ -84,7 +95,26 @@ describe('ClientList device-limit recovery', () => {
         ],
       },
     });
-    const {getByTestId} = mountComponent(<ClientList />, store);
+    setStrings({en});
+    const {getByTestId} = render(<ClientList />, {
+      wrapper: ({children}) => {
+        return (
+          <HashRouter>
+            <ThemeProvider>
+              {defaultRootProviderWrapper({
+                children: (
+                  <Provider store={store}>
+                    <IntlProvider locale="en" messages={en}>
+                      {children}
+                    </IntlProvider>
+                  </Provider>
+                ),
+              })}
+            </ThemeProvider>
+          </HashRouter>
+        );
+      },
+    });
     fireEvent.click(getByTestId('do-remove-device'));
 
     await waitFor(() => {

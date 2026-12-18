@@ -16,16 +16,21 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '../../../../../test/vitest/intersectionObserverTestSetup';
+import '@testing-library/jest-dom/vitest';
+import '../../../util/test/mock/wireEnvMock';
 
-import '../../../../../test/vitest/reactCleanupTestSetup';
+import 'core-js/full/reflect';
+import '../../../../../test/vitest/teamStateTestSetup';
 
-import '../../../../../test/vitest/webappLegacyTestSetup';
+import '../../../../../test/vitest/reactTestSetup';
 
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {afterEach, describe, expect, it, type Mock, vi} from 'vitest';
 import {Maybe, task} from 'true-myth';
 
-import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
+
 import {User} from '../../../repositories/entity/user/user';
 import {mediaDevicesStore} from '../../../repositories/media/useMediaDevicesStore';
 import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
@@ -72,20 +77,23 @@ const renderModal = (
   );
 
   render(
-    withThemeAndRootContext(
-      <MeetingPrepModal
-        participant={participant}
-        isCallInProgress={false}
-        invitees={[]}
-        brandName="Wire"
-        openTroubleshooting={Maybe.nothing()}
-        requestPreviewStream={requestPreviewStream}
-        releasePreviewStream={vi.fn()}
-        playSpeakerTest={vi.fn()}
-        joinMeeting={joinMeeting}
-      />,
-      rootProviderWrapper,
-    ),
+    <ThemeProvider>
+      {rootProviderWrapper({
+        children: (
+          <MeetingPrepModal
+            participant={participant}
+            isCallInProgress={false}
+            invitees={[]}
+            brandName="Wire"
+            openTroubleshooting={Maybe.nothing()}
+            requestPreviewStream={requestPreviewStream}
+            releasePreviewStream={vi.fn()}
+            playSpeakerTest={vi.fn()}
+            joinMeeting={joinMeeting}
+          />
+        ),
+      })}
+    </ThemeProvider>,
   );
 };
 

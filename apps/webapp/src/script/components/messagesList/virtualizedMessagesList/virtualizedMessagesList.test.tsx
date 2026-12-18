@@ -16,10 +16,14 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '@testing-library/jest-dom/vitest';
+import '../../../util/test/mock/wireEnvMock';
 
-import '../../../../../test/vitest/reactCleanupTestSetup';
+import 'core-js/full/reflect';
 
-import '../../../../../test/vitest/webappLegacyTestSetup';
+import {translate as translateForRootContext} from '../../../util/localizerUtil/translate';
+
+import '../../../../../test/vitest/reactTestSetup';
 
 import './virtualizedMessagesList.mock';
 
@@ -32,7 +36,7 @@ import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList
 import ko from 'knockout';
 import {noop} from 'noop-esm';
 
-import {withTheme, withThemeAndRootContext} from '../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
 
 import {AssetRepository} from '../../../repositories/assets/assetRepository';
 import {ConversationRepository} from '../../../repositories/conversation/conversationRepository';
@@ -49,6 +53,10 @@ import {translateForTest} from '../../../util/test/translateForTest';
 import {OfflineNotice} from '../offlineNotice';
 
 import {VirtualizedMessagesList} from './virtualizedMessagesList';
+
+const defaultTranslateRootProviderWrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({translate: translateForRootContext}),
+);
 
 function spyOnVirtualizer(): MockInstance<typeof useVirtualizer> {
   return vi.mocked(useVirtualizer).mockClear();
@@ -103,9 +111,14 @@ describe('VirtualizedMessagesList', () => {
     properties.conversation.markUnreadFrom(selectedMessage);
     properties.isConversationLoaded = true;
     vi.spyOn(properties.conversation, 'hasLastReceivedMessageLoaded').mockReturnValue(true);
-    const renderedList = render(withTheme(<VirtualizedMessagesList {...properties} />), {
-      wrapper: createRootProviderWrapperForTest(createRootContextValueForTest({translate: translateForTest})),
-    });
+    const renderedList = render(
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({children: <VirtualizedMessagesList {...properties} />})}
+      </ThemeProvider>,
+      {
+        wrapper: createRootProviderWrapperForTest(createRootContextValueForTest({translate: translateForTest})),
+      },
+    );
 
     vi.useFakeTimers();
     try {
@@ -130,7 +143,9 @@ describe('VirtualizedMessagesList', () => {
       const rootProviderWrapper = createRootProviderWrapperForTest(
         createRootContextValueForTest({translate: translateForTest}),
       );
-      return render(withThemeAndRootContext(<VirtualizedMessagesList {...properties} />, rootProviderWrapper));
+      return render(
+        <ThemeProvider>{rootProviderWrapper({children: <VirtualizedMessagesList {...properties} />})}</ThemeProvider>,
+      );
     }
 
     it('shows the notice at the end of the list when nothing is pending', () => {

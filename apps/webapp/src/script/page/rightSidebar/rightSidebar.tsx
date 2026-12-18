@@ -57,7 +57,7 @@ import {RightSidebarParams} from '../appMain';
 import {useAppMainState} from '../state';
 import {ContentState} from '../useAppState';
 
-export const OPEN_CONVERSATION_DETAILS = 'OPEN_CONVERSATION_DETAILS';
+export const OPEN_CONVERSATION_DETAILS = WebAppEvents.RIGHT_SIDEBAR.OPEN_CONVERSATION_DETAILS;
 export const rightPanelAnimationTimeout = 350; // ms
 
 interface AnimatedProps {

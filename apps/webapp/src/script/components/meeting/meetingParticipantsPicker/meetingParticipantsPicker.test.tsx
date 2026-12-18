@@ -16,10 +16,15 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '../../../../../test/vitest/intersectionObserverTestSetup';
+import '@testing-library/jest-dom/vitest';
+import '../../../../../test/vitest/testIdAttributeTestSetup';
+import '../../../util/test/mock/wireEnvMock';
 
-import '../../../../../test/vitest/reactCleanupTestSetup';
+import 'core-js/full/reflect';
+import '../../../../../test/vitest/teamStateTestSetup';
 
-import '../../../../../test/vitest/webappLegacyTestSetup';
+import '../../../../../test/vitest/reactTestSetup';
 
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {type FunctionComponent, useState} from 'react';
@@ -43,7 +48,8 @@ import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
-import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
+
 import {translateForTest} from '../../../util/test/translateForTest';
 
 import {formatParticipantsFieldLabel} from './formatParticipantsFieldLabel';
@@ -211,7 +217,7 @@ describe('MeetingParticipantsPicker', () => {
   });
 
   it('disables browser autocomplete for participant search', () => {
-    render(withThemeAndRootContext(<ControlledPicker />, rootProviderWrapper));
+    render(<ThemeProvider>{rootProviderWrapper({children: <ControlledPicker />})}</ThemeProvider>);
 
     expect(getSearchInput()).toHaveAttribute('autocomplete', 'off');
   });
@@ -233,10 +239,9 @@ describe('MeetingParticipantsPicker', () => {
 
     const user = userEvent.setup();
     render(
-      withThemeAndRootContext(
-        <ControlledPicker searchRepository={new PrototypeSearchRepository()} />,
-        rootProviderWrapper,
-      ),
+      <ThemeProvider>
+        {rootProviderWrapper({children: <ControlledPicker searchRepository={new PrototypeSearchRepository()} />})}
+      </ThemeProvider>,
     );
 
     await user.click(getSearchInput());
@@ -252,18 +257,21 @@ describe('MeetingParticipantsPicker', () => {
     const wireUser = createUser('email-owner', 'Email Owner', 'email-owner');
     wireUser.email('guest@example.com');
     render(
-      withThemeAndRootContext(
-        <form
-          onSubmit={event => {
-            event.preventDefault();
-            onSubmit();
-          }}
-        >
-          <ControlledPicker availableUsers={[wireUser]} initialSelected={[wireUser]} initialEmails={[]} />
-          <button type="submit">Submit meeting</button>
-        </form>,
-        rootProviderWrapper,
-      ),
+      <ThemeProvider>
+        {rootProviderWrapper({
+          children: (
+            <form
+              onSubmit={event => {
+                event.preventDefault();
+                onSubmit();
+              }}
+            >
+              <ControlledPicker availableUsers={[wireUser]} initialSelected={[wireUser]} initialEmails={[]} />
+              <button type="submit">Submit meeting</button>
+            </form>
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     await user.click(getSearchInput(PARTICIPANTS_LABEL_WITH_COUNT));
@@ -302,7 +310,7 @@ describe('MeetingParticipantsPicker', () => {
 
   it('keeps email entry disabled in the name-only picker', async () => {
     const user = userEvent.setup();
-    render(withThemeAndRootContext(<ControlledPicker />, rootProviderWrapper));
+    render(<ThemeProvider>{rootProviderWrapper({children: <ControlledPicker />})}</ThemeProvider>);
 
     const input = getSearchInput();
     await user.type(input, 'guest@example.com{Enter}');
@@ -313,7 +321,7 @@ describe('MeetingParticipantsPicker', () => {
 
   it('shows Invite by email before No matches and adds the trimmed address when clicked', async () => {
     const user = userEvent.setup();
-    render(withThemeAndRootContext(<ControlledPicker initialEmails={[]} />, rootProviderWrapper));
+    render(<ThemeProvider>{rootProviderWrapper({children: <ControlledPicker initialEmails={[]} />})}</ThemeProvider>);
 
     await user.click(getSearchInput());
     fireEvent.change(getSearchInput(), {target: {value: '  guest@example.com  '}});
@@ -329,14 +337,20 @@ describe('MeetingParticipantsPicker', () => {
 
   it('does not show Invite by email for invalid text or a name-only picker', async () => {
     const user = userEvent.setup();
-    const {unmount} = render(withThemeAndRootContext(<ControlledPicker initialEmails={[]} />, rootProviderWrapper));
+    const {unmount} = render(
+      <ThemeProvider>{rootProviderWrapper({children: <ControlledPicker initialEmails={[]} />})}</ThemeProvider>,
+    );
 
     await user.click(getSearchInput());
     fireEvent.change(getSearchInput(), {target: {value: 'invalid@'}});
     expect(screen.queryByRole('button', {name: 'meetings.scheduleModal.inviteByEmail'})).not.toBeInTheDocument();
 
     unmount();
-    render(withThemeAndRootContext(<ControlledPicker initialFilter="guest@example.com" />, rootProviderWrapper));
+    render(
+      <ThemeProvider>
+        {rootProviderWrapper({children: <ControlledPicker initialFilter="guest@example.com" />})}
+      </ThemeProvider>,
+    );
     await user.click(getSearchInput());
     expect(screen.queryByRole('button', {name: 'meetings.scheduleModal.inviteByEmail'})).not.toBeInTheDocument();
   });
@@ -344,7 +358,9 @@ describe('MeetingParticipantsPicker', () => {
   it('does not send email queries to remote people search', async () => {
     const searchByName = vi.fn().mockResolvedValue([]);
     render(
-      withThemeAndRootContext(<ControlledPicker initialEmails={[]} searchByName={searchByName} />, rootProviderWrapper),
+      <ThemeProvider>
+        {rootProviderWrapper({children: <ControlledPicker initialEmails={[]} searchByName={searchByName} />})}
+      </ThemeProvider>,
     );
 
     fireEvent.change(getSearchInput(), {target: {value: 'guest@test.copm'}});
@@ -362,7 +378,9 @@ describe('MeetingParticipantsPicker', () => {
   it('keeps @handle searches available on non-federated backends', async () => {
     const searchByName = vi.fn().mockResolvedValue([]);
     render(
-      withThemeAndRootContext(<ControlledPicker initialEmails={[]} searchByName={searchByName} />, rootProviderWrapper),
+      <ThemeProvider>
+        {rootProviderWrapper({children: <ControlledPicker initialEmails={[]} searchByName={searchByName} />})}
+      </ThemeProvider>,
     );
 
     fireEvent.change(getSearchInput(), {target: {value: '@jane.doe'}});
@@ -374,7 +392,11 @@ describe('MeetingParticipantsPicker', () => {
 
   it('remains usable when remote people search rejects a query', async () => {
     const searchByName = vi.fn().mockRejectedValue(new Error('domain not allowed'));
-    render(withThemeAndRootContext(<ControlledPicker searchByName={searchByName} />, rootProviderWrapper));
+    render(
+      <ThemeProvider>
+        {rootProviderWrapper({children: <ControlledPicker searchByName={searchByName} />})}
+      </ThemeProvider>,
+    );
 
     fireEvent.change(getSearchInput(), {target: {value: 'unknown'}});
     await waitFor(() => {
@@ -385,7 +407,11 @@ describe('MeetingParticipantsPicker', () => {
 
   it('opens Selected when the first invitee is an email address', async () => {
     const user = userEvent.setup();
-    render(withThemeAndRootContext(<ControlledPicker availableUsers={[]} initialEmails={[]} />, rootProviderWrapper));
+    render(
+      <ThemeProvider>
+        {rootProviderWrapper({children: <ControlledPicker availableUsers={[]} initialEmails={[]} />})}
+      </ThemeProvider>,
+    );
 
     await user.type(getSearchInput(), 'first@example.com{Enter}');
     expect(screen.getByRole('button', {name: SELECTED_CONTACTS_LABEL})).toHaveAttribute('aria-expanded', 'true');
@@ -395,10 +421,11 @@ describe('MeetingParticipantsPicker', () => {
   it('shows email invitees with Wire users in the selected collapsible section', async () => {
     const user = userEvent.setup();
     render(
-      withThemeAndRootContext(
-        <ControlledPicker initialSelected={[users[1]]} initialEmails={['guest@example.com']} />,
-        rootProviderWrapper,
-      ),
+      <ThemeProvider>
+        {rootProviderWrapper({
+          children: <ControlledPicker initialSelected={[users[1]]} initialEmails={['guest@example.com']} />,
+        })}
+      </ThemeProvider>,
     );
 
     await user.click(getSearchInput(PARTICIPANTS_LABEL_WITH_COUNT));
@@ -417,10 +444,11 @@ describe('MeetingParticipantsPicker', () => {
   it('hides selected emails and clears email validation after premium is disabled', async () => {
     const user = userEvent.setup();
     render(
-      withThemeAndRootContext(
-        <ControlledPicker initialSelected={[users[1]]} initialEmails={['guest@example.com']} />,
-        rootProviderWrapper,
-      ),
+      <ThemeProvider>
+        {rootProviderWrapper({
+          children: <ControlledPicker initialSelected={[users[1]]} initialEmails={['guest@example.com']} />,
+        })}
+      </ThemeProvider>,
     );
 
     await user.click(getSearchInput(PARTICIPANTS_LABEL_WITH_COUNT));
@@ -439,7 +467,7 @@ describe('MeetingParticipantsPicker', () => {
     expect(screen.queryByRole('button', {name: 'meetings.scheduleModal.inviteByEmail'})).not.toBeInTheDocument();
   });
   it('renders label and search input', () => {
-    render(withThemeAndRootContext(<ControlledPicker />, rootProviderWrapper));
+    render(<ThemeProvider>{rootProviderWrapper({children: <ControlledPicker />})}</ThemeProvider>);
 
     expect(screen.getByText(PARTICIPANTS_LABEL)).toBeInTheDocument();
     expect(getSearchInput()).toBeInTheDocument();
@@ -449,7 +477,9 @@ describe('MeetingParticipantsPicker', () => {
   it('shows selected count on the label', () => {
     const selected = users.slice(0, 2);
 
-    render(withThemeAndRootContext(<ControlledPicker initialSelected={selected} />, rootProviderWrapper));
+    render(
+      <ThemeProvider>{rootProviderWrapper({children: <ControlledPicker initialSelected={selected} />})}</ThemeProvider>,
+    );
 
     expect(screen.getByText(PARTICIPANTS_LABEL_WITH_COUNT)).toBeInTheDocument();
     expect(screen.getByRole('combobox', {name: PARTICIPANTS_LABEL_WITH_COUNT})).toBeInTheDocument();
@@ -463,10 +493,11 @@ describe('MeetingParticipantsPicker', () => {
     const user = userEvent.setup();
 
     render(
-      withThemeAndRootContext(
-        <ControlledPicker availableUsers={availableUsers} initialSelected={availableUsers.slice(0, 3)} />,
-        rootProviderWrapper,
-      ),
+      <ThemeProvider>
+        {rootProviderWrapper({
+          children: <ControlledPicker availableUsers={availableUsers} initialSelected={availableUsers.slice(0, 3)} />,
+        })}
+      </ThemeProvider>,
     );
 
     const input = getSearchInput(PARTICIPANTS_LABEL_WITH_COUNT);
@@ -494,7 +525,7 @@ describe('MeetingParticipantsPicker', () => {
 
   it('opens the menu and filters users locally', async () => {
     const user = userEvent.setup();
-    render(withThemeAndRootContext(<ControlledPicker />, rootProviderWrapper));
+    render(<ThemeProvider>{rootProviderWrapper({children: <ControlledPicker />})}</ThemeProvider>);
 
     fireEvent.change(getSearchInput(), {target: {value: 'alice'}});
     await waitFor(() => {
@@ -510,7 +541,7 @@ describe('MeetingParticipantsPicker', () => {
 
   it('shows team members without requiring an existing conversation', async () => {
     const user = userEvent.setup();
-    render(withThemeAndRootContext(<ControlledPicker />, rootProviderWrapper));
+    render(<ThemeProvider>{rootProviderWrapper({children: <ControlledPicker />})}</ThemeProvider>);
 
     await user.click(getSearchInput());
     await user.click(screen.getByRole('button', {name: CONTACTS_LABEL}));
@@ -527,7 +558,11 @@ describe('MeetingParticipantsPicker', () => {
     service.isService = true;
     const user = userEvent.setup();
 
-    render(withThemeAndRootContext(<ControlledPicker availableUsers={[...users, service]} />, rootProviderWrapper));
+    render(
+      <ThemeProvider>
+        {rootProviderWrapper({children: <ControlledPicker availableUsers={[...users, service]} />})}
+      </ThemeProvider>,
+    );
 
     await user.click(getSearchInput());
     await user.click(screen.getByRole('button', {name: CONTACTS_LABEL}));
@@ -547,10 +582,9 @@ describe('MeetingParticipantsPicker', () => {
     const user = userEvent.setup();
 
     render(
-      withThemeAndRootContext(
-        <ControlledPicker conversationRepository={{getAllGroupConversations}} />,
-        rootProviderWrapper,
-      ),
+      <ThemeProvider>
+        {rootProviderWrapper({children: <ControlledPicker conversationRepository={{getAllGroupConversations}} />})}
+      </ThemeProvider>,
     );
 
     await user.click(getSearchInput());
@@ -580,16 +614,19 @@ describe('MeetingParticipantsPicker', () => {
     const user = userEvent.setup();
 
     render(
-      withThemeAndRootContext(
-        <ControlledPicker
-          conversationRepository={{
-            getAllGroupConversations: () => {
-              return [active, removed, archived, cleared];
-            },
-          }}
-        />,
-        rootProviderWrapper,
-      ),
+      <ThemeProvider>
+        {rootProviderWrapper({
+          children: (
+            <ControlledPicker
+              conversationRepository={{
+                getAllGroupConversations: () => {
+                  return [active, removed, archived, cleared];
+                },
+              }}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     await user.click(getSearchInput());
@@ -607,16 +644,19 @@ describe('MeetingParticipantsPicker', () => {
     const user = userEvent.setup();
 
     render(
-      withThemeAndRootContext(
-        <ControlledPicker
-          conversationRepository={{
-            getAllGroupConversations: () => {
-              return [conversation];
-            },
-          }}
-        />,
-        rootProviderWrapper,
-      ),
+      <ThemeProvider>
+        {rootProviderWrapper({
+          children: (
+            <ControlledPicker
+              conversationRepository={{
+                getAllGroupConversations: () => {
+                  return [conversation];
+                },
+              }}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     const input = getSearchInput();
@@ -643,16 +683,19 @@ describe('MeetingParticipantsPicker', () => {
     const user = userEvent.setup();
 
     render(
-      withThemeAndRootContext(
-        <ControlledPicker
-          conversationRepository={{
-            getAllGroupConversations: () => {
-              return [conversation];
-            },
-          }}
-        />,
-        rootProviderWrapper,
-      ),
+      <ThemeProvider>
+        {rootProviderWrapper({
+          children: (
+            <ControlledPicker
+              conversationRepository={{
+                getAllGroupConversations: () => {
+                  return [conversation];
+                },
+              }}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     const input = getSearchInput();
@@ -680,16 +723,19 @@ describe('MeetingParticipantsPicker', () => {
     const user = userEvent.setup();
 
     const {unmount} = render(
-      withThemeAndRootContext(
-        <ControlledPicker
-          conversationRepository={{
-            getAllGroupConversations: () => {
-              return [conversation];
-            },
-          }}
-        />,
-        rootProviderWrapper,
-      ),
+      <ThemeProvider>
+        {rootProviderWrapper({
+          children: (
+            <ControlledPicker
+              conversationRepository={{
+                getAllGroupConversations: () => {
+                  return [conversation];
+                },
+              }}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     await user.click(screen.getByRole('button', {name: PARTICIPANTS_LABEL}));
@@ -698,16 +744,19 @@ describe('MeetingParticipantsPicker', () => {
 
     unmount();
     render(
-      withThemeAndRootContext(
-        <ControlledPicker
-          conversationRepository={{
-            getAllGroupConversations: () => {
-              return [conversation];
-            },
-          }}
-        />,
-        rootProviderWrapper,
-      ),
+      <ThemeProvider>
+        {rootProviderWrapper({
+          children: (
+            <ControlledPicker
+              conversationRepository={{
+                getAllGroupConversations: () => {
+                  return [conversation];
+                },
+              }}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     await act(async () => {
@@ -727,10 +776,13 @@ describe('MeetingParticipantsPicker', () => {
     });
 
     render(
-      withThemeAndRootContext(
-        <ControlledPicker initialSelected={[selected]} conversationRepository={{getAllGroupConversations}} />,
-        rootProviderWrapper,
-      ),
+      <ThemeProvider>
+        {rootProviderWrapper({
+          children: (
+            <ControlledPicker initialSelected={[selected]} conversationRepository={{getAllGroupConversations}} />
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     await user.click(getSearchInput(PARTICIPANTS_LABEL_WITH_COUNT));
@@ -752,10 +804,9 @@ describe('MeetingParticipantsPicker', () => {
     });
 
     render(
-      withThemeAndRootContext(
-        <ControlledPicker conversationRepository={{getAllGroupConversations}} />,
-        rootProviderWrapper,
-      ),
+      <ThemeProvider>
+        {rootProviderWrapper({children: <ControlledPicker conversationRepository={{getAllGroupConversations}} />})}
+      </ThemeProvider>,
     );
 
     await user.click(getSearchInput());
@@ -776,17 +827,20 @@ describe('MeetingParticipantsPicker', () => {
     const user = userEvent.setup();
 
     render(
-      withThemeAndRootContext(
-        <ControlledPicker
-          initialSelected={[manual]}
-          conversationRepository={{
-            getAllGroupConversations: () => {
-              return [conversation];
-            },
-          }}
-        />,
-        rootProviderWrapper,
-      ),
+      <ThemeProvider>
+        {rootProviderWrapper({
+          children: (
+            <ControlledPicker
+              initialSelected={[manual]}
+              conversationRepository={{
+                getAllGroupConversations: () => {
+                  return [conversation];
+                },
+              }}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     await user.click(getSearchInput(PARTICIPANTS_LABEL_WITH_COUNT));
@@ -804,16 +858,19 @@ describe('MeetingParticipantsPicker', () => {
     const user = userEvent.setup();
 
     render(
-      withThemeAndRootContext(
-        <ControlledPicker
-          conversationRepository={{
-            getAllGroupConversations: () => {
-              return [conversation];
-            },
-          }}
-        />,
-        rootProviderWrapper,
-      ),
+      <ThemeProvider>
+        {rootProviderWrapper({
+          children: (
+            <ControlledPicker
+              conversationRepository={{
+                getAllGroupConversations: () => {
+                  return [conversation];
+                },
+              }}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     await user.click(getSearchInput());
@@ -829,16 +886,19 @@ describe('MeetingParticipantsPicker', () => {
     const user = userEvent.setup();
 
     render(
-      withThemeAndRootContext(
-        <ControlledPicker
-          conversationRepository={{
-            getAllGroupConversations: () => {
-              return [conversation];
-            },
-          }}
-        />,
-        rootProviderWrapper,
-      ),
+      <ThemeProvider>
+        {rootProviderWrapper({
+          children: (
+            <ControlledPicker
+              conversationRepository={{
+                getAllGroupConversations: () => {
+                  return [conversation];
+                },
+              }}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     await user.click(getSearchInput());
@@ -856,16 +916,19 @@ describe('MeetingParticipantsPicker', () => {
     const user = userEvent.setup();
 
     render(
-      withThemeAndRootContext(
-        <ControlledPicker
-          conversationRepository={{
-            getAllGroupConversations: () => {
-              return [conversation];
-            },
-          }}
-        />,
-        rootProviderWrapper,
-      ),
+      <ThemeProvider>
+        {rootProviderWrapper({
+          children: (
+            <ControlledPicker
+              conversationRepository={{
+                getAllGroupConversations: () => {
+                  return [conversation];
+                },
+              }}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     await user.click(getSearchInput());
@@ -889,7 +952,9 @@ describe('MeetingParticipantsPicker', () => {
     });
     const user = userEvent.setup();
 
-    render(withThemeAndRootContext(<ControlledPicker availableUsers={manyUsers} />, rootProviderWrapper));
+    render(
+      <ThemeProvider>{rootProviderWrapper({children: <ControlledPicker availableUsers={manyUsers} />})}</ThemeProvider>,
+    );
 
     await user.click(getSearchInput());
     await user.click(screen.getByRole('button', {name: CONTACTS_LABEL}));
@@ -902,7 +967,7 @@ describe('MeetingParticipantsPicker', () => {
 
   it('allows typing in the search input to filter users', async () => {
     const user = userEvent.setup();
-    render(withThemeAndRootContext(<ControlledPicker />, rootProviderWrapper));
+    render(<ThemeProvider>{rootProviderWrapper({children: <ControlledPicker />})}</ThemeProvider>);
 
     const input = getSearchInput();
     await user.click(input);
@@ -919,7 +984,7 @@ describe('MeetingParticipantsPicker', () => {
 
   it('selects a participant from the list', async () => {
     const user = userEvent.setup();
-    render(withThemeAndRootContext(<ControlledPicker />, rootProviderWrapper));
+    render(<ThemeProvider>{rootProviderWrapper({children: <ControlledPicker />})}</ThemeProvider>);
 
     const input = getSearchInput();
     await user.click(input);
@@ -939,7 +1004,7 @@ describe('MeetingParticipantsPicker', () => {
 
   it('clears the search filter after selecting a participant', async () => {
     const user = userEvent.setup();
-    render(withThemeAndRootContext(<ControlledPicker />, rootProviderWrapper));
+    render(<ThemeProvider>{rootProviderWrapper({children: <ControlledPicker />})}</ThemeProvider>);
 
     const input = getSearchInput();
     await user.click(input);
@@ -975,15 +1040,18 @@ describe('MeetingParticipantsPicker', () => {
     const user = userEvent.setup();
 
     render(
-      withThemeAndRootContext(
-        <ControlledPicker
-          availableUsers={[selfUser]}
-          searchByName={async () => {
-            return [remoteUser, otherTeamUser, guest, service];
-          }}
-        />,
-        rootProviderWrapper,
-      ),
+      <ThemeProvider>
+        {rootProviderWrapper({
+          children: (
+            <ControlledPicker
+              availableUsers={[selfUser]}
+              searchByName={async () => {
+                return [remoteUser, otherTeamUser, guest, service];
+              }}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     fireEvent.change(getSearchInput(), {target: {value: 'remote'}});
@@ -1004,13 +1072,16 @@ describe('MeetingParticipantsPicker', () => {
   it('closes the menu when clicking outside', async () => {
     const user = userEvent.setup();
     render(
-      withThemeAndRootContext(
-        <div>
-          <ControlledPicker />
-          <button type="button">Outside</button>
-        </div>,
-        rootProviderWrapper,
-      ),
+      <ThemeProvider>
+        {rootProviderWrapper({
+          children: (
+            <div>
+              <ControlledPicker />
+              <button type="button">Outside</button>
+            </div>
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     const input = getSearchInput();
@@ -1028,16 +1099,19 @@ describe('MeetingParticipantsPicker', () => {
   it('closes the menu when Escape is pressed from a result section toggle', async () => {
     const user = userEvent.setup();
     render(
-      withThemeAndRootContext(
-        <ControlledPicker
-          conversationRepository={{
-            getAllGroupConversations: () => {
-              return [createConversation('group', 'Engineering', [users[0]])];
-            },
-          }}
-        />,
-        rootProviderWrapper,
-      ),
+      <ThemeProvider>
+        {rootProviderWrapper({
+          children: (
+            <ControlledPicker
+              conversationRepository={{
+                getAllGroupConversations: () => {
+                  return [createConversation('group', 'Engineering', [users[0]])];
+                },
+              }}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     await user.click(getSearchInput());
@@ -1053,13 +1127,16 @@ describe('MeetingParticipantsPicker', () => {
   it('clears the search filter when clicking outside', async () => {
     const user = userEvent.setup();
     render(
-      withThemeAndRootContext(
-        <div>
-          <ControlledPicker />
-          <button type="button">Outside</button>
-        </div>,
-        rootProviderWrapper,
-      ),
+      <ThemeProvider>
+        {rootProviderWrapper({
+          children: (
+            <div>
+              <ControlledPicker />
+              <button type="button">Outside</button>
+            </div>
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     const input = getSearchInput();

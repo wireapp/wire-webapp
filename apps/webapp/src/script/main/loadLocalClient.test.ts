@@ -17,8 +17,6 @@
  *
  */
 
-import '../../../test/vitest/webappLegacyTestSetup';
-
 import '../../../test/runnerFixtures/loadLocalClient.mocks';
 
 import {describe, expect, it, vi} from 'vitest';

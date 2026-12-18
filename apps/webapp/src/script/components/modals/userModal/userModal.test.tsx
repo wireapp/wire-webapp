@@ -18,8 +18,8 @@
  */
 
 import '../../../../../test/vitest/reactCleanupTestSetup';
-
 import '../../../../../test/vitest/webappLegacyTestSetup';
+import '../../../../../test/vitest/intersectionObserverTestSetup';
 
 import {act, render, waitFor} from '@testing-library/react';
 import {afterEach, describe, expect, it, vi} from 'vitest';
@@ -32,7 +32,8 @@ import {User} from '../../../repositories/entity/user/user';
 import {TeamState} from '../../../repositories/team/teamState';
 import {UserRepository} from '../../../repositories/user/userRepository';
 import {Config} from '../../../config';
-import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
+
 import {translateForTest} from '../../../util/test/translateForTest';
 import {setStrings, translate} from '../../../util/localizerUtil/translate';
 import {
@@ -190,7 +191,9 @@ describe('UserModal', () => {
         async (): Promise<void> => {
           const user = createUser(true);
           const {getByTestId} = render(
-            withThemeAndRootContext(<UserModal {...createUserModalProps(user)} />, translationRootProviderWrapper),
+            <ThemeProvider>
+              {translationRootProviderWrapper({children: <UserModal {...createUserModalProps(user)} />})}
+            </ThemeProvider>,
           );
           showTestUserModal(user);
 
@@ -218,7 +221,9 @@ describe('UserModal', () => {
         async (): Promise<void> => {
           const user = createUser(true);
           const {getByTestId} = render(
-            withThemeAndRootContext(<UserModal {...createUserModalProps(user)} />, translationRootProviderWrapper),
+            <ThemeProvider>
+              {translationRootProviderWrapper({children: <UserModal {...createUserModalProps(user)} />})}
+            </ThemeProvider>,
           );
           showTestUserModal(user);
 
@@ -241,7 +246,9 @@ describe('UserModal', () => {
         async (): Promise<void> => {
           const user = createUser(true);
           const {getByTestId} = render(
-            withThemeAndRootContext(<UserModal {...createUserModalProps(user)} />, translationRootProviderWrapper),
+            <ThemeProvider>
+              {translationRootProviderWrapper({children: <UserModal {...createUserModalProps(user)} />})}
+            </ThemeProvider>,
           );
           showTestUserModal(user);
 
@@ -260,7 +267,7 @@ describe('UserModal', () => {
     try {
       const user = createUser(false);
       const {getByTestId, queryByTestId} = render(
-        withThemeAndRootContext(<UserModal {...createUserModalProps(user)} />, rootProviderWrapper),
+        <ThemeProvider>{rootProviderWrapper({children: <UserModal {...createUserModalProps(user)} />})}</ThemeProvider>,
       );
       showTestUserModal(user);
 

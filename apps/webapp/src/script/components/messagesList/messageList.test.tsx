@@ -17,9 +17,15 @@
  *
  */
 
-import '../../../../test/vitest/reactCleanupTestSetup';
+import '../../util/test/mock/wireEnvMock';
+import '../../util/test/mock/resizeObserver.mock';
 
-import '../../../../test/vitest/webappLegacyTestSetup';
+import '../../../../test/vitest/intersectionObserverTestSetup';
+
+import 'core-js/full/reflect';
+
+import '../../../../test/vitest/reactTestSetup';
+import '@testing-library/jest-dom/vitest';
 
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 

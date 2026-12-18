@@ -17,16 +17,12 @@
  *
  */
 
-import 'core-js/full/reflect';
-import '@testing-library/jest-dom/vitest';
+import {vi} from 'vitest';
 
-import {configure} from '@testing-library/react';
-import {container} from 'tsyringe';
+import type {MediaDevicesHandler} from '../mediaDevicesHandler';
 
-import {teamStateToken} from '../../src/script/repositories/team/teamStateToken';
-import './reactActTestSetup';
-import '../../src/script/util/test/mock/wireEnvMock';
-
-configure({testIdAttribute: 'data-uie-name'});
-const {TeamState} = await import('../../src/script/repositories/team/teamState');
-container.register(teamStateToken, {useToken: TeamState});
+export function createMediaDevicesHandlerForTest(): MediaDevicesHandler {
+  return {
+    setOnMediaDevicesRefreshHandler: vi.fn(),
+  } as unknown as MediaDevicesHandler;
+}

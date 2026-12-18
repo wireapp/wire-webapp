@@ -16,10 +16,14 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '@testing-library/jest-dom/vitest';
+import '../../../../../../test/vitest/testIdAttributeTestSetup';
 
-import '../../../../../../test/vitest/reactCleanupTestSetup';
+import '../../../../util/test/mock/wireEnvMock';
 
-import '../../../../../../test/vitest/webappLegacyTestSetup';
+import 'core-js/full/reflect';
+
+import '../../../../../../test/vitest/reactTestSetup';
 
 import {render} from '@testing-library/react';
 import {isNull} from '@sindresorhus/is';
@@ -42,8 +46,13 @@ import {setStrings, translate} from '../../../../util/localizerUtil/translate';
 
 import {E2EIVerificationMessage} from './e2eiVerificationMessage';
 
-import {withTheme, withThemeAndRootContext} from '../../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../../uiKit/identity/theme/theme';
+
 import {translateForTest} from '../../../../util/test/translateForTest';
+
+const defaultTranslateRootProviderWrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({translate: translate}),
+);
 
 const translationRootProviderWrapper = createRootProviderWrapperForTest(createRootContextValueForTest({translate}));
 
@@ -156,7 +165,11 @@ describe('E2EIVerificationMessage', () => {
       });
 
       const {getByTestId} = render(
-        withTheme(<E2EIVerificationMessage message={message} conversation={conversation} />),
+        <ThemeProvider>
+          {defaultTranslateRootProviderWrapper({
+            children: <E2EIVerificationMessage message={message} conversation={conversation} />,
+          })}
+        </ThemeProvider>,
       );
 
       const elementMessageVerification = getByTestId('element-message-verification');
@@ -172,10 +185,11 @@ describe('E2EIVerificationMessage', () => {
           });
 
           const {container} = render(
-            withThemeAndRootContext(
-              <E2EIVerificationMessage message={message} conversation={createConversation()} />,
-              translationRootProviderWrapper,
-            ),
+            <ThemeProvider>
+              {translationRootProviderWrapper({
+                children: <E2EIVerificationMessage message={message} conversation={createConversation()} />,
+              })}
+            </ThemeProvider>,
           );
 
           const learnMoreLink = getLearnMoreLink(container);
@@ -198,7 +212,11 @@ describe('E2EIVerificationMessage', () => {
       });
 
       const {getByTestId} = render(
-        withTheme(<E2EIVerificationMessage message={message} conversation={conversation} />),
+        <ThemeProvider>
+          {defaultTranslateRootProviderWrapper({
+            children: <E2EIVerificationMessage message={message} conversation={conversation} />,
+          })}
+        </ThemeProvider>,
       );
 
       const elementMessageVerification = getByTestId('element-message-verification');
@@ -212,7 +230,11 @@ describe('E2EIVerificationMessage', () => {
       });
 
       const {getByTestId} = render(
-        withTheme(<E2EIVerificationMessage message={message} conversation={conversation} />),
+        <ThemeProvider>
+          {defaultTranslateRootProviderWrapper({
+            children: <E2EIVerificationMessage message={message} conversation={conversation} />,
+          })}
+        </ThemeProvider>,
       );
 
       const elementMessageVerification = getByTestId('element-message-verification');
@@ -226,7 +248,11 @@ describe('E2EIVerificationMessage', () => {
       });
 
       const {getByTestId} = render(
-        withTheme(<E2EIVerificationMessage message={message} conversation={conversation} />),
+        <ThemeProvider>
+          {defaultTranslateRootProviderWrapper({
+            children: <E2EIVerificationMessage message={message} conversation={conversation} />,
+          })}
+        </ThemeProvider>,
       );
 
       const elementMessageVerification = getByTestId('element-message-verification');
@@ -240,7 +266,11 @@ describe('E2EIVerificationMessage', () => {
       });
 
       const {getByTestId} = render(
-        withTheme(<E2EIVerificationMessage message={message} conversation={conversation} />),
+        <ThemeProvider>
+          {defaultTranslateRootProviderWrapper({
+            children: <E2EIVerificationMessage message={message} conversation={conversation} />,
+          })}
+        </ThemeProvider>,
       );
 
       const elementMessageVerification = getByTestId('element-message-verification');
@@ -254,7 +284,11 @@ describe('E2EIVerificationMessage', () => {
       });
 
       const {getByTestId} = render(
-        withTheme(<E2EIVerificationMessage message={message} conversation={conversation} />),
+        <ThemeProvider>
+          {defaultTranslateRootProviderWrapper({
+            children: <E2EIVerificationMessage message={message} conversation={conversation} />,
+          })}
+        </ThemeProvider>,
       );
 
       const elementMessageVerification = getByTestId('element-message-verification');
@@ -277,13 +311,16 @@ describe('E2EIVerificationMessage', () => {
           });
 
           const {container} = render(
-            withThemeAndRootContext(
-              <E2EIVerificationMessage
-                message={message}
-                conversation={createConversation({participatingUser: remoteUser})}
-              />,
-              translationRootProviderWrapper,
-            ),
+            <ThemeProvider>
+              {translationRootProviderWrapper({
+                children: (
+                  <E2EIVerificationMessage
+                    message={message}
+                    conversation={createConversation({participatingUser: remoteUser})}
+                  />
+                ),
+              })}
+            </ThemeProvider>,
           );
 
           const verificationMessageContent = getVerificationMessageContent(container);
@@ -305,13 +342,16 @@ describe('E2EIVerificationMessage', () => {
           });
 
           const {container} = render(
-            withThemeAndRootContext(
-              <E2EIVerificationMessage
-                message={message}
-                conversation={createConversation({participatingUser: remoteUser})}
-              />,
-              translationRootProviderWrapper,
-            ),
+            <ThemeProvider>
+              {translationRootProviderWrapper({
+                children: (
+                  <E2EIVerificationMessage
+                    message={message}
+                    conversation={createConversation({participatingUser: remoteUser})}
+                  />
+                ),
+              })}
+            </ThemeProvider>,
           );
 
           const verificationMessageContent = getVerificationMessageContent(container);
@@ -335,10 +375,11 @@ describe('E2EIVerificationMessage', () => {
           });
 
           const {container} = render(
-            withThemeAndRootContext(
-              <E2EIVerificationMessage message={message} conversation={createConversation({selfUser})} />,
-              translationRootProviderWrapper,
-            ),
+            <ThemeProvider>
+              {translationRootProviderWrapper({
+                children: <E2EIVerificationMessage message={message} conversation={createConversation({selfUser})} />,
+              })}
+            </ThemeProvider>,
           );
 
           expect(getLearnMoreLink(container)).toHaveTextContent('Learn more');
@@ -355,10 +396,11 @@ describe('E2EIVerificationMessage', () => {
           });
 
           const {container} = render(
-            withThemeAndRootContext(
-              <E2EIVerificationMessage message={message} conversation={createConversation()} />,
-              translationRootProviderWrapper,
-            ),
+            <ThemeProvider>
+              {translationRootProviderWrapper({
+                children: <E2EIVerificationMessage message={message} conversation={createConversation()} />,
+              })}
+            </ThemeProvider>,
           );
 
           expect(getLearnMoreLink(container)).toHaveTextContent('Learn more');
@@ -376,13 +418,16 @@ describe('E2EIVerificationMessage', () => {
         });
 
         const {container} = render(
-          withThemeAndRootContext(
-            <E2EIVerificationMessage
-              message={message}
-              conversation={createConversation({participatingUser: remoteUser})}
-            />,
-            translationRootProviderWrapper,
-          ),
+          <ThemeProvider>
+            {translationRootProviderWrapper({
+              children: (
+                <E2EIVerificationMessage
+                  message={message}
+                  conversation={createConversation({participatingUser: remoteUser})}
+                />
+              ),
+            })}
+          </ThemeProvider>,
         );
 
         const verificationMessageContent = getVerificationMessageContent(container);
@@ -407,13 +452,16 @@ describe('E2EIVerificationMessage', () => {
           });
 
           const {container} = render(
-            withThemeAndRootContext(
-              <E2EIVerificationMessage
-                message={message}
-                conversation={createConversation({participatingUser: remoteUser})}
-              />,
-              translationRootProviderWrapper,
-            ),
+            <ThemeProvider>
+              {translationRootProviderWrapper({
+                children: (
+                  <E2EIVerificationMessage
+                    message={message}
+                    conversation={createConversation({participatingUser: remoteUser})}
+                  />
+                ),
+              })}
+            </ThemeProvider>,
           );
 
           const verificationMessageContent = getVerificationMessageContent(container);
@@ -438,13 +486,16 @@ describe('E2EIVerificationMessage', () => {
           });
 
           const {container} = render(
-            withThemeAndRootContext(
-              <E2EIVerificationMessage
-                message={message}
-                conversation={createConversation({participatingUser: remoteUser})}
-              />,
-              translationRootProviderWrapper,
-            ),
+            <ThemeProvider>
+              {translationRootProviderWrapper({
+                children: (
+                  <E2EIVerificationMessage
+                    message={message}
+                    conversation={createConversation({participatingUser: remoteUser})}
+                  />
+                ),
+              })}
+            </ThemeProvider>,
           );
 
           const verificationMessageContent = getVerificationMessageContent(container);

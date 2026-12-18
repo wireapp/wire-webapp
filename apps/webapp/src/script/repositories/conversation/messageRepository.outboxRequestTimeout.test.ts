@@ -17,7 +17,10 @@
  *
  */
 
-import '../../../../test/vitest/webappLegacyTestSetup';
+import 'core-js/full/reflect';
+import 'core-js/stable/structured-clone';
+
+import '../../util/test/mock/wireEnvMock';
 
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {amplify} from 'amplify';

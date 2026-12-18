@@ -16,10 +16,15 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '../../../../../test/vitest/intersectionObserverTestSetup';
+import '@testing-library/jest-dom/vitest';
+import '../../../../../test/vitest/testIdAttributeTestSetup';
 
-import '../../../../../test/vitest/reactCleanupTestSetup';
+import 'core-js/full/reflect';
 
-import '../../../../../test/vitest/webappLegacyTestSetup';
+import '../../../util/test/mock/wireEnvMock';
+
+import '../../../../../test/vitest/reactTestSetup';
 
 import {afterAll, afterEach, beforeAll, describe, expect, it, vi} from 'vitest';
 
@@ -66,7 +71,8 @@ import {ConversationDetails} from './conversationDetails';
 import {TestFactory} from '../../../../../test/helper/testFactory';
 import {ActionsViewModel} from '../../../viewModel/actionsViewModel';
 import {MainViewModel} from '../../../viewModel/mainViewModel';
-import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
+
 import {PanelState} from '../rightSidebar';
 
 const testFactory = new TestFactory();
@@ -198,15 +204,18 @@ describe('ConversationDetails', () => {
     defaultProps.selfUser.teamId = selfUserTeamId;
     const togglePanel = vi.fn();
     const {getByTestId} = render(
-      withThemeAndRootContext(
-        <ConversationDetails
-          {...defaultProps}
-          activeConversation={conversation}
-          selfUser={defaultProps.selfUser}
-          togglePanel={togglePanel}
-        />,
-        rootProviderWrapper,
-      ),
+      <ThemeProvider>
+        {rootProviderWrapper({
+          children: (
+            <ConversationDetails
+              {...defaultProps}
+              activeConversation={conversation}
+              selfUser={defaultProps.selfUser}
+              togglePanel={togglePanel}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     expect(getByTestId('status-cells-info')).toHaveTextContent(expectedStatus);
@@ -226,10 +235,11 @@ describe('ConversationDetails', () => {
     const togglePanel = vi.fn();
 
     const view = render(
-      withThemeAndRootContext(
-        <ConversationDetails {...props} activeConversation={conversation} togglePanel={togglePanel} />,
-        rootProviderWrapper,
-      ),
+      <ThemeProvider>
+        {rootProviderWrapper({
+          children: <ConversationDetails {...props} activeConversation={conversation} togglePanel={togglePanel} />,
+        })}
+      </ThemeProvider>,
     );
 
     expect(view.getByTestId('go-shared-drive')).toBeInTheDocument();
@@ -245,10 +255,9 @@ describe('ConversationDetails', () => {
     const props = getDefaultParams();
 
     const view = render(
-      withThemeAndRootContext(
-        <ConversationDetails {...props} activeConversation={conversation} />,
-        rootProviderWrapper,
-      ),
+      <ThemeProvider>
+        {rootProviderWrapper({children: <ConversationDetails {...props} activeConversation={conversation} />})}
+      </ThemeProvider>,
     );
 
     expect(view.queryByTestId('go-shared-drive')).not.toBeInTheDocument();
@@ -264,10 +273,9 @@ describe('ConversationDetails', () => {
     props.teamState.teamFeatures({cells: {status: FEATURE_STATUS.ENABLED}} as FeatureList);
 
     const view = render(
-      withThemeAndRootContext(
-        <ConversationDetails {...props} activeConversation={conversation} />,
-        rootProviderWrapper,
-      ),
+      <ThemeProvider>
+        {rootProviderWrapper({children: <ConversationDetails {...props} activeConversation={conversation} />})}
+      </ThemeProvider>,
     );
 
     expect(view.getByTestId('go-shared-drive')).toBeInTheDocument();

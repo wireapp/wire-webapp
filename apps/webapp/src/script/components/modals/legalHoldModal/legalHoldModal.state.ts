@@ -20,10 +20,13 @@
 import {isUndefined} from '@sindresorhus/is';
 import {create} from 'zustand';
 
-import {LegalHoldModalType} from './legalHoldModal';
+import type {Conversation} from '../../../repositories/entity/conversation';
+import type {User} from '../../../repositories/entity/user/user';
 
-import {Conversation} from '../../../repositories/entity/conversation';
-import {User} from '../../../repositories/entity/user/user';
+export enum LegalHoldModalType {
+  REQUEST = 'request',
+  USERS = 'users',
+}
 
 type LegalHoldModalState = {
   type: LegalHoldModalType | null;

@@ -16,10 +16,15 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '@testing-library/jest-dom/vitest';
+import '../../../../test/vitest/testIdAttributeTestSetup';
+import '../../util/test/mock/wireEnvMock';
 
-import '../../../../test/vitest/reactCleanupTestSetup';
+import 'core-js/full/reflect';
 
-import '../../../../test/vitest/webappLegacyTestSetup';
+import {translate as translateForRootContext} from '../../util/localizerUtil/translate';
+
+import '../../../../test/vitest/reactTestSetup';
 
 import {act, fireEvent, render, type RenderResult} from '@testing-library/react';
 import {afterEach, describe, expect, it, vi} from 'vitest';
@@ -41,7 +46,8 @@ import {User} from '../../repositories/entity/user/user';
 import {TeamEntity} from '../../repositories/team/teamEntity';
 import {TeamState} from '../../repositories/team/teamState';
 import {UserState} from '../../repositories/user/userState';
-import {withTheme, withThemeAndRootContext} from '../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../uiKit/identity/theme/theme';
+
 import {translateForTest} from '../../util/test/translateForTest';
 import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 import {
@@ -53,6 +59,10 @@ import {noop} from 'noop-esm';
 
 import {ActionIdentifier, Actions, UserActions} from './userActions';
 import {SidebarTabs, useSidebarStore} from '../../page/leftSidebar/panels/conversations/useSidebarStore';
+
+const defaultTranslateRootProviderWrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({translate: translateForRootContext}),
+);
 
 const actionsViewModel = {
   open1to1Conversation: vi.fn(),
@@ -493,7 +503,9 @@ describe('UserActions', () => {
       isModal: true,
     };
 
-    const {queryByTestId} = renderWithRootProvider(withTheme(<UserActions {...props} />));
+    const {queryByTestId} = renderWithRootProvider(
+      <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <UserActions {...props} />})}</ThemeProvider>,
+    );
 
     const allActions = getAllActions(queryByTestId);
     expect(allActions).toHaveLength(1);
@@ -541,7 +553,7 @@ describe('UserActions', () => {
       const props = {actionsViewModel, isSelfActivated: true, onAction: noop, selfUser, user, isModal: true};
 
       const {getByTestId} = render(
-        withThemeAndRootContext(<UserActions {...props} />, pendingOnboardingEnabledWrapper),
+        <ThemeProvider>{pendingOnboardingEnabledWrapper({children: <UserActions {...props} />})}</ThemeProvider>,
       );
 
       const startConversationButton = getByTestId(ActionIdentifier[Actions.START_CONVERSATION]);
@@ -595,7 +607,7 @@ describe('UserActions', () => {
       const props = {actionsViewModel, isSelfActivated: true, onAction: noop, selfUser, user, isModal: true};
 
       const {getByTestId} = render(
-        withThemeAndRootContext(<UserActions {...props} />, pendingOnboardingEnabledWrapper),
+        <ThemeProvider>{pendingOnboardingEnabledWrapper({children: <UserActions {...props} />})}</ThemeProvider>,
       );
 
       const connectButton = getByTestId(ActionIdentifier[Actions.SEND_REQUEST]);
@@ -673,7 +685,9 @@ describe('UserActions', () => {
       user,
     };
 
-    const {queryByTestId} = renderWithRootProvider(withTheme(<UserActions {...props} />));
+    const {queryByTestId} = renderWithRootProvider(
+      <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <UserActions {...props} />})}</ThemeProvider>,
+    );
 
     const allActions = getAllActions(queryByTestId);
     expect(allActions).toHaveLength(1);
@@ -758,7 +772,9 @@ describe('UserActions', () => {
       isModal: true,
     };
 
-    const {queryByTestId} = renderWithRootProvider(withTheme(<UserActions {...props} />));
+    const {queryByTestId} = renderWithRootProvider(
+      <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <UserActions {...props} />})}</ThemeProvider>,
+    );
 
     const allActions = getAllActions(queryByTestId);
     expect(allActions).toHaveLength(2);

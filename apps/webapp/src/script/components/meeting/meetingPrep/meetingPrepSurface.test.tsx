@@ -16,17 +16,22 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '../../../../../test/vitest/intersectionObserverTestSetup';
+import '@testing-library/jest-dom/vitest';
+import '../../../util/test/mock/wireEnvMock';
 
-import '../../../../../test/vitest/reactCleanupTestSetup';
+import 'core-js/full/reflect';
+import '../../../../../test/vitest/teamStateTestSetup';
 
-import '../../../../../test/vitest/webappLegacyTestSetup';
+import '../../../../../test/vitest/reactTestSetup';
 
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import {Maybe, task} from 'true-myth';
 
-import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
+
 import {mediaDevicesStore} from '../../../repositories/media/useMediaDevicesStore';
 import {User} from '../../../repositories/entity/user/user';
 import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
@@ -93,27 +98,30 @@ const renderSurface = (
   );
 
   render(
-    withThemeAndRootContext(
-      <MeetingPrepSurface
-        titleId="meeting-prep"
-        meetingTitle="Design review"
-        meetingStartTime={meetingStartTime}
-        meetingEndTime={Maybe.nothing()}
-        isCallInProgress={false}
-        invitees={[]}
-        organizerId={Maybe.nothing()}
-        brandName="Wire"
-        onTestConnection={Maybe.nothing()}
-        participant={participant}
-        onCancel={onCancel}
-        onPermissionDenied={onPermissionDenied}
-        onJoin={onJoin}
-        requestPreviewStream={overrides.requestPreviewStream ?? pendingPreview}
-        releasePreviewStream={vi.fn()}
-        playSpeakerTest={vi.fn()}
-      />,
-      rootProviderWrapper,
-    ),
+    <ThemeProvider>
+      {rootProviderWrapper({
+        children: (
+          <MeetingPrepSurface
+            titleId="meeting-prep"
+            meetingTitle="Design review"
+            meetingStartTime={meetingStartTime}
+            meetingEndTime={Maybe.nothing()}
+            isCallInProgress={false}
+            invitees={[]}
+            organizerId={Maybe.nothing()}
+            brandName="Wire"
+            onTestConnection={Maybe.nothing()}
+            participant={participant}
+            onCancel={onCancel}
+            onPermissionDenied={onPermissionDenied}
+            onJoin={onJoin}
+            requestPreviewStream={overrides.requestPreviewStream ?? pendingPreview}
+            releasePreviewStream={vi.fn()}
+            playSpeakerTest={vi.fn()}
+          />
+        ),
+      })}
+    </ThemeProvider>,
   );
 
   return {fireAndForgetInvoker, onCancel, onJoin, onPermissionDenied};

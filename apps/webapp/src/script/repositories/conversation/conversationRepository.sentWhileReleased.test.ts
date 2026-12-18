@@ -17,7 +17,11 @@
  *
  */
 
-import '../../../../test/vitest/webappLegacyTestSetup';
+import 'fake-indexeddb/auto';
+
+import '../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
 
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
@@ -31,17 +35,36 @@ import {generateConversation} from '../../../../test/helper/conversationGenerato
 import {createMessageAddEvent} from '../../../../test/helper/eventGenerator';
 import {TestFactory} from '../../../../test/helper/testFactory';
 import {generateUser} from '../../../../test/helper/userGenerator';
+import {expectFireAndForgetInvokerErrorsForTest} from '../../commons/util/testUtils';
 
 describe('a message that is sent while its conversation is not loaded', () => {
   let testFactory: TestFactory;
+  let requestedUrls: string[] = [];
+  let expectedConversationUrl: string | undefined;
 
   beforeEach(async () => {
     testFactory = new TestFactory(createCoreTestFixture({backendFeatures: {isFederated: false}}));
+    requestedUrls = [];
+    testFactory.getApiClientForTest().transport.http.client.defaults.adapter = async config => {
+      if (expectedConversationUrl === undefined) {
+        throw new Error('A conversation request started before the expected conversation URL was set');
+      }
+
+      if (config.url !== expectedConversationUrl) {
+        throw new Error(`Unexpected API request: ${config.url ?? ''}`);
+      }
+
+      requestedUrls.push(config.url ?? '');
+
+      return {config, data: {}, headers: {}, status: 200, statusText: 'OK'};
+    };
     await testFactory.exposeConversationActors();
   });
 
-  afterEach(() => {
+  afterEach(async () => {
     testFactory.dispose();
+    await expectFireAndForgetInvokerErrorsForTest(testFactory.getFireAndForgetInvokerForTest());
+    expect(requestedUrls).toEqual([expectedConversationUrl]);
   });
 
   it('marks the conversation as read up to it and is loaded when the conversation is opened', async () => {
@@ -53,6 +76,7 @@ describe('a message that is sent while its conversation is not loaded', () => {
     vi.spyOn(conversationRepository['userRepository'], 'getUserById').mockResolvedValue(selfUser);
 
     const conversation = generateConversation({type: CONVERSATION_TYPE.REGULAR});
+    expectedConversationUrl = `/conversations/${conversation.qualifiedId.domain}/${conversation.id}`;
     const sentAt = '2026-01-01T00:05:00.000Z';
     const event = createMessageAddEvent({
       text: 'written offline',

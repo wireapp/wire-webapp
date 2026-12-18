@@ -23,10 +23,10 @@ import {useLegalHoldModalState} from '../components/modals/legalHoldModal/legalH
 import {PrimaryModal} from '../components/modals/primaryModal';
 import type {PrimaryModalTranslatedMessage} from '../components/modals/primaryModal/primaryModalTranslatedMessage';
 import {ConversationError} from '../error/conversationError';
-import {OPEN_CONVERSATION_DETAILS} from '../page/rightSidebar/rightSidebar';
 import {ConversationVerificationState} from '../repositories/conversation/conversationVerificationState';
 import type {Conversation} from '../repositories/entity/conversation';
 import type {Translate} from '../util/localizerUtil/translationTypes';
+import {WebAppEvents} from '../webAppEvents';
 
 export const showLegalHoldWarningModal = (
   conversationEntity: Conversation,
@@ -47,7 +47,7 @@ export const showLegalHoldWarningModal = (
     if (conversationDegraded) {
       secondaryAction.push({
         action: () => {
-          return amplify.publish(OPEN_CONVERSATION_DETAILS);
+          return amplify.publish(WebAppEvents.RIGHT_SIDEBAR.OPEN_CONVERSATION_DETAILS);
         },
         text: translate('legalHoldWarningSecondaryVerify'),
       });

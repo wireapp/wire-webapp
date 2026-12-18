@@ -16,10 +16,16 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '@testing-library/jest-dom/vitest';
+import '../../../../../test/vitest/testIdAttributeTestSetup';
 
-import '../../../../../test/vitest/reactCleanupTestSetup';
+import '../../../util/test/mock/wireEnvMock';
 
-import '../../../../../test/vitest/webappLegacyTestSetup';
+import 'core-js/full/reflect';
+
+import {translate as translateForRootContext} from '../../../util/localizerUtil/translate';
+
+import '../../../../../test/vitest/reactTestSetup';
 
 import {afterEach, describe, expect, it, vi} from 'vitest';
 
@@ -31,7 +37,8 @@ import {act, fireEvent, render, waitFor, type RenderResult} from '@testing-libra
 
 import {User} from '../../../repositories/entity/user/user';
 import {generateConversation} from '../../../../../test/helper/conversationGenerator';
-import {withTheme} from '../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
+
 import {translateForTest} from '../../../util/test/translateForTest';
 import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {
@@ -42,6 +49,10 @@ import {
 import {LeaveGroupAdminModal} from './leaveGroupAdminModal';
 import {useLeaveGroupAdminModalStore} from './useLeaveGroupAdminModalStore';
 
+const defaultTranslateRootProviderWrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({translate: translateForRootContext}),
+);
+
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),
 );
@@ -49,7 +60,11 @@ const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
 const renderModalWithRootProvider = (): RenderResult => {
   return render(
-    withTheme(<LeaveGroupAdminModal translate={translateForTest} fireAndForgetInvoker={fireAndForgetInvoker} />),
+    <ThemeProvider>
+      {defaultTranslateRootProviderWrapper({
+        children: <LeaveGroupAdminModal translate={translateForTest} fireAndForgetInvoker={fireAndForgetInvoker} />,
+      })}
+    </ThemeProvider>,
     {wrapper: rootProviderWrapper},
   );
 };

@@ -17,13 +17,16 @@
  *
  */
 
-import '../../../../../../test/vitest/reactCleanupTestSetup';
+import 'core-js/full/reflect';
 
-import '../../../../../../test/vitest/webappLegacyTestSetup';
+import '../../../../util/test/mock/wireEnvMock';
+
+import '../../../../../../test/vitest/reactTestSetup';
+import '@testing-library/jest-dom/vitest';
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {act, fireEvent, render, screen, type RenderResult} from '@testing-library/react';
-import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import {Maybe} from 'true-myth';
 import {ThemeProvider} from '../../../../uiKit/identity/theme/theme';
 
@@ -78,6 +81,45 @@ const setup = (
 };
 
 describe('TroubleshootingPreferences', () => {
+  const originalMatchMediaDescriptor = Object.getOwnPropertyDescriptor(window, 'matchMedia');
+
+  beforeAll(() => {
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: (query: string) => {
+        return {
+          addEventListener: () => {
+            return undefined;
+          },
+          addListener: () => {
+            return undefined;
+          },
+          dispatchEvent: () => {
+            return true;
+          },
+          matches: true,
+          media: query,
+          onchange: null,
+          removeEventListener: () => {
+            return undefined;
+          },
+          removeListener: () => {
+            return undefined;
+          },
+        };
+      },
+      writable: true,
+    });
+  });
+
+  afterAll(() => {
+    if (originalMatchMediaDescriptor === undefined) {
+      Reflect.deleteProperty(window, 'matchMedia');
+    } else {
+      Object.defineProperty(window, 'matchMedia', originalMatchMediaDescriptor);
+    }
+  });
+
   beforeEach(() => {
     vi.spyOn(Runtime, 'isChrome').mockReturnValue(false);
     vi.spyOn(Runtime, 'isEdge').mockReturnValue(false);

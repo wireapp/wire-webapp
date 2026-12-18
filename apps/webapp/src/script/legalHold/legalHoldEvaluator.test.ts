@@ -17,7 +17,9 @@
  *
  */
 
-import '../../../test/vitest/webappLegacyTestSetup';
+import '../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
 
 import {GenericMessageType} from '../core/conversation/genericMessageType';
 
@@ -27,6 +29,7 @@ import {CryptographyMapper} from '../repositories/cryptography/cryptographyMappe
 import {ClientEvent} from '../repositories/event/client';
 import {createMessageAddEvent} from '../../../test/helper/eventGenerator';
 import {createUuid} from '../util/uuid';
+import {createCoreTestFixture} from '../util/test/createCoreTestFixture';
 
 import * as LegalHoldEvaluator from './legalHoldEvaluator';
 import {beforeEach, describe, expect, it} from 'vitest';
@@ -51,7 +54,7 @@ describe('LegalHoldEvaluator', () => {
     let cryptographyMapper: CryptographyMapper;
 
     beforeEach(() => {
-      cryptographyMapper = new CryptographyMapper();
+      cryptographyMapper = new CryptographyMapper(createCoreTestFixture({}));
     });
 
     it('knows when a message has legal hold enabled', async () => {

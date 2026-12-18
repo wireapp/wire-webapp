@@ -16,8 +16,9 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '../../util/test/mock/wireEnvMock';
 
-import '../../../../test/vitest/webappLegacyTestSetup';
+import 'core-js/full/reflect';
 
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
@@ -27,7 +28,6 @@ import {STATE as CALL_STATE, CALL_TYPE, CONV_TYPE} from '@wireapp/avs';
 import {asyncNoop} from 'noop-esm';
 import {task} from 'true-myth';
 
-import {buildMediaDevicesHandler, createConversation, createSelfParticipant} from '../../auth/util/test/testUtil';
 import {joinMeetingCall, joinMeetingCallErrors, type JoinMeetingCallDeps} from './joinMeetingCall';
 import {unwrapErr} from '../../util/test/resultTestSupport';
 import {registerCallCanvasContextForTest} from '../../util/test/mock/callCanvas.mock';
@@ -37,28 +37,35 @@ import type {ConversationRepository} from '../../repositories/conversation/conve
 import type {ConversationState} from '../../repositories/conversation/conversationState';
 import type {CallingRepository} from '../../repositories/calling/callingRepository';
 import type {CallingViewModel} from '../../viewModel/callingViewModel';
+import {createMediaDevicesHandlerForTest} from '../../repositories/media/testSupport/mediaDevicesHandlerTestSupport';
+import {createConversationForTest} from '../../repositories/entity/testSupport/conversationEntityTestSupport';
+import {Participant} from '../../repositories/calling/participant';
+import {User} from '../../repositories/entity/user/user';
+import {translateForTest} from '../../util/test/translateForTest';
 
 const qualifiedConversationId = {domain: 'example.com', id: 'meeting-conversation-id'};
 const media = {cameraEnabled: true, microphoneEnabled: false};
 
 const createMeetingConversation = (): Conversation => {
-  return createConversation(
-    CONVERSATION_TYPE.REGULAR,
-    CONVERSATION_PROTOCOL.MLS,
-    qualifiedConversationId,
-    'meeting-group-id',
-  );
+  return createConversationForTest({
+    conversationType: CONVERSATION_TYPE.REGULAR,
+    protocol: CONVERSATION_PROTOCOL.MLS,
+    conversationId: qualifiedConversationId,
+    groupId: 'meeting-group-id',
+  });
 };
 
 const createIncomingCall = (conversation: Conversation): Call => {
-  const selfParticipant = createSelfParticipant();
+  const selfUser = new User('', '', translateForTest);
+  selfUser.isMe = true;
+  const selfParticipant = new Participant(selfUser, 'client1');
   const call = new Call(
     {domain: 'caller.com', id: 'caller-id'},
     conversation,
     CONV_TYPE.CONFERENCE_MLS,
     selfParticipant,
     CALL_TYPE.NORMAL,
-    buildMediaDevicesHandler(),
+    createMediaDevicesHandlerForTest(),
   );
   call.state(CALL_STATE.INCOMING);
   return call;
