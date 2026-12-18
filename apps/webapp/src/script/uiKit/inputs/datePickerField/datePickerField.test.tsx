@@ -20,7 +20,7 @@
 import '../../../../../test/vitest/reactTestSetup';
 import '@testing-library/jest-dom/vitest';
 import {parseDate} from '@internationalized/date';
-import {fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {describe, expect, it, type Mock, vi} from 'vitest';
 
@@ -83,7 +83,9 @@ describe('DatePickerField', () => {
     const user = userEvent.setup();
     renderDatePickerField();
 
-    screen.getByRole('button', {name: /Open calendar/}).focus();
+    act(() => {
+      screen.getByRole('button', {name: /Open calendar/}).focus();
+    });
     await user.keyboard('{Enter}');
 
     expect(screen.getByRole('dialog')).toBeInTheDocument();

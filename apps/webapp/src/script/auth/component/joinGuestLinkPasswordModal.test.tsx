@@ -127,7 +127,7 @@ describe('JoinGuestLinkPasswordModal', () => {
     const input = getByLabelText(/Conversation password/) as HTMLInputElement;
     const joinConversationButton = getByRole('button', {name: translate('guestLinkPasswordModal.joinConversation')});
     fireEvent.change(input, {target: {value: 'password'}});
-    joinConversationButton.click();
+    fireEvent.click(joinConversationButton);
     expect(onSubmitPasswordMock).toHaveBeenCalledWith('password');
   });
 

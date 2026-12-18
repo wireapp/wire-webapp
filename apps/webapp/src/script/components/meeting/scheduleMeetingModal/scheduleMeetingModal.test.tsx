@@ -316,7 +316,9 @@ describe('ScheduleMeetingModal', () => {
     });
 
     fireEvent.click(screen.getByRole('button', {name: 'meetings.action.scheduleMeeting'}));
-    await fireAndForgetInvoker.waitUntilAllSettled();
+    await act(async () => {
+      await fireAndForgetInvoker.waitUntilAllSettled();
+    });
 
     expect(scheduleMeeting).toHaveBeenCalledTimes(1);
     expect(scheduleMeeting.mock.calls[0][0].invitedEmails).toEqual([]);
@@ -346,7 +348,9 @@ describe('ScheduleMeetingModal', () => {
     });
 
     fireEvent.click(screen.getByRole('button', {name: 'meetings.scheduleModal.confirmChanges'}));
-    await fireAndForgetInvoker.waitUntilAllSettled();
+    await act(async () => {
+      await fireAndForgetInvoker.waitUntilAllSettled();
+    });
 
     expect(updateMeeting).toHaveBeenCalledTimes(1);
     expect(updateMeeting.mock.calls[0][0].invitedEmails).toEqual(['original@example.com']);

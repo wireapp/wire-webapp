@@ -29,7 +29,7 @@ import '@testing-library/jest-dom/vitest';
  */
 import {afterEach, describe, expect, it, vi} from 'vitest';
 
-import {fireEvent, render, RenderResult} from '@testing-library/react';
+import {cleanup, fireEvent, render, RenderResult} from '@testing-library/react';
 
 import {DetailViewModalFooter} from './detailViewModalFooter';
 
@@ -82,6 +82,7 @@ function renderFooter({
 
 describe('DetailViewModalFooter', () => {
   afterEach(() => {
+    cleanup();
     useNoInternetState.setState({hasNoInternet: false});
   });
 

@@ -22,7 +22,7 @@ import 'core-js/full/reflect';
 
 import '../../../../../test/vitest/reactTestSetup';
 
-import {act, renderHook} from '@testing-library/react';
+import {act, cleanup, renderHook} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 import {CALL_TYPE, CONV_TYPE, STATE as CALL_STATE} from '@wireapp/avs';
 import {Maybe} from 'true-myth';
@@ -84,6 +84,7 @@ describe('useMeetingPrepConversation', () => {
   });
 
   afterEach(() => {
+    cleanup();
     conversationState.conversations.removeAll();
     callState.calls.removeAll();
   });

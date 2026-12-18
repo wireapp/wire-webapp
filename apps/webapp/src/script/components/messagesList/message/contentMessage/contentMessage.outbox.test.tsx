@@ -30,7 +30,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import type {FunctionComponent, ReactNode} from 'react';
 
-import {act, fireEvent, render} from '@testing-library/react';
+import {act, cleanup, fireEvent, render} from '@testing-library/react';
 import ko from 'knockout';
 
 import {CONVERSATION_PROTOCOL} from '../../../../apiClient/team/feature/featureList.types';
@@ -391,6 +391,7 @@ describe.each([THEME_ID.LIGHT, THEME_ID.DARK])('content message with the outbox 
     });
 
     afterEach(() => {
+      cleanup();
       useNoInternetState.setState({hasNoInternet: false});
     });
 

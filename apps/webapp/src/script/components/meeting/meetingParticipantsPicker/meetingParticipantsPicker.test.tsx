@@ -356,7 +356,14 @@ describe('MeetingParticipantsPicker', () => {
   });
 
   it('does not send email queries to remote people search', async () => {
-    const searchByName = vi.fn().mockResolvedValue([]);
+    const aliceSearchStarted = Promise.withResolvers<void>();
+    const searchByName = vi.fn().mockImplementation((query: string) => {
+      if (query === 'Alice') {
+        aliceSearchStarted.resolve();
+      }
+
+      return Promise.resolve([]);
+    });
     render(
       <ThemeProvider>
         {rootProviderWrapper({children: <ControlledPicker initialEmails={[]} searchByName={searchByName} />})}
@@ -364,15 +371,20 @@ describe('MeetingParticipantsPicker', () => {
     );
 
     fireEvent.change(getSearchInput(), {target: {value: 'guest@test.copm'}});
-    await new Promise(resolve => {
-      setTimeout(resolve, 400);
+    await act(async () => {
+      await new Promise<void>(resolve => {
+        setTimeout(resolve, 400);
+      });
+      await fireAndForgetInvoker.waitUntilAllSettled();
     });
     expect(searchByName).not.toHaveBeenCalled();
 
     fireEvent.change(getSearchInput(), {target: {value: 'Alice'}});
-    await waitFor(() => {
-      expect(searchByName).toHaveBeenCalledWith('Alice', undefined);
+    await act(async () => {
+      await aliceSearchStarted.promise;
+      await fireAndForgetInvoker.waitUntilAllSettled();
     });
+    expect(searchByName).toHaveBeenCalledWith('Alice', undefined);
   });
 
   it('keeps @handle searches available on non-federated backends', async () => {
@@ -456,8 +468,9 @@ describe('MeetingParticipantsPicker', () => {
     await user.type(getSearchInput(PARTICIPANTS_LABEL_WITH_COUNT), 'invalid@{Enter}');
     expect(screen.getByRole('alert')).toHaveTextContent('meetings.scheduleModal.emailInvalid');
 
-    act(() => {
+    await act(async () => {
       container.resolve(TeamStateClass).teamFeatures({meetingsPremium: {status: FEATURE_STATUS.DISABLED}});
+      await fireAndForgetInvoker.waitUntilAllSettled();
     });
 
     const input = getSearchInput(PARTICIPANTS_LABEL_WITH_COUNT);

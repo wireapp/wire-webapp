@@ -207,12 +207,17 @@ describe('MeetingPrepPanel', () => {
   it('leaves Escape to the rest of the page when focus is elsewhere', () => {
     const {onModalKeyDown} = renderInsideModal();
     fireEvent.click(screen.getByTestId('encrypted-badge'));
+    expect(screen.getByTestId('call-security-explainer')).toBeInTheDocument();
+
     const joinButton = screen.getByTestId('meeting-prep-join');
-    joinButton.focus();
+    act(() => {
+      joinButton.focus();
+    });
+    expect(screen.queryByTestId('call-security-explainer')).toBeNull();
+
     fireEvent.keyDown(joinButton, {key: 'Escape'});
 
     expect(onModalKeyDown).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId('call-security-explainer')).toBeInTheDocument();
   });
 
   it('hides the explainer link when no support URL is configured', () => {
