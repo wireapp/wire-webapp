@@ -231,7 +231,7 @@
     "i18next-scanner": "4.8.0",
     "js-yaml": "4.3.3",
     "jscpd": "5.4.3",
-    "jsdom": "31.0.1",
+    "jsdom": "31.3.0",
     "jsdom-worker": "0.3.0",
     "less": "4.9.1",
     "less-loader": "13.1.2",
