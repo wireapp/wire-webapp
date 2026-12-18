@@ -15,10 +15,13 @@
  * You should have received a copy of the GNU General Public License
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
+import '@testing-library/jest-dom/vitest';
+import 'core-js/full/reflect';
+
+import './../../../../util/test/mock/wireEnvMock';
 
 import '../../../../../../test/vitest/reactCleanupTestSetup';
-
-import '../../../../../../test/vitest/webappLegacyTestSetup';
+import './../../../../../../test/vitest/reactActTestSetup';
 
 import {describe, expect, it, vi} from 'vitest';
 import type {ComponentProps} from 'react';
@@ -31,7 +34,8 @@ import type {ClientRepository} from '../../../../repositories/client/clientRepos
 import type {CryptographyRepository} from '../../../../repositories/cryptography/cryptographyRepository';
 import {User} from '../../../../repositories/entity/user/user';
 import type {MessageRepository} from '../../../../repositories/conversation/messageRepository';
-import {withThemeAndRootContext} from '../../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../../uiKit/identity/theme/theme';
+
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -113,10 +117,11 @@ describe('DeviceDetails', () => {
       },
       () => {
         const {container} = render(
-          withThemeAndRootContext(
-            <DeviceDetails {...createDeviceDetailsPropertiesForTest('Alice')} />,
-            translationRootProviderWrapper,
-          ),
+          <ThemeProvider>
+            {translationRootProviderWrapper({
+              children: <DeviceDetails {...createDeviceDetailsPropertiesForTest('Alice')} />,
+            })}
+          </ThemeProvider>,
         );
         const headline = getDeviceDetailsHeadline(container);
         const strong = headline.querySelector('strong');
@@ -136,10 +141,11 @@ describe('DeviceDetails', () => {
       },
       () => {
         const {container} = render(
-          withThemeAndRootContext(
-            <DeviceDetails {...createDeviceDetailsPropertiesForTest('Alice')} />,
-            translationRootProviderWrapper,
-          ),
+          <ThemeProvider>
+            {translationRootProviderWrapper({
+              children: <DeviceDetails {...createDeviceDetailsPropertiesForTest('Alice')} />,
+            })}
+          </ThemeProvider>,
         );
         const headline = getDeviceDetailsHeadline(container);
         const strong = headline.querySelector('strong');
@@ -154,10 +160,11 @@ describe('DeviceDetails', () => {
     'keeps an HTML-looking user name opaque in the React headline',
     withTranslationStrings(en, () => {
       const {container} = render(
-        withThemeAndRootContext(
-          <DeviceDetails {...createDeviceDetailsPropertiesForTest('R&D <Test>')} />,
-          translationRootProviderWrapper,
-        ),
+        <ThemeProvider>
+          {translationRootProviderWrapper({
+            children: <DeviceDetails {...createDeviceDetailsPropertiesForTest('R&D <Test>')} />,
+          })}
+        </ThemeProvider>,
       );
       const headline = getDeviceDetailsHeadline(container);
 
@@ -170,10 +177,11 @@ describe('DeviceDetails', () => {
     'keeps translation-looking user names literal without nested strong elements',
     withTranslationStrings(en, () => {
       const {container} = render(
-        withThemeAndRootContext(
-          <DeviceDetails {...createDeviceDetailsPropertiesForTest('[bold]Admin[/bold]')} />,
-          translationRootProviderWrapper,
-        ),
+        <ThemeProvider>
+          {translationRootProviderWrapper({
+            children: <DeviceDetails {...createDeviceDetailsPropertiesForTest('[bold]Admin[/bold]')} />,
+          })}
+        </ThemeProvider>,
       );
       const headline = getDeviceDetailsHeadline(container);
 
@@ -195,10 +203,11 @@ describe('DeviceDetails', () => {
       },
       () => {
         const {container} = render(
-          withThemeAndRootContext(
-            <DeviceDetails {...createDeviceDetailsPropertiesForTest('Alice')} />,
-            translationRootProviderWrapper,
-          ),
+          <ThemeProvider>
+            {translationRootProviderWrapper({
+              children: <DeviceDetails {...createDeviceDetailsPropertiesForTest('Alice')} />,
+            })}
+          </ThemeProvider>,
         );
         const headline = getDeviceDetailsHeadline(container);
 
@@ -217,10 +226,11 @@ describe('DeviceDetails', () => {
       },
       () => {
         const {container} = render(
-          withThemeAndRootContext(
-            <DeviceDetails {...createDeviceDetailsPropertiesForTest('Alice')} />,
-            translationRootProviderWrapper,
-          ),
+          <ThemeProvider>
+            {translationRootProviderWrapper({
+              children: <DeviceDetails {...createDeviceDetailsPropertiesForTest('Alice')} />,
+            })}
+          </ThemeProvider>,
         );
         const headline = getDeviceDetailsHeadline(container);
         const actualText = headline.textContent;
@@ -236,10 +246,11 @@ describe('DeviceDetails', () => {
     'keeps the existing how-to link unchanged',
     withTranslationStrings(en, () => {
       const {getByText} = render(
-        withThemeAndRootContext(
-          <DeviceDetails {...createDeviceDetailsPropertiesForTest('Alice')} />,
-          translationRootProviderWrapper,
-        ),
+        <ThemeProvider>
+          {translationRootProviderWrapper({
+            children: <DeviceDetails {...createDeviceDetailsPropertiesForTest('Alice')} />,
+          })}
+        </ThemeProvider>,
       );
       const howToLink = getByText('How do I do that?');
       const supportUrl = Config.getConfig().URL.SUPPORT.PRIVACY_VERIFY_FINGERPRINT;

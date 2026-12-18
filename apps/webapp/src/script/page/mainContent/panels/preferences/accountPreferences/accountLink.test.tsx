@@ -16,16 +16,19 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import './../../../../../../../test/vitest/testIdAttributeTestSetup';
+
+import {translate as translateForRootContext} from '../../../../../util/localizerUtil/translate';
 
 import '../../../../../../../test/vitest/reactCleanupTestSetup';
-
-import '../../../../../../../test/vitest/webappLegacyTestSetup';
+import './../../../../../../../test/vitest/reactActTestSetup';
 
 import {fireEvent, render, screen} from '@testing-library/react';
 
 import {describe, expect, it, vi} from 'vitest';
 
-import {withTheme} from '../../../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../../../uiKit/identity/theme/theme';
+
 import {translateForTest} from '../../../../../util/test/translateForTest';
 import {
   createRootContextValueForTest,
@@ -35,6 +38,10 @@ import {
 import {AccountLink} from './accountLink';
 
 import * as utils from '../../../../../util/clipboardUtil';
+
+const defaultTranslateRootProviderWrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({translate: translateForRootContext}),
+);
 
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),
@@ -47,7 +54,12 @@ describe('AccountLink', () => {
       return text;
     });
 
-    render(withTheme(<AccountLink label="test" value="test-value" />), {wrapper: rootProviderWrapper});
+    render(
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({children: <AccountLink label="test" value="test-value" />})}
+      </ThemeProvider>,
+      {wrapper: rootProviderWrapper},
+    );
 
     const button = await screen.findByRole('button');
     fireEvent.click(button);
@@ -57,7 +69,12 @@ describe('AccountLink', () => {
   });
 
   it('renders elements correctly', () => {
-    render(withTheme(<AccountLink label="test" value="test-value" />), {wrapper: rootProviderWrapper});
+    render(
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({children: <AccountLink label="test" value="test-value" />})}
+      </ThemeProvider>,
+      {wrapper: rootProviderWrapper},
+    );
     const label = screen.getByTestId('label-profile-link');
     const value = screen.getByTestId('profile-link');
     const button = screen.getByTestId('do-copy-profile-link');

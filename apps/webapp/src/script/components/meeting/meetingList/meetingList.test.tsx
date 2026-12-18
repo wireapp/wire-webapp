@@ -16,10 +16,15 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '@testing-library/jest-dom/vitest';
+import '../../../../../test/vitest/testIdAttributeTestSetup';
+import '../../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+import '../../../../../test/vitest/teamStateTestSetup';
 
 import '../../../../../test/vitest/reactCleanupTestSetup';
-
-import '../../../../../test/vitest/webappLegacyTestSetup';
+import './../../../../../test/vitest/reactActTestSetup';
 
 import {describe, expect, it, vi} from 'vitest';
 import {useMemo} from 'react';
@@ -33,7 +38,8 @@ import type {UseMeetingListVirtualizer} from './useMeetingListVirtualizer';
 import type {MeetingStoreState} from '../meetingStore/createMeetingStore';
 import {MeetingStoreProvider} from '../meetingStore/meetingStoreProvider';
 import type {MeetingSeries} from '../types/meetingSeries';
-import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
+
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -153,18 +159,21 @@ const renderMeetingList = (
   const meetingStore = createMeetingStoreForTest();
 
   return render(
-    withThemeAndRootContext(
-      <MeetingStoreProvider store={meetingStore}>
-        <MeetingList
-          canManageMeetings={props.canManageMeetings ?? true}
-          {...props}
-          onRefresh={props.onRefresh ?? vi.fn()}
-          selfUser={props.selfUser}
-          useMeetingListVirtualizer={useMeetingListVirtualizer}
-        />
-      </MeetingStoreProvider>,
-      rootProviderWrapper,
-    ),
+    <ThemeProvider>
+      {rootProviderWrapper({
+        children: (
+          <MeetingStoreProvider store={meetingStore}>
+            <MeetingList
+              canManageMeetings={props.canManageMeetings ?? true}
+              {...props}
+              onRefresh={props.onRefresh ?? vi.fn()}
+              selfUser={props.selfUser}
+              useMeetingListVirtualizer={useMeetingListVirtualizer}
+            />
+          </MeetingStoreProvider>
+        ),
+      })}
+    </ThemeProvider>,
   );
 };
 

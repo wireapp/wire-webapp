@@ -16,10 +16,13 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '@testing-library/jest-dom/vitest';
+import '../../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
 
 import '../../../../../test/vitest/reactCleanupTestSetup';
-
-import '../../../../../test/vitest/webappLegacyTestSetup';
+import './../../../../../test/vitest/reactActTestSetup';
 
 import {act, fireEvent, render, screen, waitFor, within} from '@testing-library/react';
 import {describe, expect, it, type Mock, vi} from 'vitest';
@@ -36,7 +39,8 @@ import {task} from 'true-myth';
 import {asyncNoop, noop} from 'noop-esm';
 
 import {Conversation} from '../../../repositories/entity/conversation';
-import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
+
 import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {
   createRootContextValueForTest,
@@ -56,7 +60,7 @@ const wrapper = createRootProviderWrapperForTest(
 );
 
 function wrapManualMigrationDetails(element: ReactElement): ReactElement {
-  return withThemeAndRootContext(element, wrapper);
+  return <ThemeProvider>{wrapper({children: element})}</ThemeProvider>;
 }
 const createConversation = (protocol = CONVERSATION_PROTOCOL.PROTEUS): Conversation => {
   const conversation = new Conversation('conversation', 'example.com', protocol, translateForTest);

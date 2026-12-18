@@ -16,8 +16,13 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '@testing-library/jest-dom/vitest';
+import '../../../../../../../../test/vitest/intersectionObserverTestSetup';
 
-import '../../../../../../../../test/vitest/webappLegacyTestSetup';
+import '../../../../../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+import './../../../../../../../../test/vitest/reactActTestSetup';
 
 import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import {useMemo, useState, type FunctionComponent, type ReactElement} from 'react';
@@ -32,7 +37,8 @@ import {ChatPdfModalToken, type ChatPdfModalComponent} from './chatPdfModal';
 
 import {FileFullscreenModal} from '../../../../../fileFullscreenModal/fileFullscreenModal';
 
-import {withThemeAndRootContext} from '../../../../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../../../../uiKit/identity/theme/theme';
+
 import {AssetRemoteData} from '../../../../../../repositories/assets/assetRemoteData';
 import {translateForTest} from '../../../../../../util/test/translateForTest';
 import {
@@ -153,16 +159,19 @@ describe('PdfAssetPreview', () => {
       }),
     );
     render(
-      withThemeAndRootContext(
-        <PreviewHarness
-          useRegisteredModal
-          thumbnailResource={makeResource('thumbnail')}
-          originalResource={makeResource('original')}
-          label="Open report.pdf"
-          loadAsset={loadAsset}
-        />,
-        wrapper,
-      ),
+      <ThemeProvider>
+        {wrapper({
+          children: (
+            <PreviewHarness
+              useRegisteredModal
+              thumbnailResource={makeResource('thumbnail')}
+              originalResource={makeResource('original')}
+              label="Open report.pdf"
+              loadAsset={loadAsset}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
     enterViewport();
 
@@ -186,16 +195,19 @@ describe('PdfAssetPreview', () => {
       }),
     );
     render(
-      withThemeAndRootContext(
-        <PreviewHarness
-          FullscreenModalComponent={FileFullscreenModal}
-          thumbnailResource={makeResource('thumbnail')}
-          originalResource={makeResource('original')}
-          label="Open report.pdf"
-          loadAsset={loadAsset}
-        />,
-        wrapper,
-      ),
+      <ThemeProvider>
+        {wrapper({
+          children: (
+            <PreviewHarness
+              FullscreenModalComponent={FileFullscreenModal}
+              thumbnailResource={makeResource('thumbnail')}
+              originalResource={makeResource('original')}
+              label="Open report.pdf"
+              loadAsset={loadAsset}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
     enterViewport();
 

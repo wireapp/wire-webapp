@@ -16,10 +16,19 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '../../../../../test/vitest/testIdAttributeTestSetup';
+
+import '@testing-library/jest-dom/vitest';
+
+import {translate as translateForRootContext} from '../../../util/localizerUtil/translate';
+
+import {
+  createRootContextValueForTest,
+  createRootProviderWrapperForTest,
+} from '../../../page/testSupport/rootContextTestSupport';
 
 import '../../../../../test/vitest/reactCleanupTestSetup';
-
-import '../../../../../test/vitest/webappLegacyTestSetup';
+import './../../../../../test/vitest/reactActTestSetup';
 
 import {fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
@@ -29,9 +38,13 @@ import {
   mockedUseFileVersions,
 } from '../../../../../test/runnerFixtures/fileHistoryModal.mocks';
 
-import {withTheme} from '../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
 
 import {FileHistoryModal} from './fileHistoryModal';
+
+const defaultTranslateRootProviderWrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({translate: translateForRootContext}),
+);
 
 describe('FileHistoryModal', () => {
   const mockHideModal = vi.fn();
@@ -65,7 +78,9 @@ describe('FileHistoryModal', () => {
   });
 
   it('should not render when modal is closed', () => {
-    const {container} = render(withTheme(<FileHistoryModal />));
+    const {container} = render(
+      <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <FileHistoryModal />})}</ThemeProvider>,
+    );
     expect(container.querySelector('[data-uie-name="file-history-modal"]')).not.toBeInTheDocument();
   });
 
@@ -75,7 +90,7 @@ describe('FileHistoryModal', () => {
       isOpen: true,
     });
 
-    render(withTheme(<FileHistoryModal />));
+    render(<ThemeProvider>{defaultTranslateRootProviderWrapper({children: <FileHistoryModal />})}</ThemeProvider>);
 
     expect(screen.getByTestId('file-history-header')).toBeInTheDocument();
     expect(screen.getByTestId('file-history-content')).toBeInTheDocument();
@@ -91,7 +106,7 @@ describe('FileHistoryModal', () => {
       isLoading: true,
     });
 
-    render(withTheme(<FileHistoryModal />));
+    render(<ThemeProvider>{defaultTranslateRootProviderWrapper({children: <FileHistoryModal />})}</ThemeProvider>);
 
     expect(screen.getByTestId('file-loader')).toBeInTheDocument();
     expect(screen.queryByTestId('file-history-content')).not.toBeInTheDocument();
@@ -107,7 +122,7 @@ describe('FileHistoryModal', () => {
       toBeRestoredVersionId: 'version-123',
     });
 
-    render(withTheme(<FileHistoryModal />));
+    render(<ThemeProvider>{defaultTranslateRootProviderWrapper({children: <FileHistoryModal />})}</ThemeProvider>);
 
     expect(screen.getByText('cells.versionHistory.restoreModal.title')).toBeInTheDocument();
     expect(screen.getByText('cells.versionHistory.restoreModal.description')).toBeInTheDocument();
@@ -125,7 +140,7 @@ describe('FileHistoryModal', () => {
       toBeRestoredVersionId: 'version-123',
     });
 
-    render(withTheme(<FileHistoryModal />));
+    render(<ThemeProvider>{defaultTranslateRootProviderWrapper({children: <FileHistoryModal />})}</ThemeProvider>);
 
     const cancelButton = screen.getByText('cells.versionHistory.restoreModal.cancel');
     fireEvent.click(cancelButton);
@@ -143,7 +158,7 @@ describe('FileHistoryModal', () => {
       toBeRestoredVersionId: 'version-123',
     });
 
-    render(withTheme(<FileHistoryModal />));
+    render(<ThemeProvider>{defaultTranslateRootProviderWrapper({children: <FileHistoryModal />})}</ThemeProvider>);
 
     const restoreButton = screen.getByText('cells.versionHistory.restoreModal.confirm');
     fireEvent.click(restoreButton);
@@ -162,7 +177,7 @@ describe('FileHistoryModal', () => {
       isLoading: true,
     });
 
-    render(withTheme(<FileHistoryModal />));
+    render(<ThemeProvider>{defaultTranslateRootProviderWrapper({children: <FileHistoryModal />})}</ThemeProvider>);
 
     // When loading is true, confirm button text is not visible (replaced by spinner)
     expect(screen.queryByText('cells.versionHistory.restoreModal.confirm')).not.toBeInTheDocument();
@@ -181,7 +196,7 @@ describe('FileHistoryModal', () => {
       toBeRestoredVersionId: 'version-123',
     });
 
-    render(withTheme(<FileHistoryModal />));
+    render(<ThemeProvider>{defaultTranslateRootProviderWrapper({children: <FileHistoryModal />})}</ThemeProvider>);
 
     const closeButton = screen.getByRole('button', {name: 'cells.versionHistory.closeAriaLabel'});
     fireEvent.click(closeButton);
@@ -197,7 +212,7 @@ describe('FileHistoryModal', () => {
       isOpen: true,
     });
 
-    render(withTheme(<FileHistoryModal />));
+    render(<ThemeProvider>{defaultTranslateRootProviderWrapper({children: <FileHistoryModal />})}</ThemeProvider>);
 
     const modal = screen.getByRole('dialog', {hidden: true});
     fireEvent.keyDown(modal, {key: 'Escape', code: 'Escape'});
@@ -222,7 +237,7 @@ describe('FileHistoryModal', () => {
       fileInfo,
     });
 
-    render(withTheme(<FileHistoryModal />));
+    render(<ThemeProvider>{defaultTranslateRootProviderWrapper({children: <FileHistoryModal />})}</ThemeProvider>);
 
     expect(screen.getByText(fileInfo.name)).toBeInTheDocument();
   });
@@ -233,7 +248,9 @@ describe('FileHistoryModal', () => {
       isOpen: true,
     });
 
-    const {rerender} = render(withTheme(<FileHistoryModal />));
+    const {rerender} = render(
+      <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <FileHistoryModal />})}</ThemeProvider>,
+    );
 
     // Default state uses fileHistoryModalWrapperCss
     let modal = screen.getByRole('dialog', {hidden: true});
@@ -245,7 +262,7 @@ describe('FileHistoryModal', () => {
       toBeRestoredVersionId: 'version-123',
     });
 
-    rerender(withTheme(<FileHistoryModal />));
+    rerender(<ThemeProvider>{defaultTranslateRootProviderWrapper({children: <FileHistoryModal />})}</ThemeProvider>);
     modal = screen.getByRole('dialog', {hidden: true});
     expect(modal).toBeInTheDocument();
   });

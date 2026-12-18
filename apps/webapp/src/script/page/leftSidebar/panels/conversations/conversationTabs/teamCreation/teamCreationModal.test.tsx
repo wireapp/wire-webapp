@@ -16,10 +16,17 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '@testing-library/jest-dom/vitest';
+import '../../../../../../../../test/vitest/testIdAttributeTestSetup';
+
+import '../../../../../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+
+import {translate as translateForRootContext} from '../../../../../../util/localizerUtil/translate';
 
 import '../../../../../../../../test/vitest/reactCleanupTestSetup';
-
-import '../../../../../../../../test/vitest/webappLegacyTestSetup';
+import './../../../../../../../../test/vitest/reactActTestSetup';
 
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 
@@ -29,7 +36,8 @@ import {act} from 'react';
 
 import {fireEvent, render, waitFor, type RenderResult} from '@testing-library/react';
 
-import {withTheme} from '../../../../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../../../../uiKit/identity/theme/theme';
+
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -38,6 +46,10 @@ import {
 import {TeamCreationModal} from './teamCreationModal';
 import {useTeamCreationModal} from './useTeamCreationModal';
 import {translateForTest} from '../../../../../../util/test/translateForTest';
+
+const defaultTranslateRootProviderWrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({translate: translateForRootContext}),
+);
 
 const testIdentifiers = {
   doContinue: 'do-continue',
@@ -60,7 +72,11 @@ describe('TeamCreationModal', () => {
   const renderTeamCreationModal = (): RenderResult => {
     useTeamCreationModal.setState({isModalOpen: true});
     return render(
-      withTheme(<TeamCreationModal onClose={onCloseMock} onSuccess={onSuccessMock} userName={userName} />),
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: <TeamCreationModal onClose={onCloseMock} onSuccess={onSuccessMock} userName={userName} />,
+        })}
+      </ThemeProvider>,
       {
         wrapper: rootProviderWrapper,
       },

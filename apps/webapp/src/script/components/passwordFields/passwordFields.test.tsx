@@ -16,6 +16,13 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
+import {translate as translateForRootContext} from '../../util/localizerUtil/translate';
+
+import {
+  createRootContextValueForTest,
+  createRootProviderWrapperForTest,
+} from '../../page/testSupport/rootContextTestSupport';
+
 import '@testing-library/jest-dom/vitest';
 
 import '../../../../test/vitest/intersectionObserverTestSetup';
@@ -38,7 +45,11 @@ import {StyledApp} from '../../uiKit/layout/styledApp/styledApp';
 import {translateForTest} from '../../util/test/translateForTest';
 
 import {PasswordFields} from './passwordFields';
-import {withTheme} from '../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../uiKit/identity/theme/theme';
+
+const defaultTranslateRootProviderWrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({translate: translateForRootContext}),
+);
 
 expect.extend({toBeRequired, toHaveAttribute} as unknown as Parameters<typeof expect.extend>[0]);
 
@@ -103,19 +114,23 @@ describe('PasswordFields', () => {
 
   it('keeps clear buttons in optional meeting password fields', () => {
     render(
-      withTheme(
-        <PasswordFields
-          translate={translateForTest}
-          required={false}
-          passwordValue="secret"
-          passwordValueRef={{current: null}}
-          onPasswordValueChange={vi.fn()}
-          isPasswordInputMarkInvalid={false}
-          passwordConfirmationValue="secret"
-          onPasswordConfirmationChange={vi.fn()}
-          isPasswordConfirmationMarkInvalid={false}
-        />,
-      ),
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: (
+            <PasswordFields
+              translate={translateForTest}
+              required={false}
+              passwordValue="secret"
+              passwordValueRef={{current: null}}
+              onPasswordValueChange={vi.fn()}
+              isPasswordInputMarkInvalid={false}
+              passwordConfirmationValue="secret"
+              onPasswordConfirmationChange={vi.fn()}
+              isPasswordConfirmationMarkInvalid={false}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     expect(screen.getAllByRole('button', {name: 'password.clear'})).toHaveLength(2);
@@ -144,18 +159,22 @@ describe('PasswordFields', () => {
     const onPasswordValueChange = vi.fn();
     const onPasswordConfirmationChange = vi.fn();
     render(
-      withTheme(
-        <PasswordFields
-          translate={translateForTest}
-          passwordValue="secret"
-          passwordValueRef={{current: null}}
-          onPasswordValueChange={onPasswordValueChange}
-          isPasswordInputMarkInvalid={false}
-          passwordConfirmationValue="secret"
-          onPasswordConfirmationChange={onPasswordConfirmationChange}
-          isPasswordConfirmationMarkInvalid={false}
-        />,
-      ),
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: (
+            <PasswordFields
+              translate={translateForTest}
+              passwordValue="secret"
+              passwordValueRef={{current: null}}
+              onPasswordValueChange={onPasswordValueChange}
+              isPasswordInputMarkInvalid={false}
+              passwordConfirmationValue="secret"
+              onPasswordConfirmationChange={onPasswordConfirmationChange}
+              isPasswordConfirmationMarkInvalid={false}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     const clearButtons = screen.getAllByRole('button', {name: 'password.clear'});
@@ -186,7 +205,7 @@ describe('PasswordFields', () => {
         />
       );
     };
-    render(withTheme(<ControlledFields />));
+    render(<ThemeProvider>{defaultTranslateRootProviderWrapper({children: <ControlledFields />})}</ThemeProvider>);
 
     fireEvent.click(screen.getAllByRole('button', {name: 'password.clear'})[0]);
     expect(screen.getByTestId('guest-link-password')).toHaveFocus();

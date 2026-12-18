@@ -16,15 +16,18 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import './../../../../../../../test/vitest/reactActTestSetup';
+import './../../../../../util/test/mock/wireEnvMock';
 
-import '../../../../../../../test/vitest/webappLegacyTestSetup';
+import {translate as translateForRootContext} from '../../../../../util/localizerUtil/translate';
 
 import '../../../../../../../test/runnerFixtures/tabAndFilterSettings.mocks';
 
 import {cleanup, fireEvent, render, waitFor} from '@testing-library/react';
 
 import {Config} from '../../../../../config';
-import {withTheme} from '../../../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../../../uiKit/identity/theme/theme';
+
 import {translateForTest} from '../../../../../util/test/translateForTest';
 import {
   createRootContextValueForTest,
@@ -35,6 +38,10 @@ import {afterEach, beforeEach, describe, expect, it, type MockedFunction} from '
 
 import {TabAndFilterSettings} from './tabAndFilterSettings';
 import {SidebarTabs, useSidebarStore} from '../useSidebarStore';
+
+const defaultTranslateRootProviderWrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({translate: translateForRootContext}),
+);
 
 describe('TabAndFilterSettings', () => {
   const mockedUseChannelsFeatureFlag = useChannelsFeatureFlag as MockedFunction<typeof useChannelsFeatureFlag>;
@@ -69,9 +76,12 @@ describe('TabAndFilterSettings', () => {
   });
 
   it('opens the dropdown and toggles a tab visibility', async () => {
-    const {getByTitle, getByText} = render(withTheme(<TabAndFilterSettings />), {
-      wrapper: rootProviderWrapper,
-    });
+    const {getByTitle, getByText} = render(
+      <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <TabAndFilterSettings />})}</ThemeProvider>,
+      {
+        wrapper: rootProviderWrapper,
+      },
+    );
 
     fireEvent.click(getByTitle('tabsFilterTooltip'));
 
@@ -93,9 +103,12 @@ describe('TabAndFilterSettings', () => {
       shouldShowChannelTab: true,
     });
 
-    const {getByTitle, getAllByRole} = render(withTheme(<TabAndFilterSettings />), {
-      wrapper: rootProviderWrapper,
-    });
+    const {getByTitle, getAllByRole} = render(
+      <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <TabAndFilterSettings />})}</ThemeProvider>,
+      {
+        wrapper: rootProviderWrapper,
+      },
+    );
 
     fireEvent.click(getByTitle('tabsFilterTooltip'));
 

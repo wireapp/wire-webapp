@@ -16,10 +16,17 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '@testing-library/jest-dom/vitest';
+import '../../../../../../../test/vitest/testIdAttributeTestSetup';
+
+import 'core-js/full/reflect';
+
+import './../../../../../util/test/mock/wireEnvMock';
+
+import {translate as translateForRootContext} from '../../../../../util/localizerUtil/translate';
 
 import '../../../../../../../test/vitest/reactCleanupTestSetup';
-
-import '../../../../../../../test/vitest/webappLegacyTestSetup';
+import './../../../../../../../test/vitest/reactActTestSetup';
 
 import {render, screen} from '@testing-library/react';
 
@@ -29,7 +36,8 @@ import {PropertiesRepository} from '../../../../../repositories/properties/prope
 import {AppLockRepository} from '../../../../../repositories/user/appLockRepository';
 import {AppLockState} from '../../../../../repositories/user/appLockState';
 import {Config} from '../../../../../config';
-import {withTheme} from '../../../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../../../uiKit/identity/theme/theme';
+
 import {translateForTest} from '../../../../../util/test/translateForTest';
 import {
   createRootContextValueForTest,
@@ -38,6 +46,10 @@ import {
 import ko from 'knockout';
 
 import {PrivacySection} from './privacySection';
+
+const defaultTranslateRootProviderWrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({translate: translateForRootContext}),
+);
 
 const createMockAppLockState = (overrides?: Partial<AppLockState>): AppLockState => {
   const hasPassphrase = ko.observable(false);
@@ -122,13 +134,17 @@ describe('PrivacySection', () => {
       const appLockRepository = createMockAppLockRepository();
 
       render(
-        withTheme(
-          <PrivacySection
-            appLockRepository={appLockRepository}
-            appLockState={appLockState}
-            propertiesRepository={propertiesRepository}
-          />,
-        ),
+        <ThemeProvider>
+          {defaultTranslateRootProviderWrapper({
+            children: (
+              <PrivacySection
+                appLockRepository={appLockRepository}
+                appLockState={appLockState}
+                propertiesRepository={propertiesRepository}
+              />
+            ),
+          })}
+        </ThemeProvider>,
         {wrapper: rootProviderWrapper},
       );
 
@@ -145,13 +161,17 @@ describe('PrivacySection', () => {
       const appLockRepository = createMockAppLockRepository();
 
       render(
-        withTheme(
-          <PrivacySection
-            appLockRepository={appLockRepository}
-            appLockState={appLockState}
-            propertiesRepository={propertiesRepository}
-          />,
-        ),
+        <ThemeProvider>
+          {defaultTranslateRootProviderWrapper({
+            children: (
+              <PrivacySection
+                appLockRepository={appLockRepository}
+                appLockState={appLockState}
+                propertiesRepository={propertiesRepository}
+              />
+            ),
+          })}
+        </ThemeProvider>,
         {wrapper: rootProviderWrapper},
       );
 
@@ -190,13 +210,17 @@ describe('PrivacySection', () => {
           const appLockRepository = createMockAppLockRepository();
 
           render(
-            withTheme(
-              <PrivacySection
-                appLockRepository={appLockRepository}
-                appLockState={appLockState}
-                propertiesRepository={propertiesRepository}
-              />,
-            ),
+            <ThemeProvider>
+              {defaultTranslateRootProviderWrapper({
+                children: (
+                  <PrivacySection
+                    appLockRepository={appLockRepository}
+                    appLockState={appLockState}
+                    propertiesRepository={propertiesRepository}
+                  />
+                ),
+              })}
+            </ThemeProvider>,
             {wrapper: rootProviderWrapper},
           );
 
@@ -217,13 +241,17 @@ describe('PrivacySection', () => {
           const appLockRepository = createMockAppLockRepository();
 
           render(
-            withTheme(
-              <PrivacySection
-                appLockRepository={appLockRepository}
-                appLockState={appLockState}
-                propertiesRepository={propertiesRepository}
-              />,
-            ),
+            <ThemeProvider>
+              {defaultTranslateRootProviderWrapper({
+                children: (
+                  <PrivacySection
+                    appLockRepository={appLockRepository}
+                    appLockState={appLockState}
+                    propertiesRepository={propertiesRepository}
+                  />
+                ),
+              })}
+            </ThemeProvider>,
             {wrapper: rootProviderWrapper},
           );
 
@@ -255,13 +283,17 @@ describe('PrivacySection', () => {
           const appLockRepository = createMockAppLockRepository();
 
           render(
-            withTheme(
-              <PrivacySection
-                appLockRepository={appLockRepository}
-                appLockState={appLockState}
-                propertiesRepository={propertiesRepository}
-              />,
-            ),
+            <ThemeProvider>
+              {defaultTranslateRootProviderWrapper({
+                children: (
+                  <PrivacySection
+                    appLockRepository={appLockRepository}
+                    appLockState={appLockState}
+                    propertiesRepository={propertiesRepository}
+                  />
+                ),
+              })}
+            </ThemeProvider>,
             {wrapper: rootProviderWrapper},
           );
 
@@ -290,13 +322,17 @@ describe('PrivacySection', () => {
           const appLockRepository = createMockAppLockRepository();
 
           render(
-            withTheme(
-              <PrivacySection
-                appLockRepository={appLockRepository}
-                appLockState={appLockState}
-                propertiesRepository={propertiesRepository}
-              />,
-            ),
+            <ThemeProvider>
+              {defaultTranslateRootProviderWrapper({
+                children: (
+                  <PrivacySection
+                    appLockRepository={appLockRepository}
+                    appLockState={appLockState}
+                    propertiesRepository={propertiesRepository}
+                  />
+                ),
+              })}
+            </ThemeProvider>,
             {wrapper: rootProviderWrapper},
           );
 
@@ -323,13 +359,17 @@ describe('PrivacySection', () => {
           const appLockRepository = createMockAppLockRepository();
 
           render(
-            withTheme(
-              <PrivacySection
-                appLockRepository={appLockRepository}
-                appLockState={appLockState}
-                propertiesRepository={propertiesRepository}
-              />,
-            ),
+            <ThemeProvider>
+              {defaultTranslateRootProviderWrapper({
+                children: (
+                  <PrivacySection
+                    appLockRepository={appLockRepository}
+                    appLockState={appLockState}
+                    propertiesRepository={propertiesRepository}
+                  />
+                ),
+              })}
+            </ThemeProvider>,
             {wrapper: rootProviderWrapper},
           );
 
@@ -368,13 +408,17 @@ describe('PrivacySection', () => {
         const appLockRepository = createMockAppLockRepository();
 
         render(
-          withTheme(
-            <PrivacySection
-              appLockRepository={appLockRepository}
-              appLockState={appLockState}
-              propertiesRepository={propertiesRepository}
-            />,
-          ),
+          <ThemeProvider>
+            {defaultTranslateRootProviderWrapper({
+              children: (
+                <PrivacySection
+                  appLockRepository={appLockRepository}
+                  appLockState={appLockState}
+                  propertiesRepository={propertiesRepository}
+                />
+              ),
+            })}
+          </ThemeProvider>,
           {wrapper: rootProviderWrapper},
         );
 
@@ -400,13 +444,17 @@ describe('PrivacySection', () => {
         const appLockRepository = createMockAppLockRepository();
 
         render(
-          withTheme(
-            <PrivacySection
-              appLockRepository={appLockRepository}
-              appLockState={appLockState}
-              propertiesRepository={propertiesRepository}
-            />,
-          ),
+          <ThemeProvider>
+            {defaultTranslateRootProviderWrapper({
+              children: (
+                <PrivacySection
+                  appLockRepository={appLockRepository}
+                  appLockState={appLockState}
+                  propertiesRepository={propertiesRepository}
+                />
+              ),
+            })}
+          </ThemeProvider>,
           {wrapper: rootProviderWrapper},
         );
 
@@ -442,13 +490,17 @@ describe('PrivacySection', () => {
         const appLockRepository = createMockAppLockRepository();
 
         render(
-          withTheme(
-            <PrivacySection
-              appLockRepository={appLockRepository}
-              appLockState={appLockState}
-              propertiesRepository={propertiesRepository}
-            />,
-          ),
+          <ThemeProvider>
+            {defaultTranslateRootProviderWrapper({
+              children: (
+                <PrivacySection
+                  appLockRepository={appLockRepository}
+                  appLockState={appLockState}
+                  propertiesRepository={propertiesRepository}
+                />
+              ),
+            })}
+          </ThemeProvider>,
           {wrapper: rootProviderWrapper},
         );
 
@@ -483,13 +535,17 @@ describe('PrivacySection', () => {
         const appLockRepository = createMockAppLockRepository();
 
         render(
-          withTheme(
-            <PrivacySection
-              appLockRepository={appLockRepository}
-              appLockState={appLockState}
-              propertiesRepository={propertiesRepository}
-            />,
-          ),
+          <ThemeProvider>
+            {defaultTranslateRootProviderWrapper({
+              children: (
+                <PrivacySection
+                  appLockRepository={appLockRepository}
+                  appLockState={appLockState}
+                  propertiesRepository={propertiesRepository}
+                />
+              ),
+            })}
+          </ThemeProvider>,
           {wrapper: rootProviderWrapper},
         );
 
@@ -522,13 +578,17 @@ describe('PrivacySection', () => {
         const appLockRepository = createMockAppLockRepository();
 
         render(
-          withTheme(
-            <PrivacySection
-              appLockRepository={appLockRepository}
-              appLockState={appLockState}
-              propertiesRepository={propertiesRepository}
-            />,
-          ),
+          <ThemeProvider>
+            {defaultTranslateRootProviderWrapper({
+              children: (
+                <PrivacySection
+                  appLockRepository={appLockRepository}
+                  appLockState={appLockState}
+                  propertiesRepository={propertiesRepository}
+                />
+              ),
+            })}
+          </ThemeProvider>,
           {wrapper: rootProviderWrapper},
         );
 
@@ -561,13 +621,17 @@ describe('PrivacySection', () => {
         const appLockRepository = createMockAppLockRepository();
 
         render(
-          withTheme(
-            <PrivacySection
-              appLockRepository={appLockRepository}
-              appLockState={appLockState}
-              propertiesRepository={propertiesRepository}
-            />,
-          ),
+          <ThemeProvider>
+            {defaultTranslateRootProviderWrapper({
+              children: (
+                <PrivacySection
+                  appLockRepository={appLockRepository}
+                  appLockState={appLockState}
+                  propertiesRepository={propertiesRepository}
+                />
+              ),
+            })}
+          </ThemeProvider>,
           {wrapper: rootProviderWrapper},
         );
 
@@ -600,13 +664,17 @@ describe('PrivacySection', () => {
         const appLockRepository = createMockAppLockRepository();
 
         render(
-          withTheme(
-            <PrivacySection
-              appLockRepository={appLockRepository}
-              appLockState={appLockState}
-              propertiesRepository={propertiesRepository}
-            />,
-          ),
+          <ThemeProvider>
+            {defaultTranslateRootProviderWrapper({
+              children: (
+                <PrivacySection
+                  appLockRepository={appLockRepository}
+                  appLockState={appLockState}
+                  propertiesRepository={propertiesRepository}
+                />
+              ),
+            })}
+          </ThemeProvider>,
           {wrapper: rootProviderWrapper},
         );
 

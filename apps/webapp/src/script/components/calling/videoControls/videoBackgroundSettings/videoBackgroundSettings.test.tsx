@@ -16,10 +16,15 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '@testing-library/jest-dom/vitest';
+import '../../../../../../test/vitest/testIdAttributeTestSetup';
+
+import './../../../../util/test/mock/wireEnvMock';
+
+import {translate as translateForRootContext} from '../../../../util/localizerUtil/translate';
 
 import '../../../../../../test/vitest/reactCleanupTestSetup';
-
-import '../../../../../../test/vitest/webappLegacyTestSetup';
+import './../../../../../../test/vitest/reactActTestSetup';
 
 import {fireEvent, render, type RenderResult} from '@testing-library/react';
 
@@ -31,9 +36,13 @@ import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../../page/testSupport/rootContextTestSupport';
-import {withTheme} from '../../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../../uiKit/identity/theme/theme';
 
 import {getBackgroundEffectLabel, VideoBackgroundSettings} from './videoBackgroundSettings';
+
+const defaultTranslateRootProviderWrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({translate: translateForRootContext}),
+);
 
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),
@@ -70,7 +79,12 @@ describe('VideoBackgroundSettings', () => {
   });
 
   const renderComponent = (props = {}): RenderResult => {
-    return render(withTheme(<VideoBackgroundSettings {...defaultProps} {...props} />), {wrapper: rootProviderWrapper});
+    return render(
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({children: <VideoBackgroundSettings {...defaultProps} {...props} />})}
+      </ThemeProvider>,
+      {wrapper: rootProviderWrapper},
+    );
   };
 
   it('renders video background settings wrapper', () => {

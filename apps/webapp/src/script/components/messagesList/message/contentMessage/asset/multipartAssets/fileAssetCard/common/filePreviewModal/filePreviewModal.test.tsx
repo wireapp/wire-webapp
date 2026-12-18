@@ -7,10 +7,13 @@
  * the Free Software Foundation, either version 3 of the License, or
  * (at your option) any later version.
  */
+import '@testing-library/jest-dom/vitest';
+import '../../../../../../../../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
 
 import '../../../../../../../../../../../test/vitest/reactCleanupTestSetup';
-
-import '../../../../../../../../../../../test/vitest/webappLegacyTestSetup';
+import './../../../../../../../../../../../test/vitest/reactActTestSetup';
 
 import {render, screen, type RenderResult} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
@@ -21,7 +24,8 @@ import {
   CellsSelfUserDriveRoleProvider,
 } from '../../../../../../../../conversation/conversationCells/common/cellsSelfUserDriveRole/cellsSelfUserDriveRoleContext';
 import {CellsRepository} from '../../../../../../../../../repositories/cells/cellsRepository';
-import {withThemeAndRootContext} from '../../../../../../../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../../../../../../../uiKit/identity/theme/theme';
+
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -52,12 +56,15 @@ const renderFilePreviewModal = (): RenderResult => {
   );
 
   return render(
-    withThemeAndRootContext(
-      <CellsSelfUserDriveRoleProvider selfUserDriveRole={CELLS_SELF_USER_DRIVE_ROLE.VIEWER}>
-        <FilePreviewModal {...defaultProps} />
-      </CellsSelfUserDriveRoleProvider>,
-      rootProviderWrapper,
-    ),
+    <ThemeProvider>
+      {rootProviderWrapper({
+        children: (
+          <CellsSelfUserDriveRoleProvider selfUserDriveRole={CELLS_SELF_USER_DRIVE_ROLE.VIEWER}>
+            <FilePreviewModal {...defaultProps} />
+          </CellsSelfUserDriveRoleProvider>
+        ),
+      })}
+    </ThemeProvider>,
   );
 };
 

@@ -17,8 +17,10 @@
  *
  */
 
-import '../../../../test/vitest/reactCleanupTestSetup';
+import {translate as translateForRootContext} from '../../util/localizerUtil/translate';
 
+import '../../util/test/mock/resizeObserver.mock';
+import '../../../../test/vitest/reactCleanupTestSetup';
 import '../../../../test/vitest/webappLegacyTestSetup';
 
 import {afterEach, describe, expect, it, vi} from 'vitest';
@@ -36,12 +38,33 @@ import {translateForTest} from '../../util/test/translateForTest';
 
 import {MainContent} from './mainContent';
 
-import {withTheme} from '../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../uiKit/identity/theme/theme';
+
 import {MainViewModel} from '../../viewModel/mainViewModel';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
-import {createRootContextValueForTest} from '../testSupport/rootContextTestSupport';
+import {createRootContextValueForTest, createRootProviderWrapperForTest} from '../testSupport/rootContextTestSupport';
 import {RootProvider} from '../rootProvider';
 import {ContentState, useAppState} from '../useAppState';
+
+Object.defineProperty(window, 'matchMedia', {
+  value: vi.fn((query: string): MediaQueryList => {
+    return {
+      addEventListener: vi.fn(),
+      addListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+      matches: true,
+      media: query,
+      onchange: null,
+      removeEventListener: vi.fn(),
+      removeListener: vi.fn(),
+    } as MediaQueryList;
+  }),
+  writable: true,
+});
+
+const defaultTranslateRootProviderWrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({translate: translateForRootContext}),
+);
 
 const mockDevicesHandler = {
   availableDevices: (): (MediaDeviceInfo | ElectronDesktopCapturerSource)[] => {
@@ -91,18 +114,22 @@ describe('Preferences', () => {
     const {setContentState} = useAppState.getState();
 
     render(
-      withTheme(
-        <RootProvider
-          value={createRootContextValueForTest({
-            translate: translateForTest,
-            isFeatureToggleEnabled: isFeatureToggleDisabledForTest,
-            mainViewModel,
-            clock,
-          })}
-        >
-          <MainContent {...defaultParams} />
-        </RootProvider>,
-      ),
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: (
+            <RootProvider
+              value={createRootContextValueForTest({
+                translate: translateForTest,
+                isFeatureToggleEnabled: isFeatureToggleDisabledForTest,
+                mainViewModel,
+                clock,
+              })}
+            >
+              <MainContent {...defaultParams} />
+            </RootProvider>
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     expect(screen.queryByText('accessibility.headings.preferencesAbout')).toBeNull();

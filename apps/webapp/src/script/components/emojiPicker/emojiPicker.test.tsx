@@ -16,46 +16,64 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '@testing-library/jest-dom/vitest';
+
+import './../../../../test/vitest/testIdAttributeTestSetup';
+
+import {translate as translateForRootContext} from '../../util/localizerUtil/translate';
+
+import {
+  createRootContextValueForTest,
+  createRootProviderWrapperForTest,
+} from '../../page/testSupport/rootContextTestSupport';
 
 import '../../../../test/vitest/reactCleanupTestSetup';
-
-import '../../../../test/vitest/webappLegacyTestSetup';
+import './../../../../test/vitest/reactActTestSetup';
 
 import {describe, expect, it, vi} from 'vitest';
 import React from 'react';
 
 import {render, waitFor} from '@testing-library/react';
 
-import {withTheme} from '../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../uiKit/identity/theme/theme';
+
 import {translateForTest} from '../../util/test/translateForTest';
 
 import {EmojiPicker} from './emojiPicker';
 
 import {handleClickOutsideOfInputBar} from '../inputBar/util/clickHandlers';
 
+const defaultTranslateRootProviderWrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({translate: translateForRootContext}),
+);
+
 describe('EmojiPicker', () => {
   it('marks the dialog as ignored for input bar outside-click handling', async () => {
     const wrapperRef = React.createRef<HTMLDivElement>();
     const {getByTestId} = render(
-      withTheme(
-        <div ref={wrapperRef}>
-          <EmojiPicker
-            translate={translateForTest}
-            posX={100}
-            posY={100}
-            onKeyPress={() => {
-              return undefined;
-            }}
-            resetActionMenuStates={() => {
-              return undefined;
-            }}
-            wrapperRef={wrapperRef}
-            handleReactionClick={() => {
-              return undefined;
-            }}
-          />
-        </div>,
-      ),
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: (
+            <div ref={wrapperRef}>
+              <EmojiPicker
+                translate={translateForTest}
+                posX={100}
+                posY={100}
+                onKeyPress={() => {
+                  return undefined;
+                }}
+                resetActionMenuStates={() => {
+                  return undefined;
+                }}
+                wrapperRef={wrapperRef}
+                handleReactionClick={() => {
+                  return undefined;
+                }}
+              />
+            </div>
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     await waitFor(() => {
@@ -69,25 +87,29 @@ describe('EmojiPicker', () => {
     const wrapperRef = React.createRef<HTMLDivElement>();
     const handleOutsideClick = vi.fn();
     const {getByTestId} = render(
-      withTheme(
-        <div ref={wrapperRef}>
-          <EmojiPicker
-            translate={translateForTest}
-            posX={100}
-            posY={100}
-            onKeyPress={() => {
-              return undefined;
-            }}
-            resetActionMenuStates={() => {
-              return undefined;
-            }}
-            wrapperRef={wrapperRef}
-            handleReactionClick={() => {
-              return undefined;
-            }}
-          />
-        </div>,
-      ),
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: (
+            <div ref={wrapperRef}>
+              <EmojiPicker
+                translate={translateForTest}
+                posX={100}
+                posY={100}
+                onKeyPress={() => {
+                  return undefined;
+                }}
+                resetActionMenuStates={() => {
+                  return undefined;
+                }}
+                wrapperRef={wrapperRef}
+                handleReactionClick={() => {
+                  return undefined;
+                }}
+              />
+            </div>
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     await waitFor(() => {

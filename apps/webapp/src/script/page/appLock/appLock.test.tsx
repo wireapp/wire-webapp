@@ -16,10 +16,15 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '@testing-library/jest-dom/vitest';
+import '../../../../test/vitest/testIdAttributeTestSetup';
+
+import '../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
 
 import '../../../../test/vitest/reactCleanupTestSetup';
-
-import '../../../../test/vitest/webappLegacyTestSetup';
+import './../../../../test/vitest/reactActTestSetup';
 
 import {act, render} from '@testing-library/react';
 import {describe, expect, it, vi} from 'vitest';
@@ -37,13 +42,18 @@ import {TeamState} from '../../repositories/team/teamState';
 import {AppLockCrypto, AppLockRepository} from '../../repositories/user/appLockRepository';
 import {AppLockState} from '../../repositories/user/appLockState';
 import {UserState} from '../../repositories/user/userState';
-import {withTheme, withThemeAndRootContext} from '../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../uiKit/identity/theme/theme';
+
 import {createRootContextValueForTest, createRootProviderWrapperForTest} from '../testSupport/rootContextTestSupport';
 import {setStrings, translate} from '../../util/localizerUtil/translate';
 import {translateForTest} from '../../util/test/translateForTest';
 import {createUuid} from '../../util/uuid';
 
 import {AppLock, APPLOCK_STATE} from './appLock';
+
+const defaultTranslateRootProviderWrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({translate: translate}),
+);
 
 const clientRepository = {} as unknown as ClientRepository;
 const translationRootProviderWrapper = createRootProviderWrapperForTest(createRootContextValueForTest({translate}));
@@ -134,7 +144,9 @@ describe('AppLock', () => {
         clientRepository,
       };
 
-      const {getByTestId} = render(withThemeAndRootContext(<AppLock {...props} />, translationRootProviderWrapper));
+      const {getByTestId} = render(
+        <ThemeProvider>{translationRootProviderWrapper({children: <AppLock {...props} />})}</ThemeProvider>,
+      );
       const setupMessage = getByTestId('label-applock-set-text');
 
       expect(setupMessage).toHaveTextContent('Wire will lock itself after 1 minute of inactivity.');
@@ -161,7 +173,9 @@ describe('AppLock', () => {
           clientRepository,
         };
 
-        const {getByTestId} = render(withThemeAndRootContext(<AppLock {...props} />, translationRootProviderWrapper));
+        const {getByTestId} = render(
+          <ThemeProvider>{translationRootProviderWrapper({children: <AppLock {...props} />})}</ThemeProvider>,
+        );
         const setupMessage = getByTestId('label-applock-set-text');
 
         expect(setupMessage).toHaveTextContent('<img src="example">Wire will lock itself.Enter your passcode.');
@@ -182,7 +196,9 @@ describe('AppLock', () => {
         clientRepository,
       };
 
-      const {queryByTestId} = render(withTheme(<AppLock {...props} />));
+      const {queryByTestId} = render(
+        <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <AppLock {...props} />})}</ThemeProvider>,
+      );
 
       const appLockModal = queryByTestId('applock-modal');
       expect(appLockModal).toBe(null);
@@ -196,13 +212,17 @@ describe('AppLock', () => {
     appLockState.isActivatedInPreferences(true);
 
     render(
-      withTheme(
-        <AppLock
-          appLockRepository={appLockRepository}
-          appLockState={appLockState}
-          clientRepository={clientRepository}
-        />,
-      ),
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: (
+            <AppLock
+              appLockRepository={appLockRepository}
+              appLockState={appLockState}
+              clientRepository={clientRepository}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     act(() => {
@@ -226,7 +246,9 @@ describe('AppLock', () => {
         clientRepository,
       };
 
-      const {getByTestId} = render(withTheme(<AppLock {...props} />));
+      const {getByTestId} = render(
+        <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <AppLock {...props} />})}</ThemeProvider>,
+      );
 
       const appLockModalBody = getByTestId('applock-modal-body');
       expect(appLockModalBody.getAttribute('data-uie-value')).toEqual(APPLOCK_STATE.LOCKED);
@@ -245,7 +267,9 @@ describe('AppLock', () => {
         clientRepository,
       };
 
-      const {getByTestId} = render(withTheme(<AppLock {...props} />));
+      const {getByTestId} = render(
+        <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <AppLock {...props} />})}</ThemeProvider>,
+      );
 
       act(() => {
         amplify.publish(WebAppEvents.PREFERENCES.CHANGE_APP_LOCK_PASSPHRASE);
@@ -267,7 +291,9 @@ describe('AppLock', () => {
         clientRepository,
       };
 
-      const {getByTestId} = render(withTheme(<AppLock {...props} />));
+      const {getByTestId} = render(
+        <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <AppLock {...props} />})}</ThemeProvider>,
+      );
 
       act(() => {
         amplify.publish(WebAppEvents.PREFERENCES.CHANGE_APP_LOCK_PASSPHRASE);
@@ -291,7 +317,9 @@ describe('AppLock', () => {
       clientRepository,
     };
 
-    const {getByTestId} = render(withTheme(<AppLock {...props} />));
+    const {getByTestId} = render(
+      <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <AppLock {...props} />})}</ThemeProvider>,
+    );
 
     const appLockModal = getByTestId('applock-modal');
     expect(window.getComputedStyle(appLockModal).getPropertyValue('display')).toBe('flex');

@@ -16,10 +16,15 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '@testing-library/jest-dom/vitest';
+import '../../../../../test/vitest/testIdAttributeTestSetup';
+
+import 'core-js/full/reflect';
+
+import './../../../util/test/mock/wireEnvMock';
 
 import '../../../../../test/vitest/reactCleanupTestSetup';
-
-import '../../../../../test/vitest/webappLegacyTestSetup';
+import './../../../../../test/vitest/reactActTestSetup';
 
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 
@@ -35,7 +40,8 @@ import {generateUser as generateUserEntity} from '../../../../../test/helper/use
 import en from '../../../../i18n/en-US.json';
 import {MemberMessage as MemberMessageEntity} from '../../../repositories/entity/message/memberMessage';
 import {User} from '../../../repositories/entity/user/user';
-import {withTheme, withThemeAndRootContext} from '../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
+
 import {SystemMessageType} from '../../../message/systemMessageType';
 import {
   createRootContextValueForTest,
@@ -45,6 +51,10 @@ import {setStrings, translate} from '../../../util/localizerUtil/translate';
 
 import {MemberMessage} from './memberMessage';
 import {CONFIG} from './memberMessage/messageContent';
+
+const defaultTranslateRootProviderWrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({translate: translate}),
+);
 
 function generateUser(
   qualifiedId?: Parameters<typeof generateUserEntity>[0],
@@ -130,7 +140,10 @@ describe('MemberMessage', () => {
       ]),
     };
 
-    const {getByTestId} = render(withTheme(<MemberMessage {...props} />), {wrapper: rootProviderWrapper});
+    const {getByTestId} = render(
+      <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <MemberMessage {...props} />})}</ThemeProvider>,
+      {wrapper: rootProviderWrapper},
+    );
     expect(getByTestId('element-connected-message')).not.toBeNull();
   });
 
@@ -142,7 +155,10 @@ describe('MemberMessage', () => {
       isSelfDeletingMessagesOff: true,
     };
 
-    const {getByText} = render(withTheme(<MemberMessage {...props} />), {wrapper: rootProviderWrapper});
+    const {getByText} = render(
+      <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <MemberMessage {...props} />})}</ThemeProvider>,
+      {wrapper: rootProviderWrapper},
+    );
     expect(getByText('Self-deleting messages are off')).toBeInTheDocument();
   });
 
@@ -154,7 +170,10 @@ describe('MemberMessage', () => {
       isSelfDeletingMessagesOff: false,
     };
 
-    const {queryByText} = render(withTheme(<MemberMessage {...props} />), {wrapper: rootProviderWrapper});
+    const {queryByText} = render(
+      <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <MemberMessage {...props} />})}</ThemeProvider>,
+      {wrapper: rootProviderWrapper},
+    );
     expect(queryByText('Self-deleting messages are off')).not.toBeInTheDocument();
   });
 
@@ -167,7 +186,10 @@ describe('MemberMessage', () => {
       isCellsConversation: true,
     };
 
-    const {getByText} = render(withTheme(<MemberMessage {...props} />), {wrapper: rootProviderWrapper});
+    const {getByText} = render(
+      <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <MemberMessage {...props} />})}</ThemeProvider>,
+      {wrapper: rootProviderWrapper},
+    );
     expect(getByText('Self-deleting messages are off')).toBeInTheDocument();
   });
 
@@ -180,9 +202,12 @@ describe('MemberMessage', () => {
       isCellsConversation: true,
     };
 
-    const {container, getByText, getByTitle} = render(withTheme(<MemberMessage {...props} />), {
-      wrapper: rootProviderWrapper,
-    });
+    const {container, getByText, getByTitle} = render(
+      <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <MemberMessage {...props} />})}</ThemeProvider>,
+      {
+        wrapper: rootProviderWrapper,
+      },
+    );
     // Both banners should be visible
     expect(
       getByTitle('Shared Drive is on. You have editor access. People outside your team only have viewer access.'),
@@ -200,7 +225,10 @@ describe('MemberMessage', () => {
       isSelfGuest: true,
     };
 
-    const {container, getByTitle} = render(withTheme(<MemberMessage {...props} />), {wrapper: rootProviderWrapper});
+    const {container, getByTitle} = render(
+      <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <MemberMessage {...props} />})}</ThemeProvider>,
+      {wrapper: rootProviderWrapper},
+    );
 
     expect(
       getByTitle('Shared Drive is on. You can view, but you can’t upload, edit, or manage files.'),
@@ -220,7 +248,10 @@ describe('MemberMessage', () => {
         message,
       };
 
-      const {getByText} = render(withTheme(<MemberMessage {...props} />), {wrapper: rootProviderWrapper});
+      const {getByText} = render(
+        <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <MemberMessage {...props} />})}</ThemeProvider>,
+        {wrapper: rootProviderWrapper},
+      );
       users.forEach(user => {
         expect(getByText(user.name())).not.toBeNull();
       });
@@ -239,7 +270,10 @@ describe('MemberMessage', () => {
         message,
       };
 
-      const {getByText, container} = render(withTheme(<MemberMessage {...props} />), {wrapper: rootProviderWrapper});
+      const {getByText, container} = render(
+        <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <MemberMessage {...props} />})}</ThemeProvider>,
+        {wrapper: rootProviderWrapper},
+      );
 
       expect(container.querySelectorAll('strong')).toHaveLength(CONFIG.REDUCED_USERS_COUNT + 1);
       const showMoreButton = getByText(`${nbUsers - CONFIG.REDUCED_USERS_COUNT} more`);
@@ -262,7 +296,10 @@ describe('MemberMessage', () => {
         message,
       };
 
-      const {getByText} = render(withTheme(<MemberMessage {...props} />), {wrapper: rootProviderWrapper});
+      const {getByText} = render(
+        <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <MemberMessage {...props} />})}</ThemeProvider>,
+        {wrapper: rootProviderWrapper},
+      );
       const showMoreButton = getByText('all team members');
       showMoreButton.click();
 
@@ -285,7 +322,10 @@ describe('MemberMessage', () => {
         message,
       };
 
-      const {getByText} = render(withTheme(<MemberMessage {...props} />), {wrapper: rootProviderWrapper});
+      const {getByText} = render(
+        <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <MemberMessage {...props} />})}</ThemeProvider>,
+        {wrapper: rootProviderWrapper},
+      );
       expect(getByText('all team members and one guest')).not.toBeNull();
     });
 
@@ -311,7 +351,10 @@ describe('MemberMessage', () => {
         message,
       };
 
-      const {getByText} = render(withTheme(<MemberMessage {...props} />), {wrapper: rootProviderWrapper});
+      const {getByText} = render(
+        <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <MemberMessage {...props} />})}</ThemeProvider>,
+        {wrapper: rootProviderWrapper},
+      );
       expect(getByText(`all team members and ${nbGuests} guests`)).not.toBeNull();
     });
 
@@ -328,7 +371,10 @@ describe('MemberMessage', () => {
         message,
       };
 
-      const {container} = render(withTheme(<MemberMessage {...props} />), {wrapper: rootProviderWrapper});
+      const {container} = render(
+        <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <MemberMessage {...props} />})}</ThemeProvider>,
+        {wrapper: rootProviderWrapper},
+      );
       expect(container.textContent).toContain('Creator started a conversation with');
     });
 
@@ -345,7 +391,10 @@ describe('MemberMessage', () => {
         message,
       };
 
-      const {container} = render(withTheme(<MemberMessage {...props} />), {wrapper: rootProviderWrapper});
+      const {container} = render(
+        <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <MemberMessage {...props} />})}</ThemeProvider>,
+        {wrapper: rootProviderWrapper},
+      );
       expect(container.textContent).toContain('You started a conversation with');
     });
 
@@ -361,22 +410,25 @@ describe('MemberMessage', () => {
           message.user().isMe = true;
 
           const {container} = render(
-            withThemeAndRootContext(
-              <MemberMessage
-                hasReadReceiptsTurnedOn={baseProps.hasReadReceiptsTurnedOn}
-                isSelfDeletingMessagesOff={baseProps.isSelfDeletingMessagesOff}
-                isSelfTemporaryGuest={baseProps.isSelfTemporaryGuest}
-                message={message}
-                onClickCancelRequest={baseProps.onClickCancelRequest}
-                onClickInvitePeople={baseProps.onClickInvitePeople}
-                onClickParticipants={baseProps.onClickParticipants}
-                shouldShowInvitePeople={baseProps.shouldShowInvitePeople}
-                conversationName={baseProps.conversationName}
-                isCellsConversation={baseProps.isCellsConversation}
-                isSelfGuest={baseProps.isSelfGuest}
-              />,
-              rootProviderWrapper,
-            ),
+            <ThemeProvider>
+              {rootProviderWrapper({
+                children: (
+                  <MemberMessage
+                    hasReadReceiptsTurnedOn={baseProps.hasReadReceiptsTurnedOn}
+                    isSelfDeletingMessagesOff={baseProps.isSelfDeletingMessagesOff}
+                    isSelfTemporaryGuest={baseProps.isSelfTemporaryGuest}
+                    message={message}
+                    onClickCancelRequest={baseProps.onClickCancelRequest}
+                    onClickInvitePeople={baseProps.onClickInvitePeople}
+                    onClickParticipants={baseProps.onClickParticipants}
+                    shouldShowInvitePeople={baseProps.shouldShowInvitePeople}
+                    conversationName={baseProps.conversationName}
+                    isCellsConversation={baseProps.isCellsConversation}
+                    isSelfGuest={baseProps.isSelfGuest}
+                  />
+                ),
+              })}
+            </ThemeProvider>,
           );
           const groupCreationHeader = container.querySelector('.message-group-creation-header-text');
           const strongElements = groupCreationHeader?.querySelectorAll('strong');
@@ -394,22 +446,25 @@ describe('MemberMessage', () => {
       message.user().name('R&D <Test>');
 
       const {container} = render(
-        withThemeAndRootContext(
-          <MemberMessage
-            hasReadReceiptsTurnedOn={baseProps.hasReadReceiptsTurnedOn}
-            isSelfDeletingMessagesOff={baseProps.isSelfDeletingMessagesOff}
-            isSelfTemporaryGuest={baseProps.isSelfTemporaryGuest}
-            message={message}
-            onClickCancelRequest={baseProps.onClickCancelRequest}
-            onClickInvitePeople={baseProps.onClickInvitePeople}
-            onClickParticipants={baseProps.onClickParticipants}
-            shouldShowInvitePeople={baseProps.shouldShowInvitePeople}
-            conversationName={baseProps.conversationName}
-            isCellsConversation={baseProps.isCellsConversation}
-            isSelfGuest={baseProps.isSelfGuest}
-          />,
-          rootProviderWrapper,
-        ),
+        <ThemeProvider>
+          {rootProviderWrapper({
+            children: (
+              <MemberMessage
+                hasReadReceiptsTurnedOn={baseProps.hasReadReceiptsTurnedOn}
+                isSelfDeletingMessagesOff={baseProps.isSelfDeletingMessagesOff}
+                isSelfTemporaryGuest={baseProps.isSelfTemporaryGuest}
+                message={message}
+                onClickCancelRequest={baseProps.onClickCancelRequest}
+                onClickInvitePeople={baseProps.onClickInvitePeople}
+                onClickParticipants={baseProps.onClickParticipants}
+                shouldShowInvitePeople={baseProps.shouldShowInvitePeople}
+                conversationName={baseProps.conversationName}
+                isCellsConversation={baseProps.isCellsConversation}
+                isSelfGuest={baseProps.isSelfGuest}
+              />
+            ),
+          })}
+        </ThemeProvider>,
       );
       const groupCreationHeader = container.querySelector('.message-group-creation-header-text');
 
@@ -424,22 +479,25 @@ describe('MemberMessage', () => {
       message.user().name('[bold]Admin[/bold]');
 
       const {container} = render(
-        withThemeAndRootContext(
-          <MemberMessage
-            hasReadReceiptsTurnedOn={baseProps.hasReadReceiptsTurnedOn}
-            isSelfDeletingMessagesOff={baseProps.isSelfDeletingMessagesOff}
-            isSelfTemporaryGuest={baseProps.isSelfTemporaryGuest}
-            message={message}
-            onClickCancelRequest={baseProps.onClickCancelRequest}
-            onClickInvitePeople={baseProps.onClickInvitePeople}
-            onClickParticipants={baseProps.onClickParticipants}
-            shouldShowInvitePeople={baseProps.shouldShowInvitePeople}
-            conversationName={baseProps.conversationName}
-            isCellsConversation={baseProps.isCellsConversation}
-            isSelfGuest={baseProps.isSelfGuest}
-          />,
-          rootProviderWrapper,
-        ),
+        <ThemeProvider>
+          {rootProviderWrapper({
+            children: (
+              <MemberMessage
+                hasReadReceiptsTurnedOn={baseProps.hasReadReceiptsTurnedOn}
+                isSelfDeletingMessagesOff={baseProps.isSelfDeletingMessagesOff}
+                isSelfTemporaryGuest={baseProps.isSelfTemporaryGuest}
+                message={message}
+                onClickCancelRequest={baseProps.onClickCancelRequest}
+                onClickInvitePeople={baseProps.onClickInvitePeople}
+                onClickParticipants={baseProps.onClickParticipants}
+                shouldShowInvitePeople={baseProps.shouldShowInvitePeople}
+                conversationName={baseProps.conversationName}
+                isCellsConversation={baseProps.isCellsConversation}
+                isSelfGuest={baseProps.isSelfGuest}
+              />
+            ),
+          })}
+        </ThemeProvider>,
       );
       const groupCreationHeader = container.querySelector('.message-group-creation-header-text');
       const strongElements = groupCreationHeader?.querySelectorAll('strong');
@@ -462,22 +520,25 @@ describe('MemberMessage', () => {
           message.user().name('Alice');
 
           const {container} = render(
-            withThemeAndRootContext(
-              <MemberMessage
-                hasReadReceiptsTurnedOn={baseProps.hasReadReceiptsTurnedOn}
-                isSelfDeletingMessagesOff={baseProps.isSelfDeletingMessagesOff}
-                isSelfTemporaryGuest={baseProps.isSelfTemporaryGuest}
-                message={message}
-                onClickCancelRequest={baseProps.onClickCancelRequest}
-                onClickInvitePeople={baseProps.onClickInvitePeople}
-                onClickParticipants={baseProps.onClickParticipants}
-                shouldShowInvitePeople={baseProps.shouldShowInvitePeople}
-                conversationName={baseProps.conversationName}
-                isCellsConversation={baseProps.isCellsConversation}
-                isSelfGuest={baseProps.isSelfGuest}
-              />,
-              rootProviderWrapper,
-            ),
+            <ThemeProvider>
+              {rootProviderWrapper({
+                children: (
+                  <MemberMessage
+                    hasReadReceiptsTurnedOn={baseProps.hasReadReceiptsTurnedOn}
+                    isSelfDeletingMessagesOff={baseProps.isSelfDeletingMessagesOff}
+                    isSelfTemporaryGuest={baseProps.isSelfTemporaryGuest}
+                    message={message}
+                    onClickCancelRequest={baseProps.onClickCancelRequest}
+                    onClickInvitePeople={baseProps.onClickInvitePeople}
+                    onClickParticipants={baseProps.onClickParticipants}
+                    shouldShowInvitePeople={baseProps.shouldShowInvitePeople}
+                    conversationName={baseProps.conversationName}
+                    isCellsConversation={baseProps.isCellsConversation}
+                    isSelfGuest={baseProps.isSelfGuest}
+                  />
+                ),
+              })}
+            </ThemeProvider>,
           );
           const groupCreationHeader = container.querySelector('.message-group-creation-header-text');
 
@@ -500,22 +561,25 @@ describe('MemberMessage', () => {
           message.user().name('Alice');
 
           const {container} = render(
-            withThemeAndRootContext(
-              <MemberMessage
-                hasReadReceiptsTurnedOn={baseProps.hasReadReceiptsTurnedOn}
-                isSelfDeletingMessagesOff={baseProps.isSelfDeletingMessagesOff}
-                isSelfTemporaryGuest={baseProps.isSelfTemporaryGuest}
-                message={message}
-                onClickCancelRequest={baseProps.onClickCancelRequest}
-                onClickInvitePeople={baseProps.onClickInvitePeople}
-                onClickParticipants={baseProps.onClickParticipants}
-                shouldShowInvitePeople={baseProps.shouldShowInvitePeople}
-                conversationName={baseProps.conversationName}
-                isCellsConversation={baseProps.isCellsConversation}
-                isSelfGuest={baseProps.isSelfGuest}
-              />,
-              rootProviderWrapper,
-            ),
+            <ThemeProvider>
+              {rootProviderWrapper({
+                children: (
+                  <MemberMessage
+                    hasReadReceiptsTurnedOn={baseProps.hasReadReceiptsTurnedOn}
+                    isSelfDeletingMessagesOff={baseProps.isSelfDeletingMessagesOff}
+                    isSelfTemporaryGuest={baseProps.isSelfTemporaryGuest}
+                    message={message}
+                    onClickCancelRequest={baseProps.onClickCancelRequest}
+                    onClickInvitePeople={baseProps.onClickInvitePeople}
+                    onClickParticipants={baseProps.onClickParticipants}
+                    shouldShowInvitePeople={baseProps.shouldShowInvitePeople}
+                    conversationName={baseProps.conversationName}
+                    isCellsConversation={baseProps.isCellsConversation}
+                    isSelfGuest={baseProps.isSelfGuest}
+                  />
+                ),
+              })}
+            </ThemeProvider>,
           );
           const groupCreationHeader = container.querySelector('.message-group-creation-header-text');
 
@@ -539,22 +603,25 @@ describe('MemberMessage', () => {
           message.user().name('[bold]Admin[/bold]');
 
           const {container} = render(
-            withThemeAndRootContext(
-              <MemberMessage
-                hasReadReceiptsTurnedOn={baseProps.hasReadReceiptsTurnedOn}
-                isSelfDeletingMessagesOff={baseProps.isSelfDeletingMessagesOff}
-                isSelfTemporaryGuest={baseProps.isSelfTemporaryGuest}
-                message={message}
-                onClickCancelRequest={baseProps.onClickCancelRequest}
-                onClickInvitePeople={baseProps.onClickInvitePeople}
-                onClickParticipants={baseProps.onClickParticipants}
-                shouldShowInvitePeople={baseProps.shouldShowInvitePeople}
-                conversationName={baseProps.conversationName}
-                isCellsConversation={baseProps.isCellsConversation}
-                isSelfGuest={baseProps.isSelfGuest}
-              />,
-              rootProviderWrapper,
-            ),
+            <ThemeProvider>
+              {rootProviderWrapper({
+                children: (
+                  <MemberMessage
+                    hasReadReceiptsTurnedOn={baseProps.hasReadReceiptsTurnedOn}
+                    isSelfDeletingMessagesOff={baseProps.isSelfDeletingMessagesOff}
+                    isSelfTemporaryGuest={baseProps.isSelfTemporaryGuest}
+                    message={message}
+                    onClickCancelRequest={baseProps.onClickCancelRequest}
+                    onClickInvitePeople={baseProps.onClickInvitePeople}
+                    onClickParticipants={baseProps.onClickParticipants}
+                    shouldShowInvitePeople={baseProps.shouldShowInvitePeople}
+                    conversationName={baseProps.conversationName}
+                    isCellsConversation={baseProps.isCellsConversation}
+                    isSelfGuest={baseProps.isSelfGuest}
+                  />
+                ),
+              })}
+            </ThemeProvider>,
           );
           const groupCreationHeader = container.querySelector('.message-group-creation-header-text');
 
@@ -576,22 +643,25 @@ describe('MemberMessage', () => {
           message.user().isMe = true;
 
           const {container} = render(
-            withThemeAndRootContext(
-              <MemberMessage
-                hasReadReceiptsTurnedOn={baseProps.hasReadReceiptsTurnedOn}
-                isSelfDeletingMessagesOff={baseProps.isSelfDeletingMessagesOff}
-                isSelfTemporaryGuest={baseProps.isSelfTemporaryGuest}
-                message={message}
-                onClickCancelRequest={baseProps.onClickCancelRequest}
-                onClickInvitePeople={baseProps.onClickInvitePeople}
-                onClickParticipants={baseProps.onClickParticipants}
-                shouldShowInvitePeople={baseProps.shouldShowInvitePeople}
-                conversationName={baseProps.conversationName}
-                isCellsConversation={baseProps.isCellsConversation}
-                isSelfGuest={baseProps.isSelfGuest}
-              />,
-              rootProviderWrapper,
-            ),
+            <ThemeProvider>
+              {rootProviderWrapper({
+                children: (
+                  <MemberMessage
+                    hasReadReceiptsTurnedOn={baseProps.hasReadReceiptsTurnedOn}
+                    isSelfDeletingMessagesOff={baseProps.isSelfDeletingMessagesOff}
+                    isSelfTemporaryGuest={baseProps.isSelfTemporaryGuest}
+                    message={message}
+                    onClickCancelRequest={baseProps.onClickCancelRequest}
+                    onClickInvitePeople={baseProps.onClickInvitePeople}
+                    onClickParticipants={baseProps.onClickParticipants}
+                    shouldShowInvitePeople={baseProps.shouldShowInvitePeople}
+                    conversationName={baseProps.conversationName}
+                    isCellsConversation={baseProps.isCellsConversation}
+                    isSelfGuest={baseProps.isSelfGuest}
+                  />
+                ),
+              })}
+            </ThemeProvider>,
           );
           const groupCreationHeader = container.querySelector('.message-group-creation-header-text');
 
@@ -614,22 +684,25 @@ describe('MemberMessage', () => {
           message.user().isMe = true;
 
           const {container} = render(
-            withThemeAndRootContext(
-              <MemberMessage
-                hasReadReceiptsTurnedOn={baseProps.hasReadReceiptsTurnedOn}
-                isSelfDeletingMessagesOff={baseProps.isSelfDeletingMessagesOff}
-                isSelfTemporaryGuest={baseProps.isSelfTemporaryGuest}
-                message={message}
-                onClickCancelRequest={baseProps.onClickCancelRequest}
-                onClickInvitePeople={baseProps.onClickInvitePeople}
-                onClickParticipants={baseProps.onClickParticipants}
-                shouldShowInvitePeople={baseProps.shouldShowInvitePeople}
-                conversationName={baseProps.conversationName}
-                isCellsConversation={baseProps.isCellsConversation}
-                isSelfGuest={baseProps.isSelfGuest}
-              />,
-              rootProviderWrapper,
-            ),
+            <ThemeProvider>
+              {rootProviderWrapper({
+                children: (
+                  <MemberMessage
+                    hasReadReceiptsTurnedOn={baseProps.hasReadReceiptsTurnedOn}
+                    isSelfDeletingMessagesOff={baseProps.isSelfDeletingMessagesOff}
+                    isSelfTemporaryGuest={baseProps.isSelfTemporaryGuest}
+                    message={message}
+                    onClickCancelRequest={baseProps.onClickCancelRequest}
+                    onClickInvitePeople={baseProps.onClickInvitePeople}
+                    onClickParticipants={baseProps.onClickParticipants}
+                    shouldShowInvitePeople={baseProps.shouldShowInvitePeople}
+                    conversationName={baseProps.conversationName}
+                    isCellsConversation={baseProps.isCellsConversation}
+                    isSelfGuest={baseProps.isSelfGuest}
+                  />
+                ),
+              })}
+            </ThemeProvider>,
           );
           const groupCreationHeader = container.querySelector('.message-group-creation-header-text');
 
@@ -656,7 +729,10 @@ describe('MemberMessage', () => {
         message,
       };
 
-      const {container} = render(withTheme(<MemberMessage {...props} />), {wrapper: rootProviderWrapper});
+      const {container} = render(
+        <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <MemberMessage {...props} />})}</ThemeProvider>,
+        {wrapper: rootProviderWrapper},
+      );
       expect(container.textContent).toContain('You added ');
     });
 
@@ -671,7 +747,10 @@ describe('MemberMessage', () => {
         message,
       };
 
-      const {container} = render(withTheme(<MemberMessage {...props} />), {wrapper: rootProviderWrapper});
+      const {container} = render(
+        <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <MemberMessage {...props} />})}</ThemeProvider>,
+        {wrapper: rootProviderWrapper},
+      );
       expect(container.textContent).toContain(`${message.user().name()} added `);
     });
 
@@ -682,7 +761,10 @@ describe('MemberMessage', () => {
         message,
       };
 
-      const {container} = render(withTheme(<MemberMessage {...props} />), {wrapper: rootProviderWrapper});
+      const {container} = render(
+        <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <MemberMessage {...props} />})}</ThemeProvider>,
+        {wrapper: rootProviderWrapper},
+      );
       expect(container.textContent).toContain(`${message.user().name()} joined`);
     });
   });
@@ -696,7 +778,10 @@ describe('MemberMessage', () => {
         message,
       };
 
-      const {container} = render(withTheme(<MemberMessage {...props} />), {wrapper: rootProviderWrapper});
+      const {container} = render(
+        <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <MemberMessage {...props} />})}</ThemeProvider>,
+        {wrapper: rootProviderWrapper},
+      );
       expect(container.textContent).toContain('You left');
     });
 
@@ -707,7 +792,10 @@ describe('MemberMessage', () => {
         message,
       };
 
-      const {container} = render(withTheme(<MemberMessage {...props} />), {wrapper: rootProviderWrapper});
+      const {container} = render(
+        <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <MemberMessage {...props} />})}</ThemeProvider>,
+        {wrapper: rootProviderWrapper},
+      );
       expect(container.textContent).toContain(`${message.user().name()} left`);
     });
 
@@ -719,7 +807,10 @@ describe('MemberMessage', () => {
         message,
       };
 
-      const {container} = render(withTheme(<MemberMessage {...props} />), {wrapper: rootProviderWrapper});
+      const {container} = render(
+        <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <MemberMessage {...props} />})}</ThemeProvider>,
+        {wrapper: rootProviderWrapper},
+      );
       expect(container.textContent).toContain(`${message.user().name()} removed ${removedUser.name()}`);
     });
 
@@ -735,7 +826,10 @@ describe('MemberMessage', () => {
         message,
       };
 
-      const {container} = render(withTheme(<MemberMessage {...props} />), {wrapper: rootProviderWrapper});
+      const {container} = render(
+        <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <MemberMessage {...props} />})}</ThemeProvider>,
+        {wrapper: rootProviderWrapper},
+      );
       expect(container.textContent).toContain('were removed');
     });
   });

@@ -15,8 +15,14 @@
  * You should have received a copy of the GNU General Public License
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
+import '@testing-library/jest-dom/vitest';
+import '../../../../test/vitest/testIdAttributeTestSetup';
+import '../../util/test/mock/resizeObserver.mock';
 
-import '../../../../test/vitest/webappLegacyTestSetup';
+import '../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+import './../../../../test/vitest/reactActTestSetup';
 
 import {memo, useEffect, type ComponentProps, type ReactElement} from 'react';
 
@@ -34,7 +40,8 @@ import {
 
 import {CONVERSATION_CELLS_STATE} from '../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL, FEATURE_STATUS} from '../../apiClient/team/feature/featureList.types';
-import {withThemeAndRootContext} from '../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../uiKit/identity/theme/theme';
+
 import {Config} from '../../config';
 import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 import {
@@ -57,6 +64,22 @@ import {MessageListWrapper} from '../messagesList/messageListWrapper';
 import {TitleBar} from '../titleBar/titleBar';
 
 import {TestFactory} from '../../../../test/helper/testFactory';
+
+Object.defineProperty(window, 'matchMedia', {
+  value: vi.fn((query: string): MediaQueryList => {
+    return {
+      addEventListener: vi.fn(),
+      addListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+      matches: true,
+      media: query,
+      onchange: null,
+      removeEventListener: vi.fn(),
+      removeListener: vi.fn(),
+    } as MediaQueryList;
+  }),
+  writable: true,
+});
 
 const conversationId = 'conversation';
 const conversationDomain = 'example.com';
@@ -196,20 +219,25 @@ describe('Conversation', () => {
       }),
     );
 
-    const element = withThemeAndRootContext(
-      <ConversationContent
-        activeConversation={activeConversation}
-        components={{
-          ConversationCells: TestConversationCells,
-          MessageListWrapper: LoadedMessageList,
-          TitleBar: EmptyTitleBar,
-        }}
-        openRightSidebar={vi.fn()}
-        reloadApp={vi.fn()}
-        selfUser={selfUser}
-        teamState={teamState}
-      />,
-      rootProviderWrapper,
+    const element = (
+      <ThemeProvider>
+        {rootProviderWrapper({
+          children: (
+            <ConversationContent
+              activeConversation={activeConversation}
+              components={{
+                ConversationCells: TestConversationCells,
+                MessageListWrapper: LoadedMessageList,
+                TitleBar: EmptyTitleBar,
+              }}
+              openRightSidebar={vi.fn()}
+              reloadApp={vi.fn()}
+              selfUser={selfUser}
+              teamState={teamState}
+            />
+          ),
+        })}
+      </ThemeProvider>
     );
     return completeConversationActionForTest(() => {
       return render(element);

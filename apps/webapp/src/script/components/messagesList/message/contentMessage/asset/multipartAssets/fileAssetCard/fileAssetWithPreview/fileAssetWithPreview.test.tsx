@@ -32,7 +32,8 @@ import {container} from 'tsyringe';
 
 import {FileAssetWithPreview} from './fileAssetWithPreview';
 
-import {withThemeAndRootContext} from '../../../../../../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../../../../../../uiKit/identity/theme/theme';
+
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -65,7 +66,7 @@ describe('Cells FileAssetWithPreview', () => {
   });
 
   it('opens the existing preview dialog while the original file is loading', async () => {
-    render(withThemeAndRootContext(<FileAssetWithPreview {...props} src={undefined} />, wrapper));
+    render(<ThemeProvider>{wrapper({children: <FileAssetWithPreview {...props} src={undefined} />})}</ThemeProvider>);
     const button = screen.getByRole('button', {name: 'cells.options.open'});
     const image = screen.getByRole('presentation', {hidden: true});
     expect(image).not.toBeVisible();
@@ -80,7 +81,7 @@ describe('Cells FileAssetWithPreview', () => {
   });
 
   it('keeps the unavailable-file fallback and disables opening an unavailable asset', () => {
-    render(withThemeAndRootContext(<FileAssetWithPreview {...props} isError />, wrapper));
+    render(<ThemeProvider>{wrapper({children: <FileAssetWithPreview {...props} isError />})}</ThemeProvider>);
 
     expect(screen.getByRole('button', {name: 'cells.options.open'})).toBeDisabled();
     expect(screen.queryByText('cells.unavailableFilePreview')).not.toBeInTheDocument();
@@ -89,10 +90,9 @@ describe('Cells FileAssetWithPreview', () => {
 
   it('keeps the unavailable-preview message when the file has no thumbnail', () => {
     render(
-      withThemeAndRootContext(
-        <FileAssetWithPreview {...props} imagePreviewUrl={undefined} isLoading={false} />,
-        wrapper,
-      ),
+      <ThemeProvider>
+        {wrapper({children: <FileAssetWithPreview {...props} imagePreviewUrl={undefined} isLoading={false} />})}
+      </ThemeProvider>,
     );
 
     expect(screen.getByText('cells.unavailableFilePreview')).toBeInTheDocument();

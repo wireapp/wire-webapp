@@ -16,10 +16,21 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '@testing-library/jest-dom/vitest';
+import '../../../../../../test/vitest/testIdAttributeTestSetup';
+import '../../../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+
+import {translate as translateForRootContext} from '../../../../util/localizerUtil/translate';
+
+import {
+  createRootContextValueForTest,
+  createRootProviderWrapperForTest,
+} from '../../../../page/testSupport/rootContextTestSupport';
 
 import '../../../../../../test/vitest/reactCleanupTestSetup';
-
-import '../../../../../../test/vitest/webappLegacyTestSetup';
+import './../../../../../../test/vitest/reactActTestSetup';
 
 import {describe, expect, it, vi} from 'vitest';
 
@@ -39,7 +50,11 @@ import {translateForTest} from '../../../../util/test/translateForTest';
 import {SystemMessage} from './systemMessage';
 import {SystemMessageBase} from './systemMessageBase';
 import {Config} from '../../../../config';
-import {withTheme} from '../../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../../uiKit/identity/theme/theme';
+
+const defaultTranslateRootProviderWrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({translate: translateForRootContext}),
+);
 
 describe('SystemMessage', () => {
   it('shows edit icon for RenameMessage', async () => {
@@ -63,7 +78,11 @@ describe('SystemMessage', () => {
   it('shows info icon and promotion caption for MemberRoleUpdateMessage', async () => {
     const message = new MemberRoleUpdateMessage(translateForTest);
 
-    render(withTheme(<SystemMessage message={message} />));
+    render(
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({children: <SystemMessage message={message} />})}
+      </ThemeProvider>,
+    );
 
     expect(screen.queryByTestId('element-message-system')).not.toBeNull();
   });
@@ -79,7 +98,11 @@ describe('SystemMessage', () => {
     };
     const message = new MemberRoleUpdateMessage(translate);
 
-    render(withTheme(<SystemMessage message={message} />));
+    render(
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({children: <SystemMessage message={message} />})}
+      </ThemeProvider>,
+    );
 
     expect(message.caption).toBe(translatedCaption);
     expect(screen.getByText('Sie', {selector: 'strong'})).toBeInTheDocument();
@@ -96,7 +119,11 @@ describe('SystemMessage', () => {
       return identifier;
     };
     const message = new MemberRoleUpdateMessage(translate);
-    const {container} = render(withTheme(<SystemMessage message={message} />));
+    const {container} = render(
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({children: <SystemMessage message={message} />})}
+      </ThemeProvider>,
+    );
     const caption = container.querySelector('.system-message-caption');
 
     expect(caption).not.toBeNull();

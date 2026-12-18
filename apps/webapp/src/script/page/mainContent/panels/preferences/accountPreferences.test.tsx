@@ -17,8 +17,9 @@
  *
  */
 
-import '../../../../../../test/vitest/reactCleanupTestSetup';
+import {translate as translateForRootContext} from '../../../../util/localizerUtil/translate';
 
+import '../../../../../../test/vitest/reactCleanupTestSetup';
 import '../../../../../../test/vitest/webappLegacyTestSetup';
 
 import {render, screen} from '@testing-library/react';
@@ -33,7 +34,8 @@ import {TeamState} from '../../../../repositories/team/teamState';
 import {AppLockRepository} from '../../../../repositories/user/appLockRepository';
 import type {UserRepository} from '../../../../repositories/user/userRepository';
 import {Config} from '../../../../config';
-import {withTheme} from '../../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../../uiKit/identity/theme/theme';
+
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -43,9 +45,29 @@ import {translateForTest} from '../../../../util/test/translateForTest';
 
 import {AccountPreferences} from './accountPreferences';
 
+const defaultTranslateRootProviderWrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({translate: translateForRootContext}),
+);
+
 const rootProviderWrapper = createRootProviderWrapperForTest(
   createRootContextValueForTest({translate: translateForTest}),
 );
+
+Object.defineProperty(window, 'matchMedia', {
+  value: vi.fn((query: string): MediaQueryList => {
+    return {
+      addEventListener: vi.fn(),
+      addListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+      matches: true,
+      media: query,
+      onchange: null,
+      removeEventListener: vi.fn(),
+      removeListener: vi.fn(),
+    } as MediaQueryList;
+  }),
+  writable: true,
+});
 
 type TestFunction = () => void | Promise<void>;
 type IsolatedTestFunction = () => Promise<void>;
@@ -76,18 +98,22 @@ function withTeamCreationEnabled(testFunction: TestFunction): IsolatedTestFuncti
 
 function renderAccountPreferences(selfUser: User): ReturnType<typeof render> {
   return render(
-    withTheme(
-      <AccountPreferences
-        appLockRepository={{} as unknown as AppLockRepository}
-        importFile={vi.fn()}
-        clientRepository={{} as unknown as ClientRepository}
-        conversationRepository={{leaveGuestRoom: vi.fn()} as unknown as ConversationRepository}
-        propertiesRepository={{} as unknown as PropertiesRepository}
-        switchContent={vi.fn()}
-        userRepository={{} as unknown as UserRepository}
-        selfUser={selfUser}
-      />,
-    ),
+    <ThemeProvider>
+      {defaultTranslateRootProviderWrapper({
+        children: (
+          <AccountPreferences
+            appLockRepository={{} as unknown as AppLockRepository}
+            importFile={vi.fn()}
+            clientRepository={{} as unknown as ClientRepository}
+            conversationRepository={{leaveGuestRoom: vi.fn()} as unknown as ConversationRepository}
+            propertiesRepository={{} as unknown as PropertiesRepository}
+            switchContent={vi.fn()}
+            userRepository={{} as unknown as UserRepository}
+            selfUser={selfUser}
+          />
+        ),
+      })}
+    </ThemeProvider>,
     {wrapper: rootProviderWrapper},
   );
 }

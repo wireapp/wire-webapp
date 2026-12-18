@@ -30,7 +30,8 @@ import {render} from '@testing-library/react';
 import {describe, expect, it, vi} from 'vitest';
 
 import {Config} from '../../../../../config';
-import {withThemeAndRootContext} from '../../../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../../../uiKit/identity/theme/theme';
+
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -106,17 +107,20 @@ function renderCameraPreferences(
   rootProviderWrapper: ReturnType<typeof createRootProviderWrapperForTest>,
 ): ReturnType<typeof render> {
   return render(
-    withThemeAndRootContext(
-      <CameraPreferences
-        hasActiveCameraStream={false}
-        refreshStream={vi.fn().mockResolvedValue(undefined)}
-        streamHandler={createStreamHandlerForTest()}
-        videoInputDevices={[]}
-        videoInputDeviceId=""
-        setVideoInputDeviceId={vi.fn()}
-      />,
-      rootProviderWrapper,
-    ),
+    <ThemeProvider>
+      {rootProviderWrapper({
+        children: (
+          <CameraPreferences
+            hasActiveCameraStream={false}
+            refreshStream={vi.fn().mockResolvedValue(undefined)}
+            streamHandler={createStreamHandlerForTest()}
+            videoInputDevices={[]}
+            videoInputDeviceId=""
+            setVideoInputDeviceId={vi.fn()}
+          />
+        ),
+      })}
+    </ThemeProvider>,
   );
 }
 

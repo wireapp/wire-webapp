@@ -16,10 +16,15 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '@testing-library/jest-dom/vitest';
+import '../../../../../test/vitest/testIdAttributeTestSetup';
+
+import '../../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
 
 import '../../../../../test/vitest/reactCleanupTestSetup';
-
-import '../../../../../test/vitest/webappLegacyTestSetup';
+import './../../../../../test/vitest/reactActTestSetup';
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {act, fireEvent, render, screen, waitFor} from '@testing-library/react';
@@ -40,7 +45,8 @@ import {User} from '../../../repositories/entity/user/user';
 import {TeamState} from '../../../repositories/team/teamState';
 import {teamStateToken} from '../../../repositories/team/teamStateToken';
 import {UserState} from '../../../repositories/user/userState';
-import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
+
 import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {
   createRootContextValueForTest,
@@ -155,19 +161,22 @@ const renderModal = (
   };
 
   render(
-    withThemeAndRootContext(
-      <MeetingStoreProvider store={store}>
-        <ScheduleMeetingModal />
-      </MeetingStoreProvider>,
-      createRootProviderWrapperForTest(
+    <ThemeProvider>
+      {createRootProviderWrapperForTest(
         createRootContextValueForTest({
           translate: translateForTest,
           clock,
           mainViewModel: mainViewModel as never,
           fireAndForgetInvoker,
         }),
-      ),
-    ),
+      )({
+        children: (
+          <MeetingStoreProvider store={store}>
+            <ScheduleMeetingModal />
+          </MeetingStoreProvider>
+        ),
+      })}
+    </ThemeProvider>,
   );
 
   act(() => {

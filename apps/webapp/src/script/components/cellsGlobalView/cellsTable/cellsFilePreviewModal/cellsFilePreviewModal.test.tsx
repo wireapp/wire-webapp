@@ -16,10 +16,13 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '@testing-library/jest-dom/vitest';
+import '../../../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
 
 import '../../../../../../test/vitest/reactCleanupTestSetup';
-
-import '../../../../../../test/vitest/webappLegacyTestSetup';
+import './../../../../../../test/vitest/reactActTestSetup';
 
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {ReactNode, type FunctionComponent} from 'react';
@@ -30,7 +33,8 @@ import {Maybe} from 'true-myth';
 
 import {CELLS_SELF_USER_DRIVE_ROLE} from '../../../conversation/conversationCells/common/cellsSelfUserDriveRole/cellsSelfUserDriveRoleContext';
 import {CellsRepository} from '../../../../repositories/cells/cellsRepository';
-import {withThemeAndRootContext} from '../../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../../uiKit/identity/theme/theme';
+
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -145,12 +149,15 @@ describe('CellsFilePreviewModal', () => {
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
     render(
-      withThemeAndRootContext(
-        <FakeFilePreviewProvider selfUserDriveRole={selfUserDriveRole} selectedFile={selectedFile}>
-          <CellsFilePreviewModal />
-        </FakeFilePreviewProvider>,
-        createRootProviderWrapper({fireAndForgetInvoker}),
-      ),
+      <ThemeProvider>
+        {createRootProviderWrapper({fireAndForgetInvoker})({
+          children: (
+            <FakeFilePreviewProvider selfUserDriveRole={selfUserDriveRole} selectedFile={selectedFile}>
+              <CellsFilePreviewModal />
+            </FakeFilePreviewProvider>
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     return {fireAndForgetInvoker};
