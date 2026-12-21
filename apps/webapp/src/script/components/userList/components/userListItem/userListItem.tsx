@@ -17,7 +17,7 @@
  *
  */
 
-import React, {ChangeEvent, useId, type FunctionComponent} from 'react';
+import React, {ChangeEvent, useId, useState, type FunctionComponent} from 'react';
 
 import {isEmptyString} from '@sindresorhus/is';
 
@@ -52,8 +52,7 @@ export interface UserListItemProps {
   user: User;
   showArrow: boolean;
   showPendingOnboarding?: boolean;
-  /** When set, the name is shown in a delayed custom Tooltip (matching the conversation list) instead of a native `title` tooltip. */
-  tooltipDelay?: number;
+  showTruncatedNameTooltip?: boolean;
 }
 
 export const UserListItem: FunctionComponent<UserListItemProps> = ({
@@ -68,13 +67,14 @@ export const UserListItem: FunctionComponent<UserListItemProps> = ({
   noInteraction,
   noUnderline = false,
   showPendingOnboarding = false,
+  showTruncatedNameTooltip = false,
   user,
   onClick,
   onKeyDown,
-  tooltipDelay,
 }: UserListItemProps) => {
   const {fireAndForgetInvoker, translate, isFeatureToggleEnabled} = useApplicationContext();
   const checkboxId = useId();
+  const [isNameFocusVisible, setIsNameFocusVisible] = useState(false);
 
   const {isDirectGuest, expirationText, isPendingOnboarding} = useKoSubscribableChildren(user, [
     'isDirectGuest',
@@ -135,7 +135,7 @@ export const UserListItem: FunctionComponent<UserListItemProps> = ({
         shortDescription={contentInfoText}
         {...(isSelf && {selfString})}
         hasUsernameInfo={hasUsernameInfo}
-        tooltipDelay={tooltipDelay}
+        {...(showTruncatedNameTooltip && {showTruncatedNameTooltip, isNameFocusVisible})}
       />
 
       <UserStatusBadges
@@ -182,6 +182,18 @@ export const UserListItem: FunctionComponent<UserListItemProps> = ({
           role="button"
           aria-label={translate('accessibility.openConversation', {name: userName})}
           css={listWrapper({isHighlighted, noUnderline})}
+          {...(showTruncatedNameTooltip && {
+            onFocus: event => {
+              const isFocusVisibleOnListItem =
+                event.target === event.currentTarget && event.currentTarget.matches(':focus-visible');
+              setIsNameFocusVisible(isFocusVisibleOnListItem);
+            },
+            onBlur: event => {
+              if (!event.currentTarget.contains(event.relatedTarget)) {
+                setIsNameFocusVisible(false);
+              }
+            },
+          })}
           {...(!noInteraction && {
             onClick: event => {
               return onClick(user, event.nativeEvent);

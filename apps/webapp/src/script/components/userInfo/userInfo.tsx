@@ -17,63 +17,76 @@
  *
  */
 
-import type React from 'react';
+import type {ReactElement, ReactNode} from 'react';
 
+import {isNonEmptyString} from '@sindresorhus/is';
 import cx from 'classnames';
 
 import {User} from '../../repositories/entity/user/user';
 import {Tooltip} from '../../uiKit/dataDisplay/tooltip/tooltip';
-import {useKoSubscribableChildren} from '../../util/componentUtil';
 import {selfIndicator} from '../participantItemContent/participantItem.styles';
-import {UserName} from '../userName/userName';
+import {useUserName} from '../userName/userName';
 
-interface UserInfoProps {
-  user: User;
-  className?: string;
-  dataUieName?: string;
-  selfString?: string;
-  title?: string;
-  isActive?: boolean;
-  children?: React.ReactNode;
-  /** When set, the name is shown in a delayed custom Tooltip (matching the group/channel row) instead of a native `title` tooltip. */
-  tooltipDelay?: number;
-}
+type UserInfoProps = {
+  readonly user: User;
+  readonly className?: string;
+  readonly dataUieName?: string;
+  readonly selfString?: string;
+  readonly title?: string;
+  readonly isActive?: boolean;
+  readonly children?: ReactNode;
+  readonly showTruncatedNameTooltip?: boolean;
+  readonly isNameFocusVisible?: boolean;
+};
 
-export function UserInfo(options: UserInfoProps): React.ReactElement {
-  const {user, className, dataUieName, selfString, title, isActive = false, children, tooltipDelay} = options;
+export function UserInfo(options: UserInfoProps): ReactElement {
+  const {
+    user,
+    className,
+    dataUieName,
+    selfString,
+    title,
+    isActive = false,
+    children,
+    showTruncatedNameTooltip = false,
+    isNameFocusVisible = false,
+  } = options;
 
-  const {name} = useKoSubscribableChildren(user, ['name']);
+  const userName = useUserName(user);
+  const nameTooltipBody = isNonEmptyString(title) ? title : userName;
 
   const nameSpan = (
     <span
       className={cx('conversation-list-cell-name', {'conversation-list-cell-name--active': isActive})}
       css={{userSelect: 'none'}}
-      style={tooltipDelay === undefined ? undefined : {display: 'block', width: '100%'}}
+      style={showTruncatedNameTooltip ? {display: 'block', width: '100%', minWidth: 0} : undefined}
       data-uie-name="status-label"
-      title={tooltipDelay === undefined ? (title ?? name) : undefined}
+      title={showTruncatedNameTooltip ? undefined : (title ?? userName)}
     >
-      <UserName user={user} />
+      {userName}
     </span>
+  );
+
+  const name = showTruncatedNameTooltip ? (
+    <Tooltip body={nameTooltipBody} truncatedNameTooltip={{isNameFocusVisible}} style={{flex: '0 1 auto', minWidth: 0}}>
+      {nameSpan}
+    </Tooltip>
+  ) : (
+    nameSpan
   );
 
   const content = (
-    <span data-uie-name={dataUieName} css={{alignItems: 'center', display: 'flex', overflow: 'hidden'}}>
-      {tooltipDelay === undefined ? (
-        nameSpan
-      ) : (
-        <Tooltip body={title ?? name} delay={tooltipDelay} anchor="pointer" style={{width: '100%'}}>
-          {nameSpan}
-        </Tooltip>
-      )}
+    <div data-uie-name={dataUieName} css={{alignItems: 'center', display: 'flex', minWidth: 0, overflow: 'hidden'}}>
+      {name}
 
-      {selfString !== undefined && selfString !== '' && <span css={selfIndicator}>{selfString}</span>}
+      {isNonEmptyString(selfString) && <span css={selfIndicator}>{selfString}</span>}
 
       {children}
-    </span>
+    </div>
   );
 
-  if (className !== undefined && className !== '') {
-    return <span className={className}>{content}</span>;
+  if (isNonEmptyString(className)) {
+    return <div className={className}>{content}</div>;
   }
 
   return content;

@@ -391,7 +391,7 @@ export const PeopleTab: FunctionComponent<PeopleTabProps> = ({
                 users={results.contacts}
                 selfUser={selfUser}
                 showPendingOnboarding
-                tooltipDelay={500}
+                showTruncatedNameTooltip
               />
             </div>
           </div>
@@ -412,7 +412,7 @@ export const PeopleTab: FunctionComponent<PeopleTabProps> = ({
                 conversationRepository={conversationRepository}
                 selfUser={selfUser}
                 showPendingOnboarding
-                tooltipDelay={500}
+                showTruncatedNameTooltip
               />
             </div>
           </div>
