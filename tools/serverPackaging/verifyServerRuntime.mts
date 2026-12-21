@@ -27,6 +27,7 @@ import {cpSync, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync} fro
 import {tmpdir} from 'node:os';
 import {dirname, join, relative, resolve, sep} from 'node:path';
 import {setTimeout as delay} from 'node:timers/promises';
+import {compileFunction} from 'node:vm';
 
 import {isBuildMetadata} from '../../apps/server/configuration/buildMetadata.ts';
 import {validateRuntimeResponses} from '../runtimeVerification/validateRuntimeResponses.ts';
@@ -71,6 +72,17 @@ export async function verifyServerRuntime(artifactDirectory: string): Promise<vo
     ]) {
       assert(existsSync(join(runtimeDirectory, requiredRuntimePath)), `Missing runtime asset: ${requiredRuntimePath}`);
     }
+    const productionBundleSource = readFileSync(join(runtimeDirectory, 'index.js'), 'utf8').replace(
+      /^#![^\r\n]*(?:\r?\n|$)/,
+      '',
+    );
+    assert.throws(
+      () => {
+        return compileFunction(productionBundleSource, ['exports', 'require', 'module', '__filename', '__dirname']);
+      },
+      SyntaxError,
+      'Production bundle must contain native ESM syntax',
+    );
     const expectedBuildMetadata: unknown = JSON.parse(readFileSync(join(runtimeDirectory, 'version.json'), 'utf8'));
     assert(isBuildMetadata(expectedBuildMetadata));
     const environment = {
@@ -161,8 +173,9 @@ export async function verifyServerRuntime(artifactDirectory: string): Promise<vo
       process.execPath,
       [
         ...nodeOptions,
+        '--input-type=module',
         '--eval',
-        "try { require('./index.js'); } catch (error) { console.error(error.stack); process.exitCode = 1; }",
+        "try { await import('./index.js'); } catch (error) { console.error(error.stack); process.exitCode = 1; }",
       ],
       {
         cwd: runtimeDirectory,
