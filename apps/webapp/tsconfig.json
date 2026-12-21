@@ -1,10 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
-  "ts-node": {
-    "compilerOptions": {
-      "module": "commonjs"
-    }
-  },
   "compilerOptions": {
     "allowJs": true,
     "jsx": "react-jsx",
