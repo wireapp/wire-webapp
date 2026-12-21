@@ -59,7 +59,6 @@ export type CreateDraftReleaseOptions = {
 };
 
 export type GitHubReleaseClient = {
-  readonly listTagNames: () => Task<readonly string[], Error>;
   readonly findReleaseByTag: (options: FindGitHubReleaseOptions) => Task<Maybe<GitHubReleaseRecord>, Error>;
   readonly generateReleaseNotes: (options: GenerateReleaseNotesOptions) => Task<GitHubGeneratedReleaseNotes, Error>;
   readonly createDraftRelease: (options: CreateDraftReleaseOptions) => Task<GitHubReleaseRecord, Error>;
@@ -70,11 +69,6 @@ export type CreateGitHubReleaseClientOptions = {
   readonly githubApiUrl: URL;
   readonly githubRepository: string;
   readonly githubToken: string;
-};
-
-type ParsedGitHubTagPage = {
-  readonly rawItemCount: number;
-  readonly tagNames: readonly string[];
 };
 
 type GitHubReleasePage = {
@@ -96,12 +90,6 @@ type RequestGitHubJsonOptions = {
   readonly githubToken: string;
 };
 
-const githubTagResponseSchema = z.object({
-  name: z.string().min(1),
-});
-
-const githubTagPageResponseSchema = z.array(githubTagResponseSchema);
-
 const githubReleaseResponseSchema = z.object({
   tag_name: z.string().min(1),
   html_url: z.string().url(),
@@ -121,21 +109,6 @@ function createSuccess<valueType>(value: valueType): Result<valueType, Error> {
 
 function createFailure<valueType>(message: string): Result<valueType, Error> {
   return Result.err<valueType, Error>(new Error(message));
-}
-
-function parseGitHubTagPage(githubResponse: unknown): Result<ParsedGitHubTagPage, Error> {
-  const validationResult = githubTagPageResponseSchema.safeParse(githubResponse);
-
-  if (!validationResult.success) {
-    return createFailure('Malformed GitHub tag response');
-  }
-
-  return createSuccess({
-    rawItemCount: validationResult.data.length,
-    tagNames: validationResult.data.map(tag => {
-      return tag.name;
-    }),
-  });
 }
 
 function parseGitHubRelease(githubResponse: unknown): Result<GitHubReleaseRecord, Error> {
@@ -215,42 +188,6 @@ export function createGitHubReleaseClient(
   const writeHeaders = createGitHubHeaders({githubToken, includesJsonBody: true});
 
   return {
-    listTagNames(): Task<readonly string[], Error> {
-      const endpoint = new URL(`repos/${encodedRepositoryName}/tags`, githubApiRoot);
-
-      function listTagNamesPage(page: number, accumulatedTagNames: readonly string[]): Task<readonly string[], Error> {
-        const request = createGitHubHttpRequest({
-          method: 'get',
-          url: createGitHubPageUrl({endpoint, page}),
-          headers: readHeaders,
-          json: Maybe.nothing(),
-        });
-
-        return requestGitHubJson({
-          httpClient,
-          request,
-          failureMessage: 'Unable to list GitHub tag names',
-          githubToken,
-        }).andThen(githubResponse => {
-          const pageResult = parseGitHubTagPage(githubResponse);
-
-          if (pageResult.isErr) {
-            return Result.err<readonly string[], Error>(pageResult.error);
-          }
-
-          const tagNames = [...accumulatedTagNames, ...pageResult.value.tagNames];
-
-          if (pageResult.value.rawItemCount !== githubApiPageSize) {
-            return Result.ok<readonly string[], Error>(tagNames);
-          }
-
-          return listTagNamesPage(page + 1, tagNames);
-        });
-      }
-
-      return listTagNamesPage(1, []);
-    },
-
     findReleaseByTag(options: FindGitHubReleaseOptions): Task<Maybe<GitHubReleaseRecord>, Error> {
       const endpoint = new URL(`repos/${encodedRepositoryName}/releases`, githubApiRoot);
 

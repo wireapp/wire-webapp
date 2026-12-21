@@ -79,7 +79,14 @@ async function createAnnotatedTag(options: CreateAnnotatedTagOptions): Promise<v
   const {repositoryPath, tagName, commitSha, taggerDate} = options;
   await runGitCommand({
     repositoryPath,
-    commandArguments: ['tag', '--annotate', tagName, '--message', `Release ${tagName}`, commitSha],
+    commandArguments: [
+      'tag',
+      '--annotate',
+      tagName,
+      '--message',
+      `Release: ${tagName}\nRelease kind: production`,
+      commitSha,
+    ],
     environmentOverrides: {GIT_COMMITTER_DATE: taggerDate},
   });
 }
@@ -110,8 +117,34 @@ function releaseHistoryDependencies(executeGitCommand: ExecuteGitCommand): {
   return {executeGitCommand};
 }
 
+async function addDistributionOnlyPatch(repositoryPath: string): Promise<void> {
+  const commitSha = await createCommit({
+    repositoryPath,
+    fileName: 'maintenance.txt',
+    fileContents: 'maintenance',
+    commitDate: '2026-10-01T02:00:00+0000',
+  });
+  const annotation = [
+    'Release: v1.0.1',
+    'Release kind: maintenance',
+    'Release track: release/1.0',
+    'Application version: 1.0.1',
+    'Maintenance line key: v1.0.0-track',
+    'Source Production tag: v1.0.0',
+    `Maintenance commit: ${commitSha}`,
+    'Maintenance validation: passed',
+    'Source workflow run ID: 123',
+    'Distribution artifact: maintenance-distribution-v1.0.1-1',
+    `Distribution archive SHA-256: ${'a'.repeat(64)}`,
+    `EBS artifact SHA-256: ${'b'.repeat(64)}`,
+    'Workflow run URL: https://github.com/wireapp/wire-webapp/actions/runs/123',
+    'Dispatch reason: Backport',
+  ].join('\n');
+  await runGitCommand({repositoryPath, commandArguments: ['tag', '-a', 'v1.0.1', '-m', annotation, commitSha]});
+}
+
 describe('SemVer release history planning', () => {
-  it('plans contiguous Beta candidate ranges from the preceding stable tag', async () => {
+  it('plans Beta ranges from the preceding hosted release even with a newer maintenance patch', async () => {
     await createTemporaryGitRepository(async (repositoryPath, executeGitCommand) => {
       const stableCommitSha = await createCommit({
         repositoryPath,
@@ -125,6 +158,7 @@ describe('SemVer release history planning', () => {
         commitSha: stableCommitSha,
         taggerDate: '2026-10-01T01:00:00+0000',
       });
+      await addDistributionOnlyPatch(repositoryPath);
 
       const firstBetaCommitSha = await createCommit({
         repositoryPath,
@@ -177,7 +211,7 @@ describe('SemVer release history planning', () => {
     });
   });
 
-  it('reconstructs Production through the explicitly promoted Beta tag', async () => {
+  it('reconstructs Production through the promoted Beta and skips a maintenance patch', async () => {
     await createTemporaryGitRepository(async (repositoryPath, executeGitCommand) => {
       const stableCommitSha = await createCommit({
         repositoryPath,
@@ -191,6 +225,7 @@ describe('SemVer release history planning', () => {
         commitSha: stableCommitSha,
         taggerDate: '2026-10-01T01:00:00+0000',
       });
+      await addDistributionOnlyPatch(repositoryPath);
       const firstBetaCommitSha = await createCommit({
         repositoryPath,
         fileName: 'first-beta.txt',
