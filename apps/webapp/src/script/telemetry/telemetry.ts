@@ -17,7 +17,7 @@
  *
  */
 
-import {Countly, type CountlyConsentFeatures} from './countly';
+import type {Countly, CountlyConsentFeatures} from './countly.ts';
 
 declare global {
   interface Window {
