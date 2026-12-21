@@ -20,7 +20,7 @@
 import '../../../util/test/mock/wireEnvMock';
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
-import {describe, expect, it, vi} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 import {Maybe, task, type Task} from 'true-myth';
 import {ClientType} from '../../../apiClient/client/clientType';
 import type {RegisteredClient} from '../../../apiClient/client/registeredClient';
@@ -37,10 +37,15 @@ import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 
 import {mockStoreFactory} from '../../util/test/mockStoreFactory';
 import {ClientActionCreator} from './creator/clientActionCreator';
+import {LocalStorageKey} from './localStorageKeys';
 
 import {actionRoot} from '.';
 
 describe('ClientAction', () => {
+  afterEach(() => {
+    localStorage.removeItem(LocalStorageKey.AUTH.LOGIN_CLIENT_ID);
+  });
+
   it('registers a new client only for confirmed absence', async () => {
     const client = {id: 'new-client'} as MetaClient;
     const registerClient = vi.fn().mockResolvedValue(client);
@@ -58,6 +63,7 @@ describe('ClientAction', () => {
 
     await store.dispatch(actionRoot.clientAction.doInitializeClient(ClientType.PERMANENT));
 
+    expect(localStorage.getItem(LocalStorageKey.AUTH.LOGIN_CLIENT_ID)).toBe(client.id);
     expect(registerClient).toHaveBeenCalledTimes(1);
     expect(store.getActions()).toEqual([ClientActionCreator.successfulInitializeClient({isNew: true, client})]);
   });
@@ -159,6 +165,7 @@ describe('ClientAction', () => {
 
     await store.dispatch(actionRoot.clientAction.doInitializeClient(ClientType.PERMANENT));
 
+    expect(localStorage.getItem(LocalStorageKey.AUTH.LOGIN_CLIENT_ID)).toBe(client.id);
     expect(store.getActions()).toEqual([ClientActionCreator.successfulInitializeClient({isNew: false, client})]);
   });
 

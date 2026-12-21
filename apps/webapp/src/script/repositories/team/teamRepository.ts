@@ -170,9 +170,9 @@ export class TeamRepository extends TypedEventEmitter<Events> {
   /**
    * Will init the team configuration and all the team members from the contact list.
    * @param teamId the Id of the team to init
-   * @param contacts all the contacts the self user has, team members will be deduced from it.
+   * @param loadMembers whether to load the first page of team members or not
    */
-  async initTeam(teamId?: string): Promise<TeamInitializationResult> {
+  async initTeam(teamId?: string, loadMembers = false): Promise<TeamInitializationResult> {
     const team = await this.getTeam();
     // get the fresh feature config from backend
     const featureResult = await this.getSafeTeamFeatures(true);
@@ -211,7 +211,7 @@ export class TeamRepository extends TypedEventEmitter<Events> {
       });
     });
 
-    const members = await this.loadInitialTeamMembers(teamId);
+    const members = loadMembers ? await this.loadInitialTeamMembers(teamId) : [];
     await this.scheduleTeamRefresh();
     return {team, features: newFeatureList, members};
   }

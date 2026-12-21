@@ -232,6 +232,11 @@ type Events = {
 };
 
 export const AccountLocalStorageStore = LocalStorageStore('core_account');
+const missingNotificationKey = 'has_missing_notification';
+
+export function hasMissingNotification(): boolean {
+  return AccountLocalStorageStore.has(missingNotificationKey);
+}
 
 export class Account extends TypedEventEmitter<Events> {
   private readonly apiClient: APIClient;
@@ -1754,12 +1759,11 @@ export class Account extends TypedEventEmitter<Events> {
    */
   private readonly reactToMissedNotification = (): void => {
     this.logger.info('Reacting to missed notification from consumable async websocket');
-    const localStorageKey = 'has_missing_notification';
 
     // First-time handling: set flag and reload to trigger full re-fetch of state.
-    if (!AccountLocalStorageStore.has(localStorageKey)) {
+    if (!hasMissingNotification()) {
       this.logger.info('First missed notification detected, reloading to recover state');
-      AccountLocalStorageStore.add(localStorageKey, 'true');
+      AccountLocalStorageStore.add(missingNotificationKey, 'true');
       window.location.reload();
       return;
     }
@@ -1767,7 +1771,7 @@ export class Account extends TypedEventEmitter<Events> {
     this.logger.info('Missed notification previously detected, acknowledging to resume updates');
     // After reload: acknowledge the missed notification so backend resumes notifications.
     this.apiClient.transport.ws.acknowledgeMissedNotification();
-    AccountLocalStorageStore.remove(localStorageKey);
+    AccountLocalStorageStore.remove(missingNotificationKey);
   };
 
   public getClientCapabilities = (): ClientCapability[] => {
