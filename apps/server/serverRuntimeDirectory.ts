@@ -17,4 +17,4 @@
  *
  */
 
-export const serverRuntimeDirectory = __dirname;
+export const serverRuntimeDirectory = import.meta.dirname;

@@ -263,7 +263,6 @@
     "stylelint-config-idiomatic-order": "10.0.0",
     "svg-inline-loader": "0.8.2",
     "tough-cookie": "4.1.4",
-    "ts-node": "10.9.2",
     "type-fest": "5.10.0",
     "typescript": "npm:@typescript/typescript6@6.0.2",
     "vitest": "5.1.2",
@@ -327,5 +326,6 @@
     "@types/react-dom": "19.3.0"
   },
   "version": "1.6.0",
+  "type": "module",
   "packageManager": "npm@11.21.3"
 }

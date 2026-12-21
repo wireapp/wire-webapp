@@ -31,7 +31,7 @@ function readBuildMetadataFile(metadataFilePath: string): string {
   return readFileSync(metadataFilePath, 'utf8');
 }
 
-const buildMetadataResult = loadBuildMetadata(path.resolve(__dirname, './version.json'), {
+const buildMetadataResult = loadBuildMetadata(path.resolve(import.meta.dirname, './version.json'), {
   readFile: readBuildMetadataFile,
 });
 
@@ -43,18 +43,18 @@ export const buildMetadata = buildMetadataResult.value;
 const dotenvConfigurationIndentationSpaces = 2;
 
 // Determine the correct root path based on the directory structure
-// In monorepo (dev/CI): __dirname is apps/server/dist, so go up to workspace root (3 levels)
-// In AWS EB deployment: __dirname is /var/app/current (files are at root level)
+// In monorepo (dev/CI): the runtime directory is apps/server/dist, so go up to workspace root (3 levels)
+// In AWS EB deployment: the runtime directory is /var/app/current (files are at root level)
 // Check if .env.defaults exists in current directory (deployment) or 3 levels up (monorepo)
-const deploymentRootPath = __dirname;
-const monorepoRootPath = path.resolve(__dirname, '../../..');
+const deploymentRootPath = import.meta.dirname;
+const monorepoRootPath = path.resolve(import.meta.dirname, '../../..');
 const isMonorepo =
   existsSync(path.join(monorepoRootPath, '.env.defaults')) &&
   !existsSync(path.join(deploymentRootPath, '.env.defaults'));
 const rootPath = isMonorepo ? monorepoRootPath : deploymentRootPath;
 
 console.info('[Config] Loading environment from:', rootPath);
-console.info('[Config] __dirname:', __dirname);
+console.info('[Config] Runtime directory:', import.meta.dirname);
 console.info('[Config] Is monorepo:', isMonorepo);
 
 const dotenvConfig = {

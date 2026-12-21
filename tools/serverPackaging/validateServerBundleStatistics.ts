@@ -21,6 +21,17 @@ import {isArray, isPlainObject, isString, isUndefined} from '@sindresorhus/is';
 
 import {isBuiltin} from 'node:module';
 
+const developmentDependencyPathPattern =
+  /(?:^|[\\/])node_modules[\\/](?:@rspack[\\/](?:core|dev-server)|opn)(?:[\\/]|$)/;
+
+function isDevelopmentDependencyModuleIdentifier(moduleIdentifier: unknown): boolean {
+  if (isString(moduleIdentifier) === false) {
+    return false;
+  }
+
+  return developmentDependencyPathPattern.test(moduleIdentifier);
+}
+
 export function validateServerBundleStatistics(statistics: unknown): readonly string[] {
   if (!isPlainObject(statistics)) {
     return ['Invalid server bundle statistics'];
@@ -35,6 +46,9 @@ export function validateServerBundleStatistics(statistics: unknown): readonly st
     if (isUndefined(externalRequest) || !isBuiltin(externalRequest)) {
       failures.push(`Unexpected external dependency: ${statistics.identifier}`);
     }
+  }
+  if (isDevelopmentDependencyModuleIdentifier(statistics.identifier)) {
+    failures.push(`Unexpected development dependency in server bundle: ${statistics.identifier}`);
   }
   for (const collectionName of ['modules', 'children']) {
     const nestedStatistics = statistics[collectionName];
