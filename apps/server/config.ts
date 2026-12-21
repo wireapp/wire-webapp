@@ -22,10 +22,10 @@ import dotenv from 'dotenv-extended';
 import {existsSync, readFileSync} from 'fs';
 import path from 'path';
 
-import {loadBuildMetadata} from './buildMetadata';
-import {generateConfig as generateClientConfig} from './configuration/client.config';
-import {Env} from './configuration/env';
-import {generateConfig as generateServerConfig} from './configuration/server.config';
+import {loadBuildMetadata} from './buildMetadata.ts';
+import {generateConfig as generateClientConfig} from './configuration/client.config.ts';
+import type {Env} from './configuration/env.ts';
+import {generateConfig as generateServerConfig} from './configuration/server.config.ts';
 
 function readBuildMetadataFile(metadataFilePath: string): string {
   return readFileSync(metadataFilePath, 'utf8');

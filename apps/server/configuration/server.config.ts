@@ -21,10 +21,10 @@ import fs from 'fs-extra';
 import logdown from 'logdown';
 import path from 'path';
 
-import {serverRuntimeDirectory} from '../serverRuntimeDirectory';
+import {serverRuntimeDirectory} from '../serverRuntimeDirectory.ts';
 
-import type {ConfigGeneratorParams} from './config.types';
-import type {Env} from './env';
+import type {ConfigGeneratorParams} from './config.types.ts';
+import type {Env} from './env.ts';
 
 const ROBOTS_DIR = path.join(serverRuntimeDirectory, 'configuration', 'robots');
 const ROBOTS_ALLOW_FILE = path.join(ROBOTS_DIR, 'robots.txt');

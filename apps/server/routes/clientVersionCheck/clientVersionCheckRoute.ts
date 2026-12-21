@@ -21,7 +21,7 @@ import {isEmptyStringOrWhitespace, isUndefined} from '@sindresorhus/is';
 import {Router} from 'express';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 
-import {setNonCacheHeaders} from '../../http/setNonCacheHeaders';
+import {setNonCacheHeaders} from '../../http/setNonCacheHeaders.ts';
 
 const clientAssetVersionHeaderName = 'Wire-Client-Version';
 

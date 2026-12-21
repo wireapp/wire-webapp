@@ -19,10 +19,10 @@
 
 import {Router} from 'express';
 
-import type {ClientConfig} from '../../configuration/client.config';
-import type {ServerConfig} from '../../configuration/server.config';
-import {setNonCacheHeaders} from '../../http/setNonCacheHeaders';
-import {replaceHostname} from '../../util/hostnameReplacer';
+import type {ClientConfig} from '../../configuration/client.config.ts';
+import type {ServerConfig} from '../../configuration/server.config.ts';
+import {setNonCacheHeaders} from '../../http/setNonCacheHeaders.ts';
+import {replaceHostname} from '../../util/hostnameReplacer.ts';
 
 export const ConfigRoute = (serverConfig: ServerConfig, clientConfig: ClientConfig): Router => {
   return Router().get('/config.js', (request, res) => {

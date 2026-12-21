@@ -17,7 +17,7 @@
  *
  */
 
-import type {ServerConfig} from './configuration/server.config';
+import type {ServerConfig} from './configuration/server.config.ts';
 
 type LogServerStartupDependencies = {
   readonly logInformation: (message: string) => void;

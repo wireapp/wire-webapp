@@ -17,8 +17,8 @@
  *
  */
 
-import type {ConfigGeneratorParams} from './config.types';
-import type {Env} from './env';
+import type {ConfigGeneratorParams} from './config.types.ts';
+import type {Env} from './env.ts';
 
 function parseStartupFeatureToggleOverride(value: string | undefined): 'enabled' | 'disabled' | undefined {
   return value === 'enabled' || value === 'disabled' ? value : undefined;
