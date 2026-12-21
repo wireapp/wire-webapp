@@ -17,10 +17,10 @@
  *
  */
 
-import {buildMetadata, clientConfig, serverConfig} from './config';
-import {Server} from './server';
-import {logServerStartup} from './serverStartupLog';
-import {formatDate} from './util/timeUtil';
+import {buildMetadata, clientConfig, serverConfig} from './config.ts';
+import {Server} from './server.ts';
+import {logServerStartup} from './serverStartupLog.ts';
+import {formatDate} from './util/timeUtil.ts';
 
 const server = new Server(serverConfig, clientConfig, buildMetadata);
 

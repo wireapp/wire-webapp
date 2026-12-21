@@ -19,8 +19,8 @@
 
 import {Maybe, Result} from 'true-myth';
 
-import {isBuildMetadata, parseBuildMetadata as parseAuthoritativeBuildMetadata} from './configuration/buildMetadata';
-import type {BuildMetadata} from './configuration/buildMetadata';
+import {isBuildMetadata, parseBuildMetadata as parseAuthoritativeBuildMetadata} from './configuration/buildMetadata.ts';
+import type {BuildMetadata} from './configuration/buildMetadata.ts';
 
 export type BuildMetadataFileDependencies = {
   readonly readFile: (metadataFilePath: string) => string;

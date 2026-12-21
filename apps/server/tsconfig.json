@@ -1,6 +1,7 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
+    "allowImportingTsExtensions": true,
     "module": "nodenext",
     "moduleResolution": "nodenext",
     "noUncheckedIndexedAccess": true,
@@ -11,6 +12,7 @@
     "removeComments": true,
     "lib": ["esnext"],
     "noEmitOnError": true,
+    "noEmit": true,
     "rootDir": ".",
     "target": "es2017",
     "types": ["node"]
