@@ -63,6 +63,12 @@ describe('WebApp Production release tags', () => {
 
     expect(actualProductionReleaseResult.isErr).toBe(true);
   });
+
+  it('rejects a maintenance pre-release tag as a regular Production build reference', () => {
+    const actualProductionReleaseResult = parseWebAppProductionRelease('v1.2.2-rc.1');
+
+    expect(actualProductionReleaseResult.isErr).toBe(true);
+  });
 });
 
 describe('WebApp Production build version resolution', () => {
@@ -78,6 +84,12 @@ describe('WebApp Production build version resolution', () => {
 
     nodeAssert(actualBuildVersionResult.isErr);
     expect(actualBuildVersionResult.error.message).toContain('Invalid production tag name');
+  });
+
+  it('rejects a maintenance pre-release as a regular Production build reference', () => {
+    const actualBuildVersionResult = resolveWebappBuildVersion('v1.2.2-rc.1', 'a'.repeat(40), 'production');
+
+    expect(actualBuildVersionResult.isErr).toBe(true);
   });
 
   it('preserves historical timestamp Production build versions', () => {
