@@ -17,6 +17,10 @@
  *
  */
 
+import '../../../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+
 import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';
 
 import {describe, expect, it, type Mock, vi} from 'vitest';

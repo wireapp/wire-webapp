@@ -17,6 +17,11 @@
  *
  */
 
+import '../../../util/test/mock/wireEnvMock';
+import '../../../../../test/vitest/testIdAttributeTestSetup';
+
+import '../../../../../test/vitest/reactTestSetup';
+
 import type {ReactNode} from 'react';
 
 import {fireEvent, render} from '@testing-library/react';

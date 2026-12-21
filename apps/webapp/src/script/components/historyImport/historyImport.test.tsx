@@ -17,6 +17,12 @@
  *
  */
 
+import 'core-js/full/reflect';
+
+import '../../util/test/mock/wireEnvMock';
+
+import '../../../../test/vitest/reactTestSetup';
+
 import {isArray, isFunction} from '@sindresorhus/is';
 import {
   act,

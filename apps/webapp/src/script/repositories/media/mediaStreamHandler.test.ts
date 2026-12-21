@@ -17,7 +17,11 @@
  *
  */
 
-import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
+import '../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+
+import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {UserState} from '../user/userState';
 
@@ -28,8 +32,10 @@ import {MEDIA_STREAM_ERROR} from './mediaStreamError';
 
 describe('MediaStreamHandler', () => {
   let streamHandler: MediaStreamHandler;
-  let originalGetUserMedia = window.navigator.mediaDevices.getUserMedia;
-  let getUserMediaMock = vi.fn<typeof originalGetUserMedia>();
+  const originalMediaDevicesDescriptor = Object.getOwnPropertyDescriptor(window.navigator, 'mediaDevices');
+  let originalGetUserMedia = vi.fn<MediaDevices['getUserMedia']>() as MediaDevices['getUserMedia'];
+  let getUserMediaMock = vi.fn<MediaDevices['getUserMedia']>();
+  let mediaDevicesWasInitiallyMissing = false;
   const enhancedAudioConstraints = {
     autoGainControl: true,
     echoCancellation: true,
@@ -45,17 +51,36 @@ describe('MediaStreamHandler', () => {
   const mediaConstraintsHandler = new MediaConstraintsHandler(userState);
 
   beforeAll(() => {
+    if (window.navigator.mediaDevices === undefined) {
+      mediaDevicesWasInitiallyMissing = true;
+      Object.defineProperty(window.navigator, 'mediaDevices', {
+        configurable: true,
+        value: {getUserMedia: vi.fn<MediaDevices['getUserMedia']>()},
+      });
+    }
+
     originalGetUserMedia = window.navigator.mediaDevices.getUserMedia;
   });
 
   beforeEach(() => {
-    getUserMediaMock = vi.fn<typeof originalGetUserMedia>();
+    getUserMediaMock = vi.fn<MediaDevices['getUserMedia']>();
     window.navigator.mediaDevices.getUserMedia = getUserMediaMock;
     streamHandler = new MediaStreamHandler(mediaConstraintsHandler);
   });
 
   afterEach(() => {
     window.navigator.mediaDevices.getUserMedia = originalGetUserMedia;
+  });
+
+  afterAll(() => {
+    if (mediaDevicesWasInitiallyMissing) {
+      Reflect.deleteProperty(window.navigator, 'mediaDevices');
+      return;
+    }
+
+    if (originalMediaDevicesDescriptor !== undefined) {
+      Object.defineProperty(window.navigator, 'mediaDevices', originalMediaDevicesDescriptor);
+    }
   });
 
   describe('requestMediaStream', () => {

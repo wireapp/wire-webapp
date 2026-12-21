@@ -17,6 +17,8 @@
  *
  */
 
+import '../../util/test/mock/wireEnvMock';
+
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {USER_EVENT} from '../../apiClient/event/userEvent';

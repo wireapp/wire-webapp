@@ -248,6 +248,8 @@ export class ProteusService {
     targetMode,
     payload,
     onClientMismatch,
+    failFast,
+    abortSignal,
   }: SendProteusMessageParams): Promise<SendResult> {
     const messageParams = await getGenericMessageParams({
       apiClient: this.apiClient,
@@ -264,6 +266,8 @@ export class ProteusService {
     const {sendingClientId, recipients, plainText, options} = messageParams;
     const response = await this.messageService.sendMessage(sendingClientId, recipients, plainText, {
       ...options,
+      failFast,
+      abortSignal,
       onClientMismatch: mismatch => {
         return onClientMismatch?.(mismatch, false);
       },

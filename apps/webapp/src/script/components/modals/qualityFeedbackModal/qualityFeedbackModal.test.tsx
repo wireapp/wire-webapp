@@ -16,12 +16,17 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '../../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+import '../../../../../test/vitest/reactActTestSetup';
 
 import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import '../../../../../test/runnerFixtures/qualityFeedbackModal.mocks';
 
 import {render, cleanup, fireEvent, act, type RenderResult} from '@testing-library/react';
+import {IntlProvider} from 'react-intl';
 import {amplify} from 'amplify';
 import {container} from 'tsyringe';
 
@@ -34,6 +39,7 @@ import {useCallAlertState} from '../../calling/useCallAlertState';
 import {CALL_QUALITY_FEEDBACK_KEY} from './constants';
 import {RatingListLabel} from './typings';
 import {Call} from '../../../repositories/calling/call';
+import {Participant} from '../../../repositories/calling/participant';
 import {CallingRepository} from '../../../repositories/calling/callingRepository';
 import {User} from '../../../repositories/entity/user/user';
 import {EventName} from '../../../repositories/tracking/eventName';
@@ -47,14 +53,12 @@ import {
 import {QualityFeedbackModal} from './qualityFeedbackModal';
 import {translateForTest} from '../../../util/test/translateForTest';
 import {registerCallCanvasContextForTest} from '../../../util/test/mock/callCanvas.mock';
+import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
+import en from '../../../../i18n/en-US.json';
+import {setStrings} from '../../../util/localizerUtil/translate';
 
-import {
-  buildMediaDevicesHandler,
-  createConversation,
-  createSelfParticipant,
-  withIntl,
-  withTheme,
-} from '../../../auth/util/test/testUtil';
+import {createConversationForTest} from '../../../repositories/entity/testSupport/conversationEntityTestSupport';
+import {createMediaDevicesHandlerForTest} from '../../../repositories/media/testSupport/mediaDevicesHandlerTestSupport';
 
 describe('QualityFeedbackModal', () => {
   afterAll(() => {
@@ -116,8 +120,10 @@ describe('QualityFeedbackModal', () => {
     return testFactory.exposeCallingActors().then(injectedCallingRepository => {
       callingRepository = injectedCallingRepository;
       userState = container.resolve(UserState);
-      const conversation = createConversation();
-      const selfParticipant = createSelfParticipant();
+      const conversation = createConversationForTest();
+      const selfUser = new User('', '', translateForTest);
+      selfUser.isMe = true;
+      const selfParticipant = new Participant(selfUser, 'client1');
 
       call = new Call(
         user.qualifiedId,
@@ -125,7 +131,7 @@ describe('QualityFeedbackModal', () => {
         CONV_TYPE.CONFERENCE,
         selfParticipant,
         CALL_TYPE.NORMAL,
-        buildMediaDevicesHandler(),
+        createMediaDevicesHandlerForTest(),
       );
 
       callingRepository['conversationState'].conversations.push(conversation);
@@ -134,15 +140,18 @@ describe('QualityFeedbackModal', () => {
   });
 
   const renderQualityFeedbackModal = (): RenderResult => {
+    setStrings({en});
+
     return render(
-      withTheme(
-        withIntl(
-          <QualityFeedbackModal callingRepository={callingRepository} translate={translateQualityFeedbackForTest} />,
-        ),
-      ),
-      {
-        wrapper: rootProviderWrapper,
-      },
+      <ThemeProvider>
+        {rootProviderWrapper({
+          children: (
+            <IntlProvider locale="en" messages={en}>
+              <QualityFeedbackModal callingRepository={callingRepository} translate={translateQualityFeedbackForTest} />
+            </IntlProvider>
+          ),
+        })}
+      </ThemeProvider>,
     );
   };
 

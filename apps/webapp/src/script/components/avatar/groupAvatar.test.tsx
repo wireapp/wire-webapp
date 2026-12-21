@@ -17,6 +17,10 @@
  *
  */
 
+import '../../util/test/mock/wireEnvMock';
+
+import '../../../../test/vitest/reactTestSetup';
+
 import {render} from '@testing-library/react';
 
 import {GroupAvatar} from './groupAvatar';

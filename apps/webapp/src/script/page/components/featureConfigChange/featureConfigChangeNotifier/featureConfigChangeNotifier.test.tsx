@@ -17,6 +17,12 @@
  *
  */
 
+import 'core-js/full/reflect';
+
+import '../../../../util/test/mock/wireEnvMock';
+
+import '../../../../../../test/vitest/reactTestSetup';
+
 import {act, render, waitFor} from '@testing-library/react';
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 

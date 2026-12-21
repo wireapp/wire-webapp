@@ -46,6 +46,7 @@ const columnHelper = createColumnHelper<CellNode>();
 interface CellsTableLabels {
   actions: string;
   selectAllOnPage: string;
+  selectItem: (name: string) => string;
   created: string;
   name: string;
   owner: string;
@@ -119,7 +120,7 @@ export const getCellsTableColumns = ({
               return (
                 <CellsSelectionCheckbox
                   id="all-on-page"
-                  name={labels.selectAllOnPage}
+                  label={labels.selectAllOnPage}
                   isChecked={isPageSelected}
                   isDisabled={selectionDisabled}
                   onChange={onTogglePageSelection}
@@ -131,7 +132,7 @@ export const getCellsTableColumns = ({
               return (
                 <CellsSelectionCheckbox
                   id={node.id}
-                  name={node.name}
+                  label={labels.selectItem(node.name)}
                   isChecked={selectedNodeIds.has(node.id)}
                   isDisabled={selectionDisabled}
                   onChange={isSelected => {

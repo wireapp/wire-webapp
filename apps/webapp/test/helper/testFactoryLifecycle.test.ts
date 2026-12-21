@@ -17,6 +17,10 @@
  *
  */
 
+import 'core-js/full/reflect';
+
+import '../../src/script/util/test/mock/wireEnvMock';
+
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {Cookie} from '../../src/script/apiClient/auth/cookie';

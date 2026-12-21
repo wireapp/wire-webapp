@@ -42,6 +42,7 @@ import {useNoInternetCallGuard} from '../../hooks/useNoInternetCallGuard/useNoIn
 import {useApplicationContext} from '../../page/rootProvider';
 import type {Conversation} from '../../repositories/entity/conversation';
 import {MediaType} from '../../repositories/media/mediaType';
+import {Tooltip} from '../../uiKit/dataDisplay/tooltip/tooltip';
 import {TabIndex} from '../../uiKit/utils/enums';
 import {useKoSubscribableChildren} from '../../util/componentUtil';
 import {isKey, isOneOfKeys, KEY} from '../../util/keyboardUtil';
@@ -147,6 +148,7 @@ export const ConversationListCell: FunctionComponent<ConversationListCellProps> 
   const contextMenuRef = useRef<HTMLButtonElement>(null);
   const [focusContextMenu, setContextMenuFocus] = useState(false);
   const [isContextMenuOpen, setContextMenuOpen] = useState(false);
+  const [isConversationNameFocusVisible, setIsConversationNameFocusVisible] = useState(false);
   const contextMenuKeyboardShortcut = `keyboard-shortcut-${conversation.id}`;
   const unreadMessagesCount = unreadState.allMessages.length;
   const isMutedConversation = !conversation.showNotificationsEverything();
@@ -264,6 +266,16 @@ export const ConversationListCell: FunctionComponent<ConversationListCellProps> 
           onClick(event);
         }}
         onKeyDown={handleDivKeyDown}
+        onFocus={event => {
+          const isFocusVisibleOnConversationRow =
+            event.target === event.currentTarget && event.currentTarget.matches(':focus-visible');
+          setIsConversationNameFocusVisible(isFocusVisibleOnConversationRow);
+        }}
+        onBlur={event => {
+          if (!event.currentTarget.contains(event.relatedTarget)) {
+            setIsConversationNameFocusVisible(false);
+          }
+        }}
         data-uie-name="go-open-conversation"
         tabIndex={isFocused ? TabIndex.FOCUSABLE : TabIndex.UNFOCUSABLE}
         aria-label={accessibilityConversationLabel}
@@ -300,13 +312,27 @@ export const ConversationListCell: FunctionComponent<ConversationListCellProps> 
 
         <div className="conversation-list-cell-center">
           {is1to1 && !isUndefined(firstUserEntity) ? (
-            <UserInfo user={firstUserEntity} isActive={isActive}>
+            <UserInfo
+              user={firstUserEntity}
+              isActive={isActive}
+              showTruncatedNameTooltip
+              isNameFocusVisible={isConversationNameFocusVisible}
+            >
               {isConversationWithBlockedUser && <UserBlockedBadge />}
             </UserInfo>
           ) : (
-            <span className={cx('conversation-list-cell-name', {'conversation-list-cell-name--active': isActive})}>
-              {displayName}
-            </span>
+            <Tooltip
+              body={displayName}
+              truncatedNameTooltip={{isNameFocusVisible: isConversationNameFocusVisible}}
+              style={{width: '100%', minWidth: 0}}
+            >
+              <span
+                className={cx('conversation-list-cell-name', {'conversation-list-cell-name--active': isActive})}
+                style={{display: 'block', width: '100%', minWidth: 0}}
+              >
+                {displayName}
+              </span>
+            </Tooltip>
           )}
 
           <CellDescription

@@ -17,7 +17,7 @@
  *
  */
 
-import {useMemo, type FunctionComponent} from 'react';
+import {type FunctionComponent, type MouseEvent, useMemo, useRef, useState} from 'react';
 
 import {CSSObject} from '@emotion/react';
 import {DateValue} from '@internationalized/date';
@@ -92,6 +92,7 @@ export interface DatePickerFieldProps {
   wrapperCSS?: CSSObject;
 }
 
+/** Date field: a click anywhere on it opens the calendar, the keyboard edits the day, month and year. */
 export const DatePickerField: FunctionComponent<DatePickerFieldProps> = ({
   value,
   onChange,
@@ -109,8 +110,24 @@ export const DatePickerField: FunctionComponent<DatePickerFieldProps> = ({
   maxValue,
   wrapperCSS = {},
 }) => {
+  const [isCalendarOpen, setIsCalendarOpen] = useState(false);
+  const calendarButtonRef = useRef<HTMLButtonElement>(null);
   const labelId = isNonEmptyString(id) ? `${id}-label` : undefined;
   const portalContainer = popoverPortalContainer ?? getOverlayPortalContainer();
+
+  if (disabled && isCalendarOpen) {
+    setIsCalendarOpen(false);
+  }
+
+  const openCalendarOnPointerClick = (event: MouseEvent<HTMLDivElement>): void => {
+    if (disabled || event.detail === 0) {
+      return;
+    }
+
+    calendarButtonRef.current?.focus();
+    setIsCalendarOpen(true);
+  };
+
   const getDateGroupStyles = useMemo(() => {
     return (theme: Theme) => {
       const styles = {...datePickerGroupStyles(theme), ...datePickerGroupFocusStyles(theme)};
@@ -157,8 +174,10 @@ export const DatePickerField: FunctionComponent<DatePickerFieldProps> = ({
           isDisabled={disabled}
           minValue={minValue}
           maxValue={maxValue}
+          isOpen={isCalendarOpen}
+          onOpenChange={setIsCalendarOpen}
         >
-          <Group css={getDateGroupStyles}>
+          <Group css={getDateGroupStyles} onClickCapture={openCalendarOnPointerClick}>
             <DateInput css={dateInputStyles}>
               {segment => {
                 return (
@@ -168,7 +187,12 @@ export const DatePickerField: FunctionComponent<DatePickerFieldProps> = ({
                 );
               }}
             </DateInput>
-            <Button css={calendarButtonStyles} aria-label={labels.openCalendarLabel} isDisabled={disabled}>
+            <Button
+              ref={calendarButtonRef}
+              css={calendarButtonStyles}
+              aria-label={labels.openCalendarLabel}
+              isDisabled={disabled}
+            >
               <CalendarIcon css={calendarIconStyles} aria-hidden="true" />
             </Button>
           </Group>

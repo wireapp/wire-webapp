@@ -19,7 +19,7 @@
 
 import nodeAssert from 'node:assert';
 
-import {validateBuildArtifactMetadata} from './buildArtifactMetadata';
+import {validateBuildArtifactMetadata} from './buildArtifactMetadata.ts';
 import {describe, expect, it} from 'vitest';
 
 const mainBuildMetadata = {

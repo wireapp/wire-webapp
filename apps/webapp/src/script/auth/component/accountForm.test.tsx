@@ -17,6 +17,10 @@
  *
  */
 
+import '../../util/test/mock/wireEnvMock';
+
+import '../../../../test/vitest/reactTestSetup';
+
 import {fireEvent, render, type RenderResult} from '@testing-library/react';
 import {BackendError} from '../../apiClient/http/backendError';
 import {BackendErrorLabel} from '../../apiClient/http/backendErrorLabel';

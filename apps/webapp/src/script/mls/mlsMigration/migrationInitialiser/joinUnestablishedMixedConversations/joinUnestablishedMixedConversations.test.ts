@@ -17,6 +17,10 @@
  *
  */
 
+import '../../../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+
 import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {CONVERSATION_TYPE} from '../../../../apiClient/conversation/conversation';

@@ -16,6 +16,15 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '@testing-library/jest-dom/vitest';
+import '../../../../test/vitest/testIdAttributeTestSetup';
+import '../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+
+import {translate as translateForRootContext} from '../../util/localizerUtil/translate';
+
+import '../../../../test/vitest/reactTestSetup';
 
 import {act, fireEvent, render, type RenderResult} from '@testing-library/react';
 import {afterEach, describe, expect, it, vi} from 'vitest';
@@ -37,7 +46,8 @@ import {User} from '../../repositories/entity/user/user';
 import {TeamEntity} from '../../repositories/team/teamEntity';
 import {TeamState} from '../../repositories/team/teamState';
 import {UserState} from '../../repositories/user/userState';
-import {withTheme, withThemeAndRootContext} from '../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../uiKit/identity/theme/theme';
+
 import {translateForTest} from '../../util/test/translateForTest';
 import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 import {
@@ -49,6 +59,10 @@ import {noop} from 'noop-esm';
 
 import {ActionIdentifier, Actions, UserActions} from './userActions';
 import {SidebarTabs, useSidebarStore} from '../../page/leftSidebar/panels/conversations/useSidebarStore';
+
+const defaultTranslateRootProviderWrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({translate: translateForRootContext}),
+);
 
 const actionsViewModel = {
   open1to1Conversation: vi.fn(),
@@ -489,7 +503,9 @@ describe('UserActions', () => {
       isModal: true,
     };
 
-    const {queryByTestId} = renderWithRootProvider(withTheme(<UserActions {...props} />));
+    const {queryByTestId} = renderWithRootProvider(
+      <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <UserActions {...props} />})}</ThemeProvider>,
+    );
 
     const allActions = getAllActions(queryByTestId);
     expect(allActions).toHaveLength(1);
@@ -537,7 +553,7 @@ describe('UserActions', () => {
       const props = {actionsViewModel, isSelfActivated: true, onAction: noop, selfUser, user, isModal: true};
 
       const {getByTestId} = render(
-        withThemeAndRootContext(<UserActions {...props} />, pendingOnboardingEnabledWrapper),
+        <ThemeProvider>{pendingOnboardingEnabledWrapper({children: <UserActions {...props} />})}</ThemeProvider>,
       );
 
       const startConversationButton = getByTestId(ActionIdentifier[Actions.START_CONVERSATION]);
@@ -571,6 +587,74 @@ describe('UserActions', () => {
       expect(getByTestId(ActionIdentifier[Actions.START_CONVERSATION])).not.toBeDisabled();
       expect(queryByTestId('status-pending-onboarding-info')).toBeNull();
     });
+
+    const createPendingUnconnectedUser = (): User => {
+      const user = new User('', 'remote.example.com', translateForTest);
+      user.isPendingOnboarding(true);
+      user.connection(new ConnectionEntity());
+      user.connection()?.status(ConnectionStatus.UNKNOWN);
+      vi.spyOn(user, 'isAvailable').mockImplementation(
+        ko.pureComputed(() => {
+          return true;
+        }),
+      );
+      return user;
+    };
+
+    it('disables connect in the single action layout and explains why', () => {
+      const user = createPendingUnconnectedUser();
+      const selfUser = new User('', '', translateForTest);
+      const props = {actionsViewModel, isSelfActivated: true, onAction: noop, selfUser, user, isModal: true};
+
+      const {getByTestId} = render(
+        <ThemeProvider>{pendingOnboardingEnabledWrapper({children: <UserActions {...props} />})}</ThemeProvider>,
+      );
+
+      const connectButton = getByTestId(ActionIdentifier[Actions.SEND_REQUEST]);
+      const pendingOnboardingInfo = getByTestId('status-pending-onboarding-info');
+
+      expect(connectButton).toBeDisabled();
+      expect(connectButton.getAttribute('aria-describedby')).toBe(pendingOnboardingInfo.id);
+      expect(pendingOnboardingInfo.textContent).toContain('userOnboardingPendingConnectInfo');
+      expect(getByTestId('do-close')).not.toBeDisabled();
+    });
+
+    it('disables connect in the actions list and explains why', () => {
+      const user = createPendingUnconnectedUser();
+      const selfUser = new User('', '', translateForTest);
+      const props = {actionsViewModel, isSelfActivated: true, onAction: noop, selfUser, user};
+
+      const {getByTestId} = renderWithPendingOnboardingEnabled(<UserActions {...props} />);
+
+      const connectButton = getByTestId(ActionIdentifier[Actions.SEND_REQUEST]);
+      const pendingOnboardingInfo = getByTestId('status-pending-onboarding-info');
+
+      expect(connectButton).toBeDisabled();
+      expect(connectButton.getAttribute('aria-describedby')).toBe(pendingOnboardingInfo.id);
+    });
+
+    it('keeps connect enabled for users who finished onboarding', () => {
+      const user = createPendingUnconnectedUser();
+      user.isPendingOnboarding(false);
+      const selfUser = new User('', '', translateForTest);
+      const props = {actionsViewModel, isSelfActivated: true, onAction: noop, selfUser, user};
+
+      const {getByTestId, queryByTestId} = renderWithPendingOnboardingEnabled(<UserActions {...props} />);
+
+      expect(getByTestId(ActionIdentifier[Actions.SEND_REQUEST])).not.toBeDisabled();
+      expect(queryByTestId('status-pending-onboarding-info')).toBeNull();
+    });
+
+    it('keeps connect enabled when the feature toggle is disabled', () => {
+      const user = createPendingUnconnectedUser();
+      const selfUser = new User('', '', translateForTest);
+      const props = {actionsViewModel, isSelfActivated: true, onAction: noop, selfUser, user};
+
+      const {getByTestId, queryByTestId} = renderWithRootProvider(<UserActions {...props} />);
+
+      expect(getByTestId(ActionIdentifier[Actions.SEND_REQUEST])).not.toBeDisabled();
+      expect(queryByTestId('status-pending-onboarding-info')).toBeNull();
+    });
   });
 
   it('displays a list when a single action is available in sidebar', () => {
@@ -601,7 +685,9 @@ describe('UserActions', () => {
       user,
     };
 
-    const {queryByTestId} = renderWithRootProvider(withTheme(<UserActions {...props} />));
+    const {queryByTestId} = renderWithRootProvider(
+      <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <UserActions {...props} />})}</ThemeProvider>,
+    );
 
     const allActions = getAllActions(queryByTestId);
     expect(allActions).toHaveLength(1);
@@ -686,7 +772,9 @@ describe('UserActions', () => {
       isModal: true,
     };
 
-    const {queryByTestId} = renderWithRootProvider(withTheme(<UserActions {...props} />));
+    const {queryByTestId} = renderWithRootProvider(
+      <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <UserActions {...props} />})}</ThemeProvider>,
+    );
 
     const allActions = getAllActions(queryByTestId);
     expect(allActions).toHaveLength(2);

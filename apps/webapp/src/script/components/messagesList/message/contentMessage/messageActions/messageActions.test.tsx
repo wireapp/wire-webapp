@@ -17,6 +17,13 @@
  *
  */
 
+import '../../../../../../../test/vitest/testIdAttributeTestSetup';
+
+import '../../../../../util/test/mock/wireEnvMock';
+
+import '../../../../../../../test/vitest/reactTestSetup';
+import '@testing-library/jest-dom/vitest';
+
 import {describe, expect, it, vi} from 'vitest';
 
 import {render, fireEvent} from '@testing-library/react';
@@ -46,6 +53,7 @@ function createMessageActionsTestProps(): MessageActionsMenuProps {
     handleReactionClick: vi.fn(),
     reactionsTotalCount: 0,
     isRemovedFromConversation: false,
+    isPendingInOutbox: false,
   };
 }
 
@@ -89,6 +97,30 @@ describe('MessageActions', () => {
     const optionsButton = getByLabelText(translate('accessibility.conversationContextMenuOpenLabel'));
     fireEvent.click(optionsButton);
     expect(getByText('option1')).toBeDefined();
+  });
+
+  it('keeps the reactions in place but disabled, and the reply enabled, when a change is refused', () => {
+    const handleReactionClick = vi.fn();
+    const {getByTestId} = render(
+      <MessageActionsMenu
+        {...createMessageActionsTestProps()}
+        handleReactionClick={handleReactionClick}
+        isChangeRefused
+      />,
+      {wrapper: rootProviderWrapper},
+    );
+    const thumbsUpButton = getByTestId('reactwith-thumbsup-messag');
+    const emojiButton = getByTestId('reactwith-emoji-message');
+
+    fireEvent.click(thumbsUpButton);
+    fireEvent.click(emojiButton);
+    fireEvent.keyDown(emojiButton, {key: 'Enter'});
+
+    expect(thumbsUpButton).toHaveAttribute('aria-disabled', 'true');
+    expect(thumbsUpButton).toHaveAttribute('title', 'featureNotAvailableOffline');
+    expect(emojiButton).toHaveAttribute('aria-disabled', 'true');
+    expect(handleReactionClick).not.toHaveBeenCalled();
+    expect(getByTestId('do-reply-message')).not.toHaveAttribute('aria-disabled');
   });
 
   it('toggles the active message action on click of any action button', () => {

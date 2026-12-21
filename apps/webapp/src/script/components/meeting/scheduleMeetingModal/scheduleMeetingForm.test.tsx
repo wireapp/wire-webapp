@@ -16,6 +16,14 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '@testing-library/jest-dom/vitest';
+import '../../../../../test/vitest/testIdAttributeTestSetup';
+import '../../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+import '../../../../../test/vitest/teamStateTestSetup';
+
+import '../../../../../test/vitest/reactTestSetup';
 
 import {render, screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -24,7 +32,8 @@ import {describe, expect, it, type Mock, vi} from 'vitest';
 import {Maybe, maybe} from 'true-myth';
 
 import type {User} from '../../../repositories/entity/user/user';
-import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
+
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -69,38 +78,41 @@ const renderScheduleMeetingForm = ({
   });
 
   render(
-    withThemeAndRootContext(
-      <ScheduleMeetingForm
-        isOpen={false}
-        mode={mode}
-        formState={{
-          title: '',
-          start,
-          end,
-          recurrence: 'doesNotRepeat',
-          selectedUsers: [],
-          invitedEmails: [],
-          participantsFilter: '',
-          password: '',
-          passwordConfirmation: '',
-        }}
-        errors={emptyScheduleMeetingFormErrors()}
-        onTitleChange={vi.fn()}
-        onStartChange={onStartChange}
-        onEndChange={onEndChange}
-        onRecurrenceChange={vi.fn()}
-        onSelectedUsersChange={vi.fn()}
-        onParticipantsFilterChange={vi.fn()}
-        selfUser={{} as User}
-      />,
-      createRootProviderWrapperForTest(
+    <ThemeProvider>
+      {createRootProviderWrapperForTest(
         createRootContextValueForTest({
           translate: translateForTest,
           mainViewModel: mainViewModel as unknown as MainViewModel,
           clock,
         }),
-      ),
-    ),
+      )({
+        children: (
+          <ScheduleMeetingForm
+            isOpen={false}
+            mode={mode}
+            formState={{
+              title: '',
+              start,
+              end,
+              recurrence: 'doesNotRepeat',
+              selectedUsers: [],
+              invitedEmails: [],
+              participantsFilter: '',
+              password: '',
+              passwordConfirmation: '',
+            }}
+            errors={emptyScheduleMeetingFormErrors()}
+            onTitleChange={vi.fn()}
+            onStartChange={onStartChange}
+            onEndChange={onEndChange}
+            onRecurrenceChange={vi.fn()}
+            onSelectedUsersChange={vi.fn()}
+            onParticipantsFilterChange={vi.fn()}
+            selfUser={{} as User}
+          />
+        ),
+      })}
+    </ThemeProvider>,
   );
 };
 
@@ -133,37 +145,40 @@ describe('ScheduleMeetingForm', () => {
     };
 
     const {rerender} = render(
-      withThemeAndRootContext(
-        <ScheduleMeetingForm
-          isOpen={false}
-          mode="create"
-          formState={{
-            title: '',
-            start: maybe.nothing(),
-            end: maybe.nothing(),
-            recurrence: 'doesNotRepeat',
-            selectedUsers: [],
-            invitedEmails: [],
-            participantsFilter: '',
-            password: '',
-            passwordConfirmation: '',
-          }}
-          errors={{...emptyScheduleMeetingFormErrors(), title: undefined}}
-          onTitleChange={vi.fn()}
-          onStartChange={vi.fn()}
-          onEndChange={vi.fn()}
-          onRecurrenceChange={vi.fn()}
-          onSelectedUsersChange={vi.fn()}
-          onParticipantsFilterChange={vi.fn()}
-          selfUser={{} as User}
-        />,
-        createRootProviderWrapperForTest(
+      <ThemeProvider>
+        {createRootProviderWrapperForTest(
           createRootContextValueForTest({
             translate: translateForTest,
             mainViewModel: mainViewModel as unknown as MainViewModel,
           }),
-        ),
-      ),
+        )({
+          children: (
+            <ScheduleMeetingForm
+              isOpen={false}
+              mode="create"
+              formState={{
+                title: '',
+                start: maybe.nothing(),
+                end: maybe.nothing(),
+                recurrence: 'doesNotRepeat',
+                selectedUsers: [],
+                invitedEmails: [],
+                participantsFilter: '',
+                password: '',
+                passwordConfirmation: '',
+              }}
+              errors={{...emptyScheduleMeetingFormErrors(), title: undefined}}
+              onTitleChange={vi.fn()}
+              onStartChange={vi.fn()}
+              onEndChange={vi.fn()}
+              onRecurrenceChange={vi.fn()}
+              onSelectedUsersChange={vi.fn()}
+              onParticipantsFilterChange={vi.fn()}
+              selfUser={{} as User}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     expect(screen.getByTestId('schedule-meeting-title')).toHaveAttribute('autocomplete', 'off');
@@ -177,37 +192,40 @@ describe('ScheduleMeetingForm', () => {
 
     const titleInput = screen.getByTestId('schedule-meeting-title');
     rerender(
-      withThemeAndRootContext(
-        <ScheduleMeetingForm
-          isOpen
-          mode="create"
-          formState={{
-            title: '',
-            start: maybe.nothing(),
-            end: maybe.nothing(),
-            recurrence: 'doesNotRepeat',
-            selectedUsers: [],
-            invitedEmails: [],
-            participantsFilter: '',
-            password: '',
-            passwordConfirmation: '',
-          }}
-          errors={{...emptyScheduleMeetingFormErrors(), title: undefined}}
-          onTitleChange={vi.fn()}
-          onStartChange={vi.fn()}
-          onEndChange={vi.fn()}
-          onRecurrenceChange={vi.fn()}
-          onSelectedUsersChange={vi.fn()}
-          onParticipantsFilterChange={vi.fn()}
-          selfUser={{} as User}
-        />,
-        createRootProviderWrapperForTest(
+      <ThemeProvider>
+        {createRootProviderWrapperForTest(
           createRootContextValueForTest({
             translate: translateForTest,
             mainViewModel: mainViewModel as unknown as MainViewModel,
           }),
-        ),
-      ),
+        )({
+          children: (
+            <ScheduleMeetingForm
+              isOpen
+              mode="create"
+              formState={{
+                title: '',
+                start: maybe.nothing(),
+                end: maybe.nothing(),
+                recurrence: 'doesNotRepeat',
+                selectedUsers: [],
+                invitedEmails: [],
+                participantsFilter: '',
+                password: '',
+                passwordConfirmation: '',
+              }}
+              errors={{...emptyScheduleMeetingFormErrors(), title: undefined}}
+              onTitleChange={vi.fn()}
+              onStartChange={vi.fn()}
+              onEndChange={vi.fn()}
+              onRecurrenceChange={vi.fn()}
+              onSelectedUsersChange={vi.fn()}
+              onParticipantsFilterChange={vi.fn()}
+              selfUser={{} as User}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     expect(titleInput).toHaveFocus();
@@ -229,40 +247,43 @@ describe('ScheduleMeetingForm', () => {
     };
 
     render(
-      withThemeAndRootContext(
-        <ScheduleMeetingForm
-          isOpen={false}
-          mode="create"
-          formState={{
-            title: '',
-            start: maybe.just(new Date(2026, 5, 16, 15, 0)),
-            end: maybe.just(new Date(2026, 5, 16, 14, 0)),
-            recurrence: 'doesNotRepeat',
-            selectedUsers: [],
-            invitedEmails: [],
-            participantsFilter: '',
-            password: '',
-            passwordConfirmation: '',
-          }}
-          errors={{
-            ...emptyScheduleMeetingFormErrors(),
-            endBeforeStart: translateForTest('meetings.scheduleModal.error.endBeforeStart'),
-          }}
-          onTitleChange={vi.fn()}
-          onStartChange={vi.fn()}
-          onEndChange={vi.fn()}
-          onRecurrenceChange={vi.fn()}
-          onSelectedUsersChange={vi.fn()}
-          onParticipantsFilterChange={vi.fn()}
-          selfUser={{} as User}
-        />,
-        createRootProviderWrapperForTest(
+      <ThemeProvider>
+        {createRootProviderWrapperForTest(
           createRootContextValueForTest({
             translate: translateForTest,
             mainViewModel: mainViewModel as unknown as MainViewModel,
           }),
-        ),
-      ),
+        )({
+          children: (
+            <ScheduleMeetingForm
+              isOpen={false}
+              mode="create"
+              formState={{
+                title: '',
+                start: maybe.just(new Date(2026, 5, 16, 15, 0)),
+                end: maybe.just(new Date(2026, 5, 16, 14, 0)),
+                recurrence: 'doesNotRepeat',
+                selectedUsers: [],
+                invitedEmails: [],
+                participantsFilter: '',
+                password: '',
+                passwordConfirmation: '',
+              }}
+              errors={{
+                ...emptyScheduleMeetingFormErrors(),
+                endBeforeStart: translateForTest('meetings.scheduleModal.error.endBeforeStart'),
+              }}
+              onTitleChange={vi.fn()}
+              onStartChange={vi.fn()}
+              onEndChange={vi.fn()}
+              onRecurrenceChange={vi.fn()}
+              onSelectedUsersChange={vi.fn()}
+              onParticipantsFilterChange={vi.fn()}
+              selfUser={{} as User}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     expect(screen.getByTestId('schedule-meeting-end-time-error')).toHaveTextContent(
@@ -291,38 +312,41 @@ describe('ScheduleMeetingForm', () => {
     });
 
     render(
-      withThemeAndRootContext(
-        <ScheduleMeetingForm
-          isOpen={false}
-          mode="create"
-          formState={{
-            title: '',
-            start: maybe.nothing(),
-            end: maybe.nothing(),
-            recurrence: 'doesNotRepeat',
-            selectedUsers: [],
-            invitedEmails: [],
-            participantsFilter: '',
-            password: '',
-            passwordConfirmation: '',
-          }}
-          errors={emptyScheduleMeetingFormErrors()}
-          onTitleChange={vi.fn()}
-          onStartChange={onStartChange}
-          onEndChange={vi.fn()}
-          onRecurrenceChange={vi.fn()}
-          onSelectedUsersChange={vi.fn()}
-          onParticipantsFilterChange={vi.fn()}
-          selfUser={{} as User}
-        />,
-        createRootProviderWrapperForTest(
+      <ThemeProvider>
+        {createRootProviderWrapperForTest(
           createRootContextValueForTest({
             translate: translateForTest,
             mainViewModel: mainViewModel as unknown as MainViewModel,
             clock,
           }),
-        ),
-      ),
+        )({
+          children: (
+            <ScheduleMeetingForm
+              isOpen={false}
+              mode="create"
+              formState={{
+                title: '',
+                start: maybe.nothing(),
+                end: maybe.nothing(),
+                recurrence: 'doesNotRepeat',
+                selectedUsers: [],
+                invitedEmails: [],
+                participantsFilter: '',
+                password: '',
+                passwordConfirmation: '',
+              }}
+              errors={emptyScheduleMeetingFormErrors()}
+              onTitleChange={vi.fn()}
+              onStartChange={onStartChange}
+              onEndChange={vi.fn()}
+              onRecurrenceChange={vi.fn()}
+              onSelectedUsersChange={vi.fn()}
+              onParticipantsFilterChange={vi.fn()}
+              selfUser={{} as User}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     await user.click(screen.getByRole('button', {name: /meetings\.scheduleModal\.openCalendarAriaLabel/}));

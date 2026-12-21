@@ -16,6 +16,13 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '../../../../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+
+import {translate as translateForRootContext} from '../../../../../util/localizerUtil/translate';
+
+import '../../../../../../../test/vitest/reactTestSetup';
 
 import {render, waitFor} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
@@ -32,7 +39,8 @@ import {ConversationState} from '../../../../../repositories/conversation/conver
 import {CryptographyRepository} from '../../../../../repositories/cryptography/cryptographyRepository';
 import {Conversation} from '../../../../../repositories/entity/conversation';
 import {User} from '../../../../../repositories/entity/user/user';
-import {withTheme} from '../../../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../../../uiKit/identity/theme/theme';
+
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -43,6 +51,10 @@ import {createUuid} from '../../../../../util/uuid';
 import {DevicesPreferences} from './devicesPreference';
 import {translateForTest} from '../../../../../util/test/translateForTest';
 import {createCoreTestFixture} from '../../../../../util/test/createCoreTestFixture';
+
+const defaultTranslateRootProviderWrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({translate: translateForRootContext}),
+);
 
 function createDevice(): ClientEntity {
   const device = new ClientEntity(true, '', createUuid());
@@ -65,6 +77,22 @@ function createConversation(
   }
   return conversation;
 }
+
+Object.defineProperty(window, 'matchMedia', {
+  value: vi.fn((query: string): MediaQueryList => {
+    return {
+      addEventListener: vi.fn(),
+      addListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+      matches: true,
+      media: query,
+      onchange: null,
+      removeEventListener: vi.fn(),
+      removeListener: vi.fn(),
+    } as MediaQueryList;
+  }),
+  writable: true,
+});
 
 describe('DevicesPreferences', () => {
   const rootContextValue = createRootContextValueForTest({translate: translateForTest});
@@ -108,9 +136,14 @@ describe('DevicesPreferences', () => {
   defaultParams.conversationState.conversations([selfProteusConversation, selfMLSConversation, regularConversation]);
 
   it('displays all devices', async () => {
-    const {getByText, getAllByText} = render(withTheme(<DevicesPreferences {...defaultParams} />), {
-      wrapper: rootProviderWrapper,
-    });
+    const {getByText, getAllByText} = render(
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({children: <DevicesPreferences {...defaultParams} />})}
+      </ThemeProvider>,
+      {
+        wrapper: rootProviderWrapper,
+      },
+    );
 
     await waitFor(() => {
       return getByText('preferencesDevicesCurrent');

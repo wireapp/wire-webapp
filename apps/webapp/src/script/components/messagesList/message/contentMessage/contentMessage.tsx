@@ -21,6 +21,7 @@ import {useMemo, useState, useEffect, useRef, type FunctionComponent} from 'reac
 
 import {isNonEmptyString, isNullOrUndefined} from '@sindresorhus/is';
 import cx from 'classnames';
+import {isSameDay} from 'date-fns';
 import ko from 'knockout';
 
 import {ContentAsset} from './asset';
@@ -30,12 +31,19 @@ import {useMessageActionsState} from './messageActions/messageActions.state';
 import {MessageReactionsList} from './messageActions/messageReactions/messageReactionsList';
 import {MessageHeader} from './messageHeader';
 import {Quote} from './messageQuote';
+import {PendingClock} from './pendingClock';
 import {CompleteFailureToSendWarning} from './warnings/completeFailureToSend/completeFailureToSend';
 import {PartialFailureToSendWarning} from './warnings/partialFailureToSend/partialFailureToSend';
+import {shouldShowWrittenTime, writtenTimeStyles} from './writtenTime';
 
 import {QualifiedId} from '../../../../apiClient/user/qualifiedId';
+import {pendingOfflineMessagesFeatureToggleName} from '../../../../featureToggles/startupFeatureToggleNames';
 import {useClickOutside} from '../../../../hooks/useClickOutside';
-import {createRelativeTimestampFormatter, useRelativeTimestamp} from '../../../../hooks/useRelativeTimestamp';
+import {
+  createRelativeTimestampFormatter,
+  formatClockTime,
+  useRelativeTimestamp,
+} from '../../../../hooks/useRelativeTimestamp';
 import {EphemeralStatusType} from '../../../../message/ephemeralStatusType';
 import {StatusType} from '../../../../message/statusType';
 import {useApplicationContext} from '../../../../page/rootProvider';
@@ -48,6 +56,7 @@ import {ContextMenuEntry} from '../../../../ui/contextMenu';
 import {OutlineCheck} from '../../../../uiKit/dataDisplay/icon/outlineCheck';
 import {useKoSubscribableChildren} from '../../../../util/componentUtil';
 import {getMessageAriaLabel} from '../../../../util/conversationMessages';
+import {useNoInternetState} from '../../../../viewModel/warningsContainer/noInternetState';
 import {FileFullscreenModalSourceConversationProvider} from '../../../fileFullscreenModal/fileFullscreenModalSourceConversationContext';
 import {EphemeralTimer} from '../ephemeralTimer';
 import type {MessageActions} from '../message';
@@ -77,6 +86,30 @@ export interface ContentMessageProps extends Omit<MessageActions, 'onClickResetS
   loadUsersByIdsFromDb: (userIds: QualifiedId[]) => Promise<User[]>;
 }
 
+interface WrittenTimeProps {
+  /** Unix timestamp in milliseconds */
+  writtenTimestamp: number;
+  /** Unix timestamp in milliseconds */
+  sentTimestamp: number;
+  translate: (key: 'outboxWrittenTimeAt', substitutions: {time: string}) => string;
+}
+
+/**
+ * Always a clock time, whatever the sent time shows: only the time when written the same day as sent, else with the
+ * date, and the year when it is not this year. Kept here, apart from the rest of the written time; it formats through
+ * the relative timestamp hook, because importing timeUtil adds an import cycle.
+ */
+const WrittenTime: FunctionComponent<WrittenTimeProps> = ({writtenTimestamp, sentTimestamp, translate}) => {
+  const time = formatClockTime(writtenTimestamp, !isSameDay(writtenTimestamp, sentTimestamp));
+  const label = translate('outboxWrittenTimeAt', {time});
+
+  return (
+    <span css={writtenTimeStyles} data-uie-name="status-message-written-time">
+      {label}
+    </span>
+  );
+};
+
 export const ContentMessageComponent: FunctionComponent<ContentMessageProps> = ({
   conversation,
   message,
@@ -101,7 +134,16 @@ export const ContentMessageComponent: FunctionComponent<ContentMessageProps> = (
   loadUsersByIdsFromDb,
 }: ContentMessageProps) => {
   const messageRef = useRef<HTMLDivElement | null>(null);
-  const {fireAndForgetInvoker, translate} = useApplicationContext();
+  const {fireAndForgetInvoker, translate, isFeatureToggleEnabled} = useApplicationContext();
+  const isOutboxEnabled = isFeatureToggleEnabled(pendingOfflineMessagesFeatureToggleName);
+  const hasNoInternet = useNoInternetState(state => {
+    return state.hasNoInternet;
+  });
+  const isOffline = isOutboxEnabled && hasNoInternet;
+  const isChangeRefused = message.isChangeRefused(isOffline);
+  const getOfflineButtonLabel = (feature: string): string => {
+    return translate('featureNotAvailableOffline', {feature});
+  };
 
   // check if current message is focused and its elements focusable
   const msgFocusState = useMemo(() => {
@@ -116,10 +158,13 @@ export const ContentMessageComponent: FunctionComponent<ContentMessageProps> = (
     assets,
     was_edited,
     failedToSend,
+    failed_reason: failedReason,
     reactions,
     status,
     quote,
     isObfuscated,
+    written_time: writtenTime,
+    outboxState,
   } = useKoSubscribableChildren(message, [
     'senderName',
     'timestamp',
@@ -128,10 +173,13 @@ export const ContentMessageComponent: FunctionComponent<ContentMessageProps> = (
     'assets',
     'was_edited',
     'failedToSend',
+    'failed_reason',
     'reactions',
     'status',
     'quote',
     'isObfuscated',
+    'written_time',
+    'outboxState',
   ]);
 
   const relativeTimestampFormatter = useMemo(() => {
@@ -142,6 +190,15 @@ export const ContentMessageComponent: FunctionComponent<ContentMessageProps> = (
     });
   }, [translate]);
   const timeAgo = useRelativeTimestamp(message.timestamp(), false, relativeTimestampFormatter);
+
+  const sendingState = message.sendingState();
+  // A message restored after a reload has no outbox state until the outbox started, but it already waits
+  const isWaitingForConnection = isOutboxEnabled && sendingState === 'outgoing' && outboxState !== 'sending';
+  const isPendingInOutbox = outboxState === 'pending' && sendingState === 'outgoing';
+  const isDimmed = isOutboxEnabled && sendingState !== 'sent';
+  const writtenTimestamp = Date.parse(writtenTime ?? '');
+  const showWrittenTime =
+    isOutboxEnabled && shouldShowWrittenTime({sendingState, sentTimestamp: timestamp, writtenTimestamp});
 
   const [messageAriaLabel] = getMessageAriaLabel({
     assets,
@@ -217,6 +274,12 @@ export const ContentMessageComponent: FunctionComponent<ContentMessageProps> = (
               {timeAgo}
             </MessageTime>
           </span>
+
+          {showWrittenTime && (
+            <WrittenTime writtenTimestamp={writtenTimestamp} sentTimestamp={timestamp} translate={translate} />
+          )}
+
+          {isWaitingForConnection && <PendingClock label={translate('outboxWaitingForConnection')} />}
         </MessageHeader>
       )}
 
@@ -236,6 +299,7 @@ export const ContentMessageComponent: FunctionComponent<ContentMessageProps> = (
             className={cx('message-body', {
               'message-asset': isAssetMessage,
               'message-quoted': !isNullOrUndefined(quote),
+              'message-body-dimmed': isDimmed,
               'ephemeral-asset-expired': isObfuscated && isAssetMessage,
               'icon-file': isObfuscated && isFileMessage,
               'icon-movie': isObfuscated && isVideoMessage,
@@ -271,6 +335,7 @@ export const ContentMessageComponent: FunctionComponent<ContentMessageProps> = (
                   isMessageFocused={msgFocusState}
                   is1to1Conversation={conversation.is1to1()}
                   isFileShareRestricted={isFileShareRestricted}
+                  getOfflineButtonLabel={isOffline ? getOfflineButtonLabel : undefined}
                   onClickDetails={() => {
                     return onClickDetails(message);
                   }}
@@ -292,6 +357,8 @@ export const ContentMessageComponent: FunctionComponent<ContentMessageProps> = (
                 handleReactionClick={onClickReaction}
                 reactionsTotalCount={reactions.length}
                 isRemovedFromConversation={conversation.isSelfUserRemoved()}
+                isPendingInOutbox={isPendingInOutbox}
+                isChangeRefused={isChangeRefused}
               />
             )}
           </div>
@@ -299,7 +366,7 @@ export const ContentMessageComponent: FunctionComponent<ContentMessageProps> = (
 
         {message.expectsReadConfirmation && (
           <div css={deliveredMessageIndicator}>
-            {is1to1 === true && isLastDeliveredMessage && (
+            {is1to1 === true && isLastDeliveredMessage && !isWaitingForConnection && (
               <div
                 data-uie-name="status-message-read-receipt-delivered"
                 title={translate('conversationMessageDelivered')}
@@ -312,9 +379,10 @@ export const ContentMessageComponent: FunctionComponent<ContentMessageProps> = (
         )}
       </div>
 
-      {[StatusType.FAILED, StatusType.FEDERATION_ERROR].includes(status) && (
+      {sendingState === 'failed' && (
         <CompleteFailureToSendWarning
           {...(status === StatusType.FEDERATION_ERROR && {unreachableDomain: conversation.domain})}
+          failedReason={failedReason}
           isMessageFocused={msgFocusState}
           onRetry={() => {
             return onRetry(message);
@@ -347,6 +415,7 @@ export const ContentMessageComponent: FunctionComponent<ContentMessageProps> = (
             return setActionMenuVisibility(false);
           }}
           isRemovedFromConversation={conversation.isSelfUserRemoved()}
+          isChangeRefused={isChangeRefused}
           users={conversation.allUserEntities()}
           loadUsersByIdsFromDb={loadUsersByIdsFromDb}
         />

@@ -17,13 +17,23 @@
  *
  */
 
-import {render, screen} from '@testing-library/react';
+import '../../../util/test/mock/wireEnvMock';
+import '@testing-library/jest-dom/vitest';
+
+import 'core-js/full/reflect';
+
+import '../../../../../test/vitest/reactTestSetup';
+
+import {ReadableStream as NodeReadableStream} from 'node:stream/web';
+
+import {render, screen, waitFor, type RenderResult} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import {describe, expect, it, vi} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 import {Maybe} from 'true-myth';
 
 import {CellsTable} from './cellsTable';
 
+import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -33,12 +43,14 @@ import {CellNode, CellNodeType} from '../../../types/cellNode';
 import {THEME_ID} from '../../../uiKit/identity/theme/theme';
 import {StyledApp} from '../../../uiKit/layout/styledApp/styledApp';
 import {translateForTest} from '../../../util/test/translateForTest';
+import * as fileDownload from '../../../util/fileDownload';
+import * as utilities from '../../../util/util';
 import {CELLS_SELF_USER_DRIVE_ROLE} from '../../conversation/conversationCells/common/cellsSelfUserDriveRole/cellsSelfUserDriveRoleContext';
 
 const createNode = (id: string, type: CellNodeType): CellNode => {
   return {
     id,
-    path: `/${id}`,
+    path: `drive@example.com/${id}`,
     name: `${id} name`,
     sizeMb: '1 MB',
     sizeBytes: Maybe.nothing(),
@@ -54,21 +66,32 @@ const createNode = (id: string, type: CellNodeType): CellNode => {
   };
 };
 
-const renderCellsTable = (themeId = THEME_ID.LIGHT, featureTogglesEnabled = true, onToggleSort = vi.fn()): void => {
+const renderCellsTable = (
+  themeId = THEME_ID.LIGHT,
+  featureTogglesEnabled = true,
+  onToggleSort = vi.fn(),
+  nodes = [createNode('report', CellNodeType.FILE), createNode('file', CellNodeType.FILE)],
+  cellsRepository = {} as CellsRepository,
+  selectionEnabled = true,
+): RenderResult => {
   const wrapper = createRootProviderWrapperForTest(
     createRootContextValueForTest({
-      translate: translateForTest,
+      translate: (key, substitutions) => {
+        return key === 'cells.selection.selectItem' ? `Select ${substitutions?.name}` : translateForTest(key);
+      },
+      fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest(),
       isFeatureToggleEnabled: () => {
         return featureTogglesEnabled;
       },
     }),
   );
 
-  render(
+  return render(
     <StyledApp themeId={themeId}>
       <CellsTable
-        nodes={[createNode('folder', CellNodeType.FOLDER), createNode('file', CellNodeType.FILE)]}
-        cellsRepository={{} as CellsRepository}
+        nodes={nodes}
+        cellsRepository={cellsRepository}
+        selectionEnabled={selectionEnabled}
         getDirectionFor={() => {
           return undefined;
         }}
@@ -81,17 +104,17 @@ const renderCellsTable = (themeId = THEME_ID.LIGHT, featureTogglesEnabled = true
 };
 
 describe.each([THEME_ID.LIGHT, THEME_ID.DARK])('global Files table in the %s theme', themeId => {
-  it.each([true, false])('shows files and folders without bulk selection when feature toggles are %s', enabled => {
+  it.each([true, false])('gates bulk selection when feature toggles are %s', enabled => {
     renderCellsTable(themeId, enabled);
 
     expect(screen.getByRole('row', {name: /file name/})).toBeInTheDocument();
-    expect(screen.getByRole('row', {name: /folder name/})).toBeInTheDocument();
-    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+    expect(screen.getByRole('row', {name: /report name/})).toBeInTheDocument();
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(enabled ? 3 : 0);
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', {name: 'cells.selection.clear'})).not.toBeInTheDocument();
   });
 
-  it('opens a file from row options without offering bulk selection', async () => {
+  it('opens a file from row options while selection is available', async () => {
     const user = userEvent.setup();
     renderCellsTable(themeId);
 
@@ -99,10 +122,10 @@ describe.each([THEME_ID.LIGHT, THEME_ID.DARK])('global Files table in the %s the
     await user.click(screen.getByRole('menuitem', {name: 'cells.options.open'}));
 
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
-    expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+    expect(screen.queryAllByRole('checkbox', {hidden: true})).toHaveLength(3);
   });
 
-  it('keeps name sorting available without a selection column', async () => {
+  it('keeps name sorting available alongside selection', async () => {
     const user = userEvent.setup();
     const onToggleSort = vi.fn();
     renderCellsTable(themeId, true, onToggleSort);
@@ -110,6 +133,151 @@ describe.each([THEME_ID.LIGHT, THEME_ID.DARK])('global Files table in the %s the
     await user.click(screen.getByRole('button', {name: 'cells.tableRow.name'}));
 
     expect(onToggleSort).toHaveBeenCalledWith('name');
+    expect(screen.queryAllByRole('checkbox')).toHaveLength(3);
+  });
+});
+
+describe('global Files bulk download', () => {
+  afterEach(() => {
+    return vi.restoreAllMocks();
+  });
+
+  const createArchiveStream = (): ReadableStream<Uint8Array> => {
+    return new NodeReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array([0x50, 0x4b, 0x03, 0x04]));
+        controller.close();
+      },
+    }) as unknown as ReadableStream<Uint8Array>;
+  };
+
+  it.each([
+    ['same drive', 'drive@example.com/reports/nested/file.txt'],
+    ['different drives', 'other@example.com/reports/nested/file.txt'],
+    ['matching relative paths across drives', 'other@example.com/reports/report.txt'],
+  ])('downloads two files in one archive with %s', async (_, secondPath) => {
+    const user = userEvent.setup();
+    const downloadSelectionArchive = vi.fn().mockImplementation(async () => {
+      return createArchiveStream();
+    });
+    const downloadBlob = vi.spyOn(fileDownload, 'downloadBlob').mockReturnValue(0);
+    renderCellsTable(
+      THEME_ID.LIGHT,
+      true,
+      vi.fn(),
+      [
+        {...createNode('report', CellNodeType.FILE), name: 'report.txt', path: 'drive@example.com/reports/report.txt'},
+        {
+          ...createNode('file', CellNodeType.FILE),
+          name: secondPath.slice(secondPath.lastIndexOf('/') + 1),
+          path: secondPath,
+        },
+      ],
+      {downloadSelectionArchive} as unknown as CellsRepository,
+    );
+    const reportCheckbox = screen.getAllByRole('checkbox', {name: 'Select report.txt'})[0];
+    reportCheckbox.focus();
+    await user.keyboard('[Space]');
+    expect(reportCheckbox).toBeChecked();
+    await user.click(screen.getByRole('checkbox', {name: 'cells.selection.allItemsOnPage'}));
+    await user.click(screen.getByRole('button', {name: 'cells.bulkDownload.button'}));
+    await waitFor(() => {
+      return expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'bulk-download.zip', 'application/zip');
+    });
+    expect(downloadSelectionArchive).toHaveBeenCalledTimes(1);
+    expect(downloadSelectionArchive).toHaveBeenCalledWith({
+      paths: ['drive@example.com/reports/report.txt', secondPath],
+      archiveParentPath: 'drive@example.com',
+      abortController: expect.any(AbortController),
+    });
+    expect(screen.getByRole('button', {name: 'cells.bulkDownload.button'})).toBeEnabled();
+    const selectAllCheckbox = screen.getByRole('checkbox', {name: 'cells.selection.allItemsOnPage'});
+    await user.click(screen.getByRole('button', {name: 'cells.selection.clear'}));
+    expect(screen.queryByRole('button', {name: 'cells.bulkDownload.button'})).not.toBeInTheDocument();
+    expect(selectAllCheckbox).toHaveFocus();
+  });
+
+  it('returns focus to select all when clearing the selection with the keyboard', async () => {
+    const user = userEvent.setup();
+    renderCellsTable();
+
+    await user.click(screen.getByRole('checkbox', {name: 'Select report name'}));
+
+    const clearSelectionButton = screen.getByRole('button', {name: 'cells.selection.clear'});
+    const selectAllCheckbox = screen.getByRole('checkbox', {name: 'cells.selection.allItemsOnPage'});
+    clearSelectionButton.focus();
+    await user.keyboard('[Enter]');
+
+    expect(screen.queryByRole('button', {name: 'cells.selection.clear'})).not.toBeInTheDocument();
+    expect(selectAllCheckbox).toHaveFocus();
+  });
+
+  it.each(['permissions', 'missing-path'] as const)('explains unavailable download for %s', async reason => {
+    const user = userEvent.setup();
+    const downloadSelectionArchive = vi.fn();
+    const secondNode = createNode('file', CellNodeType.FILE);
+    const nodes = [
+      createNode('report', CellNodeType.FILE),
+      {
+        ...secondNode,
+        ...(reason === 'permissions' ? {selfUserDriveRole: CELLS_SELF_USER_DRIVE_ROLE.VIEWER} : {}),
+        path: reason === 'missing-path' ? '' : 'other@example.com/file.txt',
+      },
+    ];
+    renderCellsTable(THEME_ID.DARK, true, vi.fn(), nodes, {downloadSelectionArchive} as unknown as CellsRepository);
+    await user.click(screen.getByRole('checkbox', {name: 'Select report name'}));
+    await user.click(screen.getByRole('checkbox', {name: 'Select file name'}));
+    const button = screen.getByRole('button', {name: 'cells.bulkDownload.button'});
+    expect(button).toBeDisabled();
+    const key = reason === 'permissions' ? 'forbidden' : 'selection-unavailable';
+    expect(button).toHaveAccessibleDescription(`cells.bulkDownload.unavailable.${key}`);
+    await user.click(button);
+    expect(downloadSelectionArchive).not.toHaveBeenCalled();
+  });
+
+  it('keeps individual downloads working', async () => {
+    const user = userEvent.setup();
+    const forcedDownloadFile = vi.spyOn(utilities, 'forcedDownloadFile').mockResolvedValue(undefined);
+    renderCellsTable(THEME_ID.LIGHT, true, vi.fn(), [
+      {...createNode('file', CellNodeType.FILE), url: 'https://example.com/file'},
+    ]);
+    await user.click(screen.getByRole('button', {name: 'cells.options.label'}));
+    await user.click(screen.getByRole('menuitem', {name: 'cells.options.download'}));
+    expect(forcedDownloadFile).toHaveBeenCalledWith({url: 'https://example.com/file', name: 'file name'});
+  });
+
+  it('does not offer bulk selection in search or filtered results', () => {
+    renderCellsTable(
+      THEME_ID.LIGHT,
+      true,
+      vi.fn(),
+      [createNode('file', CellNodeType.FILE)],
+      {} as CellsRepository,
+      false,
+    );
     expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
+    expect(screen.queryByRole('button', {name: 'cells.bulkDownload.button'})).not.toBeInTheDocument();
+  });
+
+  it('reports a download failure and retries the same selection', async () => {
+    const user = userEvent.setup();
+    const downloadSelectionArchive = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockImplementation(async () => {
+        return createArchiveStream();
+      });
+    const downloadBlob = vi.spyOn(fileDownload, 'downloadBlob').mockReturnValue(0);
+    renderCellsTable(THEME_ID.LIGHT, true, vi.fn(), [createNode('file', CellNodeType.FILE)], {
+      downloadSelectionArchive,
+    } as unknown as CellsRepository);
+    await user.click(screen.getByRole('checkbox', {name: 'Select file name'}));
+    await user.click(screen.getByRole('button', {name: 'cells.bulkDownload.button'}));
+    expect(await screen.findByRole('alert')).toHaveTextContent('cells.bulkDownload.failed');
+    await user.click(screen.getByRole('button', {name: 'cells.bulkDownload.button'}));
+    await waitFor(() => {
+      return expect(downloadBlob).toHaveBeenCalledTimes(1);
+    });
+    expect(downloadSelectionArchive).toHaveBeenCalledTimes(2);
   });
 });

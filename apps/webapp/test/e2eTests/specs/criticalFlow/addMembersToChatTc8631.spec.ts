@@ -63,7 +63,8 @@ test(
       await expect(pages.conversationList().getConversation(conversationName)).toBeVisible();
     });
 
-    await test.step('Team owner adds a service to newly created group', async () => {
+    // TODO: Add MLS app instead of Proteus here. As old bots hosted on Google Cloud got deprecated. [WPB-30799]
+    await test.step.skip('Team owner adds a service to newly created group', async () => {
       const {pages} = ownerPageManager.webapp;
       // Add the Poll service to the conversation
       await pages.conversation().clickConversationTitle();
@@ -71,12 +72,13 @@ test(
       await pages.conversationDetails().clickAddPeopleButton();
       await pages.conversationDetails().addServiceToConversation('Poll');
       // Verify service was added by checking for system message
-      await expect(ownerPageManager.page.getByText('You added Poll Bot to the')).toBeVisible();
+      await expect(ownerPageManager.page.getByText('You added Poll App to the')).toBeVisible();
     });
 
     await test.step('All group participants send messages in a group', async () => {
       const {pages} = ownerPageManager.webapp;
       // Member1 and Member2 open the conversation (establish encrypted session)
+      await pages.conversation().clickConversationTitle();
       await member1PageManager.webapp.pages.conversationList().getConversation(conversationName).open();
       await member2PageManager.webapp.pages.conversationList().getConversation(conversationName).open();
 
@@ -190,7 +192,8 @@ test(
       ).toBeVisible();
     });
 
-    await test.step('Team owner removes a service from a group', async () => {
+    // TODO: Remove MLS app instead of Proteus here [WPB-30799]
+    await test.step.skip('Team owner removes a service from a group', async () => {
       const {pages} = ownerPageManager.webapp;
       // Remove the Poll service (services appear in the members list)
       await pages.conversationDetails().removeServiceFromConversation('Poll');

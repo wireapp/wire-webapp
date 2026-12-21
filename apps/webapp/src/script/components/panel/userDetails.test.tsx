@@ -17,6 +17,13 @@
  *
  */
 
+import '../../util/test/mock/wireEnvMock';
+import '../../../../test/vitest/testIdAttributeTestSetup';
+
+import 'core-js/full/reflect';
+
+import '../../../../test/vitest/reactTestSetup';
+
 import '../../../../test/runnerFixtures/userDetails.mocks';
 
 import {ReactElement} from 'react';

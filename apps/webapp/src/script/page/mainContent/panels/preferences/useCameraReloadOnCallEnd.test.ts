@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../../../test/vitest/reactTestSetup';
+
 import {beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import '../../../../../../test/runnerFixtures/useCameraReloadOnCallEnd.mocks';

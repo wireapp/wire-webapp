@@ -120,6 +120,16 @@ export class TestFactory {
     this.conversation_repository = Object.create(ConversationRepository.prototype);
   }
 
+  /** @returns {APIClient} */
+  getApiClientForTest() {
+    return this.#apiClient;
+  }
+
+  /** @returns {import('@enormora/fire-and-forget').FireAndForgetInvoker} */
+  getFireAndForgetInvokerForTest() {
+    return this.#fireAndForgetInvoker;
+  }
+
   /** @returns {void} */
   dispose() {
     this.#apiClient.dispose();
@@ -186,7 +196,15 @@ export class TestFactory {
     const clientService = new ClientService(this.storage_service);
     this.client_service = clientService;
     this.client_repository = this.#createActorWithCapturedAmplifySubscriptions(() => {
-      return new ClientRepository(clientService, cryptographyRepository, translate, new ClientState());
+      return new ClientRepository(
+        clientService,
+        cryptographyRepository,
+        translate,
+        () => {
+          return 0;
+        },
+        new ClientState(),
+      );
     });
 
     const currentClient = new ClientEntity(false, null);
@@ -411,6 +429,7 @@ export class TestFactory {
         new AudioRepository(),
         translate,
         this.#fireAndForgetInvoker,
+        undefined,
         userRepository['userState'],
         clientState,
       );

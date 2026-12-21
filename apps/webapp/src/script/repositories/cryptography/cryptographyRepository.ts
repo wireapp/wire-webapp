@@ -46,7 +46,7 @@ export class CryptographyRepository {
 
   constructor(private readonly core = container.resolve(Core)) {
     this.logger = getLogger('CryptographyRepository');
-    this.cryptographyMapper = new CryptographyMapper();
+    this.cryptographyMapper = new CryptographyMapper(this.core);
   }
 
   get proteusService(): ProteusService {

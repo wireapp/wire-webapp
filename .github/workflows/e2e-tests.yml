@@ -80,7 +80,7 @@ jobs:
     name: Run bootstrap smoke test
     runs-on: ubuntu-26.04
     container:
-      image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
+      image: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
       options: --ipc=host
     services:
       testservice:
@@ -224,7 +224,7 @@ jobs:
     timeout-minutes: 45
     needs: [bootstrap_smoke_test, compute_shards]
     container:
-      image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
+      image: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
       options: --ipc=host
     strategy:
       fail-fast: false
@@ -364,9 +364,20 @@ jobs:
         id: download_shard_reports
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
         with:
-          path: ${{ steps.checkout_e2e_source.outputs.blobReportRoot }}
+          path: ${{ runner.temp }}/playwright-shard-artifacts
           pattern: blob-report-*
           merge-multiple: true
+          skip-decompress: true
+
+      - name: Extract shard reports from artifact archives
+        env:
+          BLOB_REPORT_DIRECTORY: ${{ steps.checkout_e2e_source.outputs.blobReportRoot }}
+        run: |
+          set -euo pipefail
+          for artifact in "${RUNNER_TEMP}"/playwright-shard-artifacts/blob-report-*.zip; do
+            [[ -f "${artifact}" ]] || continue
+            unzip -q "${artifact}" -d "${BLOB_REPORT_DIRECTORY}"
+          done
 
       - name: Check available shard reports
         id: check_blob_reports

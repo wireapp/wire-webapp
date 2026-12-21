@@ -16,6 +16,10 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
+import 'core-js/full/reflect';
+
+import '../util/test/mock/wireEnvMock';
+
 import {afterEach, describe, expect, it, vi} from 'vitest';
 
 import {PrimaryModal} from '../components/modals/primaryModal';

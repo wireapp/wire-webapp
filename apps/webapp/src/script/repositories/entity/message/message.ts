@@ -54,6 +54,8 @@ import {getUserName} from '../../../util/localizerUtil/userName';
 import {formatDateNumeral, formatDurationCaption, formatTimeShort, TIME_IN_MILLIS} from '../../../util/timeUtil';
 import {AssetTransferState} from '../../assets/assetTransferState';
 import {AssetType} from '../../assets/assetType';
+import type {FailedReason} from '../../conversation/outbox/failedReason';
+import type {OutboxState} from '../../conversation/outbox/outboxState';
 import type {ReadReceipt} from '../../storage/record/eventRecord';
 import {User} from '../user/user';
 
@@ -80,6 +82,12 @@ export class Message {
   public readonly isObfuscated: ko.PureComputed<boolean>;
   public legalHoldStatus?: LegalHoldStatus;
   public readonly status: ko.Observable<StatusType>;
+  /** Set with a failed status when the reason is known */
+  public readonly failed_reason: ko.Observable<FailedReason | undefined>;
+  /** Only messages sent through the outbox have one: the time it was written at, in ISO format */
+  public readonly written_time: ko.Observable<string | undefined>;
+  /** What the outbox does with the message; `undefined` while it doesn't have it */
+  public readonly outboxState: ko.Observable<OutboxState | undefined>;
   public readonly timestamp_affects_order: ko.PureComputed<boolean>;
   public readonly timestamp: ko.Observable<number>;
   public readonly unsafeSenderName: ko.PureComputed<string>;
@@ -137,6 +145,9 @@ export class Message {
     this.legalHoldStatus = undefined;
     this.primary_key = undefined;
     this.status = ko.observable(StatusType.UNSPECIFIED);
+    this.failed_reason = ko.observable(undefined);
+    this.written_time = ko.observable(undefined);
+    this.outboxState = ko.observable(undefined);
     this.type = '';
     this.user = ko.observable(new User('', '', this.translate));
     this.version = 1;
@@ -441,30 +452,54 @@ export class Message {
 
   /**
    * Check if message can be reacted to.
+   * @param isPendingInOutbox the message waits in the outbox and no send is in flight, so what follows can queue behind it
    * @returns `true`, if message type supports reactions, `false` otherwise.
    */
-  isReactable(): this is ContentMessage {
+  isReactable(isPendingInOutbox: boolean): this is ContentMessage {
     return (
       this.isContent() &&
       !this.isComposite() &&
       !this.isEphemeral() &&
-      this.status() !== StatusType.SENDING &&
+      (this.sendingState() !== 'outgoing' || isPendingInOutbox) &&
       !this.hasUnavailableAsset()
     );
   }
 
   /**
+   * Whether starting a change (reaction, edit, deletion) is refused: the app is offline and the message was sent.
+   * A change to a sent message has no visible place to show whether it went through, while an outbox message
+   * (pending, or failed and waiting for a retry at the bottom of the log) sits where the user sees what happens to it.
+   * @param isOffline the app knows it is offline, with the outbox on
+   */
+  isChangeRefused(isOffline: boolean): boolean {
+    return isOffline && this.sendingState() === 'sent';
+  }
+
+  /**
    * Check if message can be replied to.
+   * @param isPendingInOutbox the message waits in the outbox and no send is in flight, so what follows can queue behind it
    * @returns `true`, if message type supports replies, `false` otherwise.
    */
-  isReplyable(): boolean {
+  isReplyable(isPendingInOutbox: boolean): boolean {
     return (
       this.isContent() &&
       !this.isComposite() &&
       !this.isEphemeral() &&
-      this.status() !== StatusType.SENDING &&
+      (this.sendingState() !== 'outgoing' || isPendingInOutbox) &&
       !this.hasUnavailableAsset()
     );
+  }
+
+  /** `outgoing` until the message is sent, whether it waits or a send is in flight; `failed` when it could not be sent */
+  sendingState(): 'sent' | 'outgoing' | 'failed' {
+    const status = this.status();
+    if (status === StatusType.SENDING) {
+      return 'outgoing';
+    }
+    if (status === StatusType.FAILED || status === StatusType.FEDERATION_ERROR) {
+      return 'failed';
+    }
+    return 'sent';
   }
 
   /** Start the ephemeral timer for the message. */

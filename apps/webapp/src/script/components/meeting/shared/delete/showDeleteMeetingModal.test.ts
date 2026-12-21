@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../util/test/mock/wireEnvMock';
+
 import {getDeleteMeetingModalMessageKey} from './showDeleteMeetingModal';
 import {describe, expect, it} from 'vitest';
 

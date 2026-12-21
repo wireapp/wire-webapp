@@ -1,3 +1,5 @@
+import '../../util/test/mock/wireEnvMock';
+
 import {observableArray} from 'knockout';
 import type {Call} from './call';
 import {NetworkQualityInfoSchema, type NetworkQualityStats} from './calling.schema';

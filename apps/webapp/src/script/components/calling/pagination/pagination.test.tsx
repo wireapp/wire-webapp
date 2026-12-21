@@ -16,12 +16,20 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '@testing-library/jest-dom/vitest';
+
+import '../../../../../test/vitest/testIdAttributeTestSetup';
+
+import {translate as translateForRootContext} from '../../../util/localizerUtil/translate';
+
+import '../../../../../test/vitest/reactTestSetup';
 
 import {render, fireEvent, type RenderResult} from '@testing-library/react';
 
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 
-import {withTheme} from '../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
+
 import {translateForTest} from '../../../util/test/translateForTest';
 import {
   createRootContextValueForTest,
@@ -29,6 +37,10 @@ import {
 } from '../../../page/testSupport/rootContextTestSupport';
 
 import {Pagination} from './pagination';
+
+const defaultTranslateRootProviderWrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({translate: translateForRootContext}),
+);
 
 const testIdentifiers = {
   paginationItem: 'pagination-item',
@@ -45,7 +57,11 @@ describe('Pagination', () => {
 
   const renderPagination = (props = {}): RenderResult => {
     return render(
-      withTheme(<Pagination totalPages={10} currentPage={0} onChangePage={onChangePageMock} {...props} />),
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: <Pagination totalPages={10} currentPage={0} onChangePage={onChangePageMock} {...props} />,
+        })}
+      </ThemeProvider>,
       {
         wrapper: rootProviderWrapper,
       },
@@ -114,7 +130,13 @@ describe('Pagination', () => {
 
   it('should update active dot when page changes', () => {
     const {getAllByTestId, rerender} = renderPagination({currentPage: 1});
-    rerender(withTheme(<Pagination totalPages={10} currentPage={2} onChangePage={onChangePageMock} />));
+    rerender(
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: <Pagination totalPages={10} currentPage={2} onChangePage={onChangePageMock} />,
+        })}
+      </ThemeProvider>,
+    );
     const dots = getAllByTestId(testIdentifiers.paginationItem);
     expect(dots[2]).toHaveAttribute('data-uie-status', 'active');
   });

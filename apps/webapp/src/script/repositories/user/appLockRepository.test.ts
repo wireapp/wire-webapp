@@ -17,6 +17,10 @@
  *
  */
 
+import 'core-js/full/reflect';
+
+import '../../util/test/mock/wireEnvMock';
+
 import {beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {usePrimaryModalState, removeCurrentModal} from '../../components/modals/primaryModal/primaryModalState';

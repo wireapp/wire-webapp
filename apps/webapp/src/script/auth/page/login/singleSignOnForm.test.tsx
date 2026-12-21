@@ -17,11 +17,15 @@
  *
  */
 
+import '../../../../../test/vitest/reactCleanupTestSetup';
+import '../../../../../test/vitest/webappLegacyTestSetup';
+
 import {act, fireEvent, render, waitFor} from '@testing-library/react';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 
 import {ClientType} from '../../../apiClient/client/clientType';
 import {IntlProvider} from 'react-intl';
+import type {ComponentProps, ReactNode} from 'react';
 
 import type {RecursivePartial} from '../../../commons/util/typeUtil';
 import {noop} from 'noop-esm';
@@ -48,12 +52,42 @@ import {ValidationError} from '../../module/action/validationError';
 import {initialRootState, ThunkDispatch} from '../../module/reducer';
 import {ROUTE, QUERY_KEY} from '../../route';
 import {mockStoreFactory} from '../../util/test/mockStoreFactory';
-import {
-  mountComponent,
-  mountComponentWithRootProvider,
-  withIntl,
-  withThemeAndRootContext,
-} from '../../util/test/testUtil';
+import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
+import {setStrings, translate} from '../../../util/localizerUtil/translate';
+import en from '../../../../i18n/en-US.json';
+
+type RenderSingleSignOnFormOptions = {
+  readonly component: ReactNode;
+  readonly rootProviderWrapperForTest?: ReturnType<typeof createRootProviderWrapperForTest>;
+  readonly store: ComponentProps<typeof Provider>['store'];
+};
+
+const defaultRootProviderWrapper = createRootProviderWrapperForTest(createRootContextValueForTest({translate}));
+
+function renderSingleSignOnForm(options: RenderSingleSignOnFormOptions): ReturnType<typeof render> {
+  const {component, rootProviderWrapperForTest = defaultRootProviderWrapper, store} = options;
+  setStrings({en});
+
+  return render(component, {
+    wrapper: ({children}) => {
+      return (
+        <Router>
+          <ThemeProvider>
+            {rootProviderWrapperForTest({
+              children: (
+                <Provider store={store}>
+                  <IntlProvider locale="en" messages={en}>
+                    {children}
+                  </IntlProvider>
+                </Provider>
+              ),
+            })}
+          </ThemeProvider>
+        </Router>
+      );
+    },
+  });
+}
 
 const codeOrEmailInputId = 'enter-code';
 const submitButtonId = 'do-sso-sign-in';
@@ -93,10 +127,10 @@ describe('SingleSignOnForm', () => {
       return Promise.resolve();
     });
 
-    const {getByTestId} = mountComponent(
-      <SingleSignOnForm {...{doLogin, initialCode}} />,
-      mockStoreFactory()(initialRootState),
-    );
+    const {getByTestId} = renderSingleSignOnForm({
+      component: <SingleSignOnForm {...{doLogin, initialCode}} />,
+      store: mockStoreFactory()(initialRootState),
+    });
 
     const codeOrEmailInput = getByTestId(codeOrEmailInputId) as HTMLInputElement;
     const submitButton = getByTestId(submitButtonId) as HTMLInputElement;
@@ -130,7 +164,10 @@ describe('SingleSignOnForm', () => {
       return Promise.resolve();
     });
 
-    const {getByTestId} = mountComponent(<SingleSignOnForm {...{doLogin}} />, mockStoreFactory()(initialRootState));
+    const {getByTestId} = renderSingleSignOnForm({
+      component: <SingleSignOnForm {...{doLogin}} />,
+      store: mockStoreFactory()(initialRootState),
+    });
 
     const codeOrEmailInput = getByTestId(codeOrEmailInputId) as HTMLInputElement;
     const submitButton = getByTestId(submitButtonId) as HTMLInputElement;
@@ -190,14 +227,19 @@ describe('SingleSignOnForm', () => {
     function renderForm(): ReturnType<typeof render> {
       return render(
         <Router>
-          {withThemeAndRootContext(
-            <Provider store={store}>
-              <IntlProvider locale="de-DE" messages={germanMessagesWithoutStorageError} onError={vi.fn()}>
-                <SingleSignOnForm doLogin={doLogin} initialCode={ssoCode} />
-              </IntlProvider>
-            </Provider>,
-            rootProviderWrapper,
-          )}
+          {
+            <ThemeProvider>
+              {rootProviderWrapper({
+                children: (
+                  <Provider store={store}>
+                    <IntlProvider locale="de-DE" messages={germanMessagesWithoutStorageError} onError={vi.fn()}>
+                      <SingleSignOnForm doLogin={doLogin} initialCode={ssoCode} />
+                    </IntlProvider>
+                  </Provider>
+                ),
+              })}
+            </ThemeProvider>
+          }
         </Router>,
       );
     }
@@ -257,7 +299,7 @@ describe('SingleSignOnForm', () => {
     });
     const code = 'invalid-code';
 
-    const {getByTestId, container} = mountComponentWithRootProvider({
+    const {getByTestId, container} = renderSingleSignOnForm({
       component: (
         <SingleSignOnForm
           {...{
@@ -299,7 +341,7 @@ describe('SingleSignOnForm', () => {
     });
     const email = 'email@mail.com';
 
-    const {getByTestId, container} = mountComponentWithRootProvider({
+    const {getByTestId, container} = renderSingleSignOnForm({
       component: (
         <SingleSignOnForm
           {...{
@@ -351,7 +393,7 @@ describe('SingleSignOnForm', () => {
     vi.spyOn(actionRoot.navigationAction, 'doNavigate').mockReturnValue(noop);
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
-    const {getByTestId, container} = mountComponentWithRootProvider({
+    const {getByTestId, container} = renderSingleSignOnForm({
       component: (
         <SingleSignOnForm
           {...{
@@ -407,7 +449,7 @@ describe('SingleSignOnForm', () => {
     vi.spyOn(actionRoot.navigationAction, 'doNavigate').mockReturnValue(noop);
     const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
 
-    const {getByTestId, container} = mountComponentWithRootProvider({
+    const {getByTestId, container} = renderSingleSignOnForm({
       component: (
         <SingleSignOnForm
           {...{
@@ -467,24 +509,17 @@ describe('SingleSignOnForm', () => {
       }),
     );
 
-    const {getByTestId} = render(
-      <Router>
-        {withThemeAndRootContext(
-          <Provider store={mockStoreFactory()(initialRootState)}>
-            {withIntl(
-              <SingleSignOnForm
-                {...{
-                  doLogin: () => {
-                    return Promise.resolve();
-                  },
-                }}
-              />,
-            )}
-          </Provider>,
-          rootProviderWrapper,
-        )}
-      </Router>,
-    );
+    const {getByTestId} = renderSingleSignOnForm({
+      component: (
+        <SingleSignOnForm
+          doLogin={() => {
+            return Promise.resolve();
+          }}
+        />
+      ),
+      rootProviderWrapperForTest: rootProviderWrapper,
+      store: mockStoreFactory()(initialRootState),
+    });
 
     fireEvent.click(getByTestId(temporaryCheckboxId));
 
@@ -518,7 +553,10 @@ describe('SSO OAuth continuation', () => {
       return Promise.resolve();
     });
 
-    const {getByTestId} = mountComponent(<SingleSignOnForm doLogin={doLogin} />, mockStoreFactory()(initialRootState));
+    const {getByTestId} = renderSingleSignOnForm({
+      component: <SingleSignOnForm doLogin={doLogin} />,
+      store: mockStoreFactory()(initialRootState),
+    });
     fireEvent.change(getByTestId(codeOrEmailInputId), {
       target: {value: 'wire-cb6e4dfc-a4b0-4c59-a31d-303a7f5eb5ab'},
     });

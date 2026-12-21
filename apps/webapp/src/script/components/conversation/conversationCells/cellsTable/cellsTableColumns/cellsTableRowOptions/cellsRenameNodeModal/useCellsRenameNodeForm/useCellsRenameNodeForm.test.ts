@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../../../../../../../test/vitest/reactTestSetup';
+
 import {beforeEach, describe, expect, it, type Mock, type Mocked, vi} from 'vitest';
 
 import {ChangeEvent, FormEvent} from 'react';

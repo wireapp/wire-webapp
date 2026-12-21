@@ -17,6 +17,10 @@
  *
  */
 
+import '../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+
 import {describe, expect, it, vi} from 'vitest';
 import {Result} from 'true-myth';
 

@@ -277,6 +277,13 @@ export class EventMapper {
 
     if (originalEntity.isContent() || (originalEntity as Message).isPing()) {
       originalEntity.status(event.status ?? StatusType.SENT);
+      // An update may carry only what changed
+      if (!isUndefined(event.failed_reason)) {
+        originalEntity.failed_reason(event.failed_reason);
+      }
+      if (!isUndefined(event.written_time)) {
+        originalEntity.written_time(event.written_time);
+      }
     }
 
     originalEntity.replacing_message_id = eventData.replacing_message_id;
@@ -514,6 +521,8 @@ export class EventMapper {
 
     if (messageEntity.isContent() || messageEntity.isPing()) {
       messageEntity.status((event as EventRecord).status ?? StatusType.SENT);
+      messageEntity.failed_reason((event as EventRecord).failed_reason);
+      messageEntity.written_time((event as EventRecord).written_time);
     }
 
     if (messageEntity.isComposite()) {
@@ -521,7 +530,7 @@ export class EventMapper {
       messageEntity.selectedButtonId(selected_button_id);
       messageEntity.waitingButtonId(waiting_button_id);
     }
-    if (messageEntity.isReactable()) {
+    if (messageEntity.isReactable(false)) {
       (messageEntity as ContentMessage).reactions(
         userReactionMapToReactionMap((event as LegacyEventRecord).reactions ?? {}),
       );

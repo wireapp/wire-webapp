@@ -17,6 +17,10 @@
  *
  */
 
+import 'core-js/full/reflect';
+
+import '../../util/test/mock/wireEnvMock';
+
 import ko from 'knockout';
 
 import {Call} from './call';

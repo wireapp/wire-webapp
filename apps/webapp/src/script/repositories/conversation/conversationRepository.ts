@@ -403,6 +403,7 @@ export class ConversationRepository {
     private readonly connectionState = container.resolve(ConnectionState),
     private readonly core = container.resolve(Core),
     private readonly navigateToMeetingJoin = replaceBrowserLocation,
+    eventMapper?: EventMapper,
   ) {
     this.eventService = eventRepository.eventService;
     // we register a client mismatch handler agains the message repository so that we can react to missing members
@@ -508,7 +509,7 @@ export class ConversationRepository {
 
     this.logger = getLogger('ConversationRepository');
 
-    this.event_mapper = new EventMapper(undefined, this.translate);
+    this.event_mapper = eventMapper ?? new EventMapper(undefined, this.translate);
 
     // we register and store a handler, that we can manually trigger for incoming events from proteus and mixed conversations
     this.proteusVerificationStateHandler = new ProteusConversationVerificationStateHandler(
@@ -3750,7 +3751,7 @@ export class ConversationRepository {
         BaseError.MESSAGE.MISSING_PARAMETER,
       );
     }
-    this.fireAndForgetInvoker.fireAndForget(async () => {
+    this.sendTypingBestEffort(async () => {
       await coreService.conversation.sendTypingStart(conversationEntity.qualifiedId);
     });
   }
@@ -3763,8 +3764,19 @@ export class ConversationRepository {
         BaseError.MESSAGE.MISSING_PARAMETER,
       );
     }
-    this.fireAndForgetInvoker.fireAndForget(async () => {
+    this.sendTypingBestEffort(async () => {
       await coreService.conversation.sendTypingStop(conversationEntity.qualifiedId);
+    });
+  }
+
+  /** Typing is best effort: a failing request (offline, removed from the conversation) is only logged. */
+  private sendTypingBestEffort(send: () => Promise<void>): void {
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      try {
+        await send();
+      } catch (error: unknown) {
+        this.logger.warn(`Failed to send typing notification: ${toError(error).message}`, {error});
+      }
     });
   }
 
@@ -5417,6 +5429,7 @@ export class ConversationRepository {
     {prepend = true, offline}: {prepend?: boolean; offline?: boolean} = {},
   ): Promise<ContentMessage[]> {
     const validatedMessages = await this.validateMessages(events, conversationEntity, {offline});
+    this.messageRepository.showOutboxStateOf(validatedMessages);
     if (prepend && isNonEmptyArray(conversationEntity.messages())) {
       conversationEntity.prependMessages(validatedMessages);
     } else {

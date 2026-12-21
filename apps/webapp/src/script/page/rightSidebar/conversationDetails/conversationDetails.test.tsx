@@ -16,6 +16,15 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '../../../../../test/vitest/intersectionObserverTestSetup';
+import '@testing-library/jest-dom/vitest';
+import '../../../../../test/vitest/testIdAttributeTestSetup';
+
+import 'core-js/full/reflect';
+
+import '../../../util/test/mock/wireEnvMock';
+
+import '../../../../../test/vitest/reactTestSetup';
 
 import {afterAll, afterEach, beforeAll, describe, expect, it, vi} from 'vitest';
 
@@ -31,8 +40,6 @@ import {
 } from '../../../apiClient/team/feature/featureList.types';
 import {UserType} from '../../../apiClient/user/user';
 import {Config} from '../../../config';
-import {driveOffboardingFeatureToggleName} from '../../../featureToggles/startupFeatureToggleNames';
-
 import {CellsRepository} from '../../../repositories/cells/cellsRepository';
 import {ConnectionEntity} from '../../../repositories/connection/connectionEntity';
 import {ConnectionRepository} from '../../../repositories/connection/connectionRepository';
@@ -64,7 +71,8 @@ import {ConversationDetails} from './conversationDetails';
 import {TestFactory} from '../../../../../test/helper/testFactory';
 import {ActionsViewModel} from '../../../viewModel/actionsViewModel';
 import {MainViewModel} from '../../../viewModel/mainViewModel';
-import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
+
 import {PanelState} from '../rightSidebar';
 
 const testFactory = new TestFactory();
@@ -72,22 +80,6 @@ let conversationRepository: ConversationRepository;
 let searchRepository: SearchRepository;
 const rootContextValue = createRootContextValueForTest({translate: translateForTest});
 const rootProviderWrapper = createRootProviderWrapperForTest(rootContextValue);
-const sharedDriveFeatureRootProviderWrapper = createRootProviderWrapperForTest(
-  createRootContextValueForTest({
-    isFeatureToggleEnabled: name => {
-      return name === driveOffboardingFeatureToggleName;
-    },
-    translate: translateForTest,
-  }),
-);
-const viewerPermissionRootProviderWrapper = createRootProviderWrapperForTest(
-  createRootContextValueForTest({
-    isFeatureToggleEnabled: () => {
-      return true;
-    },
-    translate: translateForTest,
-  }),
-);
 
 type GetDefaultParamsResult = {
   actionsViewModel: ActionsViewModel;
@@ -212,15 +204,18 @@ describe('ConversationDetails', () => {
     defaultProps.selfUser.teamId = selfUserTeamId;
     const togglePanel = vi.fn();
     const {getByTestId} = render(
-      withThemeAndRootContext(
-        <ConversationDetails
-          {...defaultProps}
-          activeConversation={conversation}
-          selfUser={defaultProps.selfUser}
-          togglePanel={togglePanel}
-        />,
-        viewerPermissionRootProviderWrapper,
-      ),
+      <ThemeProvider>
+        {rootProviderWrapper({
+          children: (
+            <ConversationDetails
+              {...defaultProps}
+              activeConversation={conversation}
+              selfUser={defaultProps.selfUser}
+              togglePanel={togglePanel}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     expect(getByTestId('status-cells-info')).toHaveTextContent(expectedStatus);
@@ -240,10 +235,11 @@ describe('ConversationDetails', () => {
     const togglePanel = vi.fn();
 
     const view = render(
-      withThemeAndRootContext(
-        <ConversationDetails {...props} activeConversation={conversation} togglePanel={togglePanel} />,
-        sharedDriveFeatureRootProviderWrapper,
-      ),
+      <ThemeProvider>
+        {rootProviderWrapper({
+          children: <ConversationDetails {...props} activeConversation={conversation} togglePanel={togglePanel} />,
+        })}
+      </ThemeProvider>,
     );
 
     expect(view.getByTestId('go-shared-drive')).toBeInTheDocument();
@@ -259,29 +255,27 @@ describe('ConversationDetails', () => {
     const props = getDefaultParams();
 
     const view = render(
-      withThemeAndRootContext(
-        <ConversationDetails {...props} activeConversation={conversation} />,
-        sharedDriveFeatureRootProviderWrapper,
-      ),
+      <ThemeProvider>
+        {rootProviderWrapper({children: <ConversationDetails {...props} activeConversation={conversation} />})}
+      </ThemeProvider>,
     );
 
     expect(view.queryByTestId('go-shared-drive')).not.toBeInTheDocument();
   });
 
-  it('keeps Shared Drive visible with existing access when offboarding is off', () => {
+  it('keeps Shared Drive visible with editor access when team Cells is enabled', () => {
     enableCellsEnvironmentForTest();
     const conversation = new Conversation('conversation-id', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
     conversation.cellsState(CONVERSATION_CELLS_STATE.READY);
     conversation.teamId = 'conversation-team';
     const props = getDefaultParams();
     props.selfUser.teamId = 'conversation-team';
-    props.teamState.teamFeatures({cells: {status: FEATURE_STATUS.DISABLED}} as FeatureList);
+    props.teamState.teamFeatures({cells: {status: FEATURE_STATUS.ENABLED}} as FeatureList);
 
     const view = render(
-      withThemeAndRootContext(
-        <ConversationDetails {...props} activeConversation={conversation} />,
-        rootProviderWrapper,
-      ),
+      <ThemeProvider>
+        {rootProviderWrapper({children: <ConversationDetails {...props} activeConversation={conversation} />})}
+      </ThemeProvider>,
     );
 
     expect(view.getByTestId('go-shared-drive')).toBeInTheDocument();

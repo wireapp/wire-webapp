@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../util/test/mock/wireEnvMock';
+
 import {getLinkPreviewFromString} from '.';
 import {assertNotNullOrUndefined} from '@sindresorhus/is';
 import {afterEach, beforeEach, describe, expect, it} from 'vitest';

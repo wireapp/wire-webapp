@@ -51,7 +51,9 @@ import {initializeRuntimeErrorDiagnostics} from '../browser/initializeRuntimeErr
 import {renderWithCoreCryptoSupport} from '../browser/renderWithCoreCryptoSupport';
 import {Config} from '../config';
 import {initializeStartupFeatureToggleUrl} from '../featureToggles/initializeStartupFeatureToggleUrl';
+import {isPendingOfflineMessagesEnabled} from '../featureToggles/pendingOfflineMessagesToggle';
 import {
+  pendingOfflineMessagesFeatureToggleName,
   selectDefaultEnabledStartupFeatureToggleNames,
   StartupFeatureToggleName,
 } from '../featureToggles/startupFeatureToggleNames';
@@ -277,7 +279,15 @@ export async function startApplication(options: StartApplicationOptions): Promis
     clock,
     fireAndForgetInvoker,
   });
-  const {isFeatureToggleEnabled} = startupFeatureToggles;
+  function isFeatureToggleEnabled(featureToggleName: StartupFeatureToggleName): boolean {
+    if (featureToggleName === pendingOfflineMessagesFeatureToggleName) {
+      return isPendingOfflineMessagesEnabled({
+        override: config.FEATURE.PENDING_OFFLINE_MESSAGES_TOGGLE_OVERRIDE,
+        startupFeatureToggles,
+      });
+    }
+    return startupFeatureToggles.isFeatureToggleEnabled(featureToggleName);
+  }
   const {applicationObservability} = applicationServices;
   const apiClient = new APIClient({
     clock: applicationServices.clock,

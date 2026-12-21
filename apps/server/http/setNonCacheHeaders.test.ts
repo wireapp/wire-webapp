@@ -1,6 +1,6 @@
 import type {Response} from 'express';
 
-import {setNonCacheHeaders} from './setNonCacheHeaders';
+import {setNonCacheHeaders} from './setNonCacheHeaders.ts';
 import {describe, expect, it} from 'vitest';
 
 type HeaderValueMap = Record<string, string>;

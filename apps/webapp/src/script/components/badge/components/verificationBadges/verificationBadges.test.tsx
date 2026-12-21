@@ -17,9 +17,22 @@
  *
  */
 
+import {translate as translateForRootContext} from '../../../../util/localizerUtil/translate';
+
+import '../../../../../../test/vitest/testIdAttributeTestSetup';
+
+import '../../../../../../test/vitest/intersectionObserverTestSetup';
+
+import '../../../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+
+import '../../../../../../test/vitest/reactTestSetup';
+
 import {render} from '@testing-library/react';
 
-import {withTheme} from '../../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../../uiKit/identity/theme/theme';
+
 import {MLSStatuses} from '../../../../e2eIdentity/mlsStatus';
 import {
   createRootContextValueForTest,
@@ -30,13 +43,21 @@ import {VerificationBadges} from './verificationBadges';
 import {translateForTest} from '../../../../util/test/translateForTest';
 import {describe, expect, it} from 'vitest';
 
+const defaultTranslateRootProviderWrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({translate: translateForRootContext}),
+);
+
 const rootContextValue = createRootContextValueForTest({translate: translateForTest});
 const rootProviderWrapper = createRootProviderWrapperForTest(rootContextValue);
 
 describe('VerificationBadges', () => {
   it('is mls verified', async () => {
     const {getByTestId} = render(
-      withTheme(<VerificationBadges context="conversation" MLSStatus={MLSStatuses.VALID} />),
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: <VerificationBadges context="conversation" MLSStatus={MLSStatuses.VALID} />,
+        })}
+      </ThemeProvider>,
       {wrapper: rootProviderWrapper},
     );
 
@@ -45,9 +66,16 @@ describe('VerificationBadges', () => {
   });
 
   it('is proteus verified', async () => {
-    const {getByTestId} = render(withTheme(<VerificationBadges context="conversation" isProteusVerified />), {
-      wrapper: rootProviderWrapper,
-    });
+    const {getByTestId} = render(
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: <VerificationBadges context="conversation" isProteusVerified />,
+        })}
+      </ThemeProvider>,
+      {
+        wrapper: rootProviderWrapper,
+      },
+    );
 
     const E2EIdentityStatus = getByTestId('proteus-verified');
     expect(E2EIdentityStatus).not.toBeNull();
@@ -55,7 +83,11 @@ describe('VerificationBadges', () => {
 
   it('is not downloaded', async () => {
     const {getByTestId} = render(
-      withTheme(<VerificationBadges context="conversation" MLSStatus={MLSStatuses.NOT_ACTIVATED} />),
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: <VerificationBadges context="conversation" MLSStatus={MLSStatuses.NOT_ACTIVATED} />,
+        })}
+      </ThemeProvider>,
       {wrapper: rootProviderWrapper},
     );
 
@@ -65,7 +97,11 @@ describe('VerificationBadges', () => {
 
   it('is expired', async () => {
     const {getByTestId} = render(
-      withTheme(<VerificationBadges context="conversation" MLSStatus={MLSStatuses.EXPIRED} />),
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: <VerificationBadges context="conversation" MLSStatus={MLSStatuses.EXPIRED} />,
+        })}
+      </ThemeProvider>,
       {wrapper: rootProviderWrapper},
     );
 
@@ -75,7 +111,11 @@ describe('VerificationBadges', () => {
 
   it('is revoked', async () => {
     const {getByTestId} = render(
-      withTheme(<VerificationBadges context="conversation" MLSStatus={MLSStatuses.REVOKED} />),
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: <VerificationBadges context="conversation" MLSStatus={MLSStatuses.REVOKED} />,
+        })}
+      </ThemeProvider>,
       {wrapper: rootProviderWrapper},
     );
 
@@ -85,7 +125,11 @@ describe('VerificationBadges', () => {
 
   it('is expiring soon', async () => {
     const {getByTestId} = render(
-      withTheme(<VerificationBadges context="conversation" MLSStatus={MLSStatuses.EXPIRES_SOON} />),
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: <VerificationBadges context="conversation" MLSStatus={MLSStatuses.EXPIRES_SOON} />,
+        })}
+      </ThemeProvider>,
       {wrapper: rootProviderWrapper},
     );
 

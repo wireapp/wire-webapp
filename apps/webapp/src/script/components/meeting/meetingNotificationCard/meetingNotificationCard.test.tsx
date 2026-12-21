@@ -1,3 +1,8 @@
+import 'core-js/full/reflect';
+import '@testing-library/jest-dom/vitest';
+
+import '../../../../../test/vitest/reactTestSetup';
+
 /*
  * Wire
  * Copyright (C) 2026 Wire Swiss GmbH

@@ -17,6 +17,13 @@
  *
  */
 
+import '../../util/test/mock/wireEnvMock';
+import 'fake-indexeddb/auto';
+
+import 'core-js/full/reflect';
+
+import '../../../../test/vitest/reactTestSetup';
+
 import {afterEach, beforeAll, beforeEach, describe, expect, it, type Mock, type MockInstance, vi} from 'vitest';
 
 import {initializeConversationWelcomeCryptoTypesForTest} from '../../../../test/runnerFixtures/conversationRepositoryMlsWelcome.mocks';

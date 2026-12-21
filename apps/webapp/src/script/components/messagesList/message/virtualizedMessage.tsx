@@ -17,7 +17,7 @@
  *
  */
 
-import React, {useLayoutEffect, useRef, useEffect, type FunctionComponent} from 'react';
+import React, {useLayoutEffect, useRef, useEffect, type FunctionComponent, type ReactElement} from 'react';
 
 import {isNull} from '@sindresorhus/is';
 import cx from 'classnames';
@@ -82,6 +82,10 @@ interface MessageParams extends MessageActions {
   setMsgElementsFocusable: (isMsgElementsFocusable: boolean) => void;
   measureElement?: (element: HTMLElement | null) => void;
   index?: number;
+  /**
+   * Puts this offline notice right above the message, inside the measured element so that the row keeps its height
+   */
+  offlineNotice?: ReactElement | null;
 }
 
 export const Message: FunctionComponent<MessageParams> = (props: MessageParams) => {
@@ -96,6 +100,7 @@ export const Message: FunctionComponent<MessageParams> = (props: MessageParams) 
     setMsgElementsFocusable,
     measureElement,
     index,
+    offlineNotice,
   } = props;
   const messageElementRef = useRef<HTMLDivElement | null>(null);
   const {status, ephemeral_expires} = useKoSubscribableChildren(message, ['status', 'ephemeral_expires']);
@@ -169,6 +174,7 @@ export const Message: FunctionComponent<MessageParams> = (props: MessageParams) 
         return handleFocus(message.id);
       }}
     >
+      {offlineNotice}
       <MessageWrapper
         {...props}
         hideHeader={hideHeader}

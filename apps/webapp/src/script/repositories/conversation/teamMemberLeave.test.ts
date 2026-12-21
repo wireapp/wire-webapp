@@ -17,6 +17,10 @@
  *
  */
 
+import '../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+
 import '../../../../test/runnerFixtures/teamMemberLeave.mocks';
 
 import {afterEach, describe, expect, it, type Mocked, type MockInstance, vi} from 'vitest';
@@ -49,6 +53,8 @@ import type {MessageRepository} from './messageRepository';
 import {Core} from '../../service/coreSingleton';
 import {serverTimeHandler} from '../../time/serverTimeHandler';
 import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
+import type {APIClient} from '../../service/apiClientSingleton';
+import {EventMapper} from './eventMapper';
 
 type TeamMemberLeaveTestDependencies = {
   readonly conversationState: ConversationState;
@@ -135,6 +141,8 @@ function buildConversationRepository(): TeamMemberLeaveTestFixture {
   const userState = new UserState();
   const core = {backendFeatures: {isFederated: false}} as Core;
   const connectionState = {} as ConnectionState;
+  const apiClientForEventMapper = {context: undefined} as unknown as APIClient;
+  const eventMapper = new EventMapper(apiClientForEventMapper, translate);
 
   const conversationRepository = new ConversationRepository(
     conversationService as unknown as ConversationService,
@@ -155,6 +163,8 @@ function buildConversationRepository(): TeamMemberLeaveTestFixture {
     conversationState,
     connectionState,
     core,
+    undefined,
+    eventMapper,
   );
   conversationRepositoriesForCleanup.add(conversationRepository);
 

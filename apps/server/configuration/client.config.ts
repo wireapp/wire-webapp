@@ -17,8 +17,12 @@
  *
  */
 
-import type {ConfigGeneratorParams} from './config.types';
-import type {Env} from './env';
+import type {ConfigGeneratorParams} from './config.types.ts';
+import type {Env} from './env.ts';
+
+function parseStartupFeatureToggleOverride(value: string | undefined): 'enabled' | 'disabled' | undefined {
+  return value === 'enabled' || value === 'disabled' ? value : undefined;
+}
 
 // The configuration contract is intentionally inferred and exposed through ReturnType<typeof generateConfig>.
 // eslint-disable-next-line @typescript-eslint/explicit-function-return-type
@@ -46,7 +50,7 @@ export function generateConfig(params: ConfigGeneratorParams, env: Env) {
     DATADOG_APPLICATION_ID: env.DATADOG_APPLICATION_ID,
     DATADOG_CLIENT_TOKEN: env.DATADOG_CLIENT_TOKEN,
     ENABLE_DEV_BACKEND_API: env.ENABLE_DEV_BACKEND_API == 'true',
-    MAX_API_VERSION: Number(env.MAX_API_VERSION) || 17,
+    MAX_API_VERSION: Number(env.MAX_API_VERSION) || 19,
     ENVIRONMENT: nodeEnv,
     FEATURE: {
       ALLOWED_FILE_UPLOAD_EXTENSIONS: (env.FEATURE_ALLOWED_FILE_UPLOAD_EXTENSIONS || '*').split(',').map(extension => {
@@ -76,6 +80,9 @@ export function generateConfig(params: ConfigGeneratorParams, env: Env) {
       ENABLE_ADVANCED_FILTERS: env.FEATURE_ENABLE_ADVANCED_FILTERS == 'true',
       ENABLE_DEBUG: env.FEATURE_ENABLE_DEBUG == 'true',
       ENABLE_PING_CONFIRMATION: env.FEATURE_ENABLE_PING_CONFIRMATION == 'true',
+      PENDING_OFFLINE_MESSAGES_TOGGLE_OVERRIDE: parseStartupFeatureToggleOverride(
+        env.FEATURE_PENDING_OFFLINE_MESSAGES_TOGGLE_OVERRIDE,
+      ),
       ENABLE_DOMAIN_DISCOVERY: env.FEATURE_ENABLE_DOMAIN_DISCOVERY != 'false',
       ENABLE_ENFORCE_DESKTOP_APPLICATION_ONLY: env.FEATURE_ENABLE_ENFORCE_DESKTOP_APPLICATION_ONLY == 'true',
       ENABLE_EXTRA_CLIENT_ENTROPY: env.FEATURE_ENABLE_EXTRA_CLIENT_ENTROPY == 'true',

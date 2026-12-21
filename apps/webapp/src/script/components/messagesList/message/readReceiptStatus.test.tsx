@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../../test/vitest/reactTestSetup';
+
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {fireEvent, render} from '@testing-library/react';
 import ko from 'knockout';

@@ -17,6 +17,13 @@
  *
  */
 
+import 'core-js/full/reflect';
+import '../../../../../../test/vitest/reactActTestSetup';
+
+import '../../../../util/test/mock/wireEnvMock';
+import '@testing-library/jest-dom/vitest';
+import '../../../../../../test/vitest/testIdAttributeTestSetup';
+
 import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import {ReadableStream as NodeReadableStream} from 'node:stream/web';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
@@ -35,7 +42,7 @@ import {JobsTaskStatus, RestActionStatus} from 'cells-sdk-ts';
 import {Maybe} from 'true-myth';
 import {CellsRepository} from '../../../../repositories/cells/cellsRepository';
 import type {Conversation} from '../../../../repositories/entity/conversation';
-import * as utilities from '../../../../util/util';
+import * as fileDownload from '../../../../util/fileDownload';
 
 import {
   createExecutingFireAndForgetInvokerForTest,
@@ -121,7 +128,7 @@ const translateSelectionForTest: Translate = (key, substitutions) => {
     return `Select ${substitutions?.name}`;
   }
   if (key === 'cells.selection.allItemsOnPage') {
-    return 'all items on this page';
+    return 'Select all items on this page';
   }
   if (key === 'cells.selection.clear') {
     return 'Clear selection';
@@ -572,7 +579,7 @@ describe('CellsTable selection', () => {
     const downloadSelectionArchive = vi.fn().mockImplementation(async () => {
       return createArchiveStream();
     });
-    const downloadBlob = vi.spyOn(utilities, 'downloadBlob').mockReturnValue(0);
+    const downloadBlob = vi.spyOn(fileDownload, 'downloadBlob').mockReturnValue(0);
     const cellsRepository = {downloadSelectionArchive} as unknown as CellsRepository;
     const nodes = [
       createNode({
@@ -656,7 +663,7 @@ describe('CellsTable selection', () => {
       {highWaterMark: 0},
     ) as unknown as ReadableStream<Uint8Array>;
     const downloadSelectionArchive = vi.fn().mockResolvedValue(stream);
-    const downloadBlob = vi.spyOn(utilities, 'downloadBlob').mockReturnValue(0);
+    const downloadBlob = vi.spyOn(fileDownload, 'downloadBlob').mockReturnValue(0);
 
     try {
       renderCellsTable({cellsRepository: {downloadSelectionArchive} as unknown as CellsRepository});
@@ -688,7 +695,7 @@ describe('CellsTable selection', () => {
         resolveArchive = resolve;
       });
     });
-    const downloadBlob = vi.spyOn(utilities, 'downloadBlob').mockReturnValue(0);
+    const downloadBlob = vi.spyOn(fileDownload, 'downloadBlob').mockReturnValue(0);
     const table = renderCellsTable({cellsRepository: {downloadSelectionArchive} as unknown as CellsRepository});
 
     try {
@@ -1177,11 +1184,9 @@ describe('CellsTable selection', () => {
     expect(screen.getByText('Moving 1 items')).toBeInTheDocument();
     await act(async () => {
       clock.advanceByMilliseconds(1000);
-      await waitFor(() => {
-        expect(getBackgroundActionInfo).toHaveBeenCalledTimes(2);
-      });
     });
 
+    expect(getBackgroundActionInfo).toHaveBeenCalledTimes(2);
     expect(screen.getByText('Moved 1 items')).toBeInTheDocument();
     expect(onRefreshAfterBulkMoveToBinOutcome).not.toHaveBeenCalled();
     table.showTable();
@@ -2078,6 +2083,7 @@ describe('CellsTable selection', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/recycle_bin';
     const user = userEvent.setup();
+    const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
     let resolveFirstRefresh: (wasSuccessful: boolean) => void = () => {
       return undefined;
@@ -2110,8 +2116,16 @@ describe('CellsTable selection', () => {
         .mockResolvedValueOnce({Name: 'delete', JobUuid: 'delete-job', Status: JobsTaskStatus.Finished}),
     } as unknown as CellsRepository;
 
+    let unmountTable: () => void = noop;
+
     try {
-      const view = renderCellsTable({cellsRepository: repository, onRefreshAndReportSuccess, clock});
+      const view = renderCellsTable({
+        cellsRepository: repository,
+        onRefreshAndReportSuccess,
+        clock,
+        fireAndForgetInvoker,
+      });
+      unmountTable = view.unmount;
       rerenderWithNodes = view.rerenderWithNodes;
       rerenderAfterSuccessfulRefresh = () => {
         return rerenderWithNodes([]);
@@ -2138,24 +2152,22 @@ describe('CellsTable selection', () => {
       await act(async () => {
         rerenderWithNodes([view.file]);
         resolveFirstRefresh(true);
-        await Promise.resolve();
+        await fireAndForgetInvoker.waitUntilAllSettled();
       });
       expect(screen.getByText('cells.bulkDelete.status.deleting')).toBeInTheDocument();
       expect(screen.getByText('1 selected')).toBeInTheDocument();
       await act(async () => {
         clock.advanceByMilliseconds(1000);
-        await waitFor(() => {
-          expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(2);
-        });
+        await fireAndForgetInvoker.waitUntilAllSettled();
       });
+      expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(2);
 
-      await waitFor(() => {
-        expect(screen.queryByText('cells.bulkDelete.status.deleting')).not.toBeInTheDocument();
-      });
+      expect(screen.queryByText('cells.bulkDelete.status.deleting')).not.toBeInTheDocument();
       expect(screen.queryByText('1 selected')).not.toBeInTheDocument();
       expect(repository.getBackgroundActionInfo).toHaveBeenCalledTimes(2);
       expect(repository.deleteNodes).toHaveBeenCalledTimes(1);
     } finally {
+      unmountTable();
       window.location.hash = originalHash;
     }
   });
@@ -2482,20 +2494,16 @@ describe('CellsTable selection', () => {
 
       await act(async () => {
         clock.advanceByMilliseconds(1000);
-        await waitFor(() => {
-          expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(2);
-        });
       });
+      expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(2);
       expect(screen.getByText('1 selected')).toBeInTheDocument();
       expect(screen.getByText('cells.bulkDelete.status.deleting')).toBeInTheDocument();
       expect(screen.queryByRole('button', {name: 'Refresh Bin'})).not.toBeInTheDocument();
 
       await act(async () => {
         clock.advanceByMilliseconds(1000);
-        await waitFor(() => {
-          expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(3);
-        });
       });
+      expect(onRefreshAndReportSuccess).toHaveBeenCalledTimes(3);
       await waitFor(() => {
         expect(screen.queryByText('1 selected')).not.toBeInTheDocument();
       });
@@ -3260,6 +3268,7 @@ describe('CellsTable selection', () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/wire-cells-web';
     const user = userEvent.setup();
+    const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
     const onRefresh = vi.fn();
     const backgroundResponse = {Status: 'Background', BackgroundActions: [{JobUuid: 'move-job', Name: 'move'}]};
     const repository = {
@@ -3267,8 +3276,9 @@ describe('CellsTable selection', () => {
       moveNodes: vi.fn().mockResolvedValue(backgroundResponse),
       getBackgroundMoveInfo: vi.fn().mockResolvedValue({Status: 'Running'}),
     } as unknown as CellsRepository;
-    const {rerenderWithSelectionScope} = renderCellsTable({
+    const {rerenderWithSelectionScope, unmount} = renderCellsTable({
       cellsRepository: repository,
+      fireAndForgetInvoker,
       folderPath: 'wire-cells-web/Marketing images',
       onRefresh,
     });
@@ -3279,9 +3289,10 @@ describe('CellsTable selection', () => {
     await user.click(within(dialog).getByRole('button', {name: 'cells.breadcrumb.files'}));
     await user.click(within(dialog).getByRole('button', {name: 'Move'}));
 
-    await waitFor(() => {
-      expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      await fireAndForgetInvoker.waitUntilAllSettled();
     });
+    expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(1);
     expect(screen.getByText('Move to folder')).toBeInTheDocument();
     expect(screen.getByText('Moving 1 items')).toBeInTheDocument();
     expect(repository.moveNodes).toHaveBeenCalledTimes(1);
@@ -3295,6 +3306,7 @@ describe('CellsTable selection', () => {
     expect(screen.getByText('Moving 1 items')).toBeInTheDocument();
     expect(repository.moveNodes).toHaveBeenCalledTimes(1);
     expect(onRefresh).not.toHaveBeenCalled();
+    unmount();
     window.location.hash = originalHash;
   });
 
@@ -3440,10 +3452,8 @@ describe('CellsTable selection', () => {
 
     await act(async () => {
       clock.advanceByMilliseconds(1000);
-      await waitFor(() => {
-        expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(4);
-      });
     });
+    expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(4);
     expect(onRefresh).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -3624,10 +3634,8 @@ describe('CellsTable selection', () => {
     expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(1);
     await act(async () => {
       clock.advanceByMilliseconds(1);
-      await waitFor(() => {
-        expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(2);
-      });
     });
+    expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(2);
 
     await act(async () => {
       clock.advanceByMilliseconds(2499);
@@ -3636,10 +3644,8 @@ describe('CellsTable selection', () => {
     expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(2);
     await act(async () => {
       clock.advanceByMilliseconds(1);
-      await waitFor(() => {
-        expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(3);
-      });
     });
+    expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(3);
   });
 
   it('keeps normal polling steady and resets the retry backoff after a known status', async () => {
@@ -3674,18 +3680,14 @@ describe('CellsTable selection', () => {
 
     await act(async () => {
       clock.advanceByMilliseconds(1000);
-      await waitFor(() => {
-        expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(2);
-      });
     });
+    expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(2);
     expect(random).toHaveBeenCalledTimes(1);
 
     await act(async () => {
       clock.advanceByMilliseconds(1000);
-      await waitFor(() => {
-        expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(3);
-      });
     });
+    expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(3);
     expect(random).toHaveBeenCalledTimes(2);
 
     await act(async () => {
@@ -3695,16 +3697,15 @@ describe('CellsTable selection', () => {
     expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(3);
     await act(async () => {
       clock.advanceByMilliseconds(1);
-      await waitFor(() => {
-        expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(4);
-      });
     });
+    expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(4);
   });
 
   it('keeps retry blocked after a mixed terminal result despite loading or refreshed rows', async () => {
     const originalHash = window.location.hash;
     window.location.hash = '#/conversation/conversation-id@example.com/files/wire-cells-web';
     const user = userEvent.setup();
+    const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
     const clock = createDeterministicClock({initialUnixEpochMicroseconds: 0n});
     const movedFile = createNode({
       id: 'moved-file',
@@ -3738,6 +3739,7 @@ describe('CellsTable selection', () => {
     } as unknown as CellsRepository;
     const table = renderCellsTable({
       cellsRepository: repository,
+      fireAndForgetInvoker,
       initialNodes: [movedFile, failedFile],
       onRefresh,
       clock,
@@ -3750,9 +3752,10 @@ describe('CellsTable selection', () => {
     await user.click(within(dialog).getByRole('button', {name: 'cells.breadcrumb.files'}));
     await user.click(within(dialog).getByRole('button', {name: 'Move'}));
 
-    await waitFor(() => {
-      expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      await fireAndForgetInvoker.waitUntilAllSettled();
     });
+    expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(2);
     expect(onRefresh).not.toHaveBeenCalled();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent(
@@ -3769,6 +3772,7 @@ describe('CellsTable selection', () => {
     table.rerenderWithNodes([failedFile]);
     expect(screen.queryByRole('button', {name: 'Move'})).not.toBeInTheDocument();
     expect(repository.moveNodes).toHaveBeenCalledTimes(1);
+    table.unmount();
     window.location.hash = originalHash;
   });
 
@@ -3885,10 +3889,8 @@ describe('CellsTable selection', () => {
 
     await act(async () => {
       clock.advanceByMilliseconds(1000);
-      await waitFor(() => {
-        expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(2);
-      });
     });
+    expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(2);
     expect(onRefresh).toHaveBeenCalledTimes(1);
     expect(screen.getByText('Moved 1 items')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -3928,10 +3930,8 @@ describe('CellsTable selection', () => {
       expect(screen.getByText('Moving 1 items')).toBeInTheDocument();
       await act(async () => {
         clock.advanceByMilliseconds(1000);
-        await waitFor(() => {
-          expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(2);
-        });
       });
+      expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(2);
 
       expect(screen.getByText('Moved 1 items')).toBeInTheDocument();
       expect(onRefresh).not.toHaveBeenCalled();
@@ -4172,10 +4172,8 @@ describe('CellsTable selection', () => {
 
     await act(async () => {
       clock.advanceByMilliseconds(1000);
-      await waitFor(() => {
-        expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(2);
-      });
     });
+    expect(repository.getBackgroundMoveInfo).toHaveBeenCalledTimes(2);
     expect(screen.queryByText('Moving 1 items')).not.toBeInTheDocument();
     expect(repository.moveNodes).toHaveBeenCalledTimes(1);
     window.location.hash = originalHash;
@@ -4602,10 +4600,8 @@ describe('CellsTable internal drag and drop', () => {
 
     await act(async () => {
       clock.advanceByMilliseconds(1000);
-      await waitFor(() => {
-        expect(getBackgroundMoveInfo).toHaveBeenCalledTimes(2);
-      });
     });
+    expect(getBackgroundMoveInfo).toHaveBeenCalledTimes(2);
     expect(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'})).toBeEnabled();
     fireEvent.click(screen.getByRole('checkbox', {name: 'Select Wire logs.pdf'}));
     expect(remountedSource).toHaveAttribute('draggable', 'true');
@@ -5009,10 +5005,8 @@ describe('CellsTable restoring selected Bin items', () => {
     table.hideTable();
     await act(async () => {
       clock.advanceByMilliseconds(1000);
-      await waitFor(() => {
-        expect(getBackgroundActionInfo).toHaveBeenCalledTimes(2);
-      });
     });
+    expect(getBackgroundActionInfo).toHaveBeenCalledTimes(2);
 
     expect(screen.getByText('cells.bulkRestore.status.restored')).toBeInTheDocument();
     expect(onRefreshAndReportSuccess).not.toHaveBeenCalled();

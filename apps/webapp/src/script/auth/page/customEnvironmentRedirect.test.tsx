@@ -17,16 +17,30 @@
  *
  */
 
-import {act} from '@testing-library/react';
+import '../../../../test/vitest/reactCleanupTestSetup';
+import '../../../../test/vitest/webappLegacyTestSetup';
+
+import {act, render} from '@testing-library/react';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {noop} from 'noop-esm';
+import {IntlProvider} from 'react-intl';
+import {Provider} from 'react-redux';
+import * as ReactRouter from 'react-router';
 
 import {CustomEnvironmentRedirect} from './customEnvironmentRedirect';
 
 import {actionRoot} from '../module/action';
 import {initialRootState} from '../module/reducer';
 import {mockStoreFactory} from '../util/test/mockStoreFactory';
-import {mountComponent} from '../util/test/testUtil';
+import {ThemeProvider} from '../../uiKit/identity/theme/theme';
+import en from '../../../i18n/en-US.json';
+import {
+  createRootContextValueForTest,
+  createRootProviderWrapperForTest,
+} from '../../page/testSupport/rootContextTestSupport';
+import {setStrings, translate} from '../../util/localizerUtil/translate';
+
+const defaultRootProviderWrapper = createRootProviderWrapperForTest(createRootContextValueForTest({translate}));
 
 type MockedURLSearchParamsInstance = URLSearchParams & {get(): string};
 type MockedURLSearchParamsConstructor = new () => MockedURLSearchParamsInstance;
@@ -52,7 +66,27 @@ describe('CustomEnvironmentRedirect', () => {
     try {
       window.URLSearchParams = createMockedURLSearchParams(expectedHost);
       vi.spyOn(actionRoot.navigationAction, 'doNavigate').mockReturnValue(noop);
-      mountComponent(<CustomEnvironmentRedirect />, mockStoreFactory()(initialRootState));
+      const store = mockStoreFactory()(initialRootState);
+      setStrings({en});
+      render(<CustomEnvironmentRedirect />, {
+        wrapper: ({children}) => {
+          return (
+            <ReactRouter.HashRouter>
+              <ThemeProvider>
+                {defaultRootProviderWrapper({
+                  children: (
+                    <Provider store={store}>
+                      <IntlProvider locale="en" messages={en}>
+                        {children}
+                      </IntlProvider>
+                    </Provider>
+                  ),
+                })}
+              </ThemeProvider>
+            </ReactRouter.HashRouter>
+          );
+        },
+      });
 
       act(() => {
         vi.advanceTimersByTime(1000);

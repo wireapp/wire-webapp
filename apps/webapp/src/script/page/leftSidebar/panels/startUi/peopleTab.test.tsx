@@ -16,17 +16,27 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '../../../../../../test/vitest/intersectionObserverTestSetup';
+import '@testing-library/jest-dom/vitest';
+import '../../../../../../test/vitest/testIdAttributeTestSetup';
+import '../../../../util/test/mock/wireEnvMock';
 
-import {fireEvent, render, screen, waitFor} from '@testing-library/react';
+import 'core-js/full/reflect';
+
+import '../../../../../../test/vitest/reactTestSetup';
+
+import {fireEvent, render, screen, waitFor, within} from '@testing-library/react';
 import {describe, expect, it, vi} from 'vitest';
 import ko from 'knockout';
 
-import {withThemeAndRootContext} from '../../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../../uiKit/identity/theme/theme';
+
 import {createExecutingFireAndForgetInvokerForTest} from '../../../../commons/util/testUtils';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../testSupport/rootContextTestSupport';
+import {pendingOnboardingStatusFeatureToggleName} from '../../../../featureToggles/startupFeatureToggleNames';
 import {ConversationState} from '../../../../repositories/conversation/conversationState';
 import {User} from '../../../../repositories/entity/user/user';
 import {SearchRepository} from '../../../../repositories/search/searchRepository';
@@ -170,7 +180,7 @@ describe('PeopleTab', () => {
     };
 
     const {rerender} = render(
-      withThemeAndRootContext(<PeopleTab {...properties} searchQuery="" />, rootProviderWrapper),
+      <ThemeProvider>{rootProviderWrapper({children: <PeopleTab {...properties} searchQuery="" />})}</ThemeProvider>,
     );
 
     expect(screen.getByText('Alice Example')).toBeInTheDocument();
@@ -183,7 +193,11 @@ describe('PeopleTab', () => {
 
     onSearchResults.mockClear();
 
-    rerender(withThemeAndRootContext(<PeopleTab {...properties} searchQuery="test" />, rootProviderWrapper));
+    rerender(
+      <ThemeProvider>
+        {rootProviderWrapper({children: <PeopleTab {...properties} searchQuery="test" />})}
+      </ThemeProvider>,
+    );
 
     await waitFor(() => {
       expect(screen.queryByText('Alice Example')).toBeNull();
@@ -253,7 +267,7 @@ describe('PeopleTab', () => {
     };
 
     const {rerender} = render(
-      withThemeAndRootContext(<PeopleTab {...properties} searchQuery="" />, rootProviderWrapper),
+      <ThemeProvider>{rootProviderWrapper({children: <PeopleTab {...properties} searchQuery="" />})}</ThemeProvider>,
     );
 
     // TeamRepository.loadTeamAppsAndCollaborators is triggered on mount so TeamState.teamApps gets populated
@@ -268,12 +282,105 @@ describe('PeopleTab', () => {
     fireEvent.click(screen.getByText('Emma App'));
     expect(onClickApp).toHaveBeenCalledWith(emmaApp, expect.anything());
 
-    rerender(withThemeAndRootContext(<PeopleTab {...properties} searchQuery="olivia" />, rootProviderWrapper));
+    rerender(
+      <ThemeProvider>
+        {rootProviderWrapper({children: <PeopleTab {...properties} searchQuery="olivia" />})}
+      </ThemeProvider>,
+    );
 
     await waitFor(() => {
       expect(screen.queryByText('Emma App')).toBeNull();
       expect(screen.getByText('Olivia App')).toBeInTheDocument();
       expect(onSearchResults).toHaveBeenLastCalledWith({contacts: [], others: []});
     });
+  });
+  it('shows the pending onboarding badge for federated search results that have not onboarded yet', async () => {
+    const selfUser = createUser({id: 'self-id', name: 'Self User', username: 'selfuser'});
+    selfUser.teamId = 'self-team-id';
+    const pendingFederatedUser = new User('pending-federated-id', 'remote.example.com', translateForTest);
+    pendingFederatedUser.name('Pending Federated');
+    pendingFederatedUser.username('pendingfederated');
+    pendingFederatedUser.teamId = 'remote-team-id';
+    pendingFederatedUser.isPendingOnboarding(true);
+    const onboardedFederatedUser = new User('onboarded-federated-id', 'remote.example.com', translateForTest);
+    onboardedFederatedUser.name('Onboarded Federated');
+    onboardedFederatedUser.username('onboardedfederated');
+    onboardedFederatedUser.teamId = 'remote-team-id';
+
+    const teamState = createTeamState();
+    const conversationState = createConversationState([], teamState);
+    const searchRepositoryDouble = {
+      normalizeQuery: (query: string) => {
+        return {query: query.trim().toLowerCase(), isHandleQuery: false};
+      },
+      searchUserInSet: (query: string, users: User[]): User[] => {
+        return searchUsersByQuery(query, users);
+      },
+      searchByName: async () => {
+        return [pendingFederatedUser, onboardedFederatedUser];
+      },
+    } satisfies MinimalSearchRepository & Pick<SearchRepository, 'searchByName'>;
+    const teamRepositoryDouble = {
+      filterExternals: async (users: User[]) => {
+        return users;
+      },
+      isSelfConnectedTo: () => {
+        return false;
+      },
+      loadTeamAppsAndCollaborators: async () => {
+        return undefined;
+      },
+    } satisfies MinimalTeamRepository & Pick<TeamRepository, 'filterExternals'>;
+    const conversationRepositoryDouble = {} satisfies MinimalConversationRepository;
+    const userRepositoryDouble = {} satisfies MinimalUserRepository;
+    const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+    const rootProviderWrapper = createRootProviderWrapperForTest(
+      createRootContextValueForTest({
+        fireAndForgetInvoker,
+        translate: translateForTest,
+        isFeatureToggleEnabled: featureName => {
+          return featureName === pendingOnboardingStatusFeatureToggleName;
+        },
+      }),
+    );
+
+    const properties: PeopleTabProps = {
+      canInviteTeamMembers: false,
+      canSearchUnconnectedUsers: true,
+      conversationRepository: conversationRepositoryDouble as PeopleTabProps['conversationRepository'],
+      conversationState,
+      isFederated: true,
+      isTeam: true,
+      onClickApp: vi.fn(),
+      onClickContact: vi.fn(),
+      onClickUser: vi.fn(),
+      onSearchResults: vi.fn(),
+      searchQuery: 'federated',
+      searchRepository: searchRepositoryDouble as unknown as PeopleTabProps['searchRepository'],
+      selfUser,
+      teamRepository: teamRepositoryDouble as unknown as PeopleTabProps['teamRepository'],
+      teamState,
+      userRepository: userRepositoryDouble as PeopleTabProps['userRepository'],
+      userState: new UserState(),
+    };
+
+    render(<ThemeProvider>{rootProviderWrapper({children: <PeopleTab {...properties} />})}</ThemeProvider>);
+
+    const findUserItem = async (userName: string): Promise<HTMLElement> => {
+      const userItems = await screen.findAllByTestId('item-user');
+      const userItem = userItems.find(item => {
+        return item.getAttribute('data-uie-value') === userName;
+      });
+      if (userItem === undefined) {
+        throw new Error(`No list item rendered for ${userName}`);
+      }
+      return userItem;
+    };
+
+    const pendingItem = await findUserItem('Pending Federated');
+    const onboardedItem = await findUserItem('Onboarded Federated');
+
+    expect(within(pendingItem).getByTestId('status-pending-onboarding')).toBeInTheDocument();
+    expect(within(onboardedItem).queryByTestId('status-pending-onboarding')).toBeNull();
   });
 });

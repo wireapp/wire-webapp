@@ -17,6 +17,10 @@
  *
  */
 
+import 'fake-indexeddb/auto';
+
+import '../../util/test/mock/wireEnvMock';
+
 import {afterAll, afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {RECEIPT_MODE} from '../../apiClient/conversation/data/conversationReceiptModeUpdateData';
@@ -116,7 +120,9 @@ async function buildUserRepository(translate: Translate): Promise<UserRepository
   const userService = new UserService(storageService);
   const assetRepository = new AssetRepository();
   const selfService = new SelfService();
-  const clientRepository = new ClientRepository({} as any, {} as any, translate);
+  const clientRepository = new ClientRepository({} as any, {} as any, translate, () => {
+    return 0;
+  });
   const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
   const propertyRepository = new PropertiesRepository({} as any, {} as any, translate, fireAndForgetInvoker);
   const userState = new UserState();

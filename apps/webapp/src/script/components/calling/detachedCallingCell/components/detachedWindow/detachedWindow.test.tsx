@@ -17,6 +17,11 @@
  *
  */
 
+import '@testing-library/jest-dom/vitest';
+import '../../../../../../../test/vitest/testIdAttributeTestSetup';
+import '../../../../../util/test/mock/wireEnvMock';
+import 'core-js/full/reflect';
+
 import {describe, expect, it, vi} from 'vitest';
 import {render, screen} from '@testing-library/react';
 import {FunctionComponent} from 'react';

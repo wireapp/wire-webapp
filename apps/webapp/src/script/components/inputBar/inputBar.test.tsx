@@ -16,6 +16,12 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '@testing-library/jest-dom/vitest';
+import '../../../../test/vitest/testIdAttributeTestSetup';
+import '../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+import '../../../../test/vitest/reactActTestSetup';
 
 import {act, cleanup, fireEvent, render, waitFor, type RenderResult} from '@testing-library/react';
 import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
@@ -40,9 +46,17 @@ import {SearchRepository} from '../../repositories/search/searchRepository';
 import {SelfService} from '../../repositories/self/selfService';
 import {StorageRepository} from '../../repositories/storage/storageRepository';
 import {TeamState} from '../../repositories/team/teamState';
-import {withThemeAndRootContext} from '../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../uiKit/identity/theme/theme';
+
 import {Config} from '../../config';
-import {disableMessagePreprocessingFeatureToggleName} from '../../featureToggles/startupFeatureToggleNames';
+import {
+  disableMessagePreprocessingFeatureToggleName,
+  pendingOfflineMessagesFeatureToggleName,
+} from '../../featureToggles/startupFeatureToggleNames';
+import {StatusType} from '../../message/statusType';
+import {ContentMessage} from '../../repositories/entity/message/contentMessage';
+import {Text} from '../../repositories/entity/message/text';
+import {useNoInternetState} from '../../viewModel/warningsContainer/noInternetState';
 import {translate} from '../../util/localizerUtil/translate';
 import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 import {
@@ -125,7 +139,10 @@ describe('InputBar', () => {
         sendTypingStop: vi.fn(),
       } as unknown as ConversationRepository,
       eventRepository,
-      messageRepository: {} as MessageRepository,
+      messageRepository: {
+        startEditing: vi.fn().mockResolvedValue(undefined),
+        stopEditing: vi.fn().mockResolvedValue(undefined),
+      } as unknown as MessageRepository,
       openGiphy: vi.fn(),
       propertiesRepository,
       searchRepository,
@@ -173,7 +190,9 @@ describe('InputBar', () => {
     const rootProviderWrapper = createRootProviderWrapperForTest(
       createRootContextValueForTest({fireAndForgetInvoker, translate: translateForTest}),
     );
-    const renderedInputBar = render(withThemeAndRootContext(<InputBar {...properties} />, rootProviderWrapper));
+    const renderedInputBar = render(
+      <ThemeProvider>{rootProviderWrapper({children: <InputBar {...properties} />})}</ThemeProvider>,
+    );
 
     return {...renderedInputBar, fireAndForgetInvoker};
   }
@@ -262,7 +281,11 @@ describe('InputBar', () => {
       });
       const featureToggleRootProviderWrapper = createRootProviderWrapperForTest(featureToggleRootContextValue);
 
-      return render(withThemeAndRootContext(<InputBar {...getDefaultProps()} />, featureToggleRootProviderWrapper));
+      return render(
+        <ThemeProvider>
+          {featureToggleRootProviderWrapper({children: <InputBar {...getDefaultProps()} />})}
+        </ThemeProvider>,
+      );
     };
 
     const preprocessingEnabled = renderWithMessagePreprocessingDisabled(false);
@@ -347,5 +370,94 @@ describe('InputBar', () => {
 
     const pastedFileControls = getByTestId('pasted-file-controls');
     expect(pastedFileControls).toBeDefined();
+  });
+
+  describe('editing the last message with arrow up', () => {
+    const createLastMessage = (status: StatusType, selfUser: User): ContentMessage => {
+      const message = new ContentMessage(createUuid(), translateForTest);
+      selfUser.isMe = true;
+      message.user(selfUser);
+      message.status(status);
+      message.assets.push(new Text(createUuid(), 'hello'));
+      return message;
+    };
+
+    const pressArrowUp = async (
+      props: ReturnType<typeof getDefaultProps>,
+      isOutboxEnabled: boolean,
+    ): Promise<boolean> => {
+      const wrapper = createRootProviderWrapperForTest(
+        createRootContextValueForTest({
+          translate: translateForTest,
+          isFeatureToggleEnabled: featureName => {
+            return isOutboxEnabled && featureName === pendingOfflineMessagesFeatureToggleName;
+          },
+        }),
+      );
+      const {getByTestId, container} = render(
+        <ThemeProvider>{wrapper({children: <InputBar {...props} />})}</ThemeProvider>,
+      );
+      await act(async () => {
+        await vi.runOnlyPendingTimersAsync();
+      });
+      await act(async () => {
+        fireEvent.keyDown(getByTestId('input-message'), {key: 'ArrowUp', keyCode: 38});
+      });
+      return container.querySelector('.conversation-input-bar__input--editing') !== null;
+    };
+
+    afterEach(() => {
+      cleanup();
+      useNoInternetState.setState({hasNoInternet: false});
+    });
+
+    it('starts editing a sent message while online', async () => {
+      const props = getDefaultProps();
+      vi.spyOn(props.conversation, 'getLastEditableMessage').mockReturnValue(
+        createLastMessage(StatusType.SENT, props.selfUser) as never,
+      );
+
+      await expect(pressArrowUp(props, true)).resolves.toBe(true);
+    });
+
+    it('does not start editing a sent message while offline', async () => {
+      useNoInternetState.setState({hasNoInternet: true});
+      const props = getDefaultProps();
+      vi.spyOn(props.conversation, 'getLastEditableMessage').mockReturnValue(
+        createLastMessage(StatusType.SENT, props.selfUser) as never,
+      );
+
+      await expect(pressArrowUp(props, true)).resolves.toBe(false);
+    });
+
+    it('starts editing a pending message while offline', async () => {
+      useNoInternetState.setState({hasNoInternet: true});
+      const props = getDefaultProps();
+      vi.spyOn(props.conversation, 'getLastEditableMessage').mockReturnValue(
+        createLastMessage(StatusType.SENDING, props.selfUser) as never,
+      );
+
+      await expect(pressArrowUp(props, true)).resolves.toBe(true);
+    });
+
+    it('starts editing a failed message while offline', async () => {
+      useNoInternetState.setState({hasNoInternet: true});
+      const props = getDefaultProps();
+      vi.spyOn(props.conversation, 'getLastEditableMessage').mockReturnValue(
+        createLastMessage(StatusType.FAILED, props.selfUser) as never,
+      );
+
+      await expect(pressArrowUp(props, true)).resolves.toBe(true);
+    });
+
+    it('starts editing a sent message while offline with the toggle off', async () => {
+      useNoInternetState.setState({hasNoInternet: true});
+      const props = getDefaultProps();
+      vi.spyOn(props.conversation, 'getLastEditableMessage').mockReturnValue(
+        createLastMessage(StatusType.SENT, props.selfUser) as never,
+      );
+
+      await expect(pressArrowUp(props, false)).resolves.toBe(true);
+    });
   });
 });

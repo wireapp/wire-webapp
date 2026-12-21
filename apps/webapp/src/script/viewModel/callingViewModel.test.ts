@@ -17,6 +17,10 @@
  *
  */
 
+import 'core-js/full/reflect';
+
+import '../util/test/mock/wireEnvMock';
+
 import {afterEach, beforeAll, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {createFireAndForgetInvoker} from '@enormora/fire-and-forget';

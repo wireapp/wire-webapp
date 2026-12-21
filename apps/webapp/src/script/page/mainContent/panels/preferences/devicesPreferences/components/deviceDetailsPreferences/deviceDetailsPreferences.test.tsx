@@ -17,13 +17,19 @@
  *
  */
 
+import {translate as translateForRootContext} from '../../../../../../../util/localizerUtil/translate';
+
+import '../../../../../../../../../test/vitest/reactCleanupTestSetup';
+import '../../../../../../../../../test/vitest/webappLegacyTestSetup';
+
 import {act, render, waitFor} from '@testing-library/react';
 import {assertNotNullOrUndefined} from '@sindresorhus/is';
 
 import {describe, expect, it, vi} from 'vitest';
 
 import {ClientEntity} from '../../../../../../../repositories/client/clientEntity';
-import {withTheme} from '../../../../../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../../../../../uiKit/identity/theme/theme';
+
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -32,6 +38,10 @@ import {createUuid} from '../../../../../../../util/uuid';
 
 import {DeviceDetailsPreferences} from './deviceDetailsPreferences';
 import {translateForTest} from '../../../../../../../util/test/translateForTest';
+
+const defaultTranslateRootProviderWrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({translate: translateForRootContext}),
+);
 
 describe('DeviceDetailsPreferences', () => {
   const rootContextValue = createRootContextValueForTest({translate: translateForTest});
@@ -51,9 +61,14 @@ describe('DeviceDetailsPreferences', () => {
     }),
   };
   function renderDeviceDetailsPreferences(): ReturnType<typeof render> {
-    return render(withTheme(<DeviceDetailsPreferences {...defaultParams} />), {
-      wrapper: rootProviderWrapper,
-    });
+    return render(
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({children: <DeviceDetailsPreferences {...defaultParams} />})}
+      </ThemeProvider>,
+      {
+        wrapper: rootProviderWrapper,
+      },
+    );
   }
 
   it('shows device details', async () => {

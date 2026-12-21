@@ -17,6 +17,8 @@
  *
  */
 
+import '../../util/test/mock/wireEnvMock';
+
 import nodeAssert from 'node:assert';
 
 import {PrimaryModal} from '../../components/modals/primaryModal';

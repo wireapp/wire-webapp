@@ -22,8 +22,8 @@ import {PageManager} from '../../pageManager';
 import {expect} from '@playwright/test';
 import {test, withLogin} from '../../test.fixtures';
 import {loginUser} from '../../utils/userActions';
-import deTranslations from '../../../../src/i18n/de-DE.json';
-import enTranslations from '../../../../src/i18n/en-US.json';
+import deTranslations from '../../../../src/i18n/de-DE.json' with {type: 'json'};
+import enTranslations from '../../../../src/i18n/en-US.json' with {type: 'json'};
 
 test.describe('Localization', () => {
   test.use({locale: 'de-DE'});

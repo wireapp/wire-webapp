@@ -17,14 +17,12 @@
  */
 
 import {defineConfig} from '@playwright/test';
-import {resolve} from 'node:path';
-
 const internalBuildPort = 4173;
 const publicBuildPort = 4174;
 const developmentBuildPort = 4175;
-const smokeTestDirectory = resolve(__dirname, 'test/rspackSmoke');
-const smokeTestOutputDirectory = resolve(__dirname, 'test-results/rspack-smoke');
-const smokeReportDirectory = resolve(__dirname, 'playwright-report/rspack-smoke');
+const smokeTestDirectory = './test/rspackSmoke';
+const smokeTestOutputDirectory = './test-results/rspack-smoke';
+const smokeReportDirectory = './playwright-report/rspack-smoke';
 
 type BuildProjectOptions = {
   readonly name: string;
@@ -52,7 +50,7 @@ function createBuildProjectOptions(
 export default defineConfig({
   testDir: smokeTestDirectory,
   testMatch: ['**/browserSmoke.ts', '**/originPrivateFileSystemBrowserSmoke.ts'],
-  tsconfig: resolve(__dirname, 'tsconfig.playwright.json'),
+  tsconfig: './tsconfig.playwright.json',
   fullyParallel: true,
   forbidOnly: process.env.CI === 'true',
   reporter: [['list'], ['html', {outputFolder: smokeReportDirectory, open: 'never'}]],
@@ -77,7 +75,6 @@ export default defineConfig({
   webServer: [
     {
       command: `node test/rspackSmoke/server.ts --variant development --port ${developmentBuildPort}`,
-      cwd: __dirname,
       url: `http://127.0.0.1:${developmentBuildPort}/`,
       reuseExistingServer: false,
       timeout: 60_000,
@@ -86,7 +83,6 @@ export default defineConfig({
     },
     {
       command: `node test/rspackSmoke/server.ts --variant internal --port ${internalBuildPort}`,
-      cwd: __dirname,
       url: `http://127.0.0.1:${internalBuildPort}/`,
       reuseExistingServer: false,
       timeout: 60_000,
@@ -95,7 +91,6 @@ export default defineConfig({
     },
     {
       command: `node test/rspackSmoke/server.ts --variant public --port ${publicBuildPort}`,
-      cwd: __dirname,
       url: `http://127.0.0.1:${publicBuildPort}/`,
       reuseExistingServer: false,
       timeout: 60_000,

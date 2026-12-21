@@ -17,6 +17,9 @@
  *
  */
 
+import '../../../../test/vitest/intersectionObserverTestSetup';
+import '../../../../test/vitest/reactActTestSetup';
+
 import {isHtmlElement, isUndefined} from '@sindresorhus/is';
 import {act, cleanup, render} from '@testing-library/react';
 
@@ -57,12 +60,19 @@ function captureViewportObserver(): ViewportObserverFixture {
   return {callback, observer: observerResult.value as MockViewportObserver};
 }
 
-// The component creates its observer at import time, before Vitest clears the constructor history for each case.
-const viewportObserverFixture = captureViewportObserver();
+let viewportObserverFixture: ViewportObserverFixture | undefined;
+
+function getViewportObserverFixture(): ViewportObserverFixture {
+  if (isUndefined(viewportObserverFixture)) {
+    viewportObserverFixture = captureViewportObserver();
+  }
+
+  return viewportObserverFixture;
+}
 
 function reportIntersection(options: IntersectionUpdateOptions): void {
   act(() => {
-    viewportObserverFixture.callback(
+    getViewportObserverFixture().callback(
       [
         {
           boundingClientRect: {} as DOMRectReadOnly,
@@ -156,13 +166,14 @@ describe('InViewport', () => {
 
   it('unobserves once when an uncovered element first enters fully into view', () => {
     const onVisible = vi.fn();
-    const viewportObserver = viewportObserverFixture.observer;
-    const unobserveCallsBeforeEntry = viewportObserver.unobserve.mock.calls.length;
     const renderedElement = render(<InViewport checkOverlay onVisible={onVisible} />).container.firstElementChild;
 
     if (!isHtmlElement(renderedElement)) {
       throw new Error('Expected InViewport to render an element');
     }
+
+    const viewportObserver = getViewportObserverFixture().observer;
+    const unobserveCallsBeforeEntry = viewportObserver.unobserve.mock.calls.length;
 
     elementAtPoint = renderedElement;
     reportIntersection({element: renderedElement, intersectionRatio: 1, isIntersecting: true});
@@ -230,7 +241,7 @@ describe('InViewport', () => {
 
     expect(onVisible).toHaveBeenCalledTimes(2);
 
-    const viewportObserver = viewportObserverFixture.observer;
+    const viewportObserver = getViewportObserverFixture().observer;
     const unobserveCallsBeforeUnmount = viewportObserver.unobserve.mock.calls.length;
     rendered.unmount();
 

@@ -17,6 +17,13 @@
  *
  */
 
+import '../../util/test/mock/wireEnvMock';
+import '@testing-library/jest-dom/vitest';
+
+import 'core-js/full/reflect';
+
+import '../../../../test/vitest/reactTestSetup';
+
 import {render, waitFor} from '@testing-library/react';
 
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
@@ -141,6 +148,20 @@ describe('AvatarImage', () => {
     await waitFor(() => {
       return expect(assetRepoSpy.getObjectUrl).not.toHaveBeenCalled();
     });
+  });
+
+  it('does not resolve the asset repository when no avatar picture exists', () => {
+    const {getByAltText} = render(
+      <AvatarImage
+        avatarAlt={avatarAlt}
+        avatarSize={AVATAR_SIZE.LARGE}
+        fireAndForgetInvoker={createExecutingFireAndForgetInvokerForTest()}
+        mediumPicture={undefined}
+        previewPicture={undefined}
+      />,
+    );
+
+    expect(getByAltText(avatarAlt)).toBeInTheDocument();
   });
 
   it('clears a previously loaded avatar when the picture resource is removed', async () => {

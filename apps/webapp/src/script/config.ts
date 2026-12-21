@@ -33,15 +33,6 @@ const teamAssetLimitInMebibytes = 100;
 const cellsAssetLimitInMebibytes = 500;
 const imageLimitInMebibytes = 15;
 
-export const ACCENT_ID = {
-  AMBER: 5,
-  BLUE: 1,
-  GREEN: 2,
-  PURPLE: 7,
-  RED: 4,
-  TURQUOISE: 6,
-};
-
 const config = {
   ...env,
   APP_INSTANCE_ID: createUuid(),

@@ -17,6 +17,15 @@
  *
  */
 
+import '../../../util/test/mock/wireEnvMock';
+import '../../../../../test/vitest/intersectionObserverTestSetup';
+import '../../../../../test/vitest/testIdAttributeTestSetup';
+import '@testing-library/jest-dom/vitest';
+
+import 'core-js/full/reflect';
+
+import '../../../../../test/vitest/reactTestSetup';
+
 import {fireEvent, render, screen, waitFor} from '@testing-library/react';
 
 import {describe, expect, it, vi} from 'vitest';

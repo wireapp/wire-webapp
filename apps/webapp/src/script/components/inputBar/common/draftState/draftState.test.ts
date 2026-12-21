@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../util/test/mock/wireEnvMock';
+
 import type {MessageRepository} from '../../../../repositories/conversation/messageRepository';
 import type {Conversation} from '../../../../repositories/entity/conversation';
 import type {StorageRepository} from '../../../../repositories/storage/storageRepository';

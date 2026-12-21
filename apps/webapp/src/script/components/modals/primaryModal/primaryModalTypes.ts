@@ -104,6 +104,7 @@ export interface ModalContent {
   translatedMessage?: PrimaryModalTranslatedMessage;
   modalUie: string;
   onBgClick: () => void;
+  preventClose?: boolean;
   primaryAction: ButtonAction | null;
   secondaryAction: ButtonAction[] | ButtonAction | null;
   titleText: string;

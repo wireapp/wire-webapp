@@ -1,3 +1,11 @@
+import '../../../../util/test/mock/wireEnvMock';
+import '../../../../../../test/vitest/intersectionObserverTestSetup';
+import '@testing-library/jest-dom/vitest';
+
+import 'core-js/full/reflect';
+
+import '../../../../../../test/vitest/reactTestSetup';
+
 import {noop} from 'noop-esm';
 import {render, screen} from '@testing-library/react';
 import {VIDEO_STATE} from '@wireapp/avs';

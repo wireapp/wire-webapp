@@ -17,6 +17,12 @@
  *
  */
 
+import '../../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+
+import '../../../../../test/vitest/reactTestSetup';
+
 import {act, renderHook} from '@testing-library/react';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import type {Virtualizer} from '@tanstack/react-virtual';

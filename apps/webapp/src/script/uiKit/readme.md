@@ -11,8 +11,10 @@ For licensing information, see the attached LICENSE file and the list of third-p
 ### Development
 
 ```bash
-rtk npx just test --project browser apps/webapp/src/script/uiKit
+rtk npx just test --project webapp apps/webapp/src/script/uiKit
 ```
+
+UI-kit tests run in jsdom by default, regardless of their filename extension. React Testing Library suites import `reactTestSetup` for the act lifecycle and cleanup. Suites with custom cleanup ordering import only `reactActTestSetup` and retain their local cleanup. Add the DOM matcher, test-ID or observer setup only when the suite needs it.
 
 ### Creating New Components
 

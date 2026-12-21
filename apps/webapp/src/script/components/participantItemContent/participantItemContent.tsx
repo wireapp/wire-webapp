@@ -53,6 +53,8 @@ interface ParticipantItemContentProps {
   onDropdownClick?: (event: React.MouseEvent<HTMLButtonElement>) => void;
   isProteusVerified?: boolean;
   isMLSVerified?: boolean;
+  showTruncatedNameTooltip?: boolean;
+  isNameFocusVisible?: boolean;
 }
 
 const servicePlaceholder = {isBlocked: ko.observable(false)};
@@ -64,6 +66,8 @@ export const ParticipantItemContent: FunctionComponent<ParticipantItemContentPro
   selfString = '',
   hasUsernameInfo = false,
   showArrow = false,
+  showTruncatedNameTooltip = false,
+  isNameFocusVisible = false,
 }: ParticipantItemContentProps) => {
   const {name} = useKoSubscribableChildren(participant, ['name']);
 
@@ -76,7 +80,13 @@ export const ParticipantItemContent: FunctionComponent<ParticipantItemContentPro
       <div css={contentText}>
         <div css={nameWrapper}>
           {!isService ? (
-            <UserInfo user={participant} css={[userName, ellipsis]} selfString={selfString} dataUieName="status-name">
+            <UserInfo
+              user={participant}
+              css={[userName, ellipsis]}
+              selfString={selfString}
+              dataUieName="status-name"
+              {...(showTruncatedNameTooltip && {showTruncatedNameTooltip, isNameFocusVisible})}
+            >
               <UserVerificationBadges user={participant} groupId={groupId} />
               {isBlocked && (
                 <span css={{marginLeft: 4}}>

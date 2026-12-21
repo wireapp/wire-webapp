@@ -32,9 +32,9 @@ const configuration: Configuration = {
     path: fileURLToPath(new URL('./build/bundle', import.meta.url)),
     filename: 'index.js',
     clean: true,
-    module: false,
+    module: true,
   },
-  node: {__dirname: false, __filename: false},
+  node: {__dirname: 'node-module', __filename: 'node-module'},
   resolve: {extensions: ['.ts', '.js', '.json']},
   module: {
     rules: [

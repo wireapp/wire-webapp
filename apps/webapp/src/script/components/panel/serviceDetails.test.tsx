@@ -17,6 +17,13 @@
  *
  */
 
+import '../../util/test/mock/wireEnvMock';
+import '../../../../test/vitest/intersectionObserverTestSetup';
+
+import 'core-js/full/reflect';
+
+import '../../../../test/vitest/reactTestSetup';
+
 import {render} from '@testing-library/react';
 
 import {ServiceEntity} from '../../repositories/integration/serviceEntity';

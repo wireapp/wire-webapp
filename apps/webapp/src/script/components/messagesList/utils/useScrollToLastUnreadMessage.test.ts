@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../../test/vitest/reactTestSetup';
+
 import {describe, expect, it, vi} from 'vitest';
 import type {MutableRefObject} from 'react';
 

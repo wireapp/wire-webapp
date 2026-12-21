@@ -17,8 +17,12 @@
  *
  */
 
+import './test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+
 import {describe, expect, it, vi} from 'vitest';
-import {container} from 'tsyringe';
+import {EventEmitter} from 'events';
 
 import {DebugUtil} from './debugUtil';
 
@@ -29,18 +33,40 @@ import type {ConversationService} from '../core/conversation/conversationService
 import {NotificationService} from '../core/notification/notificationService';
 import {NotificationSource} from '../core/notification/notificationSource.types';
 import {MemoryEngine} from '../core/storage/engine/memoryEngine';
+import {CallState} from '../repositories/calling/callState';
 import {ConversationState} from '../repositories/conversation/conversationState';
 import {Conversation} from '../repositories/entity/conversation';
-import {APIClient} from '../service/apiClientSingleton';
+import type {APIClient} from '../service/apiClientSingleton';
 import {Core} from '../service/coreSingleton';
+import {ClientState} from '../repositories/client/clientState';
+import {TeamState} from '../repositories/team/teamState';
+import {UserState} from '../repositories/user/userState';
 import type {ViewModelRepositories} from '../viewModel/mainViewModel';
 import {translateForTest} from './test/translateForTest';
+import {createCoreTestFixture} from './test/createCoreTestFixture';
 
 describe('DebugUtil MLS event dropping', () => {
   it('clears the displayed target and resumes processing when notification services are replaced', async () => {
-    const core = container.resolve(Core);
-    const apiClient = container.resolve(APIClient);
-    const conversationState = container.resolve(ConversationState);
+    const coreEvents = new EventEmitter();
+    const core = createCoreTestFixture({
+      emit: coreEvents.emit.bind(coreEvents) as Core['emit'],
+      on: coreEvents.on.bind(coreEvents) as Core['on'],
+      service: {},
+    });
+    const apiClient = {clientId: 'test-client-id', context: {domain: 'example.com'}} as unknown as APIClient;
+    const userState = new UserState();
+    const teamState = new TeamState(userState);
+    const conversationState = new ConversationState(userState, teamState);
+    const debugUtil = new DebugUtil(
+      {} as ViewModelRepositories,
+      new ClientState(),
+      userState,
+      teamState,
+      conversationState,
+      new CallState(),
+      core,
+      apiClient,
+    );
     const originalServices = core.service;
     const originalConversation = conversationState.activeConversation();
     const conversation = new Conversation(
@@ -59,7 +85,7 @@ describe('DebugUtil MLS event dropping', () => {
     const notification = new NotificationService(apiClient, store, conversationService);
     core.service = {...core.service, notification} as NonNullable<Core['service']>;
     conversationState.activeConversation(conversation);
-    const debug = new DebugUtil({} as ViewModelRepositories);
+    const debug = debugUtil;
     const displayedTargets = vi.fn();
     const subscription = debug.ignoredMLSConversation.subscribe(displayedTargets);
     const event = {

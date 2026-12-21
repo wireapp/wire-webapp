@@ -19,10 +19,9 @@
 
 import {isNonEmptyString, isNullOrUndefined, isTruthy, isUndefined} from '@sindresorhus/is';
 import {amplify} from 'amplify';
-import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 import ko from 'knockout';
 import murmurhash from 'murmurhash';
-import {Maybe} from 'true-myth';
+import {Maybe, maybe} from 'true-myth';
 import {container} from 'tsyringe';
 
 import {ClientEntity} from './clientEntity';
@@ -48,7 +47,7 @@ import {getLogger} from '../../util/logger';
 import {matchQualifiedIds} from '../../util/qualifiedId';
 import {loadValue} from '../../util/storageUtil';
 import {toError} from '../../util/toError';
-import {isAxiosError, isErrorWithCode, isErrorWithType} from '../../util/typePredicateUtil';
+import {isErrorWithCode, isErrorWithType} from '../../util/typePredicateUtil';
 import {WebAppEvents} from '../../webAppEvents';
 import type {CryptographyRepository} from '../cryptography/cryptographyRepository';
 import {User} from '../entity/user/user';
@@ -79,6 +78,8 @@ export class ClientRepository {
     public readonly clientService: ClientService,
     public readonly cryptographyRepository: CryptographyRepository,
     private readonly translate: Translate,
+    /** Called at logout only, so it may read a repository that is created later */
+    private readonly countPendingMessages: () => number,
     private readonly clientState = container.resolve(ClientState),
     private readonly core = container.resolve(Core),
   ) {
@@ -144,18 +145,27 @@ export class ClientRepository {
    * Retrieves meta information about specific client of the self user.
    * @param clientId ID of client to be retrieved
    * @returns Resolves with the retrieved client information
+   * @throws {ClientError} of type `NO_VALID_CLIENT` if the backend's list of self clients does not contain the client,
+   * or of type `REQUEST_FAILURE` if the list could not be fetched or read.
    */
-  private getClientByIdFromBackend(clientId: string): Promise<RegisteredClient> {
-    return this.clientService.getClientById(clientId).catch((error: unknown) => {
-      const status = isAxiosError(error) ? error.response?.status : undefined;
-      const clientNotFoundBackend = status === HTTP_STATUS.NOT_FOUND;
-      if (clientNotFoundBackend) {
-        this.logger.warn(`Local client no longer exists on the backend`, {error});
-        throw new ClientError(ClientError.TYPE.NO_VALID_CLIENT, ClientError.MESSAGE.NO_VALID_CLIENT);
-      }
+  private async getClientByIdFromBackend(clientId: string): Promise<RegisteredClient> {
+    let clients: RegisteredClient[];
+    try {
+      clients = await this.clientService.getClients();
+    } catch (error: unknown) {
+      const clientError = new ClientError(ClientError.TYPE.REQUEST_FAILURE, ClientError.MESSAGE.REQUEST_FAILURE);
+      clientError.cause = error;
+      throw clientError;
+    }
+    const client = maybe.find(({id}) => {
+      return id === clientId;
+    }, clients);
+    if (client.isNothing) {
+      this.logger.warn('Local client no longer exists on the backend');
+      throw new ClientError(ClientError.TYPE.NO_VALID_CLIENT, ClientError.MESSAGE.NO_VALID_CLIENT);
+    }
 
-      throw error;
-    });
+    return client.value;
   }
 
   /**
@@ -171,7 +181,7 @@ export class ClientRepository {
       .then(clientRecord => {
         if (typeof clientRecord === 'string') {
           this.logger.warn('No local client found in database');
-          throw new ClientError(ClientError.TYPE.NO_VALID_CLIENT, ClientError.MESSAGE.NO_VALID_CLIENT);
+          throw new ClientError(ClientError.TYPE.CLIENT_NOT_SET, ClientError.MESSAGE.CLIENT_NOT_SET);
         }
 
         const currentClient = ClientMapper.mapClient(clientRecord, true, clientRecord.domain);
@@ -330,6 +340,7 @@ export class ClientRepository {
         await this.deleteLocalTemporaryClient();
         amplify.publish(WebAppEvents.LIFECYCLE.SIGN_OUT, SIGN_OUT_REASON.USER_REQUESTED, true);
       } else {
+        const pendingMessages = this.countPendingMessages();
         PrimaryModal.show(
           PrimaryModal.type.OPTION,
           {
@@ -341,7 +352,7 @@ export class ClientRepository {
               text: this.translate('modalAccountLogoutAction'),
             },
             text: {
-              option: this.translate('modalAccountLogoutOption'),
+              option: this.getLogoutOptionText(pendingMessages),
               title: this.translate('modalAccountLogoutHeadline'),
             },
           },
@@ -351,6 +362,15 @@ export class ClientRepository {
       }
     }
   };
+
+  private getLogoutOptionText(pendingMessages: number): string {
+    if (pendingMessages === 0) {
+      return this.translate('modalAccountLogoutOption');
+    }
+    return pendingMessages === 1
+      ? this.translate('modalAccountLogoutOptionWithPendingMessage')
+      : this.translate('modalAccountLogoutOptionWithPendingMessagesPlural', {count: pendingMessages});
+  }
 
   /**
    * Removes a stored client and the session connected with it.

@@ -17,6 +17,10 @@
  *
  */
 
+import '../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+
 import {describe, expect, it, type Mock, vi} from 'vitest';
 import type {RestPerformActionResponse} from 'cells-sdk-ts';
 

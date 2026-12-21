@@ -82,6 +82,7 @@ interface UserListProps {
   filterDeletedUsers?: boolean;
   isContactsOpen?: boolean;
   onContactsOpenChange?: (isOpen: boolean) => void;
+  showTruncatedNameTooltip?: boolean;
 }
 
 export const UserList: FunctionComponent<UserListProps> = ({
@@ -109,6 +110,7 @@ export const UserList: FunctionComponent<UserListProps> = ({
   filterDeletedUsers = true,
   isContactsOpen: controlledContactsOpen,
   onContactsOpenChange,
+  showTruncatedNameTooltip = false,
 }: UserListProps) => {
   const {translate} = useApplicationContext();
   const [maxShownUsers, setMaxShownUsers] = useState(USER_CHUNK_SIZE);
@@ -189,6 +191,7 @@ export const UserList: FunctionComponent<UserListProps> = ({
             onKeyDown={onUserKeyPressed}
             showArrow={showArrow}
             showPendingOnboarding={showPendingOnboarding}
+            {...(showTruncatedNameTooltip && {showTruncatedNameTooltip})}
           />
         </li>
       );
@@ -208,6 +211,7 @@ export const UserList: FunctionComponent<UserListProps> = ({
       showArrow,
       showPendingOnboarding,
       teamState,
+      showTruncatedNameTooltip,
     ],
   );
 

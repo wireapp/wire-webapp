@@ -1,3 +1,5 @@
+import '../../util/test/mock/wireEnvMock';
+
 import {createDeterministicClock, type DeterministicClock} from '@enormora/clock/deterministic-clock';
 
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';

@@ -17,6 +17,16 @@
  *
  */
 
+import '../../../../../../util/test/mock/wireEnvMock';
+import '../../../../../../../../test/vitest/intersectionObserverTestSetup';
+import '../../../../../../../../test/vitest/testIdAttributeTestSetup';
+import '@testing-library/jest-dom/vitest';
+import '../../../../../../../../test/vitest/teamStateTestSetup';
+
+import 'core-js/full/reflect';
+
+import '../../../../../../../../test/vitest/reactTestSetup';
+
 import {act, fireEvent, render, screen} from '@testing-library/react';
 import type {QualifiedId} from '../../../../../../apiClient/user/qualifiedId';
 import {CONVERSATION_PROTOCOL, FEATURE_STATUS} from '../../../../../../apiClient/team/feature/featureList.types';

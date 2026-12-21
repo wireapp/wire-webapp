@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../test/vitest/reactTestSetup';
+
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {toBeInTheDocument, toHaveFocus} from '@testing-library/jest-dom/matchers';
 import type {ReactElement} from 'react';

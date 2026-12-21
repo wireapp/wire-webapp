@@ -16,6 +16,8 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
+import '../../../../../../../../test/vitest/reactTestSetup';
+
 import {describe, expect, it, type Mock, vi} from 'vitest';
 import {ContentEditable} from '@lexical/react/LexicalContentEditable';
 import {LexicalComposer} from '@lexical/react/LexicalComposer';

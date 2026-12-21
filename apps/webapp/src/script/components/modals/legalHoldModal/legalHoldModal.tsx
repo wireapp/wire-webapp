@@ -23,7 +23,7 @@ import {isNonEmptyString, isNullOrUndefined, isUndefined} from '@sindresorhus/is
 import cx from 'classnames';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 
-import {useLegalHoldModalState} from './legalHoldModal.state';
+import {LegalHoldModalType, useLegalHoldModalState} from './legalHoldModal.state';
 
 import {LegalHoldMemberStatus} from '../../../apiClient/team/legalhold/legalHoldMemberStatus';
 import {useUserDevicesHistory} from '../../../hooks/useUserDevicesHistory/useUserDevicesHistory';
@@ -114,11 +114,6 @@ function renderLegalHoldDescription(options: RenderLegalHoldDescriptionOptions):
   const translatedText = isSelfInfo ? translate('legalHoldDescriptionSelf') : translate('legalHoldDescriptionOthers');
 
   return replaceReactComponents(translatedText, legalHoldDescriptionReactReplacements);
-}
-
-export enum LegalHoldModalType {
-  REQUEST = 'request',
-  USERS = 'users',
 }
 
 export interface LegalHoldModalProps {

@@ -16,12 +16,17 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+
+import '../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {getGrid, updateVideoGrid} from './videoGridHandler';
 import {Call} from './call';
 import {CALL_TYPE, CONV_TYPE} from '@wireapp/avs';
-import {buildMediaDevicesHandler} from '../../auth/util/test/testUtil';
+import {createMediaDevicesHandlerForTest} from '../../repositories/media/testSupport/mediaDevicesHandlerTestSupport';
 import {User} from '../entity/user/user';
 import {createUuid} from '../../util/uuid';
 import {Conversation} from '../entity/conversation';
@@ -46,7 +51,7 @@ describe('videoGridHandler', () => {
       CONV_TYPE.CONFERENCE,
       new Participant(selfUser, ''),
       CALL_TYPE.NORMAL,
-      buildMediaDevicesHandler(),
+      createMediaDevicesHandlerForTest(),
     );
   };
 

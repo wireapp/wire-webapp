@@ -17,6 +17,14 @@
  *
  */
 
+import '../../../../../../test/vitest/intersectionObserverTestSetup';
+
+import '../../../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+
+import '../../../../../../test/vitest/reactTestSetup';
+
 import {CONVERSATION_PROTOCOL} from '../../../../apiClient/team/feature/featureList.types';
 import {act, render, screen} from '@testing-library/react';
 import type {RenderResult} from '@testing-library/react';

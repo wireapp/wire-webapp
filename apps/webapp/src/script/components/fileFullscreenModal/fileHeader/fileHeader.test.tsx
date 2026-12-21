@@ -16,6 +16,12 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '@testing-library/jest-dom/vitest';
+import '../../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+
+import '../../../../../test/vitest/reactTestSetup';
 
 import {fireEvent, render, screen, waitFor, type RenderResult} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
@@ -26,7 +32,8 @@ import {
   CellsSelfUserDriveRoleProvider,
 } from '../../conversation/conversationCells/common/cellsSelfUserDriveRole/cellsSelfUserDriveRoleContext';
 import {CellsRepository} from '../../../repositories/cells/cellsRepository';
-import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
+
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -87,12 +94,15 @@ describe('FileHeader', () => {
     selfUserDriveRole?: CellsSelfUserDriveRole;
   } = {}): RenderResult => {
     return render(
-      withThemeAndRootContext(
-        <CellsSelfUserDriveRoleProvider selfUserDriveRole={selfUserDriveRole}>
-          <FileHeader {...defaultProps} {...props} />
-        </CellsSelfUserDriveRoleProvider>,
-        createWrapper(),
-      ),
+      <ThemeProvider>
+        {createWrapper()({
+          children: (
+            <CellsSelfUserDriveRoleProvider selfUserDriveRole={selfUserDriveRole}>
+              <FileHeader {...defaultProps} {...props} />
+            </CellsSelfUserDriveRoleProvider>
+          ),
+        })}
+      </ThemeProvider>,
     );
   };
 

@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../../test/vitest/reactTestSetup';
+
 import {describe, expect, it, type MockedFunction, vi} from 'vitest';
 import {
   toBeDisabled,

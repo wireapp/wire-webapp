@@ -16,6 +16,9 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
 
 import {describe, expect, it, type Mock, type Mocked, vi} from 'vitest';
 
@@ -28,7 +31,6 @@ import {SearchRepository} from './searchRepository';
 
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 import {randomInt} from '../../auth/util/randomUtil';
-import {generateUsers} from '../../auth/util/test/testUtil';
 import {APIClient} from '../../service/apiClientSingleton';
 import {Core} from '../../service/coreSingleton';
 import {translateForTest} from '../../util/test/translateForTest';
@@ -289,7 +291,12 @@ describe('SearchRepository', () => {
     it('matches remote results with local users', async () => {
       const [searchRepository, {apiClient, userRepository}] = buildSearchRepository();
       const nbUsers = randomInt(10);
-      const localUsers = generateUsers(nbUsers, 'domain');
+      const localUsers: User[] = [];
+      for (let userIndex = 0; userIndex < nbUsers; userIndex++) {
+        const user = new User(createUuid(), 'domain', translateForTest);
+        user.name(`User ${userIndex}`);
+        localUsers.push(user);
+      }
 
       userRepository.getUsersById.mockResolvedValue(localUsers);
       const searchResults = localUsers.map(({qualifiedId}) => {

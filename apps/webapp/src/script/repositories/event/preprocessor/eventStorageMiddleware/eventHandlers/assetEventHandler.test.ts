@@ -17,6 +17,12 @@
  *
  */
 
+import '../../../../../../../test/vitest/intersectionObserverTestSetup';
+
+import 'core-js/full/reflect';
+
+import '../../../../../util/test/mock/wireEnvMock';
+
 import {AssetTransferState} from '../../../../assets/assetTransferState';
 import {createAssetAddEvent, toSavedEvent} from '../../../../../../../test/helper/eventGenerator';
 

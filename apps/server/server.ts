@@ -33,19 +33,19 @@ import https from 'https';
 import {createRequire} from 'node:module';
 import path from 'path';
 
-import type {BuildMetadata} from './configuration/buildMetadata';
-import type {ClientConfig} from './configuration/client.config';
-import type {ServerConfig} from './configuration/server.config';
-import {createResponseCompression} from './http/responseCompression';
-import {AppleAssociationRoute} from './routes/appleassociation/appleAssociationRoute';
-import {createClientVersionCheckRoute} from './routes/clientVersionCheck/clientVersionCheckRoute';
-import {ConfigRoute} from './routes/config/configRoute';
-import {InternalErrorRoute, NotFoundRoute} from './routes/error/errorRoutes';
-import {GoogleWebmasterRoute} from './routes/googlewebmaster/googleWebmasterRoute';
-import {HealthCheckRoute} from './routes/health/healthRoute';
-import {RedirectRoutes} from './routes/redirectRoutes';
-import {Root} from './routes/root';
-import {replaceHostnameInObject} from './util/hostnameReplacer';
+import type {BuildMetadata} from './configuration/buildMetadata.ts';
+import type {ClientConfig} from './configuration/client.config.ts';
+import type {ServerConfig} from './configuration/server.config.ts';
+import {createResponseCompression} from './http/responseCompression.ts';
+import {AppleAssociationRoute} from './routes/appleassociation/appleAssociationRoute.ts';
+import {createClientVersionCheckRoute} from './routes/clientVersionCheck/clientVersionCheckRoute.ts';
+import {ConfigRoute} from './routes/config/configRoute.ts';
+import {InternalErrorRoute, NotFoundRoute} from './routes/error/errorRoutes.ts';
+import {GoogleWebmasterRoute} from './routes/googlewebmaster/googleWebmasterRoute.ts';
+import {HealthCheckRoute} from './routes/health/healthRoute.ts';
+import {RedirectRoutes} from './routes/redirectRoutes.ts';
+import {Root} from './routes/root.ts';
+import {replaceHostnameInObject} from './util/hostnameReplacer.ts';
 
 type SitemapPage = {
   changeFreq: string;

@@ -32,6 +32,7 @@ import {AppLock} from './appLock/appLock';
 import {useE2EIFeatureConfigUpdate} from './components/featureConfigChange/featureConfigChangeHandler/features/useE2eIFeatureConfigUpdate';
 import {FeatureConfigChangeNotifier} from './components/featureConfigChange/featureConfigChangeNotifier/featureConfigChangeNotifier';
 import {ForceReloadModal} from './components/forceReloadModal/forceReloadModal';
+import {UndoneChangeNotifier} from './components/undoneChangeNotifier';
 import {WindowTitleUpdater} from './components/windowTitleUpdater';
 import {LeftSidebar} from './leftSidebar/leftSidebar';
 import {TeamCreationModalContainer} from './leftSidebar/panels/conversations/conversationTabs/teamCreation/teamCreationModalContainer';
@@ -85,7 +86,6 @@ import {useMatchMedia} from '../uiKit/layout/matchMedia/matchMedia';
 import {StyledApp} from '../uiKit/layout/styledApp/styledApp';
 import {QUERY} from '../uiKit/utils/mediaQueries';
 import {canViewMeetings} from '../util/canUseMeetings';
-import {canUseTroubleshooter} from '../util/canUseTroubleshooter';
 import {useKoSubscribableChildren} from '../util/componentUtil';
 import {isDetachedCallingFeatureEnabled} from '../util/isDetachedCallingFeatureEnabled';
 import {MainViewModel} from '../viewModel/mainViewModel';
@@ -345,9 +345,7 @@ export const AppMain: FunctionComponent<AppMainProps> = (properties: AppMainProp
         return mainView.list.openPreferencesAudioVideo();
       },
       '/preferences/troubleshooting': () => {
-        return canUseTroubleshooter(isFeatureToggleEnabled)
-          ? mainView.list.openPreferences(ContentState.PREFERENCES_TROUBLESHOOTING)
-          : navigate('/');
+        return mainView.list.openPreferences(ContentState.PREFERENCES_TROUBLESHOOTING);
       },
       '/preferences/devices': () => {
         return mainView.list.openPreferencesDevices();
@@ -434,6 +432,7 @@ export const AppMain: FunctionComponent<AppMainProps> = (properties: AppMainProp
       data-uie-value="is-loaded"
     >
       {!locked && <WindowTitleUpdater translate={translate} />}
+      {!locked && <UndoneChangeNotifier messageRepository={repositories.message} translate={translate} />}
       <ErrorBoundary FallbackComponent={ErrorFallback}>
         <ForceReloadModal reloadApplication={app.refresh} />
         {Config.getConfig().FEATURE.ENABLE_DEBUG && <ConfigToolbar />}

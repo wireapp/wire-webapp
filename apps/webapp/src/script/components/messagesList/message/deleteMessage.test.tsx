@@ -17,6 +17,14 @@
  *
  */
 
+import '../../../util/test/mock/wireEnvMock';
+import '../../../../../test/vitest/intersectionObserverTestSetup';
+import '../../../../../test/vitest/testIdAttributeTestSetup';
+
+import 'core-js/full/reflect';
+
+import '../../../../../test/vitest/reactTestSetup';
+
 import {render} from '@testing-library/react';
 
 import {DeleteMessage as DeleteMessageEntity} from '../../../repositories/entity/message/deleteMessage';

@@ -892,9 +892,35 @@ printf '%s\\n' "\${FIXTURE_PLAYWRIGHT_LISTING}"
 
       const downloadStep = readWorkflowDocumentStep('e2e-report', 'Download available shard reports');
       nodeAssert(isPlainObject(downloadStep.with));
-      expect(downloadStep.with.path).toBe('${{ steps.checkout_e2e_source.outputs.blobReportRoot }}');
+      expect(downloadStep.with.path).toBe('${{ runner.temp }}/playwright-shard-artifacts');
       expect(downloadStep.with['merge-multiple']).toBe(true);
+      expect(downloadStep.with['skip-decompress']).toBe(true);
       expect(downloadStep.with).not.toHaveProperty('if-no-artifact-found');
+
+      const artifactDirectory = path.join(sourceRoot, 'playwright-shard-artifacts');
+      const artifactContents = path.join(sourceRoot, 'artifact-contents');
+      const extractedReportDirectory = path.join(sourceRoot, 'extracted-blob-reports');
+      mkdirSync(artifactDirectory, {recursive: true});
+      mkdirSync(extractedReportDirectory, {recursive: true});
+      writeFixtureFile({root: artifactContents, relativePath: 'report-hash-1.zip', contents: 'blob'});
+      const archive = spawnSync('zip', ['-q', path.join(artifactDirectory, 'blob-report-1.zip'), 'report-hash-1.zip'], {
+        cwd: artifactContents,
+        encoding: 'utf8',
+      });
+      expect(archive.status).toBe(0);
+
+      const extractScript = readWorkflowRunScript('e2e-report', 'Extract shard reports from artifact archives');
+      const extractedReport = spawnSync('bash', ['-c', extractScript], {
+        cwd: workflowRoot,
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          RUNNER_TEMP: sourceRoot,
+          BLOB_REPORT_DIRECTORY: extractedReportDirectory,
+        },
+      });
+      expect(extractedReport.status).toBe(0);
+      expect(readFileSync(path.join(extractedReportDirectory, 'report-hash-1.zip'), 'utf8')).toBe('blob');
 
       const singleShardOutput = path.join(sourceRoot, 'single-shard-output.txt');
       const singleShardReport = spawnSync('bash', ['-c', completenessScript], {

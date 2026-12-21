@@ -30,7 +30,7 @@ const numberOfRetriesOnCI = 2;
 /**
  * See https://playwright.dev/docs/test-configuration.
  */
-module.exports = defineConfig({
+export default defineConfig({
   testDir: './test/e2eTests',
   tsconfig: './tsconfig.playwright.json',
   /* Run tests in files in parallel */

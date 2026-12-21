@@ -20,6 +20,7 @@
 import {AxiosRequestConfig} from 'axios';
 import {z} from 'zod';
 
+import {ClientCapability} from './clientCapability';
 import {ClientCapabilityData} from './clientCapabilityData';
 import {ClientCapabilityRemovedError} from './clientError';
 import type {CreateClientPayload, UpdateClientPayload} from './newClient';
@@ -143,13 +144,33 @@ export class ClientAPI {
     return response.data;
   }
 
+  /**
+   * @throws {ZodError} if the response doesn't match the backend's `Client` schema. A client missing from the list
+   * means it was removed, so a malformed list must never be read as one.
+   */
   public async getClients(): Promise<RegisteredClient[]> {
+    const ClientsResponseSchema = z.array(
+      z.looseObject({
+        id: z.string().min(1),
+        type: z.enum(['permanent', 'temporary', 'legalhold']),
+        time: z.string(),
+        class: z.enum(['phone', 'tablet', 'desktop', 'legalhold']).optional(),
+        capabilities: z.array(z.enum(ClientCapability)).optional(),
+        cookie: z.string().optional(),
+        label: z.string().optional(),
+        model: z.string().optional(),
+        last_active: z.string().optional(),
+        mls_public_keys: z.record(z.string(), z.string()).optional(),
+      }),
+    );
+
     const config: AxiosRequestConfig = {
       method: 'get',
       url: ClientAPI.URL.CLIENTS,
     };
 
     const response = await this.client.sendJSON<RegisteredClient[]>(config);
+    ClientsResponseSchema.parse(response.data);
     return response.data;
   }
 

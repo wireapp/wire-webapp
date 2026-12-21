@@ -17,6 +17,10 @@
  *
  */
 
+import '../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+
 import {afterEach, beforeEach, describe, expect, it, type MockInstance, vi} from 'vitest';
 
 import {FEATURE_STATUS} from '../../apiClient/team/feature/featureList.types';

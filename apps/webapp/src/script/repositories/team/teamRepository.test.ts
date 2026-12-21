@@ -17,6 +17,10 @@
  *
  */
 
+import 'core-js/full/reflect';
+
+import '../../util/test/mock/wireEnvMock';
+
 import {afterEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {CollaboratorPermission, TeamCollaborator} from '../../apiClient/team/team/collaborator/teamCollaborator';

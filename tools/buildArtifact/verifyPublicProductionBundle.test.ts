@@ -26,7 +26,7 @@ import {
   getDatadogReferencesInFile,
   getPublicProductionArtifactFilePaths,
   verifyPublicProductionBundle,
-} from './verifyPublicProductionBundle';
+} from './verifyPublicProductionBundle.ts';
 import {describe, expect, it} from 'vitest';
 
 function createTemporaryDirectory(): string {

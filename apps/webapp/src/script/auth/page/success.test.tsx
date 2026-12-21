@@ -16,17 +16,31 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '@testing-library/jest-dom/vitest';
+
+import '../../util/test/mock/wireEnvMock';
+
+import '../../../../test/vitest/reactTestSetup';
 
 import {afterEach, beforeEach, describe, expect, it, type MockInstance, vi} from 'vitest';
-import {ReactElement} from 'react';
+import type {ReactElement} from 'react';
 
-import {fireEvent, type RenderResult} from '@testing-library/react';
+import {fireEvent, render, type RenderResult} from '@testing-library/react';
+import {IntlProvider} from 'react-intl';
+import {Provider} from 'react-redux';
+import {HashRouter} from 'react-router';
 
 import {Success} from './success';
 
 import {initialRootState} from '../module/reducer';
 import {mockStoreFactory} from '../util/test/mockStoreFactory';
-import {mountComponent} from '../util/test/testUtil';
+import {ThemeProvider} from '../../uiKit/identity/theme/theme';
+import en from '../../../i18n/en-US.json';
+import {
+  createRootContextValueForTest,
+  createRootProviderWrapperForTest,
+} from '../../page/testSupport/rootContextTestSupport';
+import {setStrings, translate} from '../../util/localizerUtil/translate';
 import * as trackingUtil from '../util/trackingUtil';
 import * as urlUtil from '../util/urlUtil';
 import * as browserLocationModule from '../../navigation/browserLocation';
@@ -51,7 +65,28 @@ describe('Success', () => {
   });
 
   const renderComponent = (component: ReactElement): RenderResult => {
-    return mountComponent(component, mockStoreFactory()(initialRootState));
+    const store = mockStoreFactory()(initialRootState);
+    setStrings({en});
+
+    return render(component, {
+      wrapper: ({children}) => {
+        return (
+          <HashRouter>
+            <ThemeProvider>
+              {createRootProviderWrapperForTest(createRootContextValueForTest({translate}))({
+                children: (
+                  <Provider store={store}>
+                    <IntlProvider locale="en" messages={en}>
+                      {children}
+                    </IntlProvider>
+                  </Provider>
+                ),
+              })}
+            </ThemeProvider>
+          </HashRouter>
+        );
+      },
+    });
   };
 
   it('renders all expected elements', () => {

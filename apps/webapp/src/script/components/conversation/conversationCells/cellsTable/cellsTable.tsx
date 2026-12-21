@@ -40,8 +40,6 @@ import {normalizeCellsPath} from './cellsBulkMovePreviewModal/normalizeCellsPath
 import {CellsBulkMoveToBinConfirmationModal} from './cellsBulkMoveToBinConfirmationModal';
 import {CellsFilePreviewModal} from './cellsFilePreviewModal/cellsFilePreviewModal';
 import {
-  bulkActionButtonStyles,
-  clearSelectionButtonStyles,
   folderDropOverlayDescriptionStyles,
   folderDropOverlayFolderNameStyles,
   folderDropOverlayStyles,
@@ -54,10 +52,6 @@ import {
   tableCellRow,
   tableCellStyles,
   selectedTableCellRowStyles,
-  selectionActionsStyles,
-  selectionBarContainerStyles,
-  selectionBarStyles,
-  selectionCountStyles,
   selectionSizeStyles,
   tableStyles,
   wrapperWithRowsStyles,
@@ -94,7 +88,15 @@ import {CloseIcon} from '../../../../uiKit/dataDisplay/icon/closeIcon';
 import {TrashIcon} from '../../../../uiKit/dataDisplay/icon/trashIcon';
 import {UploadIcon} from '../../../../uiKit/dataDisplay/icon/uploadIcon';
 import {Button, ButtonVariant} from '../../../../uiKit/inputs/button/button';
-import {downloadBlob, formatBytes} from '../../../../util/util';
+import {downloadBlob, formatBytes} from '../../../../util/fileDownload';
+import {
+  bulkActionButtonStyles,
+  clearSelectionButtonStyles,
+  selectionActionsStyles,
+  selectionBarContainerStyles,
+  selectionBarStyles,
+  selectionCountStyles,
+} from '../../../cells/common/cellsSelectionBar/cellsSelectionBar.styles';
 import {PrimaryModal} from '../../../modals/primaryModal';
 import {removeCurrentModal, usePrimaryModalState} from '../../../modals/primaryModal/primaryModalState';
 import {getCellsBackgroundActionEvidence} from '../common/cellsBackgroundActionPolling/cellsBackgroundActionJobs';
@@ -966,6 +968,9 @@ export const CellsTable = ({
     actions: translate('cells.tableRow.actions'),
     created: translate('cells.tableRow.modified'),
     selectAllOnPage: translate('cells.selection.allItemsOnPage'),
+    selectItem: (name: string) => {
+      return translate('cells.selection.selectItem', {name});
+    },
     name: translate('cells.tableRow.name'),
     owner: translate('cells.tableRow.owner'),
     publicLink: translate('cells.tableRow.publicLink'),
@@ -1016,6 +1021,7 @@ export const CellsTable = ({
     selectedNodes: selectedNodes.map(node => {
       return {
         path: node.path,
+        driveId: currentConversationQualifiedId,
         isDownloadable: canPerformCellsAction({
           action: CELLS_ACTION.DOWNLOAD,
           selfUserDriveRole: node.selfUserDriveRole,
@@ -1023,6 +1029,7 @@ export const CellsTable = ({
       };
     }),
     selectedCount: selectedNodeIds.size,
+    archiveParentPath: getCellsFilesPath().trim().length > 0 ? getCellsFilesPath() : 'wire-cells-web',
     canDownload: canPerformCurrentDriveAction(CELLS_ACTION.DOWNLOAD),
     isSupportedLocation: !isInRecycleBin(),
     isSelectionEnabled: isSelectionEnabled && isFeatureToggleEnabled(driveBulkDownloadFeatureToggleName),

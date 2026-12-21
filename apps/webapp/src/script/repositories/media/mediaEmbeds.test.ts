@@ -17,6 +17,8 @@
  *
  */
 
+import '../../util/test/mock/wireEnvMock';
+
 import {afterEach, describe, expect, it, vi} from 'vitest';
 
 import {Configuration, Config} from '../../config';

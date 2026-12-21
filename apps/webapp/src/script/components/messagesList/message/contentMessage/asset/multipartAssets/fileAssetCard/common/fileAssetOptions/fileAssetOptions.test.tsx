@@ -17,6 +17,10 @@
  *
  */
 
+import '../../../../../../../../../util/test/mock/wireEnvMock';
+
+import '../../../../../../../../../../../test/vitest/reactTestSetup';
+
 import type {ComponentProps} from 'react';
 
 import {fireEvent, render, screen, type RenderResult} from '@testing-library/react';

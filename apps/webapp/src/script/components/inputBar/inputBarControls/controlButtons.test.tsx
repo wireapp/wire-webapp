@@ -16,6 +16,14 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '@testing-library/jest-dom/vitest';
+import 'core-js/full/reflect';
+
+import '../../../util/test/mock/wireEnvMock';
+
+import {translate as translateForRootContext} from '../../../util/localizerUtil/translate';
+
+import '../../../../../test/vitest/reactTestSetup';
 
 import {render, type RenderResult} from '@testing-library/react';
 
@@ -31,9 +39,13 @@ import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
-import {withTheme} from '../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
 
 import {ControlButtons} from './controlButtons';
+
+const defaultTranslateRootProviderWrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({translate: translateForRootContext}),
+);
 
 const configurationSource: {readonly getConfig: () => RecursivePartial<Configuration>} = Config;
 
@@ -75,9 +87,12 @@ describe('ControlButtons', () => {
     [{isEditing: true}, []],
   ])('renders the right buttons depending on props (%s)', (overrides, buttonTitles) => {
     const params = {...defaultParams, ...overrides};
-    const {getByTitle, queryByTitle} = render(withTheme(<ControlButtons {...params} />), {
-      wrapper: rootProviderWrapper,
-    });
+    const {getByTitle, queryByTitle} = render(
+      <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <ControlButtons {...params} />})}</ThemeProvider>,
+      {
+        wrapper: rootProviderWrapper,
+      },
+    );
     // check that the relevant buttons are present
     buttonTitles.forEach(button => {
       expect(getByTitle(button)).not.toBe(null);
@@ -103,15 +118,19 @@ describe('ControlButtons', () => {
     } as Conversation;
 
     const {getByTitle, queryByTitle} = render(
-      withTheme(
-        <ControlButtons
-          {...defaultParams}
-          conversation={conversation}
-          input={input}
-          isCellsFeatureEnabled
-          isCellsUploadAllowed={false}
-        />,
-      ),
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: (
+            <ControlButtons
+              {...defaultParams}
+              conversation={conversation}
+              input={input}
+              isCellsFeatureEnabled
+              isCellsUploadAllowed={false}
+            />
+          ),
+        })}
+      </ThemeProvider>,
       {wrapper: rootProviderWrapper},
     );
 
@@ -133,15 +152,19 @@ describe('ControlButtons', () => {
     } as Conversation;
 
     return render(
-      withTheme(
-        <ControlButtons
-          {...defaultParams}
-          conversation={conversation}
-          input="message"
-          isCellsFeatureEnabled
-          isCellsUploadAllowed
-        />,
-      ),
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: (
+            <ControlButtons
+              {...defaultParams}
+              conversation={conversation}
+              input="message"
+              isCellsFeatureEnabled
+              isCellsUploadAllowed
+            />
+          ),
+        })}
+      </ThemeProvider>,
       {wrapper: rootProviderWrapper},
     );
   };
@@ -170,9 +193,12 @@ describe('ControlButtons', () => {
     ['hello', ['extensionsBubbleButtonGif']],
   ])('Shows the right buttons depending on the input (input: %s)', (input, buttonTitles) => {
     const params = {...defaultParams, ...{input}};
-    const {getByTitle, queryByTitle} = render(withTheme(<ControlButtons {...params} />), {
-      wrapper: rootProviderWrapper,
-    });
+    const {getByTitle, queryByTitle} = render(
+      <ThemeProvider>{defaultTranslateRootProviderWrapper({children: <ControlButtons {...params} />})}</ThemeProvider>,
+      {
+        wrapper: rootProviderWrapper,
+      },
+    );
 
     // check that the relevant buttons are present
     buttonTitles.forEach(button => {

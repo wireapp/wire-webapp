@@ -17,6 +17,10 @@
  *
  */
 
+import '../../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+
 import {isNumber, isUndefined} from '@sindresorhus/is';
 import {maybe as Maybe} from 'true-myth';
 import {TimeInMillis} from '../../../commons/util/timeUtil';
@@ -37,10 +41,12 @@ import {
 } from './virtualizedMessagesGroup';
 import {translateForTest} from '../../../util/test/translateForTest';
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
+import type {APIClient} from '../../../service/apiClientSingleton';
 import {describe, expect, it} from 'vitest';
 
 describe('MessagesGroup', () => {
-  const eventMapper = new EventMapper(undefined, translate);
+  const apiClientForEventMapper = {context: {domain: 'example.com'}} as unknown as APIClient;
+  const eventMapper = new EventMapper(apiClientForEventMapper, translate);
   const conversation = new Conversation(createUuid(), 'domain', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
 
   it('should group messages by sender', () => {

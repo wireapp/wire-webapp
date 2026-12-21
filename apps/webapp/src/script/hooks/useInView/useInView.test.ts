@@ -17,6 +17,9 @@
  *
  */
 
+import '../../../../test/vitest/reactTestSetup';
+import '../../../../test/vitest/intersectionObserverTestSetup';
+
 import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {act, renderHook} from '@testing-library/react';

@@ -17,6 +17,14 @@
  *
  */
 
+import 'core-js/full/reflect';
+
+import '../../../util/test/mock/wireEnvMock';
+
+import '../../../../../test/vitest/teamStateTestSetup';
+
+import '../../../../../test/vitest/reactTestSetup';
+
 import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import type {ReactNode} from 'react';
 

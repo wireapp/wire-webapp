@@ -17,6 +17,10 @@
  *
  */
 
+import '../../../../../../util/test/mock/wireEnvMock';
+
+import '../../../../../../../../test/vitest/reactTestSetup';
+
 import {render} from '@testing-library/react';
 import {toHaveTextContent} from '@testing-library/jest-dom/matchers';
 import {isNull} from '@sindresorhus/is';
@@ -184,6 +188,51 @@ describe('CompleteFailureToSendWarning', () => {
         expect(warningTextContainer.querySelectorAll('strong')).toHaveLength(1);
       },
     ),
+  );
+
+  describe.each([
+    ['expired', 'Message could not be sent in time.'],
+    ['declined', 'Message was not sent because it was declined.'],
+    ['removed', 'Message could not be sent as you are no longer in this conversation.'],
+    ['rejected', 'Message was rejected and could not be sent.'],
+    ['generic', 'Message could not be sent.'],
+    ['target-failed', 'Message could not be sent.'],
+  ] as const)('with the failed reason %s', (failedReason, expectedText) => {
+    it(
+      'replaces the connectivity text',
+      withTranslationStrings(en, () => {
+        const {container} = render(
+          <StyledApp themeId={THEME_ID.DEFAULT}>
+            <RootProvider value={createRootContextValueForTest({translate})}>
+              <CompleteFailureToSendWarning failedReason={failedReason} isMessageFocused={false} onRetry={vi.fn()} />
+            </RootProvider>
+          </StyledApp>,
+        );
+
+        expect(container).toHaveTextContent(expectedText);
+        expect(container).not.toHaveTextContent('connectivity issues');
+      }),
+    );
+  });
+
+  it(
+    'keeps the unreachable backend text of a federation error with a failed reason',
+    withTranslationStrings(en, () => {
+      const {container} = render(
+        <StyledApp themeId={THEME_ID.DEFAULT}>
+          <RootProvider value={createRootContextValueForTest({translate})}>
+            <CompleteFailureToSendWarning
+              failedReason="rejected"
+              isMessageFocused={false}
+              onRetry={vi.fn()}
+              unreachableDomain="example.test"
+            />
+          </RootProvider>
+        </StyledApp>,
+      );
+
+      expect(container).toHaveTextContent('back-end of example.test could not be reached');
+    }),
   );
 
   it(

@@ -17,6 +17,8 @@
  *
  */
 
+import '../../util/test/mock/wireEnvMock';
+
 import {Maybe} from 'true-myth';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 

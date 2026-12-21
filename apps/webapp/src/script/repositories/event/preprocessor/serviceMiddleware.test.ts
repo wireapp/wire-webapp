@@ -17,6 +17,10 @@
  *
  */
 
+import '../../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+
 import {describe, expect, it, type Mocked, vi} from 'vitest';
 
 import {ConversationRepository} from '../../conversation/conversationRepository';

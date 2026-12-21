@@ -16,13 +16,17 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '@testing-library/jest-dom/vitest';
+
+import '../../../../../test/vitest/reactTestSetup';
 
 import {fireEvent, render, screen} from '@testing-library/react';
 
 import {describe, expect, it, type Mock, vi} from 'vitest';
 
 import {translateForTest} from '../../../util/test/translateForTest';
-import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
+
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -58,7 +62,7 @@ describe('MeetingMultiActionButton', () => {
   it('renders grouped Meet Now and Schedule Meeting buttons', () => {
     const {props} = createTestProps();
 
-    render(withThemeAndRootContext(<MeetingMultiActionButton {...props} />, rootProviderWrapper));
+    render(<ThemeProvider>{rootProviderWrapper({children: <MeetingMultiActionButton {...props} />})}</ThemeProvider>);
 
     const meetNowButton = screen.getByRole('button', {name: translateForTest('meetings.action.meetNow')});
     const scheduleMeetingButton = screen.getByRole('button', {
@@ -75,7 +79,7 @@ describe('MeetingMultiActionButton', () => {
   it('calls Meet Now when its button is clicked', () => {
     const {props, handleMeetNow, handleScheduleMeeting} = createTestProps();
 
-    render(withThemeAndRootContext(<MeetingMultiActionButton {...props} />, rootProviderWrapper));
+    render(<ThemeProvider>{rootProviderWrapper({children: <MeetingMultiActionButton {...props} />})}</ThemeProvider>);
 
     fireEvent.click(screen.getByRole('button', {name: translateForTest('meetings.action.meetNow')}));
 
@@ -86,7 +90,7 @@ describe('MeetingMultiActionButton', () => {
   it('calls Schedule Meeting when its button is clicked', () => {
     const {props, handleMeetNow, handleScheduleMeeting} = createTestProps();
 
-    render(withThemeAndRootContext(<MeetingMultiActionButton {...props} />, rootProviderWrapper));
+    render(<ThemeProvider>{rootProviderWrapper({children: <MeetingMultiActionButton {...props} />})}</ThemeProvider>);
 
     fireEvent.click(screen.getByRole('button', {name: translateForTest('meetings.action.scheduleMeeting')}));
 

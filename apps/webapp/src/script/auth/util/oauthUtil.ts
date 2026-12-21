@@ -25,8 +25,8 @@ import {QUERY_KEY} from '../route';
 export enum Scope {
   WRITE_CONVERSATIONS = 'write:conversations',
   WRITE_CONVERSATIONS_CODE = 'write:conversations_code',
-  ADMIN_MEETINGS = 'admin:meetings',
-  WRITE_MEETINGS = 'write:meetings',
+  DELETE_MEETINGS = 'delete-only:meetings',
+  WRITE_MEETINGS = 'write-only:meetings',
   READ_SELF = 'read:self',
   READ_FEATURE_CONFIGS = 'read:feature_configs',
 }

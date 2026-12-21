@@ -17,6 +17,10 @@
  *
  */
 
+import '../../../../../util/test/mock/wireEnvMock';
+
+import '../../../../../../../test/vitest/reactTestSetup';
+
 import type {ReactNode} from 'react';
 
 import {render, screen} from '@testing-library/react';

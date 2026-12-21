@@ -17,6 +17,15 @@
  *
  */
 
+import '../../../../../../../test/vitest/intersectionObserverTestSetup';
+
+import '../../../../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+
+import '../../../../../../../test/vitest/reactTestSetup';
+import '@testing-library/jest-dom/vitest';
+
 import {render, type RenderResult} from '@testing-library/react';
 import {Maybe} from 'true-myth';
 

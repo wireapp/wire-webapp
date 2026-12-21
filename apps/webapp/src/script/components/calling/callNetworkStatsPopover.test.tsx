@@ -1,4 +1,12 @@
-import {beforeAll, describe, expect, it, vi} from 'vitest';
+import '../../util/test/mock/wireEnvMock';
+import '../../../../test/vitest/intersectionObserverTestSetup';
+import '@testing-library/jest-dom/vitest';
+
+import 'core-js/full/reflect';
+
+import '../../../../test/vitest/reactTestSetup';
+
+import {describe, expect, it, vi} from 'vitest';
 import {useState, type ReactNode} from 'react';
 
 import {act, cleanup, render, screen, within} from '@testing-library/react';
@@ -20,7 +28,6 @@ import {Participant} from '../../repositories/calling/participant';
 import type {NetworkQualityInterval} from '../../repositories/calling/networkQualityInterval';
 import type {ParticipantNetworkSample} from '../../repositories/calling/networkStats.types';
 import {User} from '../../repositories/entity/user/user';
-import {setLocale, setStrings} from '../../util/localizerUtil/translate';
 import {translateForTest} from '../../util/test/translateForTest';
 
 const wrapper = createRootProviderWrapperForTest(createRootContextValueForTest({translate: translateForTest}));
@@ -45,10 +52,6 @@ const sample = (bitrate: number): ParticipantNetworkSample => {
 describe('call header connection statistics', () => {
   beforeEach(() => {
     localStorage.removeItem('calling-network-stats-show-on-tiles');
-  });
-  beforeAll(() => {
-    setStrings({en: {videoCallStatsMediaRegion: 'videoCallStatsMediaRegion:{media}'}});
-    setLocale('en');
   });
 
   const setup = (
@@ -201,9 +204,7 @@ describe('call header connection statistics', () => {
     expect(screen.getByText('videoCallStatsConnectionGoodBody')).toBeInTheDocument();
     expect(screen.queryByText('videoCallStatsQuality')).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('region', {name: 'videoCallStatsMediaRegion:videoCallStatsAudio'}),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', {name: 'videoCallStatsAudio'})).not.toBeInTheDocument();
     expect(screen.getByRole('button', {name: 'videoCallStatsReport'})).toBeInTheDocument();
     expect(screen.getByRole('button', {name: 'videoCallStatsShowOnTiles'})).toHaveAttribute('aria-pressed', 'false');
     await user.click(screen.getByRole('button', {name: 'redirectShowDetails'}));
@@ -222,9 +223,7 @@ describe('call header connection statistics', () => {
     expect(info).toHaveAttribute('rel', 'nofollow noopener noreferrer');
     expect(sidebar.queryByRole('table')).not.toBeInTheDocument();
     expect(screen.getByRole('combobox', {name: 'videoCallStatsInterval'})).toHaveValue('10');
-    expect(
-      screen.queryByRole('region', {name: 'videoCallStatsMediaRegion:videoCallStatsAudio'}),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', {name: 'videoCallStatsAudio'})).not.toBeInTheDocument();
     const selfRow = screen.getByRole('button', {name: 'videoCallStatsYourSending'});
     expect(within(selfRow).queryByRole('img')).not.toBeInTheDocument();
     await user.click(selfRow);
@@ -235,7 +234,7 @@ describe('call header connection statistics', () => {
     await user.click(within(screen.getByRole('complementary')).getByRole('button', {name: /^Alice /}));
     expect(screen.queryByText('1.24 Mbit/s', {selector: 'dd'})).not.toBeInTheDocument();
     expect(screen.getByText('1.08 Mbit/s', {selector: 'dd'})).toBeInTheDocument();
-    expect(screen.getAllByRole('region', {name: 'videoCallStatsMediaRegion:videoCallStatsAudio'})).toHaveLength(1);
+    expect(screen.getAllByRole('heading', {name: 'videoCallStatsAudio'})).toHaveLength(1);
     await user.click(screen.getByRole('button', {name: /Bob/}));
     expect(screen.queryByText('1.08 Mbit/s', {selector: 'dd'})).not.toBeInTheDocument();
     expect(screen.getByText('420 kbit/s', {selector: 'dd'})).toBeInTheDocument();

@@ -17,6 +17,10 @@
  *
  */
 
+import '../../../../../test/vitest/testIdAttributeTestSetup';
+
+import '../../../../../test/vitest/reactTestSetup';
+
 import '../../../../../test/runnerFixtures/callMessage.mocks';
 
 import {render, screen} from '@testing-library/react';

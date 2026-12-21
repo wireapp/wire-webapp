@@ -27,8 +27,8 @@ import {
   validateMaintenanceSource,
   validateMaintenanceTagName,
   validateProductionTagName,
-} from './releaseMetadata';
-import {resolveWebappBuildVersion} from './webappProductionRelease';
+} from './releaseMetadata.ts';
+import {resolveWebappBuildVersion} from './webappProductionRelease.ts';
 import {describe, expect, it} from 'vitest';
 
 describe('releaseMetadata', () => {

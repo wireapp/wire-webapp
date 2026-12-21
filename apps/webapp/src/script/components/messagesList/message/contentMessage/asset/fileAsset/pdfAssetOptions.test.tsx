@@ -16,6 +16,8 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
+import '../../../../../../../../test/vitest/reactTestSetup';
+
 import {describe, expect, it, type Mock, vi} from 'vitest';
 import {toHaveAttribute, toHaveFocus} from '@testing-library/jest-dom/matchers';
 import {fireEvent, render, screen} from '@testing-library/react';

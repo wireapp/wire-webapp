@@ -1,3 +1,6 @@
+/** @vitest-environment node */
+// TweetNaCl requires cursor typed arrays to use the Node realm's Uint8Array constructor.
+
 /*
  * Wire
  * Copyright (C) 2026 Wire Swiss GmbH

@@ -16,6 +16,11 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '@testing-library/jest-dom/vitest';
+
+import '../../../../util/test/mock/wireEnvMock';
+
+import '../../../../../../test/vitest/reactTestSetup';
 
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import nodeAssert from 'node:assert';
@@ -32,17 +37,24 @@ import {PrimaryModal} from '../../../modals/primaryModal';
 import {MessageContent} from '../../../modals/primaryModal/content/messageContent';
 import en from '../../../../../i18n/en-US.json';
 import {User} from '../../../../repositories/entity/user/user';
-import {generateQualifiedIds} from '../../../../auth/util/test/testUtil';
+import type {QualifiedId} from '../../../../apiClient/user/qualifiedId';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../../page/testSupport/rootContextTestSupport';
 import {setStrings, translate} from '../../../../util/localizerUtil/translate';
 import {translateForTest} from '../../../../util/test/translateForTest';
+import {createUuid} from '../../../../util/uuid';
 
 import {showMeetingPartialAddFailureModal} from './showMeetingPartialAddFailureModal';
 
 setStrings({en});
+
+function createQualifiedIdsForTest(userCount: number, domain: string): QualifiedId[] {
+  return Array.from({length: userCount}, () => {
+    return {id: createUuid(), domain};
+  });
+}
 
 const createUser = (qualifiedId: {id: string; domain: string}, name: string): User => {
   const user = new User(qualifiedId.id, qualifiedId.domain, translateForTest);
@@ -71,7 +83,7 @@ describe('showMeetingPartialAddFailureModal', () => {
   });
 
   it('shows an acknowledge modal with the partial failure message', () => {
-    const [qualifiedId] = generateQualifiedIds(1, 'offline.example');
+    const [qualifiedId] = createQualifiedIdsForTest(1, 'offline.example');
     const user = createUser(qualifiedId, 'Felix');
 
     showMeetingPartialAddFailureModal({
@@ -103,7 +115,7 @@ describe('showMeetingPartialAddFailureModal', () => {
   });
 
   it('renders retry guidance when required encryption information could not be retrieved', () => {
-    const [qualifiedId] = generateQualifiedIds(1, 'participant.example');
+    const [qualifiedId] = createQualifiedIdsForTest(1, 'participant.example');
     const user = createUser(qualifiedId, 'Felix');
 
     showMeetingPartialAddFailureModal({
@@ -142,7 +154,7 @@ describe('showMeetingPartialAddFailureModal', () => {
   });
 
   it('includes a React translation for every plural failure detail', () => {
-    const qualifiedIds = generateQualifiedIds(8, 'backend.example');
+    const qualifiedIds = createQualifiedIdsForTest(8, 'backend.example');
     const users = [
       createUser(qualifiedIds[0], 'R&D <Test>'),
       createUser(qualifiedIds[1], '[link]Admin[/link]'),

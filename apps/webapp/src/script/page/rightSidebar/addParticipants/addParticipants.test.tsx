@@ -16,6 +16,14 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '../../../../../test/vitest/intersectionObserverTestSetup';
+import '@testing-library/jest-dom/vitest';
+import '../../../../../test/vitest/testIdAttributeTestSetup';
+import '../../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+
+import '../../../../../test/vitest/reactTestSetup';
 
 import {render, screen, waitFor} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -24,7 +32,8 @@ import {describe, expect, it, vi} from 'vitest';
 import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList.types';
 import ko from 'knockout';
 
-import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
+
 import {createExecutingFireAndForgetInvokerForTest} from '../../../commons/util/testUtils';
 import {
   createRootContextValueForTest,
@@ -239,22 +248,25 @@ describe('AddParticipants', () => {
     );
 
     render(
-      withThemeAndRootContext(
-        <AddParticipants
-          activeConversation={createActiveConversation()}
-          conversationRepository={conversationRepositoryDouble as unknown as ConversationRepository}
-          integrationRepository={integrationRepositoryDouble as unknown as IntegrationRepository}
-          onBack={vi.fn()}
-          onClose={vi.fn()}
-          searchRepository={searchRepositoryDouble as unknown as SearchRepository}
-          selfUser={selfUser}
-          teamRepository={teamRepositoryDouble as unknown as TeamRepository}
-          teamState={teamStateDouble as TeamState}
-          togglePanel={vi.fn()}
-          userState={userStateDouble as UserState}
-        />,
-        rootProviderWrapper,
-      ),
+      <ThemeProvider>
+        {rootProviderWrapper({
+          children: (
+            <AddParticipants
+              activeConversation={createActiveConversation()}
+              conversationRepository={conversationRepositoryDouble as unknown as ConversationRepository}
+              integrationRepository={integrationRepositoryDouble as unknown as IntegrationRepository}
+              onBack={vi.fn()}
+              onClose={vi.fn()}
+              searchRepository={searchRepositoryDouble as unknown as SearchRepository}
+              selfUser={selfUser}
+              teamRepository={teamRepositoryDouble as unknown as TeamRepository}
+              teamState={teamStateDouble as TeamState}
+              togglePanel={vi.fn()}
+              userState={userStateDouble as UserState}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     await waitFor(() => {
@@ -340,26 +352,29 @@ describe('AddParticipants', () => {
     );
 
     render(
-      withThemeAndRootContext(
-        <AddParticipants
-          // MLS protocol + isServicesRoom drives the Apps tab to read from teamState.teamApps
-          activeConversation={createActiveConversation({
-            protocol: CONVERSATION_PROTOCOL.MLS,
-            isServicesRoom: true,
-          })}
-          conversationRepository={conversationRepositoryDouble as unknown as ConversationRepository}
-          integrationRepository={integrationRepositoryDouble as unknown as IntegrationRepository}
-          onBack={vi.fn()}
-          onClose={vi.fn()}
-          searchRepository={searchRepositoryDouble as unknown as SearchRepository}
-          selfUser={selfUser}
-          teamRepository={teamRepositoryDouble as unknown as TeamRepository}
-          teamState={teamStateDouble as TeamState}
-          togglePanel={vi.fn()}
-          userState={userStateDouble as UserState}
-        />,
-        rootProviderWrapper,
-      ),
+      <ThemeProvider>
+        {rootProviderWrapper({
+          children: (
+            <AddParticipants
+              // MLS protocol + isServicesRoom drives the Apps tab to read from teamState.teamApps
+              activeConversation={createActiveConversation({
+                protocol: CONVERSATION_PROTOCOL.MLS,
+                isServicesRoom: true,
+              })}
+              conversationRepository={conversationRepositoryDouble as unknown as ConversationRepository}
+              integrationRepository={integrationRepositoryDouble as unknown as IntegrationRepository}
+              onBack={vi.fn()}
+              onClose={vi.fn()}
+              searchRepository={searchRepositoryDouble as unknown as SearchRepository}
+              selfUser={selfUser}
+              teamRepository={teamRepositoryDouble as unknown as TeamRepository}
+              teamState={teamStateDouble as TeamState}
+              togglePanel={vi.fn()}
+              userState={userStateDouble as UserState}
+            />
+          ),
+        })}
+      </ThemeProvider>,
     );
 
     // TeamRepository.loadTeamAppsAndCollaborators is triggered on mount so TeamState gets populated

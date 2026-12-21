@@ -16,13 +16,19 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '../../../../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+
+import '../../../../../../../test/vitest/reactTestSetup';
 
 import {render, screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {describe, expect, it, type MockInstance, vi} from 'vitest';
 import {container} from 'tsyringe';
 
-import {withThemeAndRootContext} from '../../../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../../../uiKit/identity/theme/theme';
+
 import {createExecutingFireAndForgetInvokerForTest} from '../../../../../commons/util/testUtils';
 import {
   createRootContextValueForTest,
@@ -58,19 +64,22 @@ const renderPreview = (): void => {
   );
 
   render(
-    withThemeAndRootContext(
-      <CellsSelfUserDriveRoleProvider selfUserDriveRole={CELLS_SELF_USER_DRIVE_ROLE.EDITOR}>
-        <MultipartAssetPreview
-          cellAssets={[{uuid: assetUuid, initialName: 'photo.png', contentType: 'image/png'}]}
-          conversationId="conversation-id"
-          attachmentsCountCopy="1 file"
-          senderName="Alice"
-          timestamp={1}
-          translate={translateForTest}
-        />
-      </CellsSelfUserDriveRoleProvider>,
-      rootProviderWrapper,
-    ),
+    <ThemeProvider>
+      {rootProviderWrapper({
+        children: (
+          <CellsSelfUserDriveRoleProvider selfUserDriveRole={CELLS_SELF_USER_DRIVE_ROLE.EDITOR}>
+            <MultipartAssetPreview
+              cellAssets={[{uuid: assetUuid, initialName: 'photo.png', contentType: 'image/png'}]}
+              conversationId="conversation-id"
+              attachmentsCountCopy="1 file"
+              senderName="Alice"
+              timestamp={1}
+              translate={translateForTest}
+            />
+          </CellsSelfUserDriveRoleProvider>
+        ),
+      })}
+    </ThemeProvider>,
   );
 };
 

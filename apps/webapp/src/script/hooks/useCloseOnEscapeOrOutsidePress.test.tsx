@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../test/vitest/reactTestSetup';
+
 import {type ReactElement, useRef} from 'react';
 
 import {describe, expect, it, type Mock, vi} from 'vitest';

@@ -17,6 +17,8 @@
  *
  */
 
+import '../../util/test/mock/wireEnvMock';
+
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {UserAsset, UserAssetType} from '../../apiClient/user/userAsset';
@@ -24,7 +26,7 @@ import {UserAsset, UserAssetType} from '../../apiClient/user/userAsset';
 import {Availability} from '@wireapp/protocol-messaging';
 
 import {User} from '../entity/user/user';
-import {ACCENT_ID} from '../../config';
+import {ACCENT_ID} from '../../commons/util/accentColor';
 import {serverTimeHandler} from '../../time/serverTimeHandler';
 import {entities, payload} from '../../../../test/api/payloads';
 import {translate} from '../../util/localizerUtil/translate';

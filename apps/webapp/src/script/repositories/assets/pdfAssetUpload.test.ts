@@ -17,6 +17,12 @@
  *
  */
 
+import '../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+
+import '../../../../test/vitest/reactTestSetup';
+
 import {isUint8Array} from '@sindresorhus/is';
 import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import {waitFor} from '@testing-library/react';

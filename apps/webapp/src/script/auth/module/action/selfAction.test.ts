@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../util/test/mock/wireEnvMock';
+
 import type {Self} from '../../../apiClient/self/self';
 import {describe, expect, it, vi} from 'vitest';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';

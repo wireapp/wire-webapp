@@ -17,7 +17,7 @@
  *
  */
 
-import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import {afterAll, afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {BrowserPermissionStatus} from './browserPermissionStatus';
 import {
@@ -39,6 +39,13 @@ type MockPermissionStatus = {state: BrowserPermissionStatus; onchange: (() => vo
 describe('Permission Handlers', () => {
   // Test utilities and constants
   const ALL_PERMISSION_TYPES = Object.values(PermissionType);
+  const permissionsApiWasAvailable = navigator.permissions !== undefined;
+  if (permissionsApiWasAvailable === false) {
+    Object.defineProperty(navigator, 'permissions', {
+      configurable: true,
+      value: {query: vi.fn()},
+    });
+  }
   const originalNavigatorDescriptor = Object.getOwnPropertyDescriptor(window, 'navigator');
   const originalPermissionsQueryDescriptor = Object.getOwnPropertyDescriptor(navigator.permissions, 'query');
 
@@ -93,6 +100,12 @@ describe('Permission Handlers', () => {
   afterEach(() => {
     restoreNavigator();
     restoreNavigatorPermissionsQuery();
+  });
+
+  afterAll(() => {
+    if (permissionsApiWasAvailable === false) {
+      Reflect.deleteProperty(navigator, 'permissions');
+    }
   });
 
   describe('getPermissionState', () => {

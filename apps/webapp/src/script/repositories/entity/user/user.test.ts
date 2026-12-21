@@ -20,7 +20,7 @@
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 
 import {ClientEntity} from '../../client/clientEntity';
-import {ACCENT_ID} from '../../../config';
+import {ACCENT_ID} from '../../../commons/util/accentColor';
 import {TIME_IN_MILLIS} from '../../../util/timeUtil';
 
 import {User} from './user';

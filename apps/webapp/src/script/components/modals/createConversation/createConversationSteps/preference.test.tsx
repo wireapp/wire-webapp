@@ -1,3 +1,12 @@
+import '../../../../../../test/vitest/testIdAttributeTestSetup';
+
+import '../../../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+
+import '../../../../../../test/vitest/reactTestSetup';
+import '@testing-library/jest-dom/vitest';
+
 import {getByRole, render} from '@testing-library/react';
 import {Preference} from './preference';
 import {TeamState} from '../../../../repositories/team/teamState';

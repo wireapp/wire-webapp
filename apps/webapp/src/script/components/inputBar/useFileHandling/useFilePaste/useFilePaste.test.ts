@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../../../test/vitest/reactTestSetup';
+
 import {act, renderHook} from '@testing-library/react';
 import {beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 

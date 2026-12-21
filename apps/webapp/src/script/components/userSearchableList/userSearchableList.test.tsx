@@ -16,10 +16,18 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '../../../../test/vitest/intersectionObserverTestSetup';
+import '@testing-library/jest-dom/vitest';
+import '../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+
+import '../../../../test/vitest/reactTestSetup';
 
 import {act, render, screen, waitFor} from '@testing-library/react';
 
-import {withThemeAndRootContext} from '../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../uiKit/identity/theme/theme';
+
 import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 import {
   createRootContextValueForTest,
@@ -142,7 +150,9 @@ describe('UserSearchableList', () => {
     };
 
     const {rerender} = render(
-      withThemeAndRootContext(<UserSearchableList {...properties} filter="" />, rootProviderWrapper),
+      <ThemeProvider>
+        {rootProviderWrapper({children: <UserSearchableList {...properties} filter="" />})}
+      </ThemeProvider>,
     );
 
     await waitFor(() => {
@@ -151,7 +161,11 @@ describe('UserSearchableList', () => {
       expect(screen.getByText('Charlie Example')).toBeInTheDocument();
     });
 
-    rerender(withThemeAndRootContext(<UserSearchableList {...properties} filter="test" />, rootProviderWrapper));
+    rerender(
+      <ThemeProvider>
+        {rootProviderWrapper({children: <UserSearchableList {...properties} filter="test" />})}
+      </ThemeProvider>,
+    );
 
     await act(async () => {
       await remoteSearch.promise;

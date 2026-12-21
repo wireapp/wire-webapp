@@ -17,9 +17,19 @@
  *
  */
 
+import '../../../../../test/vitest/intersectionObserverTestSetup';
+
+import 'core-js/full/reflect';
+
+import '../../../util/test/mock/wireEnvMock';
+
+import '../../../../../test/vitest/reactTestSetup';
+import '@testing-library/jest-dom/vitest';
+import '../../../../../test/vitest/testIdAttributeTestSetup';
+
 import {act, render} from '@testing-library/react';
 import {isNull, isUndefined} from '@sindresorhus/is';
-import {QualifiedId} from '../../../apiClient/user/qualifiedId';
+import type {QualifiedId} from '../../../apiClient/user/qualifiedId';
 import {
   type AddUsersFailure,
   AddUsersFailureReasons,
@@ -32,12 +42,12 @@ import en from '../../../../i18n/en-US.json';
 import {FailedToAddUsersMessage as FailedToAddUsersMessageEntity} from '../../../repositories/entity/message/failedToAddUsersMessage';
 import {User} from '../../../repositories/entity/user/user';
 import {UserState} from '../../../repositories/user/userState';
-import {generateQualifiedIds} from '../../../auth/util/test/testUtil';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
 import {setStrings, translate} from '../../../util/localizerUtil/translate';
+import {createUuid} from '../../../util/uuid';
 
 import {FailedToAddUsersMessage} from './failedToAddUsersMessage';
 import {translateForTest} from '../../../util/test/translateForTest';
@@ -48,6 +58,12 @@ const translationRootProviderWrapper = createRootProviderWrapperForTest(createRo
 
 type TranslationTestFunction = () => void | Promise<void>;
 type IsolatedTranslationTestFunction = () => Promise<void>;
+
+function createQualifiedIdsForTest(userCount: number, domain: string): QualifiedId[] {
+  return Array.from({length: userCount}, () => {
+    return {id: createUuid(), domain};
+  });
+}
 
 function withTranslationStrings(
   strings: Record<string, string>,
@@ -127,7 +143,7 @@ function assertLearnMoreLink(messageDetail: HTMLElement, expectedDataUieName: st
 describe('FailedToAddUsersMessage', () => {
   it('shows that 1 user could not be added', async () => {
     const userState = new UserState();
-    const [qualifiedId1] = generateQualifiedIds(1, 'test.domain');
+    const [qualifiedId1] = createQualifiedIdsForTest(1, 'test.domain');
 
     const user1 = createUser(qualifiedId1, 'Felix');
     userState.users.push(user1);
@@ -155,7 +171,7 @@ describe('FailedToAddUsersMessage', () => {
 
   it('explains that required encryption information could not be retrieved without suggesting an outage', () => {
     const userState = new UserState();
-    const [qualifiedId] = generateQualifiedIds(1, 'test.domain');
+    const [qualifiedId] = createQualifiedIdsForTest(1, 'test.domain');
     const user = createUser(qualifiedId, 'Felix');
     userState.users.push(user);
 
@@ -183,7 +199,7 @@ describe('FailedToAddUsersMessage', () => {
 
   it('explains a generic key-package claim failure for multiple users', () => {
     const userState = new UserState();
-    const [firstQualifiedId, secondQualifiedId] = generateQualifiedIds(2, 'test.domain');
+    const [firstQualifiedId, secondQualifiedId] = createQualifiedIdsForTest(2, 'test.domain');
     const firstUser = createUser(firstQualifiedId, 'Felix');
     const secondUser = createUser(secondQualifiedId, 'Maya');
     userState.users([firstUser, secondUser]);
@@ -216,7 +232,7 @@ describe('FailedToAddUsersMessage', () => {
 
   it('shows that multiple users could not be added', async () => {
     const userState = new UserState();
-    const [qualifiedId1, qualifiedId2, qualifiedId3] = generateQualifiedIds(3, 'test.domain');
+    const [qualifiedId1, qualifiedId2, qualifiedId3] = createQualifiedIdsForTest(3, 'test.domain');
 
     const user1 = createUser(qualifiedId1, 'Virgile');
     const user2 = createUser(qualifiedId2, 'Bardia');
@@ -243,7 +259,7 @@ describe('FailedToAddUsersMessage', () => {
 
   it('shows details of failed to add multi users', async () => {
     const userState = new UserState();
-    const [qualifiedId1, qualifiedId2, qualifiedId3] = generateQualifiedIds(3, 'test.domain');
+    const [qualifiedId1, qualifiedId2, qualifiedId3] = createQualifiedIdsForTest(3, 'test.domain');
 
     const user1 = createUser(qualifiedId1, 'Tim');
     const user2 = createUser(qualifiedId2, 'Adrian');
@@ -286,8 +302,8 @@ describe('FailedToAddUsersMessage', () => {
 
   it('shows details of failed to add multi users from 2 different backends', async () => {
     const userState = new UserState();
-    const [qualifiedId1] = generateQualifiedIds(1, 'test.domain');
-    const [qualifiedId2] = generateQualifiedIds(1, 'test-2.domain');
+    const [qualifiedId1] = createQualifiedIdsForTest(1, 'test.domain');
+    const [qualifiedId2] = createQualifiedIdsForTest(1, 'test-2.domain');
 
     const user1 = createUser(qualifiedId1, 'Tom');
     const user2 = createUser(qualifiedId2, 'Arjita');
@@ -328,8 +344,8 @@ describe('FailedToAddUsersMessage', () => {
 
   it('shows details of failed to add users from non federating backends', async () => {
     const userState = new UserState();
-    const [qualifiedId1] = generateQualifiedIds(1, 'test.domain');
-    const [qualifiedId2] = generateQualifiedIds(1, 'test-2.domain');
+    const [qualifiedId1] = createQualifiedIdsForTest(1, 'test.domain');
+    const [qualifiedId2] = createQualifiedIdsForTest(1, 'test-2.domain');
 
     const user1 = createUser(qualifiedId1, 'Patryk');
     const user2 = createUser(qualifiedId2, 'Przemek');
@@ -368,9 +384,9 @@ describe('FailedToAddUsersMessage', () => {
 
   it('shows details of multiple failed reasons', async () => {
     const userState = new UserState();
-    const [qualifiedId1] = generateQualifiedIds(1, 'test.domain');
-    const [qualifiedId2] = generateQualifiedIds(1, 'test-2.domain');
-    const [qualifiedId3] = generateQualifiedIds(1, 'test-3.domain');
+    const [qualifiedId1] = createQualifiedIdsForTest(1, 'test.domain');
+    const [qualifiedId2] = createQualifiedIdsForTest(1, 'test-2.domain');
+    const [qualifiedId3] = createQualifiedIdsForTest(1, 'test-3.domain');
 
     const user1 = createUser(qualifiedId1, 'Patryk');
     const user2 = createUser(qualifiedId2, 'Przemek');
@@ -441,7 +457,7 @@ describe('FailedToAddUsersMessage', () => {
     'renders a single-user unreachable-backend summary with opaque runtime text',
     withTranslationStrings(en, () => {
       const userState = new UserState();
-      const [qualifiedId] = generateQualifiedIds(1, 'backend.<example>');
+      const [qualifiedId] = createQualifiedIdsForTest(1, 'backend.<example>');
       const user = createUser(qualifiedId, 'R&D <Test>');
       userState.users.push(user);
 
@@ -484,7 +500,7 @@ describe('FailedToAddUsersMessage', () => {
 
       for (const runtimeName of runtimeNames) {
         const userState = new UserState();
-        const [qualifiedId] = generateQualifiedIds(1, 'test.domain');
+        const [qualifiedId] = createQualifiedIdsForTest(1, 'test.domain');
         const user = createUser(qualifiedId, runtimeName);
         userState.users.push(user);
 
@@ -521,7 +537,7 @@ describe('FailedToAddUsersMessage', () => {
       },
       () => {
         const userState = new UserState();
-        const [qualifiedId] = generateQualifiedIds(1, '[bold]backend[/bold]');
+        const [qualifiedId] = createQualifiedIdsForTest(1, '[bold]backend[/bold]');
         const user = createUser(qualifiedId, 'R&D <Test>');
         userState.users.push(user);
 
@@ -558,7 +574,7 @@ describe('FailedToAddUsersMessage', () => {
       },
       () => {
         const userState = new UserState();
-        const qualifiedIds = generateQualifiedIds(2, 'test.domain');
+        const qualifiedIds = createQualifiedIdsForTest(2, 'test.domain');
         userState.users(
           qualifiedIds.map(qualifiedId => {
             return createUser(qualifiedId, qualifiedId.id);
@@ -619,7 +635,7 @@ describe('FailedToAddUsersMessage', () => {
     'renders singular $reason details through React',
     ({reason, expectedText, expectedStrongCount, expectedLinkName}): void => {
       const userState = new UserState();
-      const [targetQualifiedId, otherQualifiedId] = generateQualifiedIds(2, 'test.domain');
+      const [targetQualifiedId, otherQualifiedId] = createQualifiedIdsForTest(2, 'test.domain');
       userState.users([createUser(targetQualifiedId, 'Target'), createUser(otherQualifiedId, 'Other')]);
 
       const message = createFailedToAddUsersMessages([
@@ -676,7 +692,7 @@ describe('FailedToAddUsersMessage', () => {
     'renders plural $reason details through React',
     ({reason, expectedText, expectedStrongCount, expectedLinkName}): void => {
       const userState = new UserState();
-      const qualifiedIds = generateQualifiedIds(3, 'test.domain');
+      const qualifiedIds = createQualifiedIdsForTest(3, 'test.domain');
       userState.users([
         createUser(qualifiedIds[0], 'First'),
         createUser(qualifiedIds[1], 'Second'),
@@ -710,7 +726,7 @@ describe('FailedToAddUsersMessage', () => {
       },
       (): void => {
         const userState = new UserState();
-        const qualifiedIds = generateQualifiedIds(3, 'test.domain');
+        const qualifiedIds = createQualifiedIdsForTest(3, 'test.domain');
         userState.users([
           createUser(qualifiedIds[0], 'R&D <Test>'),
           createUser(qualifiedIds[1], '[bold]Admin[/bold]'),
@@ -761,7 +777,7 @@ describe('FailedToAddUsersMessage', () => {
       },
       (): void => {
         const userState = new UserState();
-        const [targetQualifiedId, otherQualifiedId] = generateQualifiedIds(2, 'test.domain');
+        const [targetQualifiedId, otherQualifiedId] = createQualifiedIdsForTest(2, 'test.domain');
         userState.users([createUser(targetQualifiedId, 'R&D <Test>'), createUser(otherQualifiedId, 'Other')]);
 
         const message = createFailedToAddUsersMessages([
@@ -796,7 +812,7 @@ describe('FailedToAddUsersMessage', () => {
     'keeps the audited German detail translation compatible with React rendering',
     withTranslationStrings(de, (): void => {
       const userState = new UserState();
-      const qualifiedIds = generateQualifiedIds(3, 'test.domain');
+      const qualifiedIds = createQualifiedIdsForTest(3, 'test.domain');
       userState.users([
         createUser(qualifiedIds[0], 'First'),
         createUser(qualifiedIds[1], 'Second'),

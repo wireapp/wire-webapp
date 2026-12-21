@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../util/test/mock/wireEnvMock';
+
 import {BackendError} from '../../../apiClient/http/backendError';
 import {afterEach, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import {BackendErrorLabel} from '../../../apiClient/http/backendErrorLabel';

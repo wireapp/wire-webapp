@@ -16,6 +16,9 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import 'core-js/full/reflect';
+
+import '../../../util/test/mock/wireEnvMock';
 
 import {describe, expect, it, type Mock, vi} from 'vitest';
 
@@ -28,9 +31,9 @@ import {joinPreparedMeeting} from './joinPreparedMeeting';
 import type {CallingRepository} from '../../../repositories/calling/callingRepository';
 import type {ConversationRepository} from '../../../repositories/conversation/conversationRepository';
 import type {ConversationState} from '../../../repositories/conversation/conversationState';
-import {createConversation} from '../../../auth/util/test/testUtil';
 import type {CallingViewModel} from '../../../viewModel/callingViewModel';
 import {translateForTest} from '../../../util/test/translateForTest';
+import {createConversationForTest} from '../../../repositories/entity/testSupport/conversationEntityTestSupport';
 
 const qualifiedConversationId = {domain: 'example.com', id: 'meeting-conversation-id'};
 const media = {cameraEnabled: false, microphoneEnabled: true};
@@ -43,12 +46,12 @@ const callNotEstablishedCopy = {
 };
 
 const createDeps = (startAudio: Mock): JoinMeetingCallDeps => {
-  const conversation = createConversation(
-    CONVERSATION_TYPE.REGULAR,
-    CONVERSATION_PROTOCOL.MLS,
-    qualifiedConversationId,
-    'meeting-group-id',
-  );
+  const conversation = createConversationForTest({
+    conversationType: CONVERSATION_TYPE.REGULAR,
+    protocol: CONVERSATION_PROTOCOL.MLS,
+    conversationId: qualifiedConversationId,
+    groupId: 'meeting-group-id',
+  });
 
   return {
     conversationState: {

@@ -17,6 +17,12 @@
  *
  */
 
+import 'core-js/full/reflect';
+
+import '../../../../../util/test/mock/wireEnvMock';
+
+import '../../../../../../../test/vitest/reactTestSetup';
+
 import {render} from '@testing-library/react';
 import {noop} from 'noop-esm';
 
@@ -53,6 +59,16 @@ type GetPropsResult = Promise<{
   conversationRepository: ConversationRepository;
 }>;
 async function getProps(testFactory: TestFactory, conversations: Conversation[] = []): GetPropsResult {
+  testFactory.getApiClientForTest().transport.http.client.defaults.adapter = async config => {
+    return {
+      config,
+      data: {},
+      headers: {},
+      status: 200,
+      statusText: 'OK',
+    };
+  };
+
   const conversationRepository = await testFactory.exposeConversationActors();
 
   conversationRepository['conversationState'].conversations(conversations);

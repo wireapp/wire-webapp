@@ -15,6 +15,12 @@
  * You should have received a copy of the GNU General Public License
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
+import '@testing-library/jest-dom/vitest';
+import '../../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+
+import '../../../../../test/vitest/reactTestSetup';
 
 import {act, fireEvent, render} from '@testing-library/react';
 import {isNull} from '@sindresorhus/is';
@@ -33,7 +39,8 @@ import {Conversation} from '../../../repositories/entity/conversation';
 import {User} from '../../../repositories/entity/user/user';
 import {TeamState} from '../../../repositories/team/teamState';
 import {UserState} from '../../../repositories/user/userState';
-import {withThemeAndRootContext} from '../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
+
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -155,7 +162,7 @@ function renderCreateConversationModal(options: RenderCreateConversationModalOpt
   const rootContext = createRootContextValueForTest({mainViewModel, translate: translateForTest});
   const wrapper = createRootProviderWrapperForTest(rootContext);
 
-  return render(withThemeAndRootContext(<CreateConversationModal />, wrapper));
+  return render(<ThemeProvider>{wrapper({children: <CreateConversationModal />})}</ThemeProvider>);
 }
 
 describe('CreateConversationModal submission lifecycle', () => {

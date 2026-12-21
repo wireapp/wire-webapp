@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../test/vitest/reactTestSetup';
+
 import {render, fireEvent} from '@testing-library/react';
 
 import {GifImage} from './gifImage';

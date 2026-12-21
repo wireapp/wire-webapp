@@ -17,6 +17,10 @@
  *
  */
 
+import '../../../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+
 import {describe, expect, it, type Mocked, vi} from 'vitest';
 
 import {CONVERSATION_EVENT} from '../../../../apiClient/event/conversationEvent';
@@ -46,7 +50,9 @@ import {ClientEvent} from '../../client';
 import {EventService} from '../../eventService';
 import {EventSource} from '../../eventSource';
 import {translateForTest} from '../../../../util/test/translateForTest';
+import {createCoreTestFixture} from '../../../../util/test/createCoreTestFixture';
 import {CONVERSATION_PROTOCOL} from '../../../../apiClient/team/feature/featureList.types';
+import type {APIClient} from '../../../../service/apiClientSingleton';
 
 type MappedSessionResetEvent = Extract<
   NonNullable<Awaited<ReturnType<CryptographyMapper['mapGenericMessage']>>>,
@@ -109,6 +115,8 @@ async function expectEventValidationFailure(processEvent: Promise<unknown>, expe
 }
 
 describe('EventStorageMiddleware', () => {
+  const apiClientForEventMapper = {context: {domain: 'example.com'}} as unknown as APIClient;
+
   describe('processEvent', () => {
     it.each([
       {type: CONVERSATION_EVENT.PROTOCOL_UPDATE, data: {protocol: CONVERSATION_PROTOCOL.MIXED}},
@@ -152,7 +160,7 @@ describe('EventStorageMiddleware', () => {
 
       expect(eventService.saveEvent).toHaveBeenCalledWith({...event, data: {name}});
       const conversation = new Conversation('conversation-id', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
-      const message = new EventMapper(undefined, translateForTest).mapJsonEvent(
+      const message = new EventMapper(apiClientForEventMapper, translateForTest).mapJsonEvent(
         JSON.parse(JSON.stringify(storedEvent)),
         conversation,
       );
@@ -184,13 +192,13 @@ describe('EventStorageMiddleware', () => {
         ).finish(),
       );
       const mappedEvent = requireMappedSessionResetEvent(
-        await new CryptographyMapper().mapGenericMessage(decodedMessage, incomingEvent),
+        await new CryptographyMapper(createCoreTestFixture({})).mapGenericMessage(decodedMessage, incomingEvent),
       );
       const storedEvent = await middleware.processEvent(mappedEvent, EventSource.WEBSOCKET);
 
       expect(eventService.saveEvent).toHaveBeenCalledWith(mappedEvent);
       const conversation = new Conversation('conversation-id', '', CONVERSATION_PROTOCOL.PROTEUS, translateForTest);
-      const message = new EventMapper(undefined, translateForTest).mapJsonEvent(
+      const message = new EventMapper(apiClientForEventMapper, translateForTest).mapJsonEvent(
         JSON.parse(JSON.stringify(storedEvent)),
         conversation,
       );

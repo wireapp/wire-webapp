@@ -128,11 +128,25 @@ Telemetry's TypeScript implementation lives in `apps/webapp/src/script/telemetry
 
 **Note:** The `zip` command has been deprecated. Packaging is integrated into the build process via `npx just package-server-internal`.
 
+After packaging, `npx just verify-server-package` extracts the ZIP outside the repository with no installed packages and checks startup, `/version`, `/config.js`, template rendering with GeoIP, private source maps, and mapped exception stacks. `npx just verify-server-bundle` also checks Rspack statistics for minification and unexpected external dependencies.
+
 ## Testing
 
 All Vitest APIs must be explicitly imported directly from `vitest`. Implicit test runner globals, ambient test runner declarations and automatic imports are prohibited.
 
-Configuration tests live alongside the generators and metadata functions in `apps/server/configuration/`. Run `npx just test --project node apps/server/configuration` to check them. After packaging, `npx just verify-server-package` extracts the ZIP outside the repository with no installed packages and checks startup, `/version`, `/config.js`, template rendering with GeoIP, private source maps, and mapped exception stacks. `npx just verify-server-bundle` also checks Rspack statistics for minification and unexpected external dependencies.
+Ordinary tests are discovered by convention under `apps/server/`, `apps/webapp/{bin,src,test}/` and `tools/` using the `*.test.*` and `*.spec.*` filename patterns. Adding a test in these locations does not require a configuration change. Vitest selects the environment from the project directory, not the test file extension.
+
+The `node` project runs tests under `apps/server/`, `tools/`, `apps/webapp/bin/` and the platform-independent `apps/webapp/src/script/{apiClient,logger,outbox}/` directories in Node.js. The `webapp` project uses jsdom for tests under `apps/webapp/src/` and `apps/webapp/test/`, excluding those Node directories and `apps/webapp/src/script/core/`. The `core-lib` project keeps the specialized Core Crypto test boundary. Webapp tests use jsdom by default, including tests of pure functions colocated with browser code. Add a `/** @vitest-environment node */` directive only when a test inside the webapp project depends on Node runtime behavior that fails under jsdom.
+
+```typescript
+/** @vitest-environment node */
+```
+
+Import only the focused setup each suite needs. React Testing Library suites normally import `reactTestSetup` from `apps/webapp/test/vitest/`; it sets React's act environment and registers cleanup once per test. Suites that need custom cleanup ordering import `reactActTestSetup` and retain their local cleanup. Import `@testing-library/jest-dom/vitest` for DOM matchers, `testIdAttributeTestSetup` when querying `data-uie-name`, and `intersectionObserverTestSetup` when a suite needs the observer stub. Import `core-js/full/reflect` before modules that need decorator metadata, and `core-js/stable/structured-clone` when a test exercises structured cloning. Import `wireEnvMock` before modules that read runtime configuration, and `teamStateTestSetup` when a suite resolves the TeamState token. Add browser capability stubs such as `cryptoMock`, `resizeObserver.mock`, or `webRtcMock` only to suites that need them.
+
+The existing Core Crypto boundary remains the `core-lib` project. A small retained set of genuine multi-service application integration suites still imports `webappLegacyTestSetup` for existing application services and container registrations, including authentication and navigation flows, application preferences and stores, and asset, message, calling, or notification workflows. Keep new suites on focused setup and explicit dependencies. For rendering, prefer React Testing Library's render and wrapper options, `ThemeProvider` or `StyledApp` when its extra behavior is needed, explicit root context, and translation functions passed at the call site. Keep domain fixtures near the tests that use them instead of adding shared rendering or domain utility modules.
+
+Configuration tests live alongside the generators and metadata functions in `apps/server/configuration/`. Run `npx just test --project node apps/server/configuration` to check them.
 
 Run all unit tests:
 
@@ -146,7 +160,7 @@ Core tests run in the `core-lib` Node project with shared IndexedDB and localSto
 
 API-client source lives in `apps/webapp/src/script/apiClient/` and is compiled and watched directly by Rspack. Import individual source modules using relative paths. Browser adapters are passed at the webapp construction boundaries. Node tests pass the Node adapters explicitly and run with `npx just test --project node apps/webapp/src/script/apiClient`. Coverage thresholds are 50% branches, 40% functions, and 53% lines and statements. `tsconfig.api-client.json` preserves the source's stricter checks without emitting a separate library build. `APIClient.VERSION` retains the final standalone SDK version, `27.96.0`, independently of the webapp release version.
 
-UI-kit components live in `apps/webapp/src/script/uiKit/` and are compiled and watched directly by Rspack. Import individual source modules using relative paths. Their tests share the `browser` jsdom project with Commons. Run them with `npx just test --project browser apps/webapp/src/script/uiKit`. The Emotion theme augmentation lives beside the components in `emotion.d.ts` and is included by the webapp TypeScript configurations.
+UI-kit components live in `apps/webapp/src/script/uiKit/` and are compiled and watched directly by Rspack. Import individual source modules using relative paths. Tests run in jsdom and import the focused React setup they need when they render components. Pure component logic colocated with UI-kit components also runs in jsdom. Run the tests with `npx just test --project webapp apps/webapp/src/script/uiKit`. The Emotion theme augmentation lives beside the components in `emotion.d.ts` and is included by the webapp TypeScript configurations.
 
 Asset encryption uses the browser crypto implementation explicitly. Node asset tests pass the Node implementation through the existing asset functions and `AssetService` constructor. Core source changes are compiled and watched directly by Rspack, without a separate library build or watcher.
 

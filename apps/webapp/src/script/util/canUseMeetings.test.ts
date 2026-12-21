@@ -17,6 +17,8 @@
  *
  */
 
+import './test/mock/wireEnvMock';
+
 import {Config} from '../config';
 
 import {canUseMeetings} from './canUseMeetings';

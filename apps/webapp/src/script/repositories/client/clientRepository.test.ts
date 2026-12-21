@@ -17,14 +17,23 @@
  *
  */
 
+import 'core-js/full/reflect';
+
+import 'fake-indexeddb/auto';
+
+import '../../util/test/mock/wireEnvMock';
+
 import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 
 import {ClientClassification} from '../../apiClient/client/clientClassification';
 import {ClientType} from '../../apiClient/client/clientType';
 import type {RegisteredClient} from '../../apiClient/client/registeredClient';
+import {BackendError} from '../../apiClient/http/backendError';
+import {BackendErrorLabel} from '../../apiClient/http/backendErrorLabel';
 import {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 import {Maybe} from 'true-myth';
+import {ZodError} from 'zod';
 
 import {Runtime} from '../../commons/util/runtime';
 import {PrimaryModal} from '../../components/modals/primaryModal';
@@ -32,6 +41,8 @@ import {PrimaryModal} from '../../components/modals/primaryModal';
 import {User} from '../entity/user/user';
 import {ClientRecord} from '../storage/record/clientRecord';
 import {ClientError} from '../../error/clientError';
+import {isRetryableClientStartupFailure} from '../../main/loadLocalClient';
+import {reportStartupFailure} from '../../main/reportStartupFailure';
 import type {Translate} from '../../util/localizerUtil/translationTypes';
 
 import {ClientRepository} from './clientRepository';
@@ -148,74 +159,73 @@ describe('ClientRepository', () => {
       },
     };
 
-    it('resolves with a valid client', () => {
+    it('resolves with a valid client', async () => {
       const clientService = testFactory.client_repository.clientService;
+      vi.spyOn(clientService, 'loadClientFromDb').mockResolvedValue(clientPayloadDatabase);
+      vi.spyOn(clientService, 'getClients').mockResolvedValue([
+        {...clientPayloadServer, id: 'other-client'},
+        clientPayloadServer,
+      ]);
 
-      vi.spyOn(clientService, 'loadClientFromDb').mockReturnValue(Promise.resolve(clientPayloadDatabase));
-      vi.spyOn(clientService, 'getClientById').mockReturnValue(Promise.resolve(clientPayloadServer));
+      const client = await testFactory.client_repository.getValidLocalClient();
 
-      return testFactory.client_repository.getValidLocalClient().then(client => {
-        expect(client).toBeDefined();
-        expect(client.id).toBe(clientId);
+      expect(client.id).toBe(clientId);
+    });
+
+    it('rejects with CLIENT_NOT_SET without asking the backend if no client is found locally', async () => {
+      const clientService = testFactory.client_repository.clientService;
+      vi.spyOn(clientService, 'loadClientFromDb').mockResolvedValue(ClientRepository.PRIMARY_KEY_CURRENT_CLIENT);
+      const getClients = vi.spyOn(clientService, 'getClients');
+
+      await expect(testFactory.client_repository.getValidLocalClient()).rejects.toMatchObject({
+        type: ClientError.TYPE.CLIENT_NOT_SET,
+      });
+      expect(getClients).not.toHaveBeenCalled();
+    });
+
+    it('rejects with NO_VALID_CLIENT if the backend client list does not contain the client', async () => {
+      const clientService = testFactory.client_repository.clientService;
+      vi.spyOn(clientService, 'loadClientFromDb').mockResolvedValue(clientPayloadDatabase);
+      vi.spyOn(clientService, 'getClients').mockResolvedValue([{...clientPayloadServer, id: 'other-client'}]);
+
+      await expect(testFactory.client_repository.getValidLocalClient()).rejects.toMatchObject({
+        type: ClientError.TYPE.NO_VALID_CLIENT,
       });
     });
 
-    it('rejects with an error if no client found locally', async () => {
+    it.each([
+      ['a 404 backend error', new BackendError('Not found', BackendErrorLabel.NOT_FOUND, HTTP_STATUS.NOT_FOUND)],
+      ['a 500 backend error', new BackendError('Server error', BackendErrorLabel.SERVER_ERROR, 500)],
+      ['a network error', new Error('Network Error')],
+      ['a malformed client list', new ZodError([])],
+    ])('reports %s from the client list request as a retryable request failure', async (_, requestError) => {
       const clientService = testFactory.client_repository.clientService;
-      vi.spyOn(clientService, 'loadClientFromDb').mockReturnValue(
-        Promise.resolve(ClientRepository.PRIMARY_KEY_CURRENT_CLIENT),
-      );
-      const backendError: Error & {code?: HTTP_STATUS} = new Error('not found locally');
-      backendError.code = HTTP_STATUS.NOT_FOUND;
-      vi.spyOn(clientService, 'getClientById').mockImplementation(() => {
-        return Promise.reject(backendError);
+      vi.spyOn(clientService, 'loadClientFromDb').mockResolvedValue(clientPayloadDatabase);
+      vi.spyOn(clientService, 'getClients').mockRejectedValue(requestError);
+
+      await expect(testFactory.client_repository.getValidLocalClient()).rejects.toMatchObject({
+        type: ClientError.TYPE.REQUEST_FAILURE,
+        cause: requestError,
       });
-
-      const error = await testFactory.client_repository.getValidLocalClient().then(
-        () => {
-          throw new Error('Expected getValidLocalClient to reject when the local client is missing');
-        },
-        (rejection: unknown) => {
-          return rejection;
-        },
-      );
-
-      expect(error).toEqual(expect.any(ClientError));
-      if (error instanceof ClientError) {
-        expect(error.type).toBe(ClientError.TYPE.NO_VALID_CLIENT);
-      } else {
-        throw error;
-      }
     });
 
-    it('rejects with an error if client removed on backend', async () => {
+    it('hands a failed client list request to the startup failure handler as a retryable failure', async () => {
       const clientService = testFactory.client_repository.clientService;
-      vi.spyOn(clientService, 'loadClientFromDb').mockReturnValue(Promise.resolve(clientPayloadDatabase));
-      vi.spyOn(testFactory.storage_service, 'deleteDatabase').mockReturnValue(Promise.resolve(true));
-      const backendError: Error & {response?: {status: HTTP_STATUS}} = new Error('not found on backend');
-      backendError.response = {status: HTTP_STATUS.NOT_FOUND};
-      vi.spyOn(clientService, 'getClientById').mockImplementation(() => {
-        return Promise.reject(backendError);
+      vi.spyOn(clientService, 'loadClientFromDb').mockResolvedValue(clientPayloadDatabase);
+      vi.spyOn(clientService, 'getClients').mockRejectedValue(new Error('Network Error'));
+      const handleBaseError = vi.fn().mockResolvedValue(undefined);
+
+      const startupError = await testFactory.client_repository.getValidLocalClient().catch((error: unknown) => {
+        return error;
       });
+      await reportStartupFailure(startupError, {handleBaseError, reportStartup: vi.fn().mockResolvedValue(undefined)});
 
-      const error = await testFactory.client_repository.getValidLocalClient().then(
-        () => {
-          throw new Error('Expected getValidLocalClient to reject when the backend client is missing');
-        },
-        (rejection: unknown) => {
-          return rejection;
-        },
-      );
-
-      expect(error).toEqual(expect.any(ClientError));
-      if (error instanceof ClientError) {
-        expect(error.type).toBe(ClientError.TYPE.NO_VALID_CLIENT);
-      } else {
-        throw error;
-      }
+      expect(startupError).toBeInstanceOf(ClientError);
+      expect(handleBaseError).toHaveBeenCalledWith(startupError);
+      expect(isRetryableClientStartupFailure(startupError as ClientError)).toBe(true);
     });
 
-    it('rejects with an error if something else fails', async () => {
+    it('rejects with DATABASE_FAILURE if the local client cannot be read', async () => {
       vi.spyOn(testFactory.client_repository.clientService, 'loadClientFromDb').mockReturnValue(
         Promise.reject(new Error('Expected unit test error')),
       );
@@ -372,6 +382,58 @@ describe('ClientRepository', () => {
     });
   });
 
+  describe('logoutClient with pending messages', () => {
+    const createRepository = (translate: Translate, pendingMessages: number): ClientRepository => {
+      return new ClientRepository(
+        {} as any,
+        {} as any,
+        translate,
+        () => {
+          return pendingMessages;
+        },
+        {
+          currentClient: {
+            isTemporary: () => {
+              return false;
+            },
+          },
+        } as any,
+        {} as any,
+      );
+    };
+    const translate = ((translationKey: Parameters<Translate>[0], substitutions?: Record<string, string | number>) => {
+      return `translated:${translationKey}:${substitutions?.count ?? ''}`;
+    }) as Translate;
+
+    it.each([
+      [1, 'translated:modalAccountLogoutOptionWithPendingMessage:'],
+      [3, 'translated:modalAccountLogoutOptionWithPendingMessagesPlural:3'],
+    ])('names the %s pending messages in the option label', async (count, expectedOption) => {
+      const primaryModalShow = vi.fn();
+      PrimaryModal.show = primaryModalShow;
+      await createRepository(translate, count).logoutClient();
+
+      expect(primaryModalShow).toHaveBeenCalledWith(
+        PrimaryModal.type.OPTION,
+        expect.objectContaining({text: expect.objectContaining({option: expectedOption})}),
+        undefined,
+        translate,
+      );
+      const [, options] = primaryModalShow.mock.calls[0];
+      expect(options.text).not.toHaveProperty('message');
+    });
+
+    it('keeps the plain option label without pending messages', async () => {
+      const primaryModalShow = vi.fn();
+      PrimaryModal.show = primaryModalShow;
+      await createRepository(translate, 0).logoutClient();
+
+      const [, options] = primaryModalShow.mock.calls[0];
+      expect(options.text.option).toBe('translated:modalAccountLogoutOption:');
+      expect(options.text).not.toHaveProperty('message');
+    });
+  });
+
   describe('logoutClient', () => {
     it('uses the injected translate function for the logout modal copy', async () => {
       const translate = vi.fn((translationKey: Parameters<Translate>[0]) => {
@@ -382,6 +444,9 @@ describe('ClientRepository', () => {
         {} as any,
         {} as any,
         translate,
+        () => {
+          return 0;
+        },
         {
           currentClient: {
             isTemporary: () => {

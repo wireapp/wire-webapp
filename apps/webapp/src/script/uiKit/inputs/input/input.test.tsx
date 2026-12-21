@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../../test/vitest/reactTestSetup';
+
 import {render} from '@testing-library/react';
 
 import {THEME_ID} from '../../identity/theme/theme';

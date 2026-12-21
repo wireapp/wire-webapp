@@ -17,6 +17,10 @@
  *
  */
 
+import 'core-js/full/reflect';
+
+import '../../util/test/mock/wireEnvMock';
+
 import {describe, expect, it, vi} from 'vitest';
 
 import {ContentMessage} from '../entity/message/contentMessage';

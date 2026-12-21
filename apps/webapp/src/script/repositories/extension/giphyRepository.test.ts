@@ -17,11 +17,14 @@
  *
  */
 
+import 'core-js/full/reflect';
+
+import '../../util/test/mock/wireEnvMock';
+
 import {describe, expect, it, vi} from 'vitest';
 
 import {GiphyResult} from '../../apiClient/giphy/giphyResult';
-import {container} from 'tsyringe';
-
+import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 import {APIClient} from '../../service/apiClientSingleton';
 
 import {GiphyRepository} from './giphyRepository';
@@ -188,9 +191,9 @@ const getByIdResponse = {
 describe('Giphy Repository', () => {
   describe('getRandomGif', () => {
     it('can receive a random gif', async () => {
-      const apiClient = container.resolve(APIClient);
+      using apiClient = new APIClient({fireAndForgetInvoker: createExecutingFireAndForgetInvokerForTest()});
 
-      const giphyService = new GiphyService(container.resolve(APIClient));
+      const giphyService = new GiphyService(apiClient);
       const giphyRepository = new GiphyRepository(giphyService);
 
       vi.spyOn(giphyService, 'getRandom');

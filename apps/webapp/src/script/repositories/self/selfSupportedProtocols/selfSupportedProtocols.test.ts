@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../util/test/mock/wireEnvMock';
+
 import {afterAll, describe, expect, it, vi} from 'vitest';
 
 import {RegisteredClient} from '../../../apiClient/client/registeredClient';

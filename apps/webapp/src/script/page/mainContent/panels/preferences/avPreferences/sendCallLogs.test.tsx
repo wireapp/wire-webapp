@@ -17,6 +17,13 @@
  *
  */
 
+import 'core-js/full/reflect';
+import '@testing-library/jest-dom/vitest';
+
+import '../../../../../util/test/mock/wireEnvMock';
+
+import '../../../../../../../test/vitest/reactTestSetup';
+
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {task} from 'true-myth';

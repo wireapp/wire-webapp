@@ -16,11 +16,19 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '@testing-library/jest-dom/vitest';
+import '../../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+
+import {translate as translateForRootContext} from '../../../util/localizerUtil/translate';
+
+import '../../../../../test/vitest/reactTestSetup';
 
 import './virtualizedMessagesList.mock';
 
 import {afterEach, describe, expect, it, type MockInstance, vi} from 'vitest';
-import type {ComponentProps} from 'react';
+import type {ComponentProps, ReactElement} from 'react';
 
 import {act, fireEvent, render} from '@testing-library/react';
 import {useVirtualizer, type Virtualizer} from '@tanstack/react-virtual';
@@ -28,7 +36,7 @@ import {CONVERSATION_PROTOCOL} from '../../../apiClient/team/feature/featureList
 import ko from 'knockout';
 import {noop} from 'noop-esm';
 
-import {withTheme} from '../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
 
 import {AssetRepository} from '../../../repositories/assets/assetRepository';
 import {ConversationRepository} from '../../../repositories/conversation/conversationRepository';
@@ -42,8 +50,13 @@ import {
   requireValueForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
 import {translateForTest} from '../../../util/test/translateForTest';
+import {OfflineNotice} from '../offlineNotice';
 
 import {VirtualizedMessagesList} from './virtualizedMessagesList';
+
+const defaultTranslateRootProviderWrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({translate: translateForRootContext}),
+);
 
 function spyOnVirtualizer(): MockInstance<typeof useVirtualizer> {
   return vi.mocked(useVirtualizer).mockClear();
@@ -80,6 +93,8 @@ function createMessageListProperties(): ComponentProps<typeof VirtualizedMessage
     showParticipants: noop,
     showUserDetails: noop,
     updateConversationLastRead: noop,
+    offlineNotice: null,
+    splitBySendingState: false,
   };
 }
 
@@ -96,9 +111,14 @@ describe('VirtualizedMessagesList', () => {
     properties.conversation.markUnreadFrom(selectedMessage);
     properties.isConversationLoaded = true;
     vi.spyOn(properties.conversation, 'hasLastReceivedMessageLoaded').mockReturnValue(true);
-    const renderedList = render(withTheme(<VirtualizedMessagesList {...properties} />), {
-      wrapper: createRootProviderWrapperForTest(createRootContextValueForTest({translate: translateForTest})),
-    });
+    const renderedList = render(
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({children: <VirtualizedMessagesList {...properties} />})}
+      </ThemeProvider>,
+      {
+        wrapper: createRootProviderWrapperForTest(createRootContextValueForTest({translate: translateForTest})),
+      },
+    );
 
     vi.useFakeTimers();
     try {
@@ -115,6 +135,32 @@ describe('VirtualizedMessagesList', () => {
       vi.useRealTimers();
     }
   });
+  describe('offline notice', () => {
+    function renderLoadedList(offlineNotice: ReactElement | null): ReturnType<typeof render> {
+      const properties = createMessageListProperties();
+      properties.isConversationLoaded = true;
+      properties.offlineNotice = offlineNotice;
+      const rootProviderWrapper = createRootProviderWrapperForTest(
+        createRootContextValueForTest({translate: translateForTest}),
+      );
+      return render(
+        <ThemeProvider>{rootProviderWrapper({children: <VirtualizedMessagesList {...properties} />})}</ThemeProvider>,
+      );
+    }
+
+    it('shows the notice at the end of the list when nothing is pending', () => {
+      const {getByRole} = renderLoadedList(<OfflineNotice label="outboxOfflineNotice" />);
+
+      expect(getByRole('status')).toHaveTextContent('outboxOfflineNotice');
+    });
+
+    it('shows no notice without one', () => {
+      const {queryByRole} = renderLoadedList(null);
+
+      expect(queryByRole('status')).not.toBeInTheDocument();
+    });
+  });
+
   it.each([
     {
       description: 'preserves the opening unread separator when the live read timestamp advances',

@@ -16,6 +16,8 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
+import '../../../../../../../../test/vitest/reactTestSetup';
+
 import {$createCodeNode} from '@lexical/code';
 import {$createLinkNode} from '@lexical/link';
 import {$createListItemNode, $createListNode} from '@lexical/list';

@@ -16,6 +16,10 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
 
+import '../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+
 import {beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 
 import {ListViewModel} from './listViewModel';
@@ -140,6 +144,39 @@ describe('ListViewModel', () => {
     expect(setHistoryParam).toHaveBeenCalledWith('/preferences/devices');
     expect(useSidebarStore.getState().currentTab).toBe(SidebarTabs.PREFERENCES);
     expect(switchContent).toHaveBeenCalledWith(ContentState.PREFERENCES_DEVICES);
+  });
+
+  it('keeps Meetings as the return destination while navigating through preferences', () => {
+    const {listViewModel} = createListViewModel();
+    useAppState.setState({
+      listState: ListState.TEMPORARY_GUEST,
+      contentState: ContentState.MEETINGS,
+      preferencesReturnContentState: ContentState.CONVERSATION,
+    });
+
+    listViewModel.openPreferences(ContentState.PREFERENCES_TROUBLESHOOTING);
+    expect(useAppState.getState().preferencesReturnContentState).toBe(ContentState.MEETINGS);
+
+    listViewModel.openPreferences(ContentState.PREFERENCES_AV);
+    expect(useAppState.getState().preferencesReturnContentState).toBe(ContentState.MEETINGS);
+  });
+
+  it('updates the return destination when preferences are reopened from a conversation', () => {
+    const {listViewModel} = createListViewModel();
+    useAppState.setState({
+      listState: ListState.TEMPORARY_GUEST,
+      contentState: ContentState.MEETINGS,
+      preferencesReturnContentState: ContentState.CONVERSATION,
+    });
+
+    listViewModel.openPreferences(ContentState.PREFERENCES_ACCOUNT);
+    expect(useAppState.getState().preferencesReturnContentState).toBe(ContentState.MEETINGS);
+
+    listViewModel.switchList(ListState.CONVERSATIONS);
+    listViewModel.contentViewModel.switchContent(ContentState.CONVERSATION);
+    listViewModel.openPreferences(ContentState.PREFERENCES_ACCOUNT);
+
+    expect(useAppState.getState().preferencesReturnContentState).toBe(ContentState.CONVERSATION);
   });
 
   it.each([

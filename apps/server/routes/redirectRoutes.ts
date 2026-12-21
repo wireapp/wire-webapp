@@ -23,10 +23,10 @@ import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 import {Maybe, maybe} from 'true-myth';
 import {arrayIncludes} from 'ts-extras';
 
-import type {BuildMetadata} from '../configuration/buildMetadata';
-import type {ServerConfig} from '../configuration/server.config';
-import {setNonCacheHeaders} from '../http/setNonCacheHeaders';
-import * as BrowserUtil from '../util/browserUtil';
+import type {BuildMetadata} from '../configuration/buildMetadata.ts';
+import type {ServerConfig} from '../configuration/server.config.ts';
+import {setNonCacheHeaders} from '../http/setNonCacheHeaders.ts';
+import * as BrowserUtil from '../util/browserUtil.ts';
 
 type JoinRedirectQuery = {
   readonly key?: unknown;

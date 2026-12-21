@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../src/script/util/test/mock/wireEnvMock';
+
 import {ClientEvent} from '../../../src/script/repositories/event/client';
 import {MessageHasher} from '../../../src/script/message/messageHasher';
 import {bytesToHex} from '../../../src/script/util/stringUtil';

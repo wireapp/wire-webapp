@@ -17,12 +17,24 @@
  *
  */
 
+import '@testing-library/jest-dom/vitest';
+
+import '../../../../test/vitest/intersectionObserverTestSetup';
+
+import '../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+
+import '../../../../test/vitest/reactTestSetup';
+import '../../../../test/vitest/testIdAttributeTestSetup';
+
 import {fireEvent, render} from '@testing-library/react';
+import {IntlProvider} from 'react-intl';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {toBeDisabled, toBeVisible, toHaveAttribute, toHaveValue} from '@testing-library/jest-dom/matchers';
 
 import {setStrings, translate} from '../../util/localizerUtil/translate';
-import {withTheme, withIntl} from '../util/test/testUtil';
+import {ThemeProvider} from '../../uiKit/identity/theme/theme';
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -35,6 +47,10 @@ import en from '../../../i18n/en-US.json';
 
 import {JoinGuestLinkPasswordModal} from './joinGuestLinkPasswordModal';
 import type {JoinGuestLinkPasswordModalProps} from './joinGuestLinkPasswordModal';
+
+const defaultTranslateRootProviderWrapper = createRootProviderWrapperForTest(
+  createRootContextValueForTest({translate: translate}),
+);
 
 expect.extend({toBeDisabled, toBeVisible, toHaveAttribute, toHaveValue} as unknown as Parameters<
   typeof expect.extend
@@ -111,7 +127,7 @@ describe('JoinGuestLinkPasswordModal', () => {
     const input = getByLabelText(/Conversation password/) as HTMLInputElement;
     const joinConversationButton = getByRole('button', {name: translate('guestLinkPasswordModal.joinConversation')});
     fireEvent.change(input, {target: {value: 'password'}});
-    joinConversationButton.click();
+    fireEvent.click(joinConversationButton);
     expect(onSubmitPasswordMock).toHaveBeenCalledWith('password');
   });
 
@@ -157,28 +173,60 @@ describe('JoinGuestLinkPasswordModal', () => {
     try {
       const staleError = new Error('Earlier failure');
       const {getByText, getByLabelText, getByTestId, queryByText, rerender} = render(
-        withTheme(withIntl(<JoinGuestLinkPasswordModal {...props} error={staleError} />)),
+        <ThemeProvider>
+          {defaultTranslateRootProviderWrapper({
+            children: (
+              <IntlProvider locale="en" messages={en}>
+                <JoinGuestLinkPasswordModal {...props} error={staleError} />
+              </IntlProvider>
+            ),
+          })}
+        </ThemeProvider>,
       );
       expect(getByText(translate('meetingJoin.passwordHeadline'))).toBeInTheDocument();
       expect(getByLabelText(/Meeting password/)).toBeInTheDocument();
       expect(queryByText(translate('meetingJoin.joinFailed'))).not.toBeInTheDocument();
       fireEvent.change(getByTestId('guest-link-join-password-input'), {target: {value: 'wrong'}});
       fireEvent.click(getByTestId('guest-link-join-submit-button'));
-      rerender(withTheme(withIntl(<JoinGuestLinkPasswordModal {...props} error={staleError} />)));
+      rerender(
+        <ThemeProvider>
+          {defaultTranslateRootProviderWrapper({
+            children: (
+              <IntlProvider locale="en" messages={en}>
+                <JoinGuestLinkPasswordModal {...props} error={staleError} />
+              </IntlProvider>
+            ),
+          })}
+        </ThemeProvider>,
+      );
       expect(queryByText(translate('meetingJoin.joinFailed'))).not.toBeInTheDocument();
-      rerender(withTheme(withIntl(<JoinGuestLinkPasswordModal {...props} error={new Error('Request failed')} />)));
+      rerender(
+        <ThemeProvider>
+          {defaultTranslateRootProviderWrapper({
+            children: (
+              <IntlProvider locale="en" messages={en}>
+                <JoinGuestLinkPasswordModal {...props} error={new Error('Request failed')} />
+              </IntlProvider>
+            ),
+          })}
+        </ThemeProvider>,
+      );
       expect(getByText(translate('meetingJoin.joinFailed'))).toBeInTheDocument();
       fireEvent.click(getByTestId('guest-link-join-submit-button'));
       expect(queryByText(translate('meetingJoin.joinFailed'))).not.toBeInTheDocument();
       rerender(
-        withTheme(
-          withIntl(
-            <JoinGuestLinkPasswordModal
-              {...props}
-              error={Object.assign(new Error('wrong password'), {label: 'invalid-meeting-password'})}
-            />,
-          ),
-        ),
+        <ThemeProvider>
+          {defaultTranslateRootProviderWrapper({
+            children: (
+              <IntlProvider locale="en" messages={en}>
+                <JoinGuestLinkPasswordModal
+                  {...props}
+                  error={Object.assign(new Error('wrong password'), {label: 'invalid-meeting-password'})}
+                />
+              </IntlProvider>
+            ),
+          })}
+        </ThemeProvider>,
       );
       expect(getByText(translate('meetingJoin.passwordFailed'))).toBeInTheDocument();
       expect(getByText(translate('guestLinkPasswordModal.learnMoreLink'))).toBeInTheDocument();

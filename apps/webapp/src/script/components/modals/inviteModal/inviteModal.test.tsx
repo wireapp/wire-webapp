@@ -17,6 +17,10 @@
  *
  */
 
+import '../../../util/test/mock/wireEnvMock';
+
+import '../../../../../test/vitest/reactTestSetup';
+
 import {render, screen, waitFor} from '@testing-library/react';
 
 import {User} from '../../../repositories/entity/user/user';

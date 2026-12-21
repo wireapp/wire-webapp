@@ -16,6 +16,11 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import 'core-js/full/reflect';
+import 'fake-indexeddb/auto';
+
+import '../../util/test/mock/wireEnvMock';
+import '../../util/test/mock/webRtcMock';
 
 import {
   afterAll,
@@ -37,8 +42,6 @@ import type {Clock} from '@enormora/clock/clock';
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {isUndefined} from '@sindresorhus/is';
 import {DefaultConversationRoleName} from '../../apiClient/conversation/conversationRole';
-import {CONVERSATION_EVENT} from '../../apiClient/event/conversationEvent';
-import {Calling, GenericMessage} from '@wireapp/protocol-messaging';
 import type {CallConfigData} from '../../apiClient/account/callConfigData';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 import {amplify} from 'amplify';
@@ -51,7 +54,6 @@ import {container} from 'tsyringe';
 import {
   CALL_TYPE,
   CONV_TYPE,
-  ERROR,
   getAvsInstance,
   LOG_LEVEL,
   QUALITY,
@@ -66,7 +68,6 @@ import {WebAppEvents} from '../../webAppEvents';
 
 import {PrimaryModal} from '../../components/modals/primaryModal';
 import {Conversation} from '../entity/conversation';
-import {CryptographyMapper} from '../cryptography/cryptographyMapper';
 import {User} from '../entity/user/user';
 import {CallingEvent} from '../event/callingEvent';
 import {CALL, CONVERSATION as CLIENT_CONVERSATION} from '../event/client';
@@ -85,15 +86,13 @@ import {CallingViewMode, CallState, MuteState} from './callState';
 import {type NetworkQuality, UNKNOWN_NETWORK_QUALITY} from './calling.schema';
 import {NETWORK_QUALITY_INTERVAL_STORAGE_KEY, type NetworkQualityInterval} from './networkQualityInterval';
 import {NETWORK_STATS_HISTORY_WINDOW_MS} from './networkStatsHistory';
-import nodeAssert from 'node:assert';
-
-import {parseSerializedCallingMessage} from './callingMessage.schema';
 import {CALL_MESSAGE_TYPE} from './enum/callMessageType';
 import {LEAVE_CALL_REASON} from './enum/leaveCallReason';
 import {Participant} from './participant';
 import {useActiveWindowState} from '../../hooks/useActiveWindow';
 
-import {buildMediaDevicesHandler, createConversation, createSelfParticipant} from '../../auth/util/test/testUtil';
+import {createMediaDevicesHandlerForTest} from '../media/testSupport/mediaDevicesHandlerTestSupport';
+import {createConversationForTest} from '../entity/testSupport/conversationEntityTestSupport';
 import {Core} from '../../service/coreSingleton';
 import {createCoreTestFixture} from '../../util/test/createCoreTestFixture';
 import {Warnings} from '../../viewModel/warningsContainer';
@@ -117,6 +116,13 @@ import {NoAudioInputError} from '../../error/noAudioInputError';
 import {EventName} from '../tracking/eventName';
 import {Segmentation} from '../tracking/segmentation';
 import {registerCallCanvasContextForTest} from '../../util/test/mock/callCanvas.mock';
+
+function createSelfParticipantForTest(): Participant {
+  const selfUser = new User('', '', translateForTest);
+  selfUser.isMe = true;
+
+  return new Participant(selfUser, 'client1');
+}
 
 type CallingRepositoryTestResourceHooks = {
   readonly afterAll: (callback: () => void) => void;
@@ -263,7 +269,7 @@ function createCallingRepositoryForTest({
   callState = new CallState(),
   conversationState = {} as ConversationState,
   eventRepository = {injectEvent: vi.fn()} as Pick<EventRepository, 'injectEvent'>,
-  mediaDevicesHandler = buildMediaDevicesHandler(),
+  mediaDevicesHandler = createMediaDevicesHandlerForTest(),
   mediaStreamHandler = {} as MediaStreamHandler,
   messageRepository = {} as MessageRepository,
   serverTimeHandler = {
@@ -274,6 +280,7 @@ function createCallingRepositoryForTest({
   translate = translateWithPrefixForTest,
   userRepository = {} as UserRepository,
   apiClient = {} as APIClient,
+  core = createCoreTestFixture({backendFeatures: {isFederated: false}}),
   fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest(),
   sftHttpClient,
   clock,
@@ -289,6 +296,7 @@ function createCallingRepositoryForTest({
   translate?: typeof translateWithPrefixForTest;
   userRepository?: UserRepository;
   apiClient?: APIClient;
+  core?: Core;
   fireAndForgetInvoker?: FireAndForgetInvoker;
   sftHttpClient?: Pick<typeof axios, 'post'>;
   clock?: Clock;
@@ -311,7 +319,7 @@ function createCallingRepositoryForTest({
         conversationState,
         callState,
         undefined,
-        undefined,
+        core,
         sftHttpClient,
         clock,
       );
@@ -489,7 +497,7 @@ describe('AVS network quality registration', () => {
       CONV_TYPE.CONFERENCE,
       self,
       CALL_TYPE.NORMAL,
-      buildMediaDevicesHandler(),
+      createMediaDevicesHandlerForTest(),
     );
     call.participants.push(peer);
     vi.spyOn(repository, 'findCall').mockReturnValue(call);
@@ -893,124 +901,9 @@ describe('CallingRepository', () => {
   });
 
   describe('onCallEvent', () => {
-    it.each([
-      {avsResult: 0, expectedWarnings: 0},
-      {avsResult: ERROR.UNKNOWN_PROTOCOL, expectedWarnings: 1},
-    ])('forwards version 4.0 to AVS returning $avsResult', async ({avsResult, expectedWarnings}) => {
-      const conversation = createConversation();
-      callingRepository['conversationState'].conversations.push(conversation);
-      const recvMsg = vi.spyOn(wCall, 'recvMsg').mockReturnValue(avsResult);
-      const warnOutdatedClient = vi
-        .spyOn(
-          callingRepository as unknown as {warnOutdatedClient: (conversationId: QualifiedId) => void},
-          'warnOutdatedClient',
-        )
-        .mockImplementation(noop);
-      const content = {
-        type: CALL_MESSAGE_TYPE.CONF_START as const,
-        version: '4.0',
-        resp: false,
-        sessid: 'session',
-        secret: 'c2VjcmV0',
-        seqno: '0',
-        sft_url: 'https://sft.example',
-        timestamp: '1',
-        future: {codecs: ['example']},
-      };
-      const parsed = parseSerializedCallingMessage(JSON.stringify(content));
-      nodeAssert(parsed.isOk);
-      const event: CallingEvent = {
-        content: parsed.value,
-        conversation: conversation.id,
-        qualified_conversation: conversation.qualifiedId,
-        from: 'sender',
-        sender: 'client',
-        time: '2026-01-01T00:00:00.000Z',
-        type: CALL.E_CALL,
-      };
-
-      await callingRepository.onCallEvent(event, EventRepository.SOURCE.WEB_SOCKET);
-
-      expect(recvMsg).toHaveBeenCalledTimes(1);
-      expect(JSON.parse(recvMsg.mock.calls[0][1])).toEqual(content);
-      expect(warnOutdatedClient).toHaveBeenCalledTimes(expectedWarnings);
-    });
-
-    it.each([
-      ['oversized string', JSON.stringify({type: 'SETUP', version: '4.0', sdp: 'a'.repeat(65_537)})],
-      ['deep nesting', '{"type":"CONFSTART","version":"4.0","future":' + '['.repeat(17) + '0' + ']'.repeat(17) + '}'],
-    ])('discards an unfamiliar-version %s before AVS', async (_name, content) => {
-      const conversation = createConversation();
-      callingRepository['conversationState'].conversations.push(conversation);
-      const recvMsg = vi.spyOn(wCall, 'recvMsg').mockReturnValue(0);
-      const mapper = new CryptographyMapper(container.resolve(Core));
-      const mapped = await mapper.mapGenericMessage(
-        new GenericMessage({messageId: createUuid(), calling: new Calling({content})}),
-        {
-          conversation: conversation.id,
-          qualified_conversation: conversation.qualifiedId,
-          from: 'sender',
-          time: '2026-01-01T00:00:00.000Z',
-          type: CONVERSATION_EVENT.OTR_MESSAGE_ADD,
-          data: {sender: 'client', recipient: 'self-client', text: ''},
-        },
-      );
-      if (mapped && mapped.type === CALL.E_CALL) {
-        await callingRepository.onCallEvent(
-          {
-            content: mapped.content,
-            conversation: mapped.conversation,
-            qualified_conversation: conversation.qualifiedId,
-            from: mapped.from,
-            sender: 'client',
-            time: mapped.time,
-            type: CALL.E_CALL,
-          },
-          EventRepository.SOURCE.WEB_SOCKET,
-        );
-      }
-
-      expect(mapped).toBeUndefined();
-      expect(recvMsg).not.toHaveBeenCalled();
-    });
-
-    it('forwards validated CONFCHECK messages to AVS', async () => {
-      const conversation = createConversation();
-      callingRepository['conversationState'].conversations.push(conversation);
-      const recvMsg = vi.spyOn(wCall, 'recvMsg').mockReturnValue(0);
-      const content = {
-        type: CALL_MESSAGE_TYPE.CONF_CHECK,
-        version: '3.0',
-        resp: true,
-        sessid: 'session',
-        secret: 'c2VjcmV0',
-        seqno: '0',
-        sft_url: 'https://sft.example',
-        timestamp: '1',
-      };
-      const parsed = parseSerializedCallingMessage(JSON.stringify(content));
-      nodeAssert(parsed.isOk);
-
-      await callingRepository.onCallEvent(
-        {
-          content: parsed.value,
-          conversation: conversation.id,
-          qualified_conversation: conversation.qualifiedId,
-          from: 'sender',
-          sender: 'client',
-          time: '2026-01-01T00:00:00.000Z',
-          type: CALL.E_CALL,
-        },
-        EventRepository.SOURCE.WEB_SOCKET,
-      );
-
-      expect(recvMsg).toHaveBeenCalledTimes(1);
-      expect(JSON.parse(recvMsg.mock.calls[0][1])).toEqual(content);
-    });
-
     it('does mute itself when remote muted message arrives', async () => {
-      const conversation = createConversation();
-      const selfParticipant = createSelfParticipant();
+      const conversation = createConversationForTest();
+      const selfParticipant = createSelfParticipantForTest();
       const senderUserId = {domain: 'senderdomain', id: 'senderid'};
       const selfUserId = requireValueForTest(callingRepository['selfUser']).qualifiedId;
       const selfClientId = requireValueForTest(callingRepository['selfClientId']);
@@ -1020,7 +913,7 @@ describe('CallingRepository', () => {
         CONV_TYPE.CONFERENCE,
         selfParticipant,
         CALL_TYPE.NORMAL,
-        buildMediaDevicesHandler(),
+        createMediaDevicesHandlerForTest(),
       );
 
       call.state(CALL_STATE.MEDIA_ESTAB);
@@ -1055,8 +948,8 @@ describe('CallingRepository', () => {
     });
 
     it('should not mute itself when remote muted message arrives but the event sender is not an admin', async () => {
-      const conversation = createConversation();
-      const selfParticipant = createSelfParticipant();
+      const conversation = createConversationForTest();
+      const selfParticipant = createSelfParticipantForTest();
       const senderUserId = {domain: 'senderdomain', id: 'senderid'};
       const selfUserId = requireValueForTest(callingRepository['selfUser']).qualifiedId;
       const selfClientId = requireValueForTest(callingRepository['selfClientId']);
@@ -1066,7 +959,7 @@ describe('CallingRepository', () => {
         CONV_TYPE.CONFERENCE,
         selfParticipant,
         CALL_TYPE.NORMAL,
-        buildMediaDevicesHandler(),
+        createMediaDevicesHandlerForTest(),
       );
 
       call.state(CALL_STATE.MEDIA_ESTAB);
@@ -1101,8 +994,8 @@ describe('CallingRepository', () => {
     });
 
     it('should not mute itself when remote muted message arrives but client was not included in targets list', async () => {
-      const conversation = createConversation();
-      const selfParticipant = createSelfParticipant();
+      const conversation = createConversationForTest();
+      const selfParticipant = createSelfParticipantForTest();
       const senderUserId = {domain: 'senderdomain', id: 'senderid'};
       const selfUserId = requireValueForTest(callingRepository['selfUser']).qualifiedId;
 
@@ -1112,7 +1005,7 @@ describe('CallingRepository', () => {
         CONV_TYPE.CONFERENCE,
         selfParticipant,
         CALL_TYPE.NORMAL,
-        buildMediaDevicesHandler(),
+        createMediaDevicesHandlerForTest(),
       );
 
       call.state(CALL_STATE.MEDIA_ESTAB);
@@ -1149,56 +1042,6 @@ describe('CallingRepository', () => {
     });
   });
 
-  it.each([1, 256, 257, 500])('sends valid moderator-mute batches for %s same-domain users', count => {
-    const conversation = createConversation();
-    callingRepository['conversationState'].conversations.push(conversation);
-    const sendCallingMessage = vi
-      .spyOn(callingRepository['messageRepository'], 'sendCallingMessage')
-      .mockResolvedValue({} as Awaited<ReturnType<MessageRepository['sendCallingMessage']>>);
-    const participants = Array.from({length: count}, (_, index) => {
-      return new Participant(new User(`user-${index}`, 'example.com', translateForTest), `client-${index}`);
-    });
-
-    callingRepository.sendModeratorMute(conversation.qualifiedId, participants);
-
-    expect(sendCallingMessage).toHaveBeenCalledTimes(Math.ceil(count / 256));
-    const receivedUsers: string[] = [];
-    for (const [targetConversation, serialized, options] of sendCallingMessage.mock.calls) {
-      nodeAssert(typeof serialized === 'string');
-      const parsed = parseSerializedCallingMessage(serialized);
-      nodeAssert(parsed.isOk);
-      nodeAssert(parsed.value.type === CALL_MESSAGE_TYPE.REMOTE_MUTE);
-      const targets = parsed.value.data.targets;
-      expect(targetConversation).toBe(conversation);
-      expect(options).toEqual({nativePush: true, recipients: targets});
-      const users = Object.keys(targets['example.com']);
-      expect(users.length).toBeLessThanOrEqual(256);
-      for (const user of users) {
-        expect(targets['example.com'][user]).toEqual([`client-${user.slice('user-'.length)}`]);
-      }
-      receivedUsers.push(...users);
-    }
-    expect(receivedUsers).toEqual(
-      participants.map(participant => {
-        return participant.user.id;
-      }),
-    );
-  });
-
-  it('preserves version 3.0 in outgoing AVS messages', async () => {
-    const conversation = createConversation();
-    callingRepository['conversationState'].conversations.push(conversation);
-    const sendCallingMessage = vi
-      .spyOn(callingRepository['messageRepository'], 'sendCallingMessage')
-      .mockResolvedValue({} as Awaited<ReturnType<MessageRepository['sendCallingMessage']>>);
-    const payload = JSON.stringify({resp: false, sessid: 'session', type: CALL_MESSAGE_TYPE.CANCEL, version: '3.0'});
-
-    await callingRepository['sendCallingMessage'](conversation.qualifiedId, payload);
-
-    expect(sendCallingMessage).toHaveBeenCalledWith(conversation, payload, undefined);
-    expect(JSON.parse(sendCallingMessage.mock.calls[0][1] as string).version).toBe('3.0');
-  });
-
   describe('startCall', () => {
     let acquireCallMediaSpy: MockInstance<(...invocationArguments: unknown[]) => Promise<MediaStream>>;
     beforeEach(() => {
@@ -1213,7 +1056,10 @@ describe('CallingRepository', () => {
     it.each([CONVERSATION_PROTOCOL.PROTEUS, CONVERSATION_PROTOCOL.MLS])(
       'starts a ONEONONE call for proteus or MLS 1:1 conversation',
       async protocol => {
-        const conversation = createConversation(CONVERSATION_TYPE.ONE_TO_ONE, protocol);
+        const conversation = createConversationForTest({
+          conversationType: CONVERSATION_TYPE.ONE_TO_ONE,
+          protocol: protocol,
+        });
         const callType = CALL_TYPE.NORMAL;
         const NO_MEETING = 0;
         vi.spyOn(wCall, 'start');
@@ -1224,7 +1070,10 @@ describe('CallingRepository', () => {
 
     it('starts a conference call in a group conversation for proteus', async () => {
       vi.spyOn(Runtime, 'isSupportingConferenceCalling').mockReturnValue(true);
-      const conversation = createConversation(CONVERSATION_TYPE.REGULAR, CONVERSATION_PROTOCOL.PROTEUS);
+      const conversation = createConversationForTest({
+        conversationType: CONVERSATION_TYPE.REGULAR,
+        protocol: CONVERSATION_PROTOCOL.PROTEUS,
+      });
       const callType = CALL_TYPE.NORMAL;
       const NO_MEETING = 0;
       vi.spyOn(wCall, 'start');
@@ -1234,7 +1083,10 @@ describe('CallingRepository', () => {
 
     it('starts a MLS conference call in a group conversation for MLS', async () => {
       vi.spyOn(Runtime, 'isSupportingConferenceCalling').mockReturnValue(true);
-      const conversation = createConversation(CONVERSATION_TYPE.REGULAR, CONVERSATION_PROTOCOL.MLS);
+      const conversation = createConversationForTest({
+        conversationType: CONVERSATION_TYPE.REGULAR,
+        protocol: CONVERSATION_PROTOCOL.MLS,
+      });
       const callType = CALL_TYPE.NORMAL;
       const NO_MEETING = 0;
       vi.spyOn(wCall, 'start');
@@ -1251,7 +1103,10 @@ describe('CallingRepository', () => {
 
     it('starts a MLS conference call with meeting flag in a meeting conversation', async () => {
       vi.spyOn(Runtime, 'isSupportingConferenceCalling').mockReturnValue(true);
-      const conversation = createConversation(CONVERSATION_TYPE.REGULAR, CONVERSATION_PROTOCOL.MLS);
+      const conversation = createConversationForTest({
+        conversationType: CONVERSATION_TYPE.REGULAR,
+        protocol: CONVERSATION_PROTOCOL.MLS,
+      });
       conversation.groupConversationType(GROUP_CONVERSATION_TYPE.MEETING);
       const callType = CALL_TYPE.NORMAL;
       const MEETING_FLAG = 1;
@@ -1268,7 +1123,10 @@ describe('CallingRepository', () => {
     });
 
     it('unmutes before starting an ordinary call', async () => {
-      const conversation = createConversation(CONVERSATION_TYPE.ONE_TO_ONE, CONVERSATION_PROTOCOL.PROTEUS);
+      const conversation = createConversationForTest({
+        conversationType: CONVERSATION_TYPE.ONE_TO_ONE,
+        protocol: CONVERSATION_PROTOCOL.PROTEUS,
+      });
       const setMute = vi.spyOn(wCall, 'setMute');
 
       await callingRepository.startCall(conversation);
@@ -1285,7 +1143,10 @@ describe('CallingRepository', () => {
       'starts a meeting call with camera $cameraEnabled and microphone $microphoneEnabled',
       async ({cameraEnabled, microphoneEnabled, callType, mute}) => {
         vi.spyOn(Runtime, 'isSupportingConferenceCalling').mockReturnValue(true);
-        const conversation = createConversation(CONVERSATION_TYPE.REGULAR, CONVERSATION_PROTOCOL.MLS);
+        const conversation = createConversationForTest({
+          conversationType: CONVERSATION_TYPE.REGULAR,
+          protocol: CONVERSATION_PROTOCOL.MLS,
+        });
         conversation.groupConversationType(GROUP_CONVERSATION_TYPE.MEETING);
         const setMute = vi.spyOn(wCall, 'setMute');
         vi.spyOn(wCall, 'start');
@@ -1302,12 +1163,12 @@ describe('CallingRepository', () => {
       const conversationId = {domain: 'example.com', id: 'conversation1'};
 
       const groupId = 'groupId';
-      const mlsConversation = createConversation(
-        CONVERSATION_TYPE.REGULAR,
-        CONVERSATION_PROTOCOL.MLS,
-        conversationId,
-        groupId,
-      );
+      const mlsConversation = createConversationForTest({
+        conversationType: CONVERSATION_TYPE.REGULAR,
+        protocol: CONVERSATION_PROTOCOL.MLS,
+        conversationId: conversationId,
+        groupId: groupId,
+      });
 
       await callingRepository.startCall(mlsConversation);
 
@@ -1321,7 +1182,10 @@ describe('CallingRepository', () => {
 
     it('does not start AVS when the call ends while its MLS join is pending', async () => {
       vi.spyOn(Runtime, 'isSupportingConferenceCalling').mockReturnValue(true);
-      const conversation = createConversation(CONVERSATION_TYPE.REGULAR, CONVERSATION_PROTOCOL.MLS);
+      const conversation = createConversationForTest({
+        conversationType: CONVERSATION_TYPE.REGULAR,
+        protocol: CONVERSATION_PROTOCOL.MLS,
+      });
       const subconversationService = getSubconversationServiceForTest();
       const unsubscribe = vi.fn();
       const {promise: subscribed, resolve: notifySubscribed} = Promise.withResolvers<void>();
@@ -1355,12 +1219,12 @@ describe('CallingRepository', () => {
       const conversationId = {domain: 'example.com', id: 'conversation1'};
 
       const groupId = 'groupId';
-      const mlsConversation = createConversation(
-        CONVERSATION_TYPE.ONE_TO_ONE,
-        CONVERSATION_PROTOCOL.MLS,
-        conversationId,
-        groupId,
-      );
+      const mlsConversation = createConversationForTest({
+        conversationType: CONVERSATION_TYPE.ONE_TO_ONE,
+        protocol: CONVERSATION_PROTOCOL.MLS,
+        conversationId: conversationId,
+        groupId: groupId,
+      });
 
       await callingRepository.startCall(mlsConversation);
 
@@ -1368,7 +1232,10 @@ describe('CallingRepository', () => {
     });
 
     it('does not start a call when microphone acquisition fails', async () => {
-      const conversation = createConversation(CONVERSATION_TYPE.ONE_TO_ONE, CONVERSATION_PROTOCOL.PROTEUS);
+      const conversation = createConversationForTest({
+        conversationType: CONVERSATION_TYPE.ONE_TO_ONE,
+        protocol: CONVERSATION_PROTOCOL.PROTEUS,
+      });
 
       acquireCallMediaSpy.mockRejectedValueOnce(new NoAudioInputError(new Error('Microphone unavailable')));
 
@@ -1380,7 +1247,10 @@ describe('CallingRepository', () => {
     });
 
     it('does not start a call and releases media when camera acquisition fails', async () => {
-      const conversation = createConversation(CONVERSATION_TYPE.ONE_TO_ONE, CONVERSATION_PROTOCOL.PROTEUS);
+      const conversation = createConversationForTest({
+        conversationType: CONVERSATION_TYPE.ONE_TO_ONE,
+        protocol: CONVERSATION_PROTOCOL.PROTEUS,
+      });
 
       acquireCallMediaSpy.mockRejectedValueOnce(new Error('Camera unavailable'));
 
@@ -1399,7 +1269,10 @@ describe('CallingRepository', () => {
     it('starts an audio call when video calling is disabled', async () => {
       vi.spyOn(Runtime, 'isSupportingConferenceCalling').mockReturnValue(true);
       vi.spyOn(callingRepository['teamState'], 'isVideoCallingEnabled').mockReturnValue(false);
-      const conversation = createConversation(CONVERSATION_TYPE.REGULAR, CONVERSATION_PROTOCOL.MLS);
+      const conversation = createConversationForTest({
+        conversationType: CONVERSATION_TYPE.REGULAR,
+        protocol: CONVERSATION_PROTOCOL.MLS,
+      });
       conversation.groupConversationType(GROUP_CONVERSATION_TYPE.MEETING);
       vi.spyOn(wCall, 'start');
 
@@ -1417,7 +1290,10 @@ describe('CallingRepository', () => {
     });
 
     it('does not start a call and shows microphone error when microphone acquisition fails', async () => {
-      const conversation = createConversation(CONVERSATION_TYPE.ONE_TO_ONE, CONVERSATION_PROTOCOL.PROTEUS);
+      const conversation = createConversationForTest({
+        conversationType: CONVERSATION_TYPE.ONE_TO_ONE,
+        protocol: CONVERSATION_PROTOCOL.PROTEUS,
+      });
 
       acquireCallMediaSpy.mockRejectedValueOnce(new NoAudioInputError(new Error('Microphone unavailable')));
 
@@ -1447,14 +1323,17 @@ describe('CallingRepository', () => {
     });
 
     it('rejoins a retained group call after leaving while it is still ongoing', async () => {
-      const conversation = createConversation(CONVERSATION_TYPE.REGULAR, CONVERSATION_PROTOCOL.PROTEUS);
+      const conversation = createConversationForTest({
+        conversationType: CONVERSATION_TYPE.REGULAR,
+        protocol: CONVERSATION_PROTOCOL.PROTEUS,
+      });
       const call = new Call(
         {domain: 'example.com', id: 'caller'},
         conversation,
         CONV_TYPE.CONFERENCE,
-        createSelfParticipant(),
+        createSelfParticipantForTest(),
         CALL_TYPE.NORMAL,
-        buildMediaDevicesHandler(),
+        createMediaDevicesHandlerForTest(),
       );
       call.state(CALL_STATE.INCOMING);
       callingRepository['conversationState'].conversations.push(conversation);
@@ -1495,14 +1374,17 @@ describe('CallingRepository', () => {
     });
 
     it('rejoins a retained MLS group call with a fresh epoch subscription', async () => {
-      const conversation = createConversation(CONVERSATION_TYPE.REGULAR, CONVERSATION_PROTOCOL.MLS);
+      const conversation = createConversationForTest({
+        conversationType: CONVERSATION_TYPE.REGULAR,
+        protocol: CONVERSATION_PROTOCOL.MLS,
+      });
       const call = new Call(
         {domain: 'example.com', id: 'caller'},
         conversation,
         CONV_TYPE.CONFERENCE_MLS,
-        createSelfParticipant(),
+        createSelfParticipantForTest(),
         CALL_TYPE.NORMAL,
-        buildMediaDevicesHandler(),
+        createMediaDevicesHandlerForTest(),
       );
       call.state(CALL_STATE.INCOMING);
       callingRepository['conversationState'].conversations.push(conversation);
@@ -1531,14 +1413,17 @@ describe('CallingRepository', () => {
     });
 
     it('does not revive an ended incoming call without the still-ongoing reason', async () => {
-      const conversation = createConversation(CONVERSATION_TYPE.REGULAR, CONVERSATION_PROTOCOL.PROTEUS);
+      const conversation = createConversationForTest({
+        conversationType: CONVERSATION_TYPE.REGULAR,
+        protocol: CONVERSATION_PROTOCOL.PROTEUS,
+      });
       const call = new Call(
         {domain: 'example.com', id: 'caller'},
         conversation,
         CONV_TYPE.CONFERENCE,
-        createSelfParticipant(),
+        createSelfParticipantForTest(),
         CALL_TYPE.NORMAL,
-        buildMediaDevicesHandler(),
+        createMediaDevicesHandlerForTest(),
       );
       call.state(CALL_STATE.INCOMING);
       call.endedAt(Date.now());
@@ -1553,16 +1438,16 @@ describe('CallingRepository', () => {
 
     it('subscribes to epoch updates after answering a mls conference call', async () => {
       const conversationId = {domain: 'example.com', id: 'conversation2'};
-      const selfParticipant = createSelfParticipant();
+      const selfParticipant = createSelfParticipantForTest();
       const userId = {domain: '', id: ''};
 
       const groupId = 'groupId';
-      const mlsConversation = createConversation(
-        CONVERSATION_TYPE.REGULAR,
-        CONVERSATION_PROTOCOL.MLS,
-        conversationId,
-        groupId,
-      );
+      const mlsConversation = createConversationForTest({
+        conversationType: CONVERSATION_TYPE.REGULAR,
+        protocol: CONVERSATION_PROTOCOL.MLS,
+        conversationId: conversationId,
+        groupId: groupId,
+      });
 
       const incomingCall = new Call(
         userId,
@@ -1570,7 +1455,7 @@ describe('CallingRepository', () => {
         CONV_TYPE.CONFERENCE_MLS,
         selfParticipant,
         CALL_TYPE.NORMAL,
-        buildMediaDevicesHandler(),
+        createMediaDevicesHandlerForTest(),
       );
 
       vi.spyOn(callingRepository, 'pushClients').mockResolvedValueOnce(true);
@@ -1589,16 +1474,16 @@ describe('CallingRepository', () => {
 
     it('does not subscribe to epoch updates after answering a call in mls 1:1 conversation', async () => {
       const conversationId = {domain: 'example.com', id: 'conversation2'};
-      const selfParticipant = createSelfParticipant();
+      const selfParticipant = createSelfParticipantForTest();
       const userId = {domain: '', id: ''};
 
       const groupId = 'groupId';
-      const mlsConversation = createConversation(
-        CONVERSATION_TYPE.ONE_TO_ONE,
-        CONVERSATION_PROTOCOL.MLS,
-        conversationId,
-        groupId,
-      );
+      const mlsConversation = createConversationForTest({
+        conversationType: CONVERSATION_TYPE.ONE_TO_ONE,
+        protocol: CONVERSATION_PROTOCOL.MLS,
+        conversationId: conversationId,
+        groupId: groupId,
+      });
 
       const incomingCall = new Call(
         userId,
@@ -1606,7 +1491,7 @@ describe('CallingRepository', () => {
         CONV_TYPE.ONEONONE,
         selfParticipant,
         CALL_TYPE.NORMAL,
-        buildMediaDevicesHandler(),
+        createMediaDevicesHandlerForTest(),
       );
 
       vi.spyOn(callingRepository, 'pushClients').mockResolvedValueOnce(true);
@@ -1619,8 +1504,8 @@ describe('CallingRepository', () => {
     });
 
     it('does not answer an incoming call when microphone acquisition fails', async () => {
-      const conversation = createConversation();
-      const selfParticipant = createSelfParticipant();
+      const conversation = createConversationForTest();
+      const selfParticipant = createSelfParticipantForTest();
       const userId = {domain: '', id: ''};
 
       const incomingCall = new Call(
@@ -1629,7 +1514,7 @@ describe('CallingRepository', () => {
         CONV_TYPE.CONFERENCE,
         selfParticipant,
         CALL_TYPE.NORMAL,
-        buildMediaDevicesHandler(),
+        createMediaDevicesHandlerForTest(),
       );
 
       incomingCall.state(CALL_STATE.INCOMING);
@@ -1651,8 +1536,8 @@ describe('CallingRepository', () => {
     });
 
     it('answers an incoming video call when camera acquisition fails', async () => {
-      const conversation = createConversation();
-      const selfParticipant = createSelfParticipant();
+      const conversation = createConversationForTest();
+      const selfParticipant = createSelfParticipantForTest();
       const userId = {domain: '', id: ''};
 
       const incomingCall = new Call(
@@ -1661,7 +1546,7 @@ describe('CallingRepository', () => {
         CONV_TYPE.CONFERENCE,
         selfParticipant,
         CALL_TYPE.VIDEO,
-        buildMediaDevicesHandler(),
+        createMediaDevicesHandlerForTest(),
       );
 
       incomingCall.state(CALL_STATE.INCOMING);
@@ -1681,8 +1566,8 @@ describe('CallingRepository', () => {
     });
 
     it('shows the microphone error when answering fails because microphone acquisition fails', async () => {
-      const conversation = createConversation();
-      const selfParticipant = createSelfParticipant();
+      const conversation = createConversationForTest();
+      const selfParticipant = createSelfParticipantForTest();
       const userId = {domain: '', id: ''};
 
       const incomingCall = new Call(
@@ -1691,7 +1576,7 @@ describe('CallingRepository', () => {
         CONV_TYPE.CONFERENCE,
         selfParticipant,
         CALL_TYPE.NORMAL,
-        buildMediaDevicesHandler(),
+        createMediaDevicesHandlerForTest(),
       );
 
       incomingCall.state(CALL_STATE.INCOMING);
@@ -1727,15 +1612,18 @@ describe('CallingRepository', () => {
     ])(
       'answers a meeting call with camera $cameraEnabled and microphone $microphoneEnabled',
       async ({cameraEnabled, microphoneEnabled, callType, mute}) => {
-        const conversation = createConversation(CONVERSATION_TYPE.REGULAR, CONVERSATION_PROTOCOL.MLS);
+        const conversation = createConversationForTest({
+          conversationType: CONVERSATION_TYPE.REGULAR,
+          protocol: CONVERSATION_PROTOCOL.MLS,
+        });
         conversation.groupConversationType(GROUP_CONVERSATION_TYPE.MEETING);
         const incomingCall = new Call(
           {domain: '', id: ''},
           conversation,
           CONV_TYPE.CONFERENCE_MLS,
-          createSelfParticipant(),
+          createSelfParticipantForTest(),
           CALL_TYPE.VIDEO,
-          buildMediaDevicesHandler(),
+          createMediaDevicesHandlerForTest(),
           true,
         );
         incomingCall.state(CALL_STATE.INCOMING);
@@ -1848,35 +1736,35 @@ describe('CallingRepository', () => {
 
   describe('joinedCall', () => {
     it('only exposes the current active call', () => {
-      const selfParticipant = createSelfParticipant();
+      const selfParticipant = createSelfParticipantForTest();
       const userId = {domain: '', id: ''};
       const incomingCall = new Call(
         userId,
-        createConversation(),
+        createConversationForTest(),
         CONV_TYPE.CONFERENCE,
         selfParticipant,
         CALL_TYPE.NORMAL,
-        buildMediaDevicesHandler(),
+        createMediaDevicesHandlerForTest(),
       );
       incomingCall.state(CALL_STATE.INCOMING);
 
       const activeCall = new Call(
         userId,
-        createConversation(),
+        createConversationForTest(),
         CONV_TYPE.CONFERENCE,
         selfParticipant,
         CALL_TYPE.NORMAL,
-        buildMediaDevicesHandler(),
+        createMediaDevicesHandlerForTest(),
       );
       activeCall.state(CALL_STATE.MEDIA_ESTAB);
 
       const declinedCall = new Call(
         userId,
-        createConversation(),
+        createConversationForTest(),
         CONV_TYPE.CONFERENCE,
         selfParticipant,
         CALL_TYPE.NORMAL,
-        buildMediaDevicesHandler(),
+        createMediaDevicesHandlerForTest(),
       );
       declinedCall.state(CALL_STATE.INCOMING);
       declinedCall.reason(REASON.STILL_ONGOING);
@@ -1899,10 +1787,10 @@ describe('CallingRepository', () => {
       repository: CallingRepository;
       conversation: Conversation;
     } => {
-      const conversation = createConversation(
-        isOneToOne ? CONVERSATION_TYPE.ONE_TO_ONE : CONVERSATION_TYPE.REGULAR,
-        protocol,
-      );
+      const conversation = createConversationForTest({
+        conversationType: isOneToOne ? CONVERSATION_TYPE.ONE_TO_ONE : CONVERSATION_TYPE.REGULAR,
+        protocol: protocol,
+      });
       const eventRepository = {injectEvent: vi.fn()};
       const {repository, callState} = createCallingRepositoryForTest({
         conversationState: {
@@ -1921,9 +1809,9 @@ describe('CallingRepository', () => {
           {id: createUuid(), domain: ''},
           conversation,
           conversationType,
-          createSelfParticipant(),
+          createSelfParticipantForTest(),
           CALL_TYPE.NORMAL,
-          buildMediaDevicesHandler(),
+          createMediaDevicesHandlerForTest(),
         );
       };
       const call = createCall();
@@ -2055,15 +1943,15 @@ describe('CallingRepository', () => {
 
   describe('getCallMediaStream', () => {
     it('returns cached mediastream for self user if set', async () => {
-      const selfParticipant = createSelfParticipant();
+      const selfParticipant = createSelfParticipantForTest();
       const userId = {domain: '', id: ''};
       const call = new Call(
         userId,
-        createConversation(),
+        createConversationForTest(),
         CONV_TYPE.CONFERENCE,
         selfParticipant,
         CALL_TYPE.NORMAL,
-        buildMediaDevicesHandler(),
+        createMediaDevicesHandlerForTest(),
       );
 
       const audioTrack = createAudioTrackForCallingRepositoryTest();
@@ -2090,14 +1978,14 @@ describe('CallingRepository', () => {
     });
 
     it('asks only once for mediastream when queried multiple times', () => {
-      const selfParticipant = createSelfParticipant();
+      const selfParticipant = createSelfParticipantForTest();
       const call = new Call(
         {domain: '', id: ''},
-        createConversation(),
+        createConversationForTest(),
         CONV_TYPE.CONFERENCE,
         selfParticipant,
         CALL_TYPE.NORMAL,
-        buildMediaDevicesHandler(),
+        createMediaDevicesHandlerForTest(),
       );
       const audioTrack = createAudioTrackForCallingRepositoryTest();
       const selfMediaStream = new MediaStream([audioTrack]);
@@ -2118,14 +2006,14 @@ describe('CallingRepository', () => {
     });
 
     it('requests only audio when camera is already cached', async () => {
-      const selfParticipant = createSelfParticipant();
+      const selfParticipant = createSelfParticipantForTest();
       const call = new Call(
         {domain: '', id: ''},
-        createConversation(),
+        createConversationForTest(),
         CONV_TYPE.CONFERENCE,
         selfParticipant,
         CALL_TYPE.NORMAL,
-        buildMediaDevicesHandler(),
+        createMediaDevicesHandlerForTest(),
       );
 
       const videoTrack = createVideoTrackForCallingRepositoryTest();
@@ -2150,14 +2038,14 @@ describe('CallingRepository', () => {
     });
 
     it('requests only camera when audio is already cached', async () => {
-      const selfParticipant = createSelfParticipant();
+      const selfParticipant = createSelfParticipantForTest();
       const call = new Call(
         {domain: '', id: ''},
-        createConversation(),
+        createConversationForTest(),
         CONV_TYPE.CONFERENCE,
         selfParticipant,
         CALL_TYPE.NORMAL,
-        buildMediaDevicesHandler(),
+        createMediaDevicesHandlerForTest(),
       );
 
       const audioTrack = createAudioTrackForCallingRepositoryTest();
@@ -2213,10 +2101,10 @@ describe('CallingRepository', () => {
     };
 
     beforeEach(() => {
-      const conversation = createConversation();
+      const conversation = createConversationForTest();
       conversation.id = conversationId;
 
-      const selfParticipant = createSelfParticipant();
+      const selfParticipant = createSelfParticipantForTest();
 
       const user = new User(userId, '', translateForTest);
 
@@ -2228,7 +2116,7 @@ describe('CallingRepository', () => {
         CONV_TYPE.CONFERENCE,
         selfParticipant,
         CALL_TYPE.NORMAL,
-        buildMediaDevicesHandler(),
+        createMediaDevicesHandlerForTest(),
       );
 
       call.participants.push(remoteParticipant);
@@ -2368,11 +2256,11 @@ describe('CallingRepository', () => {
     it('ignores falsy parsed active speakers', () => {
       const call = new Call(
         requireValueForTest(callingRepository['selfUser']).qualifiedId,
-        createConversation(),
+        createConversationForTest(),
         CONV_TYPE.CONFERENCE,
-        createSelfParticipant(),
+        createSelfParticipantForTest(),
         CALL_TYPE.NORMAL,
-        buildMediaDevicesHandler(),
+        createMediaDevicesHandlerForTest(),
       );
       const setActiveSpeakers = vi.spyOn(call, 'setActiveSpeakers');
       vi.spyOn(callingRepository, 'findCall').mockReturnValue(call);
@@ -2386,17 +2274,17 @@ describe('CallingRepository', () => {
 
   describe('stopMediaSource', () => {
     it('releases media streams', () => {
-      const selfParticipant = createSelfParticipant();
+      const selfParticipant = createSelfParticipantForTest();
       vi.spyOn(selfParticipant, 'releaseAudioStream');
       vi.spyOn(selfParticipant, 'releaseVideoStream');
 
       const call = new Call(
         {domain: '', id: ''},
-        createConversation(),
+        createConversationForTest(),
         0,
         selfParticipant,
         CALL_TYPE.NORMAL,
-        buildMediaDevicesHandler(),
+        createMediaDevicesHandlerForTest(),
       );
       vi.spyOn(callingRepository['callState'], 'joinedCall').mockImplementation(
         ko.pureComputed<Call | undefined>(() => {
@@ -2420,15 +2308,15 @@ describe('CallingRepository', () => {
     let conv: Conversation;
     let call: Call;
     beforeEach(() => {
-      selfParticipant = createSelfParticipant();
-      conv = createConversation();
+      selfParticipant = createSelfParticipantForTest();
+      conv = createConversationForTest();
       call = new Call(
         {domain: '', id: ''},
         conv,
         CONV_TYPE.CONFERENCE,
         selfParticipant,
         CALL_TYPE.NORMAL,
-        buildMediaDevicesHandler(),
+        createMediaDevicesHandlerForTest(),
       );
     });
 
@@ -2748,7 +2636,7 @@ describe('CallingRepository ISO', () => {
         sendIncomingSetup: async (setupReceivedAt: number) => {
           await callingRepo.onCallEvent(
             {
-              content: {resp: false, sessid: 'test-session', sdp: '', type: CALL_MESSAGE_TYPE.SETUP, version: '3.0'},
+              content: {resp: false, type: CALL_MESSAGE_TYPE.SETUP, version: '3.0'},
               conversation: conversation.id,
               from: createUuid(),
               sender: createUuid(),
@@ -2986,7 +2874,7 @@ describe.skip('E2E audio call', () => {
   });
 
   it('calls and connect with the remote user', async () => {
-    const conversation = createConversation();
+    const conversation = createConversationForTest();
     await client.startCall(conversation);
     await callConnected;
 
@@ -3010,7 +2898,7 @@ describe.skip('E2E audio call', () => {
   });
 
   it('answers an incoming call and connect with the remote peer', async () => {
-    const conversationId = createConversation().qualifiedId;
+    const conversationId = createConversationForTest().qualifiedId;
     const NO_MEETING = 0;
     wCall.start(remoteWuser, conversationId.id, CALL_TYPE.NORMAL, CONV_TYPE.ONEONONE, 0, NO_MEETING);
     await callConnected;
@@ -3322,6 +3210,8 @@ describe('central acquire call media flow', () => {
         {} as any,
         {} as any,
         callState,
+        undefined,
+        createCoreTestFixture({backendFeatures: {isFederated: false}}),
       );
     });
 
@@ -3437,7 +3327,7 @@ describe('central acquire call media flow', () => {
 
   it('stops acquired media when the call ends during acquisition', async () => {
     const repositoryTestApi = callingRepository as unknown as CallingRepositoryTestApi;
-    const selfParticipant = createSelfParticipant();
+    const selfParticipant = createSelfParticipantForTest();
     activeCall.state(CALL_STATE.MEDIA_ESTAB);
 
     const audioTrack = {
@@ -3972,6 +3862,8 @@ describe('set background effect', () => {
         {} as any,
         {} as any,
         callState,
+        undefined,
+        createCoreTestFixture({backendFeatures: {isFederated: false}}),
       );
     });
 

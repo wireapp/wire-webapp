@@ -17,6 +17,8 @@
  *
  */
 
+import '../../util/test/mock/wireEnvMock';
+
 import {MeetingRecurrenceFrequency} from '../../apiClient/meetings/meetingRecurrence';
 import {maybe} from 'true-myth';
 

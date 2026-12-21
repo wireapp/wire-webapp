@@ -16,6 +16,8 @@
  * along with this program. If not, see http://www.gnu.org/licenses/.
  *
  */
+import '../../../../../../../test/vitest/reactCleanupTestSetup';
+import '../../../../../../../test/vitest/webappLegacyTestSetup';
 
 import {render, screen} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -29,7 +31,8 @@ import {User} from '../../../../../repositories/entity/user/user';
 import {TeamState} from '../../../../../repositories/team/teamState';
 import {Config} from '../../../../../config';
 import {Core} from '../../../../../service/coreSingleton';
-import {withThemeAndRootContext} from '../../../../../auth/util/test/testUtil';
+import {ThemeProvider} from '../../../../../uiKit/identity/theme/theme';
+
 import {
   createRootContextValueForTest,
   createRootProviderWrapperForTest,
@@ -123,24 +126,29 @@ function renderConversationTabs(
 ): ReturnType<typeof render> {
   return render(
     <div id="wire-app">
-      {withThemeAndRootContext(
-        <ConversationTabs
-          unreadConversations={[]}
-          favoriteConversations={[]}
-          archivedConversations={[]}
-          groupConversations={[]}
-          directConversations={[]}
-          channelConversations={[]}
-          draftConversations={[]}
-          conversationRepository={conversationRepository}
-          onChangeTab={vi.fn()}
-          currentTab={SidebarTabs.RECENT}
-          onClickPreferences={vi.fn()}
-          showNotificationsBadge={false}
-          selfUser={selfUser}
-        />,
-        rootProviderWrapper,
-      )}
+      {
+        <ThemeProvider>
+          {rootProviderWrapper({
+            children: (
+              <ConversationTabs
+                unreadConversations={[]}
+                favoriteConversations={[]}
+                archivedConversations={[]}
+                groupConversations={[]}
+                directConversations={[]}
+                channelConversations={[]}
+                draftConversations={[]}
+                conversationRepository={conversationRepository}
+                onChangeTab={vi.fn()}
+                currentTab={SidebarTabs.RECENT}
+                onClickPreferences={vi.fn()}
+                showNotificationsBadge={false}
+                selfUser={selfUser}
+              />
+            ),
+          })}
+        </ThemeProvider>
+      }
     </div>,
   );
 }

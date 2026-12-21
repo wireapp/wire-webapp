@@ -15,6 +15,10 @@
  * You should have received a copy of the GNU General Public License
  * along with this program. If not, see http://www.gnu.org/licenses/.
  */
+import '../../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+import '../../../../../test/vitest/reactActTestSetup';
 
 import {act, cleanup, render} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
@@ -34,7 +38,7 @@ import {
   createRootProviderWrapperForTest,
 } from '../../../page/testSupport/rootContextTestSupport';
 import type {MainViewModel} from '../../../viewModel/mainViewModel';
-import {buildMediaDevicesHandler} from '../../../auth/util/test/testUtil';
+import {createMediaDevicesHandlerForTest} from '../../../repositories/media/testSupport/mediaDevicesHandlerTestSupport';
 import {translateForTest} from '../../../util/test/translateForTest';
 import {registerCallCanvasContextForTest} from '../../../util/test/mock/callCanvas.mock';
 import {createUuid} from '../../../util/uuid';
@@ -51,7 +55,7 @@ const createCall = (type: CONVERSATION_TYPE, groupConversationType?: GROUP_CONVE
     0,
     new Participant(selfUser, createUuid()),
     CALL_TYPE.NORMAL,
-    buildMediaDevicesHandler(),
+    createMediaDevicesHandlerForTest(),
   );
   conversation.type(type);
   if (groupConversationType) {

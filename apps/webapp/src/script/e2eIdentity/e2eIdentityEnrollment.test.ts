@@ -17,6 +17,12 @@
  *
  */
 
+import '../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+
+import '../../../test/vitest/reactTestSetup';
+
 import {waitFor} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, type MockInstance, vi} from 'vitest';
 import {CredentialType} from '@wireapp/core-crypto';

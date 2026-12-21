@@ -1,13 +1,26 @@
+import '../../../../../test/vitest/testIdAttributeTestSetup';
+
+import '../../../../../test/vitest/intersectionObserverTestSetup';
+
+import '../../../util/test/mock/wireEnvMock';
+
+import 'core-js/full/reflect';
+
+import '../../../../../test/vitest/reactTestSetup';
+import '@testing-library/jest-dom/vitest';
+
 import {CONVERSATION_PROTOCOL, FEATURE_STATUS} from '../../../apiClient/team/feature/featureList.types';
 import {TeamState} from '../../../repositories/team/teamState';
 import ko from 'knockout';
 import {GroupCreationModal} from './groupCreationModal';
-import {act, getByRole} from '@testing-library/react';
+import {act, getByRole, render} from '@testing-library/react';
+import {IntlProvider} from 'react-intl';
+import {Provider} from 'react-redux';
+import {HashRouter} from 'react-router';
 import {UserState} from '../../../repositories/user/userState';
 import {User} from '../../../repositories/entity/user/user';
 import {amplify} from 'amplify';
 import {WebAppEvents} from '../../../webAppEvents';
-import {mountComponent} from '../../../auth/util/test/testUtil';
 import {mockStoreFactory} from '../../../auth/util/test/mockStoreFactory';
 import {initialRootState} from '../../../auth/module/reducer';
 import type {RecursivePartial} from '../../../commons/util/typeUtil';
@@ -17,6 +30,9 @@ import {createRootContextValueForTest} from '../../../page/testSupport/rootConte
 import {RootProvider} from '../../../page/rootProvider';
 import type {MainViewModel} from '../../../viewModel/mainViewModel';
 import {describe, expect, it} from 'vitest';
+import {ThemeProvider} from '../../../uiKit/identity/theme/theme';
+import en from '../../../../i18n/en-US.json';
+import {setStrings} from '../../../util/localizerUtil/translate';
 
 type TeamStateDateSet = {
   isAppsEnabled: boolean;
@@ -113,20 +129,30 @@ describe('GroupCreationModal', () => {
       });
 
       // Act
-      const {getByTestId} = mountComponent(
-        <RootProvider value={rootContextValue}>
-          <GroupCreationModal userState={mockUserState} teamState={mockTeamState as TeamState} />
-        </RootProvider>,
-        mockStoreFactory()({
-          ...initialRootState,
-          authState: {
-            account: {
-              email: '',
-              name: '',
-              password: '',
+      setStrings({en});
+      const {getByTestId} = render(
+        <Provider
+          store={mockStoreFactory()({
+            ...initialRootState,
+            authState: {
+              account: {
+                email: '',
+                name: '',
+                password: '',
+              },
             },
-          },
-        }),
+          })}
+        >
+          <HashRouter>
+            <ThemeProvider>
+              <IntlProvider locale="en" messages={en}>
+                <RootProvider value={rootContextValue}>
+                  <GroupCreationModal userState={mockUserState} teamState={mockTeamState as TeamState} />
+                </RootProvider>
+              </IntlProvider>
+            </ThemeProvider>
+          </HashRouter>
+        </Provider>,
       );
 
       act(() => {

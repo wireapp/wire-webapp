@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../../test/vitest/webappLegacyTestSetup';
+
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import type {FireAndForgetInvoker} from '@enormora/fire-and-forget';
 import {afterEach, describe, expect, it, type Mock, vi} from 'vitest';
@@ -931,18 +933,24 @@ describe('MeetingStoreRoot', () => {
     });
   });
 
-  it('mounts one Prep modal for an active session even when Meetings is disabled, then removes it on close', () => {
-    renderMeetingStoreRoot({isMeetingsFeatureEnabled: false});
+  it('mounts one Prep modal for an active session even when Meetings is disabled, then removes it on close', async () => {
+    const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+    renderMeetingStoreRoot({fireAndForgetInvoker, isMeetingsFeatureEnabled: false});
+
+    await act(async () => {
+      await fireAndForgetInvoker.waitUntilAllSettled();
+    });
 
     expect(screen.queryByTestId('meeting-prep-modal')).toBeNull();
 
-    act(() => {
+    await act(async () => {
       useMeetingPrepModal.getState().open({
         meetingTitle: 'Weekly sync',
         meetingStartTime: '2026-06-16T10:00:00.000Z',
         qualifiedMeetingId: meetingId,
         qualifiedConversationId: conversationId,
       });
+      await fireAndForgetInvoker.waitUntilAllSettled();
     });
 
     expect(screen.getAllByTestId('meeting-prep-modal')).toHaveLength(1);
@@ -954,16 +962,22 @@ describe('MeetingStoreRoot', () => {
     expect(screen.queryByTestId('meeting-prep-modal')).toBeNull();
   });
 
-  it('keeps the Prep modal mounted when the view changes', () => {
-    const {rerender} = renderMeetingStoreRoot();
+  it('keeps the Prep modal mounted when the view changes', async () => {
+    const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+    const {rerender} = renderMeetingStoreRoot({fireAndForgetInvoker});
 
-    act(() => {
+    await act(async () => {
+      await fireAndForgetInvoker.waitUntilAllSettled();
+    });
+
+    await act(async () => {
       useMeetingPrepModal.getState().open({
         meetingTitle: 'Weekly sync',
         meetingStartTime: '2026-06-16T10:00:00.000Z',
         qualifiedMeetingId: meetingId,
         qualifiedConversationId: conversationId,
       });
+      await fireAndForgetInvoker.waitUntilAllSettled();
     });
 
     const modal = screen.getByTestId('meeting-prep-modal');

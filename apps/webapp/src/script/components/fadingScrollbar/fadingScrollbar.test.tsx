@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../../test/vitest/reactActTestSetup';
+
 import {act, cleanup, fireEvent, render} from '@testing-library/react';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {noop} from 'noop-esm';

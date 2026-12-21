@@ -17,6 +17,8 @@
  *
  */
 
+import '../../../util/test/mock/wireEnvMock';
+
 import {UserActionCreator} from './creator/userActionCreator';
 
 import {mockStoreFactory} from '../../util/test/mockStoreFactory';

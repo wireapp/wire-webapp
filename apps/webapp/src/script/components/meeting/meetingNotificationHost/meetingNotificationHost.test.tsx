@@ -17,6 +17,11 @@
  *
  */
 
+import 'core-js/full/reflect';
+import '@testing-library/jest-dom/vitest';
+
+import '../../../../../test/vitest/reactTestSetup';
+
 import {fireEvent, render, screen, type RenderResult} from '@testing-library/react';
 import {afterAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import type {QualifiedId} from '../../../apiClient/user/qualifiedId';

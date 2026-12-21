@@ -17,6 +17,17 @@
  *
  */
 
+import '../../../../../../test/vitest/testIdAttributeTestSetup';
+
+import '../../../../../../test/vitest/intersectionObserverTestSetup';
+
+import 'core-js/full/reflect';
+
+import '../../../../util/test/mock/wireEnvMock';
+
+import '../../../../../../test/vitest/reactTestSetup';
+import '@testing-library/jest-dom/vitest';
+
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 import {act, render, screen} from '@testing-library/react';
 

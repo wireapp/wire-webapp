@@ -29,11 +29,10 @@ import {
   driveBulkDownloadFeatureToggleName,
   driveBulkRestoreFeatureToggleName,
   driveBulkActionProgressFeatureToggleName,
-  driveOffboardingFeatureToggleName,
   markAsUnreadFeatureToggleName,
   pendingOnboardingStatusFeatureToggleName,
-  troubleshooterFeatureToggleName,
   sendCallLogsFeatureToggleName,
+  pendingOfflineMessagesFeatureToggleName,
   minimizeSelfViewFeatureToggleName,
   connectionQualityFeatureToggleName,
   startupFeatureToggleNames,
@@ -50,11 +49,10 @@ const featureToggleNamesWithDedicatedExistenceTests = [
   driveBulkDownloadFeatureToggleName,
   driveBulkRestoreFeatureToggleName,
   driveBulkActionProgressFeatureToggleName,
-  driveOffboardingFeatureToggleName,
   markAsUnreadFeatureToggleName,
   pendingOnboardingStatusFeatureToggleName,
-  troubleshooterFeatureToggleName,
   sendCallLogsFeatureToggleName,
+  pendingOfflineMessagesFeatureToggleName,
   minimizeSelfViewFeatureToggleName,
   connectionQualityFeatureToggleName,
 ] as const;
@@ -93,17 +91,6 @@ describe('startupFeatureToggles', function () {
     expect(previewDefaultEnabledStartupFeatureToggleNames).not.toContain('persistent-browser-logs');
   });
 
-  it('keeps existing Shared Drives behind explicit opt-in when team Cells is disabled', () => {
-    const disabled = createStartupFeatureTogglesFromLocationSearch('');
-    const enabled = createStartupFeatureTogglesFromLocationSearch(
-      `?enabled-features=${driveOffboardingFeatureToggleName}`,
-    );
-
-    expect(disabled.isFeatureToggleEnabled(driveOffboardingFeatureToggleName)).toBe(false);
-    expect(previewDefaultEnabledStartupFeatureToggleNames).toContain(driveOffboardingFeatureToggleName);
-    expect(enabled.isFeatureToggleEnabled(driveOffboardingFeatureToggleName)).toBe(true);
-  });
-
   it('keeps persistent browser logs disabled for release and preview builds and preserves explicit opt-in alongside other toggles', () => {
     const disabled = createStartupFeatureTogglesFromLocationSearch('');
     const enabled = createStartupFeatureTogglesFromLocationSearch(
@@ -113,6 +100,15 @@ describe('startupFeatureToggles', function () {
     expect(disabled.enabledFeatureToggleNames).toEqual([]);
     expect(enabled.enabledFeatureToggleNames).toEqual([markAsUnreadFeatureToggleName]);
     expect(previewDefaultEnabledStartupFeatureToggleNames).not.toContain('persistent-browser-logs');
+  });
+
+  it('keeps the outbox disabled by default and allows explicit opt-in', () => {
+    const disabled = createStartupFeatureTogglesFromLocationSearch('');
+    const enabled = createStartupFeatureTogglesFromLocationSearch('?enabled-features=pending-offline-messages');
+
+    expect(disabled.isFeatureToggleEnabled(pendingOfflineMessagesFeatureToggleName)).toBe(false);
+    expect(enabled.isFeatureToggleEnabled(pendingOfflineMessagesFeatureToggleName)).toBe(true);
+    expect(previewDefaultEnabledStartupFeatureToggleNames).not.toContain(pendingOfflineMessagesFeatureToggleName);
   });
 
   it('keeps Mark as unread disabled by default for release builds and allows explicit opt-in', () => {
@@ -149,12 +145,6 @@ describe('startupFeatureToggles', function () {
     expect(startupFeatureToggles.enabledFeatureToggleNames).toEqual([]);
   });
 
-  it('keeps the troubleshooter disabled by default', () => {
-    const toggles = createStartupFeatureTogglesFromLocationSearch('');
-
-    expect(toggles.isFeatureToggleEnabled(troubleshooterFeatureToggleName)).toBe(false);
-  });
-
   it('keeps self-view minimization disabled by default and enables it via the startup URL', () => {
     const disabled = createStartupFeatureTogglesFromLocationSearch('');
     expect(disabled.isFeatureToggleEnabled(minimizeSelfViewFeatureToggleName)).toBe(false);
@@ -164,14 +154,6 @@ describe('startupFeatureToggles', function () {
     );
     expect(enabled.isFeatureToggleEnabled(minimizeSelfViewFeatureToggleName)).toBe(true);
     expect(enabled.enabledFeatureToggleNames).toEqual([minimizeSelfViewFeatureToggleName]);
-  });
-
-  it('enables the troubleshooter when selected in developer settings', () => {
-    const toggles = createStartupFeatureTogglesFromLocationSearch(
-      `?${startupFeatureToggleQueryParameterName}=${troubleshooterFeatureToggleName}`,
-    );
-
-    expect(toggles.isFeatureToggleEnabled(troubleshooterFeatureToggleName)).toBe(true);
   });
 
   it('keeps sending call logs disabled by default and enables it through developer settings', () => {
@@ -324,11 +306,10 @@ describe('startupFeatureToggles', function () {
       driveBulkDownloadFeatureToggleName,
       driveBulkRestoreFeatureToggleName,
       driveBulkActionProgressFeatureToggleName,
-      driveOffboardingFeatureToggleName,
       markAsUnreadFeatureToggleName,
       pendingOnboardingStatusFeatureToggleName,
-      troubleshooterFeatureToggleName,
       sendCallLogsFeatureToggleName,
+      pendingOfflineMessagesFeatureToggleName,
       minimizeSelfViewFeatureToggleName,
       connectionQualityFeatureToggleName,
     ]);

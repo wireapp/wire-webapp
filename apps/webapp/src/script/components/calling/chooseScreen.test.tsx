@@ -17,6 +17,13 @@
  *
  */
 
+import '../../util/test/mock/wireEnvMock';
+import '@testing-library/jest-dom/vitest';
+
+import 'core-js/full/reflect';
+
+import '../../../../test/vitest/reactTestSetup';
+
 import {
   render,
   fireEvent,

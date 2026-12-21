@@ -24,8 +24,8 @@ import {
   hasExpectedWireBuildsWebappFields,
   selectHelmChartVersion,
   validateProductionDistributionManifest,
-} from './productionDistribution';
-import type {WireBuildsWebappFields} from './productionDistribution';
+} from './productionDistribution.ts';
+import type {WireBuildsWebappFields} from './productionDistribution.ts';
 import {describe, expect, it} from 'vitest';
 
 const expectedProductionTag = '2026-07-15.1-production';
