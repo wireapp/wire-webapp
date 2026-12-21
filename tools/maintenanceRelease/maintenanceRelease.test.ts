@@ -25,7 +25,7 @@ import {
   validateMaintenanceDistributionManifest,
   validateMaintenanceWireBuildsBranch,
   validateMaintenanceWireBuildsMetadata,
-} from './maintenanceRelease';
+} from './maintenanceRelease.ts';
 import {describe, expect, it} from 'vitest';
 
 const maintenanceTag = 'v1.1.0-airgap-a-maintenance.1';

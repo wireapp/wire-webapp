@@ -21,7 +21,10 @@ import nodeAssert from 'node:assert';
 
 import {isUndefined} from '@sindresorhus/is';
 
-import {formatTranslationPlaceholderMismatch, validateTranslationPlaceholders} from './translationPlaceholderValidator';
+import {
+  formatTranslationPlaceholderMismatch,
+  validateTranslationPlaceholders,
+} from './translationPlaceholderValidator.ts';
 import {describe, expect, it} from 'vitest';
 
 describe('validateTranslationPlaceholders', () => {

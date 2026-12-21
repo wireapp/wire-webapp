@@ -28,8 +28,8 @@ import {
   findTestableProjects,
   runProjectTestReports,
   sanitizeProjectNameForFileName,
-} from './generateUnitTestReports';
-import type {ProjectTestResult, ReportSettings, TestableProject} from './generateUnitTestReports';
+} from './generateUnitTestReports.ts';
+import type {ProjectTestResult, ReportSettings, TestableProject} from './generateUnitTestReports.ts';
 import {describe, expect, it} from 'vitest';
 
 const reportSettings: ReportSettings = {

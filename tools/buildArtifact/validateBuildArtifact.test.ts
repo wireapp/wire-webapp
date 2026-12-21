@@ -17,7 +17,7 @@
  *
  */
 
-import {formatBuildArtifactMetadataOutputs} from './buildArtifactMetadataOutput';
+import {formatBuildArtifactMetadataOutputs} from './buildArtifactMetadataOutput.ts';
 import type {BuildMetadata} from '../../apps/server/configuration/buildMetadata.ts';
 import {describe, expect, it} from 'vitest';
 
