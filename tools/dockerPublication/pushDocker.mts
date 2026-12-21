@@ -19,7 +19,7 @@
  *
  */
 
-import {isPlainObject} from '@sindresorhus/is';
+import {isError, isNonEmptyString, isPlainObject, isString} from '@sindresorhus/is';
 import dotenv from 'dotenv';
 
 import {spawnSync, type SpawnSyncOptions} from 'node:child_process';
@@ -94,7 +94,7 @@ function readConfigurationVersion(options: ConfigurationVersionOptions): string 
   try {
     configurationManifestContents = readFile(configurationManifestPath, 'utf8');
   } catch (error: unknown) {
-    const errorMessage = error instanceof Error ? error.message : String(error);
+    const errorMessage = isError(error) ? error.message : String(error);
     throw new Error(`Failed to read WebApp configuration manifest at ${configurationManifestPath}: ${errorMessage}`, {
       cause: error,
     });
@@ -113,14 +113,14 @@ function readConfigurationVersion(options: ConfigurationVersionOptions): string 
       ? parsedConfigurationManifest.dependencies
       : undefined;
   const configurationDependency = configurationDependencies?.[configurationEntry];
-  if (typeof configurationDependency !== 'string') {
+  if (!isString(configurationDependency)) {
     throw new Error(
       `WebApp configuration manifest is missing dependency ${configurationEntry}: ${configurationManifestPath}`,
     );
   }
 
   const configurationVersion = configurationDependency.split('#')[1];
-  if (typeof configurationVersion !== 'string' || configurationVersion.length === 0) {
+  if (!isNonEmptyString(configurationVersion)) {
     throw new Error(
       `WebApp configuration dependency ${configurationEntry} must include a non-empty Git reference after #: ${configurationManifestPath}`,
     );
@@ -202,7 +202,7 @@ function requireDockerBuildPaths(dockerContextPath: string, dockerfilePath: stri
 }
 
 function writeImageTag(outputPath: string, imageTag: string): void {
-  if (outputPath === '') {
+  if (!isNonEmptyString(outputPath)) {
     return;
   }
 
@@ -214,6 +214,7 @@ function runDockerPublication(options: DockerPublicationOptions): string {
   const {runProcess: executeProcess = runProcess, writeFile = writeImageTag, readFile = readFileSync} = dependencies;
   const versionTag = commandLineArguments[0].replace('/', '-');
   const uniqueTagOut = commandLineArguments[1] || '';
+  const publishReleaseAlias = !commandLineArguments.includes('--immutable-only');
   const releaseCommitArgumentIndex = 2;
   const commandLineCommitSha = commandLineArguments[releaseCommitArgumentIndex]?.startsWith('--')
     ? undefined
@@ -268,7 +269,10 @@ function runDockerPublication(options: DockerPublicationOptions): string {
     return uniqueImageTag;
   }
 
-  containerImageTags.push(`${repository}:${versionTag}`);
+  if (publishReleaseAlias) {
+    containerImageTags.push(`${repository}:${versionTag}`);
+  }
+
   containerImageTags.push(`${repository}:${uniqueImageTag}`);
 
   const dockerUsername = environment.DOCKER_USERNAME;

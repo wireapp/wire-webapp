@@ -20,10 +20,12 @@
 import assert from 'node:assert';
 import {execFileSync, spawnSync} from 'node:child_process';
 import type {SpawnSyncOptions} from 'node:child_process';
-import {chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
+
+import {isString} from '@sindresorhus/is';
 
 import {
   createUniqueImageTag,
@@ -34,15 +36,18 @@ import {
   selectWebAppConfigurationEntry,
   selectReleaseCommit,
 } from './pushDocker.mts';
+import {isDefined} from 'ts-extras';
 import {describe, expect, it} from 'vitest';
 
 type DockerPublicationShellExecutionOptions = {
   readonly existingImmutableImage: boolean;
   readonly productionTag?: string;
+  readonly maintenanceAliasState?: 'missing' | 'matching' | 'different' | 'registry-error';
 };
 
 type DockerPublicationShellExecution = {
   readonly exitStatus: number | null;
+  readonly standardOutput: string;
   readonly standardError: string;
   readonly dockerCalls: string;
   readonly githubOutput: string;
@@ -58,6 +63,7 @@ function runDockerPublicationShell(options: DockerPublicationShellExecutionOptio
   const selectedReleaseManifestPath = path.join(selectedReleaseDirectory, 'apps/webapp/app-config/package.json');
   const dockerCallLogPath = path.join(temporaryDirectory, 'docker-calls.txt');
   const dockerBuildMarkerPath = path.join(temporaryDirectory, 'docker-build-complete');
+  const maintenanceAliasPushedMarkerPath = path.join(temporaryDirectory, 'maintenance-alias-pushed');
   const githubOutputPath = path.join(temporaryDirectory, 'github-output.txt');
   const imageTagOutputPath = path.join(temporaryDirectory, 'image-tag.txt');
   const fakeDockerPath = path.join(fakeDockerDirectory, 'docker');
@@ -81,11 +87,40 @@ function runDockerPublicationShell(options: DockerPublicationShellExecutionOptio
         '#!/usr/bin/env bash',
         'set -euo pipefail',
         'printf "%s\\n" "$*" >> "${DOCKER_CALL_LOG}"',
-        'if [[ "$1" == "manifest" ]]; then',
-        '  if [[ "${DOCKER_IMAGE_EXISTS}" == "true" || -f "${DOCKER_BUILD_MARKER}" ]]; then',
+        'if [[ "$1" == "manifest" && "${MAINTENANCE_RELEASE:-}" == true ]]; then',
+        '  inspected_reference="${3}"',
+        '  if [[ "${inspected_reference}" == *":${PRODUCTION_TAG}" ]]; then',
+        '    case "${MAINTENANCE_ALIAS_STATE}" in',
+        '      missing)',
+        '        if [[ -f "${MAINTENANCE_ALIAS_PUSHED_MARKER}" ]]; then',
+        '          printf \'{"schemaVersion":2,"config":{"digest":"sha256:matching"},"layers":[]}\\n\'',
+        '          exit 0',
+        '        fi',
+        "        echo 'manifest unknown' >&2",
+        '        exit 1',
+        '        ;;',
+        '      matching) digest="matching" ;;',
+        '      different) digest="different" ;;',
+        "      registry-error) echo 'unauthorized: authentication required' >&2; exit 1 ;;",
+        "      *) echo 'unknown alias state' >&2; exit 1 ;;",
+        '    esac',
+        '    printf \'{"schemaVersion":2,"config":{"digest":"sha256:%s"},"layers":[]}\\n\' "${digest}"',
         '    exit 0',
         '  fi',
+        '  if [[ "${DOCKER_IMAGE_EXISTS}" == "true" || -f "${DOCKER_BUILD_MARKER}" ]]; then',
+        '    printf \'{"schemaVersion":2,"config":{"digest":"sha256:matching"},"layers":[]}\\n\'',
+        '    exit 0',
+        '  fi',
+        "  echo 'manifest unknown' >&2",
         '  exit 1',
+        'fi',
+        'if [[ "$1" == "manifest" ]]; then',
+        '  if [[ "${DOCKER_IMAGE_EXISTS}" == "true" || -f "${DOCKER_BUILD_MARKER}" ]]; then exit 0; fi',
+        '  exit 1',
+        'fi',
+        'if [[ "$1" == "push" && "${MAINTENANCE_RELEASE:-}" == true && "$2" == *":${PRODUCTION_TAG}" ]]; then',
+        '  touch "${MAINTENANCE_ALIAS_PUSHED_MARKER}"',
+        '  exit 0',
         'fi',
         'if [[ "$1" == "build" ]]; then',
         '  touch "${DOCKER_BUILD_MARKER}"',
@@ -108,6 +143,9 @@ function runDockerPublicationShell(options: DockerPublicationShellExecutionOptio
         DOCKER_USERNAME: 'test-user',
         GITHUB_OUTPUT: githubOutputPath,
         PRODUCTION_IMAGE_TAG_OUTPUT_PATH: imageTagOutputPath,
+        MAINTENANCE_ALIAS_PUSHED_MARKER: maintenanceAliasPushedMarkerPath,
+        MAINTENANCE_RELEASE: String(isDefined(options.maintenanceAliasState)),
+        MAINTENANCE_ALIAS_STATE: options.maintenanceAliasState ?? 'missing',
         PRODUCTION_TAG: options.productionTag ?? '2026-07-15.1-production',
         RELEASE_COMMIT_SHA: '1234567890abcdef',
         WIRE_WEBAPP_CONFIG_MANIFEST_PATH: selectedReleaseManifestPath,
@@ -117,17 +155,13 @@ function runDockerPublicationShell(options: DockerPublicationShellExecutionOptio
       },
     });
 
-    if (processResult.status !== 0) {
-      throw new Error(`Production Docker publication script failed: ${processResult.stdout}${processResult.stderr}`);
-    }
-
     return {
       exitStatus: processResult.status,
+      standardOutput: processResult.stdout,
       standardError: processResult.stderr,
-      dockerCalls: readFileSync(dockerCallLogPath, 'utf8'),
-      githubOutput: readFileSync(githubOutputPath, 'utf8'),
-      imageTagOutput:
-        processResult.status === 0 && !options.existingImmutableImage ? readFileSync(imageTagOutputPath, 'utf8') : '',
+      dockerCalls: existsSync(dockerCallLogPath) ? readFileSync(dockerCallLogPath, 'utf8') : '',
+      githubOutput: existsSync(githubOutputPath) ? readFileSync(githubOutputPath, 'utf8') : '',
+      imageTagOutput: existsSync(imageTagOutputPath) ? readFileSync(imageTagOutputPath, 'utf8') : '',
     };
   } finally {
     rmSync(temporaryDirectory, {recursive: true, force: true});
@@ -493,7 +527,7 @@ describe('pushDocker metadata', () => {
     ).toBe(true);
     expect(
       pushEvents.every(event => {
-        return typeof event.commandArguments[1] === 'string';
+        return isString(event.commandArguments[1]);
       }),
     ).toBe(true);
     expect(
@@ -535,6 +569,35 @@ describe('pushDocker metadata', () => {
     expect(processCommands).toHaveLength(8);
   });
 
+  it('can publish only the immutable image tag for maintenance releases', () => {
+    const processCommands: string[][] = [];
+
+    runDockerPublication({
+      commandLineArguments: ['v1.2.2-rc.1', '/tmp/maintenance-image-tag.txt', '--immutable-only'],
+      environment: {
+        DOCKER_PASSWORD: 'secret-password',
+        DOCKER_USERNAME: 'docker-user',
+        PRODUCTION_TAG: 'v1.2.2-rc.1',
+        WIRE_WEBAPP_RELEASE_COMMIT_SHA: '1234567890abcdef',
+      },
+      dependencies: {
+        runProcess(command: string, commandArguments: string[]) {
+          processCommands.push([command, ...commandArguments]);
+        },
+      },
+    });
+
+    const pushedImageReferences = processCommands
+      .filter(command => {
+        return command[1] === 'push';
+      })
+      .map(command => {
+        return command[2];
+      });
+
+    expect(pushedImageReferences).toEqual(['quay.io/wire/webapp:v1.2.2-rc.1-v0.34.9-0-1234567']);
+  });
+
   it('uses the selected release image tag for both reuse and new image creation', () => {
     const expectedImageTag = '2026-07-15.1-production-v0.12.4-0-1234567';
     const immutableImageReference = `quay.io/wire/webapp:${expectedImageTag}`;
@@ -558,6 +621,85 @@ describe('pushDocker metadata', () => {
     expect(buildExecution.dockerCalls).toContain(`push ${immutableImageReference}`);
     expect(buildExecution.imageTagOutput).toBe(expectedImageTag);
     expect(buildExecution.githubOutput).toContain(`docker_image_tag=${expectedImageTag}`);
+  });
+
+  it('reuses an existing maintenance alias only when it matches the immutable image', () => {
+    const maintenanceTag = 'v1.2.2';
+    const expectedImageTag = `${maintenanceTag}-v0.12.4-0-1234567`;
+    const maintenanceExecution = runDockerPublicationShell({
+      existingImmutableImage: true,
+      productionTag: maintenanceTag,
+      maintenanceAliasState: 'matching',
+    });
+
+    expect(maintenanceExecution.exitStatus).toBe(0);
+    expect(maintenanceExecution.dockerCalls).not.toContain('build ');
+    expect(maintenanceExecution.dockerCalls).not.toContain(`push quay.io/wire/webapp:${maintenanceTag}`);
+    expect(maintenanceExecution.githubOutput).toContain(`docker_image_tag=${expectedImageTag}`);
+    expect(maintenanceExecution.dockerCalls).toContain(`manifest inspect quay.io/wire/webapp:${expectedImageTag}`);
+  });
+
+  it('rejects a conflicting maintenance alias without overwriting it', () => {
+    const maintenanceTag = 'v1.2.2';
+    const maintenanceExecution = runDockerPublicationShell({
+      existingImmutableImage: true,
+      productionTag: maintenanceTag,
+      maintenanceAliasState: 'different',
+    });
+
+    expect(maintenanceExecution.exitStatus).not.toBe(0);
+    expect(maintenanceExecution.standardError).toContain(`already points to different content`);
+    expect(maintenanceExecution.dockerCalls).not.toContain(`push quay.io/wire/webapp:${maintenanceTag}`);
+    expect(maintenanceExecution.dockerCalls).not.toContain(`tag quay.io/wire/webapp:${maintenanceTag}`);
+  });
+
+  it('publishes the maintenance alias only after creating the immutable image', () => {
+    const maintenanceTag = 'v1.2.2-rc.1';
+    const expectedImageTag = `${maintenanceTag}-v0.12.4-0-1234567`;
+    const maintenanceExecution = runDockerPublicationShell({
+      existingImmutableImage: false,
+      productionTag: maintenanceTag,
+      maintenanceAliasState: 'missing',
+    });
+    const dockerCalls = maintenanceExecution.dockerCalls.split('\n');
+    const immutableImagePushIndex = dockerCalls.indexOf(`push quay.io/wire/webapp:${expectedImageTag}`);
+    const aliasTagIndex = dockerCalls.indexOf(
+      `tag quay.io/wire/webapp:${expectedImageTag} quay.io/wire/webapp:${maintenanceTag}`,
+    );
+    const aliasPushIndex = dockerCalls.indexOf(`push quay.io/wire/webapp:${maintenanceTag}`);
+
+    expect(maintenanceExecution.exitStatus).toBe(0);
+    expect(immutableImagePushIndex).toBeGreaterThanOrEqual(0);
+    expect(aliasTagIndex).toBeGreaterThan(immutableImagePushIndex);
+    expect(aliasPushIndex).toBeGreaterThan(aliasTagIndex);
+    expect(maintenanceExecution.githubOutput).toContain(`docker_image_tag=${expectedImageTag}`);
+  });
+
+  it('fails closed when maintenance alias inspection returns a registry error', () => {
+    const maintenanceTag = 'v1.2.2-rc.1';
+    const maintenanceExecution = runDockerPublicationShell({
+      existingImmutableImage: true,
+      productionTag: maintenanceTag,
+      maintenanceAliasState: 'registry-error',
+    });
+
+    expect(maintenanceExecution.exitStatus).not.toBe(0);
+    expect(maintenanceExecution.standardError).toContain('unauthorized: authentication required');
+    expect(maintenanceExecution.dockerCalls).not.toContain(`push quay.io/wire/webapp:${maintenanceTag}`);
+  });
+
+  it('does not publish an immutable image when its maintenance alias already exists alone', () => {
+    const maintenanceTag = 'v1.2.2';
+    const maintenanceExecution = runDockerPublicationShell({
+      existingImmutableImage: false,
+      productionTag: maintenanceTag,
+      maintenanceAliasState: 'different',
+    });
+
+    expect(maintenanceExecution.exitStatus).not.toBe(0);
+    expect(maintenanceExecution.standardError).toContain('exists without its immutable image');
+    expect(maintenanceExecution.dockerCalls).not.toContain('build ');
+    expect(maintenanceExecution.dockerCalls).not.toContain(`push quay.io/wire/webapp:${maintenanceTag}`);
   });
 
   it('always disables the shell at the process boundary', () => {
