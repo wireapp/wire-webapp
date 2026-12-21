@@ -17,7 +17,7 @@
  *
  */
 
-import {Locator, Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 
 import {readFile} from 'fs';
 import path from 'path';
