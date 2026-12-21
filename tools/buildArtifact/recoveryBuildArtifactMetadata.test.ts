@@ -19,9 +19,9 @@
 
 import nodeAssert from 'node:assert';
 
-import {validateRecoveryBuildArtifactMetadata} from './recoveryBuildArtifactMetadata';
-import {formatRecoverableBuildArtifactMetadataOutputs} from './recoveryBuildArtifactMetadataOutput';
-import type {BuildArtifactHtmlDocument} from './buildArtifactMetadata';
+import {validateRecoveryBuildArtifactMetadata} from './recoveryBuildArtifactMetadata.ts';
+import {formatRecoverableBuildArtifactMetadataOutputs} from './recoveryBuildArtifactMetadataOutput.ts';
+import type {BuildArtifactHtmlDocument} from './buildArtifactMetadata.ts';
 import type {BuildMetadata} from '../../apps/server/configuration/buildMetadata.ts';
 import {describe, expect, it} from 'vitest';
 

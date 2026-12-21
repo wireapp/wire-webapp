@@ -17,8 +17,8 @@
  *
  */
 
-import {executeReleaseMetadataCommand} from './releaseMetadataCli';
-import type {ReleaseMetadataCommand} from './releaseMetadataCli';
+import {executeReleaseMetadataCommand} from './releaseMetadataCli.ts';
+import type {ReleaseMetadataCommand} from './releaseMetadataCli.ts';
 import {describe, expect, it} from 'vitest';
 
 type ReleaseMetadataCliTestResult = {

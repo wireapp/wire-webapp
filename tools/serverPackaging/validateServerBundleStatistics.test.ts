@@ -17,7 +17,7 @@
  *
  */
 
-import {validateServerBundleStatistics} from './validateServerBundleStatistics';
+import {validateServerBundleStatistics} from './validateServerBundleStatistics.ts';
 import {describe, expect, it} from 'vitest';
 
 describe('server bundle dependency verification', () => {

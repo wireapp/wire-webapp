@@ -17,7 +17,7 @@
  *
  */
 
-import {translationFileSchema} from './translationFileSchema';
+import {translationFileSchema} from './translationFileSchema.ts';
 import {describe, expect, it} from 'vitest';
 
 describe('translationFileSchema', () => {
