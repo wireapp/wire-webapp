@@ -17,15 +17,13 @@
  *
  */
 
-import React, {type FunctionComponent} from 'react';
+import type React from 'react';
 
-import {CSSObject} from '@emotion/react';
 import cx from 'classnames';
 
 import {User} from '../../repositories/entity/user/user';
 import {Tooltip} from '../../uiKit/dataDisplay/tooltip/tooltip';
 import {useKoSubscribableChildren} from '../../util/componentUtil';
-import {KEY} from '../../util/keyboardUtil';
 import {selfIndicator} from '../participantItemContent/participantItem.styles';
 import {UserName} from '../userName/userName';
 
@@ -35,48 +33,16 @@ interface UserInfoProps {
   dataUieName?: string;
   selfString?: string;
   title?: string;
-  onClick?: (event: React.MouseEvent | React.KeyboardEvent) => void;
   isActive?: boolean;
   children?: React.ReactNode;
   /** When set, the name is shown in a delayed custom Tooltip (matching the group/channel row) instead of a native `title` tooltip. */
   tooltipDelay?: number;
 }
 
-const buttonCommonStyles: CSSObject = {
-  background: 'none',
-  border: 'none',
-  textTransform: 'uppercase',
-};
+export function UserInfo(options: UserInfoProps): React.ReactElement {
+  const {user, className, dataUieName, selfString, title, isActive = false, children, tooltipDelay} = options;
 
-export const UserInfo: FunctionComponent<UserInfoProps> = ({
-  user,
-  className,
-  dataUieName,
-  selfString,
-  title,
-  isActive = false,
-  onClick,
-  children,
-  tooltipDelay,
-}: UserInfoProps) => {
   const {name} = useKoSubscribableChildren(user, ['name']);
-
-  const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>): void => {
-    const {key} = event;
-    if (key === KEY.ENTER || key === KEY.SPACE) {
-      const {top, left, height} = (event.target as Element).getBoundingClientRect();
-      const newEvent = new MouseEvent('MouseEvent', {
-        ...event.nativeEvent,
-        clientX: left,
-        clientY: top + height,
-      });
-
-      onClick?.({
-        ...event,
-        nativeEvent: newEvent,
-      } as unknown as React.MouseEvent<Element, MouseEvent>);
-    }
-  };
 
   const nameSpan = (
     <span
@@ -106,29 +72,9 @@ export const UserInfo: FunctionComponent<UserInfoProps> = ({
     </span>
   );
 
-  const wrappedContent =
-    onClick !== undefined ? (
-      <button
-        type="button"
-        css={
-          isActive
-            ? {...buttonCommonStyles, color: 'var(--accent-color)', userSelect: 'none'}
-            : {...buttonCommonStyles, userSelect: 'none'}
-        }
-        data-uie-name="status-label"
-        onClick={onClick}
-        onKeyDown={handleKeyDown}
-      >
-        <span>search me</span>
-        {content}
-      </button>
-    ) : (
-      content
-    );
-
   if (className !== undefined && className !== '') {
-    return <span className={className}>{wrappedContent}</span>;
+    return <span className={className}>{content}</span>;
   }
 
-  return wrappedContent;
-};
+  return content;
+}
