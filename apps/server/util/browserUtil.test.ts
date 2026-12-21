@@ -17,7 +17,7 @@
  *
  */
 
-import * as BrowserUtil from './browserUtil';
+import * as BrowserUtil from './browserUtil.ts';
 import {describe, expect, it} from 'vitest';
 
 type UserAgentExpectation = readonly [

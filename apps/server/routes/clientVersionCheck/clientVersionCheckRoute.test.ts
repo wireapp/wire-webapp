@@ -2,11 +2,11 @@ import {isFunction} from '@sindresorhus/is';
 import {Router, type Request, type RequestHandler, type Response} from 'express';
 import {arrayFirst, assertDefined} from 'ts-extras';
 
-import {createBuildMetadata, type BuildMetadata} from '../../configuration/buildMetadata';
-import {generateConfig as generateClientConfig} from '../../configuration/client.config';
-import {type Env} from '../../configuration/env';
+import {createBuildMetadata, type BuildMetadata} from '../../configuration/buildMetadata.ts';
+import {generateConfig as generateClientConfig} from '../../configuration/client.config.ts';
+import type {Env} from '../../configuration/env.ts';
 
-import {createClientVersionCheckRoute} from './clientVersionCheckRoute';
+import {createClientVersionCheckRoute} from './clientVersionCheckRoute.ts';
 import {describe, expect, it} from 'vitest';
 
 const clientAssetVersionHeaderName = 'Wire-Client-Version';

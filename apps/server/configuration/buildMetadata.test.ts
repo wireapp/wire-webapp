@@ -26,7 +26,7 @@ import {
   parseBuildMetadata,
   resolveAssetVersion,
   resolveBuildVersion,
-} from './buildMetadata';
+} from './buildMetadata.ts';
 import {describe, expect, it} from 'vitest';
 
 describe('build metadata', () => {

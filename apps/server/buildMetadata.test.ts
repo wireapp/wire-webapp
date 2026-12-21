@@ -21,7 +21,7 @@ import nodeAssert from 'node:assert';
 
 import {Maybe, Result} from 'true-myth';
 
-import {loadBuildMetadata, parseBuildMetadata} from './buildMetadata';
+import {loadBuildMetadata, parseBuildMetadata} from './buildMetadata.ts';
 import {describe, expect, it} from 'vitest';
 
 const authoritativeBuildMetadata = {
