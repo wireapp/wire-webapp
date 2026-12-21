@@ -17,7 +17,7 @@
  */
 
 import {expect, test} from '@playwright/test';
-import type {Page, Response} from '@playwright/test';
+import type {Page, Request, Response} from '@playwright/test';
 import {isEmptyArray} from '@sindresorhus/is';
 import {noop} from 'noop-esm';
 import {match} from 'ts-pattern';
@@ -144,12 +144,58 @@ test('loads the application entry points and redirects an unauthenticated visito
   });
 
   const diagnostics = captureRuntimeDiagnostics({page, baseUrl});
-  const documentResponse = await page.goto('/');
-  const documentStatus = Maybe.of(documentResponse).map(response => {
-    return response.status();
-  });
+  const persistenceWorkerPath = '/min/wire-browser-log-persistence.js';
+  const persistenceWorkerUrl = new URL(persistenceWorkerPath, baseUrl);
+  const releaseAuthenticationNavigation = Promise.withResolvers<void>();
+  const settledPersistenceWorkerDocuments = new Set<string>();
+  function onPersistenceWorkerRequestSettlement(request: Request): void {
+    if (request.url() !== persistenceWorkerUrl.href) {
+      return;
+    }
 
-  expect(documentStatus, `${testInfo.project.name} application document status`).toEqual(Maybe.just(200));
+    const currentDocumentPathname = new URL(page.url()).pathname;
+    const normalizedDocumentPathname = currentDocumentPathname === '/auth' ? '/auth/' : currentDocumentPathname;
+    settledPersistenceWorkerDocuments.add(normalizedDocumentPathname);
+  }
+  page.on('requestfinished', onPersistenceWorkerRequestSettlement);
+  page.on('requestfailed', onPersistenceWorkerRequestSettlement);
+  // Let the main worker's synchronous imports settle before continuing its authentication navigation.
+  await page.route(
+    url => {
+      const requestUrl = new URL(url);
+      const isAuthenticationPath = requestUrl.pathname === '/auth' || requestUrl.pathname === '/auth/';
+
+      return requestUrl.origin === persistenceWorkerUrl.origin && isAuthenticationPath;
+    },
+    async route => {
+      if (route.request().isNavigationRequest()) {
+        await releaseAuthenticationNavigation.promise;
+      }
+
+      await route.continue();
+    },
+  );
+  try {
+    const documentResponse = await page.goto('/', {waitUntil: 'commit'});
+    const documentStatus = Maybe.of(documentResponse).map(response => {
+      return response.status();
+    });
+
+    expect(documentStatus, `${testInfo.project.name} application document status`).toEqual(Maybe.just(200));
+    await expect
+      .poll(
+        () => {
+          return [...settledPersistenceWorkerDocuments];
+        },
+        {
+          message: `${testInfo.project.name} main persistence worker request should settle before authentication navigation`,
+        },
+      )
+      .toContain('/');
+  } finally {
+    releaseAuthenticationNavigation.resolve();
+  }
+
   await expect(page).toHaveURL(/\/auth\/?(?:\?[^#]*)?(?:#\/)?$/);
   const expectedDefaultNames =
     testInfo.project.name === 'rspack-internal' ? previewDefaultEnabledStartupFeatureToggleNames : [];
@@ -171,7 +217,17 @@ test('loads the application entry points and redirects an unauthenticated visito
     ],
   });
 
-  const persistenceWorkerPath = '/min/wire-browser-log-persistence.js';
+  await expect
+    .poll(
+      () => {
+        return [...settledPersistenceWorkerDocuments];
+      },
+      {
+        message: `${testInfo.project.name} authentication persistence worker request should settle`,
+      },
+    )
+    .toContain('/auth/');
+
   await expect
     .poll(() => {
       return page.workers().map(worker => {
@@ -180,17 +236,8 @@ test('loads the application entry points and redirects an unauthenticated visito
     })
     .toContain(persistenceWorkerPath);
 
-  // Redirecting from the main app can cancel its worker request before auth starts its own worker.
-  const failedLocalRequests = diagnostics.failedLocalRequests.filter(failure => {
-    return failure !== `script ${persistenceWorkerPath}: net::ERR_ABORTED`;
-  });
   expectNoRuntimeFailures({
-    diagnostics: {
-      uncaughtPageErrors: diagnostics.uncaughtPageErrors,
-      failedLocalRequests,
-      failedLocalResponses: diagnostics.failedLocalResponses,
-      localScriptResponses: diagnostics.localScriptResponses,
-    },
+    diagnostics,
     buildProjectName: testInfo.project.name,
   });
 });
