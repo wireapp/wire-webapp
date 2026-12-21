@@ -23,22 +23,25 @@ import {
   FocusEvent,
   ReactNode,
   ReactPortal,
+  useCallback,
+  useEffect,
   useRef,
   useState,
-  type FunctionComponent,
+  type ReactElement,
 } from 'react';
 
 import {CSSObject} from '@emotion/react';
 import {isNullOrUndefined} from '@sindresorhus/is';
 import {createPortal} from 'react-dom';
+import {isDefined} from 'ts-extras';
 
 import type {Theme} from '../../identity/theme/theme';
-import {filterProps} from '../../utils/util';
 
 const centeredWidthDivisor = 2;
 const paddingSideCount = 2;
 
 const paddingDistance = 8;
+const NAME_TOOLTIP_DELAY_MILLISECONDS = 500;
 
 const tooltipStyle: (theme: Theme) => CSSObject = theme => {
   return {
@@ -87,52 +90,37 @@ const tooltipStyle: (theme: Theme) => CSSObject = theme => {
   };
 };
 
-interface TooltipArrowProps {
-  wrapperRect: DOMRect;
-}
-
-const TooltipArrow: FunctionComponent<TooltipArrowProps> = ({wrapperRect}) => {
-  const tooltipArrowRef = (element: HTMLDivElement | null): void => {
-    if (isNullOrUndefined(element)) {
-      return;
-    }
-
-    const {parentElement} = element;
-
-    if (isNullOrUndefined(parentElement)) {
-      return;
-    }
-
-    const tooltipRect = parentElement.getBoundingClientRect();
-
-    const isTouchingLeftEdge =
-      wrapperRect.x <= tooltipRect.width / centeredWidthDivisor + paddingDistance * paddingSideCount;
-    const isTouchingRightEdge =
-      wrapperRect.left + tooltipRect.width / centeredWidthDivisor + paddingDistance * paddingSideCount >=
-      window.innerWidth;
-
-    if (isTouchingLeftEdge) {
-      element.style.left = `${wrapperRect.left - paddingDistance}px`;
-    } else if (isTouchingRightEdge) {
-      const calculateX = window.innerWidth - wrapperRect.right - paddingDistance;
-      element.style.right = `${calculateX}px`;
-    } else {
-      element.style.left = `50%`;
-      element.style.transform = `translateX(-50%)`;
-    }
-  };
-
-  return <div ref={tooltipArrowRef} className="tooltip-arrow" />;
+type PositionRect = {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+};
+type NameTextDimensions = {
+  readonly availableWidth: number;
+  readonly textWidth: number;
 };
 
-interface PortalProps {
-  children: ReactNode;
-  wrapperRect?: DOMRect;
-  selector?: string;
+export function isTextTruncated(textWidth: number, availableWidth: number): boolean {
+  return textWidth > availableWidth;
 }
 
-const PortalComponent = ({children, wrapperRect, selector = '#wire-app'}: PortalProps): ReactPortal | null => {
+type PortalProps = {
+  readonly children: ReactNode;
+  readonly wrapperRect: PositionRect | undefined;
+  readonly selector?: string;
+  readonly isPassiveNameTooltip?: boolean;
+};
+
+function stopPassiveNameTooltipEventPropagation(event: MouseEvent<HTMLDivElement>): void {
+  event.stopPropagation();
+}
+
+function PortalComponent(options: PortalProps): ReactPortal | null {
+  const {children, wrapperRect, selector = '#wire-app', isPassiveNameTooltip = false} = options;
+
   const [isTouchingTop, setIsTouchingTop] = useState(false);
+  const arrowRef = useRef<HTMLDivElement>(null);
   const targetElement = document.querySelector(selector);
 
   if (isNullOrUndefined(targetElement) || isNullOrUndefined(wrapperRect)) {
@@ -144,6 +132,12 @@ const PortalComponent = ({children, wrapperRect, selector = '#wire-app'}: Portal
       return;
     }
 
+    element.style.left = '';
+    element.style.right = '';
+    arrowRef.current?.style.removeProperty('left');
+    arrowRef.current?.style.removeProperty('right');
+    arrowRef.current?.style.removeProperty('transform');
+
     const tooltipRect = element.getBoundingClientRect();
     const isTouchingTopEdge = wrapperRect.y <= tooltipRect.height + paddingDistance * paddingSideCount;
     setIsTouchingTop(isTouchingTopEdge);
@@ -151,16 +145,29 @@ const PortalComponent = ({children, wrapperRect, selector = '#wire-app'}: Portal
     const isTouchingLeftEdge =
       wrapperRect.x <= tooltipRect.width / centeredWidthDivisor + paddingDistance * paddingSideCount;
     const isTouchingRightEdge =
-      wrapperRect.left + tooltipRect.width / centeredWidthDivisor + paddingDistance * paddingSideCount >=
+      wrapperRect.x + tooltipRect.width / centeredWidthDivisor + paddingDistance * paddingSideCount >=
       window.innerWidth;
+
+    const arrow = arrowRef.current;
 
     if (isTouchingLeftEdge) {
       element.style.left = `${paddingDistance}px`;
+      if (!isNullOrUndefined(arrow)) {
+        arrow.style.left = `${wrapperRect.x - paddingDistance}px`;
+      }
     } else if (isTouchingRightEdge) {
       element.style.right = `${paddingDistance}px`;
+      if (!isNullOrUndefined(arrow)) {
+        const arrowRightOffset = window.innerWidth - wrapperRect.x - wrapperRect.width - paddingDistance;
+        arrow.style.right = `${arrowRightOffset}px`;
+      }
     } else {
       const elementWidth = (element.scrollWidth - wrapperRect.width) / centeredWidthDivisor;
       element.style.left = `${wrapperRect.x - elementWidth}px`;
+      if (!isNullOrUndefined(arrow)) {
+        arrow.style.left = '50%';
+        arrow.style.transform = 'translateX(-50%)';
+      }
     }
 
     if (isTouchingTopEdge) {
@@ -179,8 +186,10 @@ const PortalComponent = ({children, wrapperRect, selector = '#wire-app'}: Portal
       }}
       data-position={isTouchingTop ? 'bottom' : 'top'}
       role="tooltip"
+      onClickCapture={isPassiveNameTooltip ? stopPassiveNameTooltipEventPropagation : undefined}
+      onContextMenuCapture={isPassiveNameTooltip ? stopPassiveNameTooltipEventPropagation : undefined}
     >
-      <TooltipArrow wrapperRect={wrapperRect} />
+      <div ref={arrowRef} className="tooltip-arrow" />
 
       <div className="tooltip-content" data-testid="tooltip-content">
         {children}
@@ -188,52 +197,274 @@ const PortalComponent = ({children, wrapperRect, selector = '#wire-app'}: Portal
     </div>,
     targetElement,
   );
+}
+
+type TruncatedNameTooltipConfig = {
+  readonly isNameFocusVisible: boolean;
 };
 
 export interface TooltipProps<T = HTMLDivElement> extends HTMLProps<T> {
   body: ReactNode;
   selector?: string;
+  readonly truncatedNameTooltip?: TruncatedNameTooltipConfig;
 }
 
-const filterTooltipProps = (props: TooltipProps): Object => {
-  return filterProps(props, ['body', 'selector']);
-};
+function pointToRect(pointerX: number, pointerY: number): PositionRect {
+  return {
+    x: pointerX,
+    y: pointerY,
+    width: 0,
+    height: 0,
+  };
+}
 
-export const Tooltip: FunctionComponent<TooltipProps> = ({children, ...props}) => {
+export function Tooltip(options: TooltipProps): ReactElement {
+  const {children, body, selector = '#wire-app', truncatedNameTooltip, ...wrapperProps} = options;
+  const showTruncatedNameTooltip = isDefined(truncatedNameTooltip);
+  const isNameFocusVisible = isDefined(truncatedNameTooltip) ? truncatedNameTooltip.isNameFocusVisible : false;
+
   const [isHovered, setIsHovered] = useState(false);
-  const wrapperRectRef = useRef<DOMRect | undefined>(undefined);
+  const [isFocused, setIsFocused] = useState(false);
+  const [isNameTextTruncated, setIsNameTextTruncated] = useState(false);
+  const [isDismissed, setIsDismissed] = useState(false);
+  const [isVisible, setIsVisible] = useState(false);
+  const [wrapperRect, setWrapperRect] = useState<PositionRect | undefined>(undefined);
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const pointerPositionRef = useRef<{x: number; y: number} | undefined>(undefined);
+  const isActive = isHovered || isFocused || isNameFocusVisible;
+  const tooltipDelay = showTruncatedNameTooltip ? NAME_TOOLTIP_DELAY_MILLISECONDS : 0;
 
-  const filteredProps = filterTooltipProps(props);
-  const {body, selector = '#wire-app'} = props;
+  const measureNameText = useCallback((): NameTextDimensions | undefined => {
+    const nameElement = wrapperRef.current?.firstElementChild;
 
-  const onElementEnter = ({currentTarget}: MouseEvent | FocusEvent): void => {
-    const wrapperRect = currentTarget.getBoundingClientRect();
+    if (!(nameElement instanceof HTMLElement)) {
+      return undefined;
+    }
+
+    return {
+      availableWidth: nameElement.clientWidth,
+      textWidth: nameElement.scrollWidth,
+    };
+  }, []);
+
+  const captureWrapperPosition = useCallback((): void => {
+    const pointerPosition = pointerPositionRef.current;
+    const wrapperElement = wrapperRef.current;
+    const wrapperBounds = wrapperElement?.getBoundingClientRect();
+    const elementPosition = isDefined(wrapperBounds)
+      ? {x: wrapperBounds.x, y: wrapperBounds.y, width: wrapperBounds.width, height: wrapperBounds.height}
+      : undefined;
+
+    const nextWrapperRect =
+      showTruncatedNameTooltip && isDefined(pointerPosition)
+        ? pointToRect(pointerPosition.x, pointerPosition.y)
+        : elementPosition;
+
+    setWrapperRect(nextWrapperRect);
+  }, [showTruncatedNameTooltip]);
+
+  const onElementEnter = function onElementEnter(event: MouseEvent<HTMLDivElement>): void {
+    const isPointerPositionNeeded = showTruncatedNameTooltip && !isNameFocusVisible;
+    pointerPositionRef.current = isPointerPositionNeeded ? {x: event.clientX, y: event.clientY} : undefined;
+
     setIsHovered(true);
-    wrapperRectRef.current = wrapperRect;
+    setIsDismissed(false);
   };
 
-  const onElementLeave = (): void => {
-    return setIsHovered(false);
+  const onElementMove = function onElementMove(event: MouseEvent<HTMLDivElement>): void {
+    const shouldTrackPointerPosition = isHovered && !isNameFocusVisible;
+    if (shouldTrackPointerPosition) {
+      pointerPositionRef.current = {x: event.clientX, y: event.clientY};
+    }
   };
+
+  const onElementLeave = function onElementLeave(): void {
+    pointerPositionRef.current = undefined;
+    const shouldCaptureFocusedPosition = isFocused || isNameFocusVisible;
+    if (shouldCaptureFocusedPosition) {
+      captureWrapperPosition();
+    }
+    setIsHovered(false);
+  };
+
+  const onElementFocus = function onElementFocus(): void {
+    pointerPositionRef.current = undefined;
+    setIsFocused(true);
+    setIsDismissed(false);
+  };
+
+  const onElementBlur = function onElementBlur(event: FocusEvent<HTMLDivElement>): void {
+    if (event.currentTarget.contains(event.relatedTarget)) {
+      return;
+    }
+
+    setIsFocused(false);
+  };
+
+  useEffect(() => {
+    if (!isNameFocusVisible) {
+      return undefined;
+    }
+
+    pointerPositionRef.current = undefined;
+    setIsDismissed(false);
+
+    captureWrapperPosition();
+
+    return undefined;
+  }, [captureWrapperPosition, isNameFocusVisible]);
+
+  useEffect(() => {
+    if (!isActive || !showTruncatedNameTooltip || isDismissed) {
+      return undefined;
+    }
+
+    function onKeyDown(event: KeyboardEvent): void {
+      if (event.key === 'Escape') {
+        dismissTooltip();
+      }
+    }
+
+    function dismissTooltip(): void {
+      setIsDismissed(true);
+      setIsVisible(false);
+    }
+
+    function onScroll(): void {
+      const shouldDismissForScroll = !isNameFocusVisible || isVisible;
+      if (shouldDismissForScroll) {
+        dismissTooltip();
+      }
+    }
+
+    document.addEventListener('keydown', onKeyDown);
+    window.addEventListener('scroll', onScroll, true);
+    window.addEventListener('resize', dismissTooltip);
+
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('resize', dismissTooltip);
+    };
+  }, [isActive, isDismissed, isNameFocusVisible, isVisible, showTruncatedNameTooltip]);
+
+  useEffect(() => {
+    if (!showTruncatedNameTooltip) {
+      return undefined;
+    }
+
+    if (!isActive || isDismissed) {
+      return undefined;
+    }
+
+    const nameElement = wrapperRef.current?.firstElementChild;
+    if (!(nameElement instanceof HTMLElement)) {
+      return undefined;
+    }
+
+    let previousAvailableWidth: number | undefined = undefined;
+
+    function updateTextTruncation(): void {
+      const nameTextDimensions = measureNameText();
+      if (!isDefined(nameTextDimensions)) {
+        return;
+      }
+
+      setIsNameTextTruncated(isTextTruncated(nameTextDimensions.textWidth, nameTextDimensions.availableWidth));
+
+      const hasAvailableWidthChanged =
+        isDefined(previousAvailableWidth) && nameTextDimensions.availableWidth !== previousAvailableWidth;
+      previousAvailableWidth = nameTextDimensions.availableWidth;
+
+      if (hasAvailableWidthChanged) {
+        if (isNameFocusVisible) {
+          captureWrapperPosition();
+        }
+      }
+    }
+
+    updateTextTruncation();
+
+    if (typeof ResizeObserver === 'undefined') {
+      return undefined;
+    }
+
+    const resizeObserver = new ResizeObserver(updateTextTruncation);
+    resizeObserver.observe(nameElement);
+
+    return () => {
+      resizeObserver.disconnect();
+    };
+  }, [
+    body,
+    children,
+    captureWrapperPosition,
+    isActive,
+    isDismissed,
+    isNameFocusVisible,
+    measureNameText,
+    showTruncatedNameTooltip,
+  ]);
+
+  useEffect(() => {
+    if (!isActive || isDismissed || (showTruncatedNameTooltip && !isNameTextTruncated)) {
+      setIsVisible(false);
+      return undefined;
+    }
+
+    if (tooltipDelay === 0) {
+      captureWrapperPosition();
+      setIsVisible(true);
+
+      return undefined;
+    }
+
+    const showTooltipAfterDelay = window.setTimeout(() => {
+      const nameTextDimensions = measureNameText();
+      const isCurrentNameTruncated =
+        isDefined(nameTextDimensions) &&
+        isTextTruncated(nameTextDimensions.textWidth, nameTextDimensions.availableWidth);
+      const canShowTooltip = !showTruncatedNameTooltip || isCurrentNameTruncated;
+
+      if (canShowTooltip) {
+        captureWrapperPosition();
+        setIsVisible(true);
+      }
+    }, tooltipDelay);
+
+    return () => {
+      window.clearTimeout(showTooltipAfterDelay);
+    };
+  }, [
+    captureWrapperPosition,
+    isActive,
+    isDismissed,
+    isNameTextTruncated,
+    measureNameText,
+    showTruncatedNameTooltip,
+    tooltipDelay,
+  ]);
 
   return (
     <div
+      ref={wrapperRef}
       role="presentation"
       data-testid="tooltip-wrapper"
       onMouseEnter={onElementEnter}
       onMouseLeave={onElementLeave}
-      onFocus={onElementEnter}
-      onBlur={onElementLeave}
+      onMouseMove={showTruncatedNameTooltip ? onElementMove : undefined}
+      onFocus={onElementFocus}
+      onBlur={onElementBlur}
       style={{width: 'max-content'}}
-      {...filteredProps}
+      {...wrapperProps}
     >
       {children}
 
-      {isHovered && (
-        <PortalComponent wrapperRect={wrapperRectRef.current} selector={selector}>
+      {isVisible && (
+        <PortalComponent wrapperRect={wrapperRect} selector={selector} isPassiveNameTooltip={showTruncatedNameTooltip}>
           {body}
         </PortalComponent>
       )}
     </div>
   );
-};
+}
