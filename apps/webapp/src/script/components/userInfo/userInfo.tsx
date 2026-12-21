@@ -60,7 +60,6 @@ export function UserInfo(options: UserInfoProps): ReactElement {
       className={cx('conversation-list-cell-name', {'conversation-list-cell-name--active': isActive})}
       css={{userSelect: 'none'}}
       style={showTruncatedNameTooltip ? {display: 'block', width: '100%', minWidth: 0} : undefined}
-      data-uie-name="status-label"
       title={showTruncatedNameTooltip ? undefined : (title ?? userName)}
     >
       {userName}

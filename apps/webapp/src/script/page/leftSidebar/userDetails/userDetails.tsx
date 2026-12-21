@@ -111,7 +111,7 @@ const UserDetailsComponent: FunctionComponent<UserDetailsProps> = ({
                   return showAvailabilityContextMenu(event.nativeEvent);
                 }}
               >
-                <span data-uie-name="status-label" css={{...styles.userName, ...styles.textEllipsis}} title={userName}>
+                <span css={{...styles.userName, ...styles.textEllipsis}} title={userName}>
                   {userName}
                 </span>
               </button>
