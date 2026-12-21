@@ -22,7 +22,7 @@ import '../../../../../../../test/vitest/testIdAttributeTestSetup';
 import '../../../../../util/test/mock/wireEnvMock';
 import 'core-js/full/reflect';
 
-import {describe, expect, it, vi} from 'vitest';
+import {describe, expect, it} from 'vitest';
 import {render, screen} from '@testing-library/react';
 import {FunctionComponent} from 'react';
 
@@ -34,11 +34,6 @@ import {
 import {useApplicationContext} from '../../../../../page/rootProvider';
 import {CallState} from '../../../../../repositories/calling/callState';
 import {translateForTest} from '../../../../../util/test/translateForTest';
-
-// jsdom cannot load Less; keep the real portal component.
-vi.mock('../../../../../../style/default.less', () => {
-  return {};
-});
 
 import {DetachedWindow} from './detachedWindow';
 
