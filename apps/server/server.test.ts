@@ -3,11 +3,11 @@ import type {Express} from 'express';
 
 import {createFactory} from '@enormora/objectory';
 import {isError, isNonEmptyString, isNullOrUndefined, isNumber, isString} from '@sindresorhus/is';
-import type {BuildMetadata} from './configuration/buildMetadata';
-import type {ClientConfig} from './configuration/client.config';
-import type {ServerConfig} from './configuration/server.config';
+import type {BuildMetadata} from './configuration/buildMetadata.ts';
+import type {ClientConfig} from './configuration/client.config.ts';
+import type {ServerConfig} from './configuration/server.config.ts';
 
-import {Server} from './server';
+import {Server} from './server.ts';
 import {describe, expect, it} from 'vitest';
 
 type HttpResponse = {

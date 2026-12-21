@@ -1,5 +1,5 @@
-import type {ServerConfig} from './configuration/server.config';
-import {formatServerStartupMessage, logServerStartup} from './serverStartupLog';
+import type {ServerConfig} from './configuration/server.config.ts';
+import {formatServerStartupMessage, logServerStartup} from './serverStartupLog.ts';
 import {describe, expect, it} from 'vitest';
 
 function createServerConfiguration(): ServerConfig {

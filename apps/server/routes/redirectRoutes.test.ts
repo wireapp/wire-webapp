@@ -7,7 +7,7 @@ import {
   createJoinMeetingRedirectUrl,
   redirectToJoinConversation,
   redirectToJoinMeeting,
-} from './redirectRoutes';
+} from './redirectRoutes.ts';
 import {describe, expect, it} from 'vitest';
 
 type JoinRedirectResponse = {

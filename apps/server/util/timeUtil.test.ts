@@ -17,7 +17,7 @@
  *
  */
 
-import {formatDate} from './timeUtil';
+import {formatDate} from './timeUtil.ts';
 import {describe, expect, it} from 'vitest';
 
 describe('TimeUtil', () => {

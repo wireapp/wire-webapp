@@ -17,9 +17,9 @@
  *
  */
 
-import {generateConfig} from './client.config';
-import {ConfigGeneratorParams} from './config.types';
-import {Env} from './env';
+import {generateConfig} from './client.config.ts';
+import type {ConfigGeneratorParams} from './config.types.ts';
+import type {Env} from './env.ts';
 import {describe, expect, it} from 'vitest';
 
 describe('Client Config', () => {
