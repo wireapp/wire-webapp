@@ -20,10 +20,10 @@
 import {spawnSync} from 'node:child_process';
 import {mkdtempSync, mkdirSync, realpathSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {join, resolve} from 'node:path';
+import {join} from 'node:path';
 import {afterEach, beforeEach, describe, expect, it} from 'vitest';
 
-const configurationGeneratorPath = resolve(__dirname, 'server.config.ts');
+const configurationGeneratorUrl = new URL('./server.config.ts', import.meta.url).href;
 
 type ReadServerConfigurationOptions = {
   readonly workingDirectory: string;
@@ -35,10 +35,9 @@ function readServerConfiguration(options: ReadServerConfigurationOptions): unkno
   const configurationProcess = spawnSync(
     process.execPath,
     [
-      '--require',
-      require.resolve('ts-node/register'),
+      '--input-type=module',
       '--eval',
-      `const {generateConfig} = require(process.argv[1]);
+      `const {generateConfig} = await import(process.argv[1]);
        const configuration = generateConfig(
          {commit: 'abcdef123', assetVersion: 'test-abcdef1', version: 'test', env: 'production', urls: {}},
          JSON.parse(process.argv[2])
@@ -48,7 +47,7 @@ function readServerConfiguration(options: ReadServerConfigurationOptions): unkno
          certificatePath: configuration.SSL_CERTIFICATE_PATH,
          robots: configuration.ROBOTS
        }));`,
-      configurationGeneratorPath,
+      configurationGeneratorUrl,
       JSON.stringify(environment),
     ],
     {
@@ -56,8 +55,6 @@ function readServerConfiguration(options: ReadServerConfigurationOptions): unkno
       encoding: 'utf8',
       env: {
         ...process.env,
-        TS_NODE_PROJECT: resolve(__dirname, '../tsconfig.json'),
-        TS_NODE_TRANSPILE_ONLY: 'true',
       },
     },
   );

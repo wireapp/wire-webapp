@@ -24,7 +24,7 @@ import path from 'path';
 
 import {readLocalFile} from './asset.util';
 
-const e2eRootDir = path.join(__dirname, '../');
+const e2eRootDir = path.join(import.meta.dirname, '../');
 const fileTransferAssetsDir = path.join(e2eRootDir, 'assets/filetransfer');
 
 export const ImageQRCodeFileName = 'qrcode.jpg';

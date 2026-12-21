@@ -17,6 +17,8 @@
  *
  */
 
+import {createRequire} from 'node:module';
+
 import {buildMetadata, clientConfig, serverConfig} from './config.ts';
 import {Server} from './server.ts';
 import {logServerStartup} from './serverStartupLog.ts';
@@ -50,7 +52,7 @@ server
     );
 
     if (serverConfig.DEVELOPMENT) {
-      require('opn')(serverConfig.APP_BASE);
+      createRequire(import.meta.url)('opn')(serverConfig.APP_BASE);
     }
   })
   .catch((error: unknown) => {

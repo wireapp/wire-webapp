@@ -10,8 +10,8 @@ Application-local directories such as `apps/*/bin/` are governed separately and 
 
 ## Native ECMAScript modules
 
-Standalone Node.js tools and configurations use `.mjs` or `.mts` extensions while the root package remains CommonJS. The i18next-scanner configuration stays `i18next-scanner.config.cjs` because the installed scanner loads it with `require()` and then mutates the configuration object.
+The root package uses native ECMAScript modules. Standalone Node.js tools and configurations use `.mjs` or `.mts` extensions where they need direct Node.js TypeScript execution or a separate module boundary. The i18next-scanner configuration stays `i18next-scanner.config.cjs` because the installed scanner loads it with `require()` and then mutates the configuration object.
 
-The Express server remains CommonJS. `apps/server/server.ts` uses `createRequire()` to synchronously load the development Rspack configuration.
+The Express server runs as native ECMAScript modules. `apps/server/server.ts` uses a narrow `createRequire()` boundary to load the development-only Rspack configuration and dependencies without including them in the production bundle.
 
 The manual **Generate test reports** workflow saves execution logs for each Vitest project. The **Unit tests** CI job runs `just test-ci` to enforce coverage thresholds and upload the unified report.

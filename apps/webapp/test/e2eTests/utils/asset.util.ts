@@ -22,7 +22,7 @@ import type {Locator, Page} from '@playwright/test';
 import {readFile} from 'fs';
 import path from 'path';
 
-const e2eRootDir = path.join(__dirname, '../');
+const e2eRootDir = path.join(import.meta.dirname, '../');
 const fileTransferAssetsDir = path.join(e2eRootDir, 'assets/filetransfer');
 export const VideoFileName = 'example.mp4';
 export const AudioFileName = 'example.mp3';

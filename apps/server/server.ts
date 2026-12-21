@@ -90,7 +90,7 @@ class Server {
     this.initStaticRoutes(this.staticAssetsApp);
     this.initSiteMap(this.routesApp, this.config);
 
-    this.routesApp.use('/libs', express.static(path.join(__dirname, 'libs')));
+    this.routesApp.use('/libs', express.static(path.join(import.meta.dirname, 'libs')));
     this.routesApp.use(Root());
     this.routesApp.use(HealthCheckRoute());
     this.routesApp.use(ConfigRoute(this.config, this.clientConfig));
@@ -211,11 +211,11 @@ class Server {
     const staticRoutes = ['audio', 'ext', 'font', 'image', 'min', 'proto', 'style', 'worker', 'assets'];
 
     staticRoutes.forEach(route => {
-      application.use(`/${route}`, express.static(path.join(__dirname, `static/${route}`)));
+      application.use(`/${route}`, express.static(path.join(import.meta.dirname, `static/${route}`)));
     });
 
     application.get('/favicon.ico', (_req, res) => {
-      return res.sendFile(path.join(__dirname, 'static/image/favicon.ico'));
+      return res.sendFile(path.join(import.meta.dirname, 'static/image/favicon.ico'));
     });
   }
 
@@ -244,7 +244,10 @@ class Server {
   private initTemplateEngine(application: express.Express): void {
     application.set('view engine', 'html');
     application.engine('html', hbs.__express);
-    application.set('views', [path.resolve(__dirname, 'static'), path.resolve(__dirname, 'templates')]);
+    application.set('views', [
+      path.resolve(import.meta.dirname, 'static'),
+      path.resolve(import.meta.dirname, 'templates'),
+    ]);
     hbs.localsAsTemplateData(application);
     application.locals.config = {
       APP_BASE: this.config.APP_BASE,
@@ -294,7 +297,7 @@ class Server {
 
   private async startRspackDevelopmentServer(): Promise<number> {
     const rspackConfigurationPath = path.resolve(process.cwd(), 'apps/webapp/rspack.config.dev.mts');
-    const nativeRequire = createRequire(__filename);
+    const nativeRequire = createRequire(import.meta.url);
     type RspackCoreModule = {
       readonly rspack: (configuration: Configuration) => ConstructorParameters<typeof RspackDevServer>[1];
     };

@@ -25,6 +25,7 @@ import {Maybe} from 'true-myth';
 
 import {existsSync, readFileSync, readdirSync} from 'node:fs';
 import {dirname, resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {z} from 'zod';
 
 import {previewDefaultEnabledStartupFeatureToggleNames} from '../../src/script/featureToggles/startupFeatureToggleNames';
@@ -664,7 +665,7 @@ test('initializes authentication and navigates to an interactive login form', as
 test('serves the unmodified standalone Countly SDK without initializing telemetry', async ({page, request}) => {
   const sdkResponse = await request.get('/libs/wire/telemetry/embed.js');
   const actualSdk = await sdkResponse.body();
-  const expectedSdk = readFileSync(require.resolve('countly-sdk-web/lib/countly.min.js'));
+  const expectedSdk = readFileSync(fileURLToPath(import.meta.resolve('countly-sdk-web/lib/countly.min.js')));
 
   expect(sdkResponse.status()).toBe(200);
   expect(actualSdk.equals(expectedSdk)).toBe(true);
