@@ -19,13 +19,27 @@
 
 import {isNonEmptyString, isPlainObject} from '@sindresorhus/is';
 import {Result} from 'true-myth';
+import {isDefined, objectHasIn} from 'ts-extras';
 
-import {validateMaintenanceLineKey, validateMaintenanceTagName} from '../releaseMetadata/releaseMetadata.ts';
-import type {MaintenanceLineKey, MaintenanceTagName} from '../releaseMetadata/releaseMetadata.ts';
+import {
+  parseMaintenanceApplicationTagName,
+  validateMaintenanceApplicationVersion,
+  validateMaintenanceLineKey,
+  validateMaintenanceSource,
+  validateMaintenanceTagName,
+} from '../releaseMetadata/releaseMetadata.ts';
+import type {
+  MaintenanceApplicationTagName,
+  MaintenanceLineKey,
+  MaintenanceTagName,
+} from '../releaseMetadata/releaseMetadata.ts';
+import {compareWebAppVersions} from '../releaseMetadata/webappVersion.ts';
 
 export type MaintenanceDistributionManifest = {
-  readonly maintenanceTag: MaintenanceTagName;
+  readonly maintenanceTag: MaintenanceTagName | MaintenanceApplicationTagName;
   readonly maintenanceLineKey: MaintenanceLineKey;
+  readonly sourceProductionTag?: string;
+  readonly releaseTrack?: string;
   readonly distributionArtifactName: string;
   readonly maintenanceCommitSha: string;
   readonly artifactVersion: string;
@@ -39,6 +53,10 @@ export type ValidateMaintenanceDistributionManifestOptions = {
   readonly manifest: unknown;
   readonly artifactMetadata: unknown;
   readonly expectedMaintenanceTag: string;
+  readonly expectedMaintenanceLineKey?: string;
+  readonly expectedApplicationVersion?: string;
+  readonly expectedSourceProductionTag?: string;
+  readonly expectedReleaseTrack?: string;
   readonly expectedDistributionArtifactName: string;
   readonly expectedMaintenanceCommitSha: string;
   readonly expectedSourceWorkflowRunId: string;
@@ -73,7 +91,7 @@ export function validateMaintenanceWireBuildsMetadata(buildJson: unknown): Resul
   }
 
   const wireBuildsVersionIsCompatible =
-    typeof buildJson.version === 'string' && wireBuildsVersionPattern.test(buildJson.version);
+    isNonEmptyString(buildJson.version) && wireBuildsVersionPattern.test(buildJson.version);
 
   if (!wireBuildsVersionIsCompatible) {
     return Result.err(
@@ -93,7 +111,7 @@ export function validateMaintenanceWireBuildsMetadata(buildJson: unknown): Resul
     );
   }
 
-  const webappMetadataContainsDigest = isPlainObject(webappChart.meta) && 'digest' in webappChart.meta;
+  const webappMetadataContainsDigest = isPlainObject(webappChart.meta) && objectHasIn(webappChart.meta, 'digest');
 
   if (webappMetadataContainsDigest) {
     return Result.err(
@@ -116,17 +134,158 @@ export function maintenanceLineKeyFromTag(maintenanceTag: string): Result<Mainte
   return validateMaintenanceLineKey(maintenanceLineKey);
 }
 
+export type ExpectedMaintenanceDistributionIdentity = {
+  readonly maintenanceTag: MaintenanceTagName | MaintenanceApplicationTagName;
+  readonly maintenanceLineKey: MaintenanceLineKey;
+  readonly applicationVersion: string;
+  readonly isSemVerMaintenanceTag: boolean;
+  readonly sourceProductionTag?: string;
+  readonly releaseTrack?: string;
+};
+
+type ResolveExpectedMaintenanceDistributionIdentityOptions = {
+  readonly maintenanceTag: string;
+  readonly maintenanceLineKey?: string;
+  readonly applicationVersion?: string;
+  readonly sourceProductionTag?: string;
+  readonly releaseTrack?: string;
+};
+
+export function resolveExpectedMaintenanceDistributionIdentity(
+  options: ResolveExpectedMaintenanceDistributionIdentityOptions,
+): Result<ExpectedMaintenanceDistributionIdentity, Error> {
+  const legacyMaintenanceTagResult = validateMaintenanceTagName(options.maintenanceTag);
+
+  if (legacyMaintenanceTagResult.isOk) {
+    const maintenanceLineKeyResult = maintenanceLineKeyFromTag(legacyMaintenanceTagResult.value);
+
+    if (maintenanceLineKeyResult.isErr) {
+      return Result.err(maintenanceLineKeyResult.error);
+    }
+
+    if (isDefined(options.maintenanceLineKey) && options.maintenanceLineKey !== maintenanceLineKeyResult.value) {
+      return Result.err(new Error('Maintenance line key does not match the legacy maintenance tag'));
+    }
+
+    if (isDefined(options.applicationVersion) && options.applicationVersion !== legacyMaintenanceTagResult.value) {
+      return Result.err(new Error('Application version does not match the legacy maintenance tag'));
+    }
+
+    return Result.ok({
+      maintenanceTag: legacyMaintenanceTagResult.value,
+      maintenanceLineKey: maintenanceLineKeyResult.value,
+      applicationVersion: legacyMaintenanceTagResult.value,
+      isSemVerMaintenanceTag: false,
+      sourceProductionTag: options.sourceProductionTag,
+    });
+  }
+
+  const applicationTagResult = parseMaintenanceApplicationTagName(options.maintenanceTag);
+
+  if (applicationTagResult.isErr) {
+    return Result.err(applicationTagResult.error);
+  }
+
+  if (!isDefined(options.maintenanceLineKey) || !isDefined(options.sourceProductionTag)) {
+    return Result.err(
+      new Error('SemVer maintenance distribution requires an explicit maintenance line and source Production tag'),
+    );
+  }
+
+  const maintenanceLineKeyResult = validateMaintenanceLineKey(options.maintenanceLineKey);
+
+  if (maintenanceLineKeyResult.isErr) {
+    return Result.err(maintenanceLineKeyResult.error);
+  }
+
+  const sourceProductionTagResult = validateMaintenanceSource(
+    maintenanceLineKeyResult.value,
+    options.sourceProductionTag,
+  );
+
+  if (sourceProductionTagResult.isErr) {
+    return Result.err(sourceProductionTagResult.error);
+  }
+
+  if (maintenanceLineKeyResult.value !== `${options.sourceProductionTag}-track`) {
+    return Result.err(new Error('SemVer maintenance release requires the generated source track key'));
+  }
+
+  if (!sourceProductionTagResult.value.startsWith('v')) {
+    return Result.err(new Error('SemVer maintenance tags require a stable SemVer source Production tag'));
+  }
+
+  const sourceVersionComponents = sourceProductionTagResult.value.slice(1).split('.');
+  const targetVersionComponents = applicationTagResult.value.stableVersion.split('.');
+  const sourceMajorVersion = sourceVersionComponents.at(0);
+  const sourceMinorVersion = sourceVersionComponents.at(1);
+  const targetMajorVersion = targetVersionComponents.at(0);
+  const targetMinorVersion = targetVersionComponents.at(1);
+
+  if (
+    !isDefined(sourceMajorVersion) ||
+    !isDefined(sourceMinorVersion) ||
+    !isDefined(targetMajorVersion) ||
+    !isDefined(targetMinorVersion) ||
+    sourceMajorVersion !== targetMajorVersion ||
+    sourceMinorVersion !== targetMinorVersion
+  ) {
+    return Result.err(new Error('Maintenance application version must stay within the source release series'));
+  }
+
+  const applicationVersionComparisonResult = compareWebAppVersions(
+    applicationTagResult.value.stableVersion,
+    sourceProductionTagResult.value.slice(1),
+  );
+
+  if (applicationVersionComparisonResult.isErr) {
+    return Result.err(applicationVersionComparisonResult.error);
+  }
+
+  if (applicationVersionComparisonResult.value <= 0) {
+    return Result.err(new Error('Maintenance application version must be newer than its source Production release'));
+  }
+
+  const expectedReleaseTrack = `release/${sourceMajorVersion}.${sourceMinorVersion}`;
+
+  if (options.releaseTrack !== expectedReleaseTrack) {
+    return Result.err(new Error(`Maintenance release track must be ${expectedReleaseTrack}`));
+  }
+
+  const applicationVersion = options.applicationVersion ?? applicationTagResult.value.applicationVersion;
+  const applicationVersionResult = validateMaintenanceApplicationVersion(applicationVersion);
+
+  if (applicationVersionResult.isErr) {
+    return Result.err(applicationVersionResult.error);
+  }
+
+  if (applicationVersionResult.value !== applicationTagResult.value.applicationVersion) {
+    return Result.err(new Error('Application version does not match the SemVer maintenance tag'));
+  }
+
+  return Result.ok({
+    maintenanceTag: applicationTagResult.value.tagName,
+    maintenanceLineKey: maintenanceLineKeyResult.value,
+    applicationVersion: applicationVersionResult.value,
+    isSemVerMaintenanceTag: true,
+    sourceProductionTag: sourceProductionTagResult.value,
+    releaseTrack: expectedReleaseTrack,
+  });
+}
+
 export function validateMaintenanceDistributionArtifactName(
   distributionArtifactName: string,
   maintenanceTag: string,
 ): Result<string, Error> {
   const maintenanceTagResult = validateMaintenanceTagName(maintenanceTag);
+  const applicationTagResult = parseMaintenanceApplicationTagName(maintenanceTag);
+  const invalidMaintenanceTag = maintenanceTagResult.isErr && applicationTagResult.isErr;
 
-  if (maintenanceTagResult.isErr) {
-    return Result.err(maintenanceTagResult.error);
+  if (invalidMaintenanceTag) {
+    return Result.err(new Error(`Invalid maintenance tag name: ${maintenanceTag}`));
   }
 
-  const expectedArtifactPrefix = `maintenance-distribution-${maintenanceTagResult.value}-`;
+  const expectedArtifactPrefix = `maintenance-distribution-${maintenanceTag}-`;
 
   if (!distributionArtifactName.startsWith(expectedArtifactPrefix)) {
     return Result.err(new Error('Maintenance distribution artifact name does not match its immutable tag'));
@@ -158,17 +317,19 @@ function readNonEmptyMaintenanceManifestProperty(
 export function validateMaintenanceDistributionManifest(
   options: ValidateMaintenanceDistributionManifestOptions,
 ): Result<MaintenanceDistributionManifest, Error> {
-  const maintenanceTagResult = validateMaintenanceTagName(options.expectedMaintenanceTag);
+  const expectedIdentityResult = resolveExpectedMaintenanceDistributionIdentity({
+    maintenanceTag: options.expectedMaintenanceTag,
+    maintenanceLineKey: options.expectedMaintenanceLineKey,
+    applicationVersion: options.expectedApplicationVersion,
+    sourceProductionTag: options.expectedSourceProductionTag,
+    releaseTrack: options.expectedReleaseTrack,
+  });
 
-  if (maintenanceTagResult.isErr) {
-    return Result.err(maintenanceTagResult.error);
+  if (expectedIdentityResult.isErr) {
+    return Result.err(expectedIdentityResult.error);
   }
 
-  const maintenanceLineKeyResult = maintenanceLineKeyFromTag(maintenanceTagResult.value);
-
-  if (maintenanceLineKeyResult.isErr) {
-    return Result.err(maintenanceLineKeyResult.error);
-  }
+  const expectedIdentity = expectedIdentityResult.value;
 
   if (!isPlainObject(options.manifest)) {
     return Result.err(new Error('Maintenance distribution manifest must be a JSON object'));
@@ -182,6 +343,8 @@ export function validateMaintenanceDistributionManifest(
   const artifactMetadata = options.artifactMetadata;
   const manifestMaintenanceTag = readNonEmptyMaintenanceManifestProperty(manifest, 'maintenanceTag');
   const manifestMaintenanceLineKey = readNonEmptyMaintenanceManifestProperty(manifest, 'maintenanceLineKey');
+  const manifestSourceProductionTag = readNonEmptyMaintenanceManifestProperty(manifest, 'sourceProductionTag');
+  const manifestReleaseTrack = readNonEmptyMaintenanceManifestProperty(manifest, 'releaseTrack');
   const manifestDistributionArtifactName = readNonEmptyMaintenanceManifestProperty(
     manifest,
     'distributionArtifactName',
@@ -198,17 +361,33 @@ export function validateMaintenanceDistributionManifest(
   const expectedMaintenanceCommitShaIsValid = fullCommitShaPattern.test(options.expectedMaintenanceCommitSha);
   const expectedSourceWorkflowRunIdIsValid = workflowRunIdPattern.test(options.expectedSourceWorkflowRunId);
 
-  if (manifestMaintenanceTag !== maintenanceTagResult.value) {
+  if (manifestMaintenanceTag !== expectedIdentity.maintenanceTag) {
     return Result.err(new Error('Maintenance distribution manifest tag does not match the requested tag'));
   }
 
-  if (manifestMaintenanceLineKey !== maintenanceLineKeyResult.value) {
-    return Result.err(new Error('Maintenance distribution manifest line key does not match the maintenance tag'));
+  if (manifestMaintenanceLineKey !== expectedIdentity.maintenanceLineKey) {
+    return Result.err(new Error('Maintenance distribution manifest line key does not match the validated line'));
+  }
+
+  if (
+    isDefined(expectedIdentity.sourceProductionTag) &&
+    isDefined(manifestSourceProductionTag) &&
+    manifestSourceProductionTag !== expectedIdentity.sourceProductionTag
+  ) {
+    return Result.err(new Error('Maintenance distribution manifest source Production tag does not match the tag'));
+  }
+
+  if (expectedIdentity.isSemVerMaintenanceTag && manifestSourceProductionTag !== expectedIdentity.sourceProductionTag) {
+    return Result.err(new Error('SemVer maintenance distribution manifest must record its source Production tag'));
+  }
+
+  if (expectedIdentity.isSemVerMaintenanceTag && manifestReleaseTrack !== expectedIdentity.releaseTrack) {
+    return Result.err(new Error('SemVer maintenance distribution manifest must record its release track'));
   }
 
   const validatedDistributionArtifactName = validateMaintenanceDistributionArtifactName(
     options.expectedDistributionArtifactName,
-    maintenanceTagResult.value,
+    expectedIdentity.maintenanceTag,
   );
 
   if (validatedDistributionArtifactName.isErr) {
@@ -223,8 +402,11 @@ export function validateMaintenanceDistributionManifest(
     return Result.err(new Error('Maintenance distribution manifest commit does not match the immutable tag'));
   }
 
-  if (artifactVersion !== maintenanceTagResult.value || artifactMetadata.version !== maintenanceTagResult.value) {
-    return Result.err(new Error('Maintenance distribution artifact version does not match the immutable tag'));
+  if (
+    artifactVersion !== expectedIdentity.applicationVersion ||
+    artifactMetadata.version !== expectedIdentity.applicationVersion
+  ) {
+    return Result.err(new Error('Maintenance distribution artifact version does not match the application version'));
   }
 
   if (
@@ -254,8 +436,10 @@ export function validateMaintenanceDistributionManifest(
   }
 
   return Result.ok({
-    maintenanceTag: maintenanceTagResult.value,
-    maintenanceLineKey: maintenanceLineKeyResult.value,
+    maintenanceTag: expectedIdentity.maintenanceTag,
+    maintenanceLineKey: expectedIdentity.maintenanceLineKey,
+    sourceProductionTag: expectedIdentity.sourceProductionTag,
+    releaseTrack: expectedIdentity.releaseTrack,
     distributionArtifactName: validatedDistributionArtifactName.value,
     maintenanceCommitSha,
     artifactVersion,

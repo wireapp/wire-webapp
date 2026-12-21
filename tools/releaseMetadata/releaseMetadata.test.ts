@@ -21,7 +21,9 @@ import nodeAssert from 'node:assert';
 
 import {
   createMaintenanceBranchName,
+  createMaintenanceApplicationTagName,
   createNextMaintenanceTagName,
+  parseMaintenanceApplicationTagName,
   validateMaintenanceBranchName,
   validateMaintenanceLineKey,
   validateMaintenanceSource,
@@ -63,6 +65,41 @@ describe('releaseMetadata', () => {
     nodeAssert(actualTagName.isOk);
     expect(actualBranchName.value).toBe('maintenance/v1.1.0-airgap-a');
     expect(actualTagName.value).toBe('v1.1.0-airgap-a-maintenance.1');
+  });
+
+  it.each([
+    ['v1.2.2-rc.1', '1.2.2-rc.1', 'prerelease'],
+    ['v1.2.2-rc.10', '1.2.2-rc.10', 'prerelease'],
+    ['v1.2.2', '1.2.2', 'stable'],
+  ] as const)('parses maintenance Git tag %s separately from its application version', (tagName, version, kind) => {
+    const actualMaintenanceTag = parseMaintenanceApplicationTagName(tagName);
+
+    nodeAssert(actualMaintenanceTag.isOk);
+    expect(actualMaintenanceTag.value.applicationVersion).toBe(version);
+    expect(actualMaintenanceTag.value.kind).toBe(kind);
+  });
+
+  it.each([
+    'v0.9.9',
+    'v01.2.2',
+    'v1.02.2',
+    'v1.2.02',
+    'v1.2.2-rc.0',
+    'v1.2.2-rc.01',
+    'v1.2.2-rc.9007199254740992',
+    'v1.2.2-beta.1',
+    'v1.2.2-pre.1',
+  ])('rejects malformed or unsupported maintenance Git tag %s', invalidTagName => {
+    const actualMaintenanceTag = parseMaintenanceApplicationTagName(invalidTagName);
+
+    nodeAssert(actualMaintenanceTag.isErr);
+  });
+
+  it.each(['1.2.2', '1.2.2-rc.1'])('creates a maintenance Git tag for application version %s', version => {
+    const actualMaintenanceTag = createMaintenanceApplicationTagName(version);
+
+    nodeAssert(actualMaintenanceTag.isOk);
+    expect(actualMaintenanceTag.value).toBe(`v${version}`);
   });
 
   it.each([
