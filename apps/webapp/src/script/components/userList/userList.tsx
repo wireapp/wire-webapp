@@ -30,7 +30,7 @@ import {
   ReactNode,
 } from 'react';
 
-import {isEmptyArray, isNonEmptyArray, isUndefined} from '@sindresorhus/is';
+import {isEmptyArray, isNonEmptyArray, isNonEmptyString, isUndefined} from '@sindresorhus/is';
 import cx from 'classnames';
 import {container} from 'tsyringe';
 
@@ -52,6 +52,7 @@ export enum UserlistMode {
   COMPACT = 'UserlistMode.COMPACT',
   DEFAULT = 'UserlistMode.DEFAULT',
   OTHERS = 'UserlistMode.OTHERS',
+  CONNECT = 'UserlistMode.CONNECT',
 }
 
 const USER_CHUNK_SIZE = 64;
@@ -67,6 +68,8 @@ interface UserListProps {
   noSelfInteraction?: boolean;
   noUnderline?: boolean;
   showArrow?: boolean;
+  /** Show a profile arrow for individual users whose row opens their profile. */
+  showTeamProfileArrows?: boolean;
   showPendingOnboarding?: boolean;
   onClick?: (userEntity: User, event: MouseEvent | KeyboardEvent | ChangeEvent) => void;
   onSelectUser?: (user: User) => void;
@@ -101,6 +104,8 @@ export const UserList: FunctionComponent<UserListProps> = ({
   showEmptyAdmin = false,
   noSelfInteraction = false,
   showArrow = false,
+  showTeamProfileArrows = false,
+  conversationState,
   showPendingOnboarding = false,
   teamState = container.resolve(TeamState),
   isSelectable = false,
@@ -171,6 +176,12 @@ export const UserList: FunctionComponent<UserListProps> = ({
         );
       };
 
+      const shouldShowProfileArrow =
+        showTeamProfileArrows &&
+        isNonEmptyString(selfUser.teamId) &&
+        user.teamId === selfUser.teamId &&
+        !(conversationState ?? container.resolve(ConversationState)).has1to1ConversationWithUser(user.qualifiedId);
+
       return (
         <li key={user.id}>
           <UserListItem
@@ -187,7 +198,7 @@ export const UserList: FunctionComponent<UserListProps> = ({
             isSelfVerified={isSelfVerified}
             onClick={onClickOrKeyPressed}
             onKeyDown={onUserKeyPressed}
-            showArrow={showArrow}
+            showArrow={showArrow || shouldShowProfileArrow}
             showPendingOnboarding={showPendingOnboarding}
           />
         </li>
@@ -206,6 +217,9 @@ export const UserList: FunctionComponent<UserListProps> = ({
       onUserKeyPressed,
       selectedUsers,
       showArrow,
+      showTeamProfileArrows,
+      selfUser.teamId,
+      conversationState,
       showPendingOnboarding,
       teamState,
     ],
