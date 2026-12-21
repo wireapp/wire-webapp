@@ -30,7 +30,9 @@ import type {WebAppReleasePlan} from './webappReleasePlan.ts';
 import type {StableWebAppRelease} from './webappStableReleaseGit.ts';
 import {selectLatestStableWebAppRelease} from './webappStableReleaseGit.ts';
 import type {WebAppVersion} from './webappVersion.ts';
-import {validateWebAppVersion} from './webappVersion.ts';
+import {compareWebAppVersions, validateWebAppVersion} from './webappVersion.ts';
+
+import {parseMaintenanceReleaseTrack} from '../maintenanceRelease/maintenanceReleaseTrack.ts';
 
 export type WebAppReleaseReservationAction = 'created' | 'reused';
 
@@ -176,6 +178,10 @@ export function inspectActiveWebAppReleaseReservations(
   const activeReservations: WebAppReleaseBranchRef[] = [];
 
   for (const releaseBranch of releaseBranches) {
+    if (parseMaintenanceReleaseTrack(releaseBranch.releaseBranch).isOk) {
+      continue;
+    }
+
     const releaseVersionResult = parseWebAppReleaseBranchName(releaseBranch.releaseBranch);
     if (releaseVersionResult.isErr) {
       if (isLikelyWebAppSemVerReleaseBranchName(releaseBranch.releaseBranch)) {
@@ -211,6 +217,16 @@ export function inspectActiveWebAppReleaseReservations(
       }
 
       continue;
+    }
+
+    // A three-part ref created after a track publication cannot reopen its historical series for Beta.
+    const predatesHostedRelease = stableReleases.some(release => {
+      const comparison = compareWebAppVersions(releaseVersionResult.value, release.version);
+
+      return comparison.isErr || comparison.value < 0;
+    });
+    if (predatesHostedRelease) {
+      return Result.err(new Error(`Stale WebApp release reservation: ${releaseBranch.releaseBranch}`));
     }
 
     activeReservations.push({
