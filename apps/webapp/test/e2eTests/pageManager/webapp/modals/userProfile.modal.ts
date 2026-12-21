@@ -45,7 +45,7 @@ export class UserProfileModal {
     this.openConversationButton = this.modal.getByRole('button', {name: 'Open conversation', exact: true});
     this.guestChip = page.getByTestId('status-guest');
     this.connectWarning = page.getByText(/Get certainty about .*’s identity before connecting/);
-    this.participantFullname = this.modal.getByTestId('status-label');
+    this.participantFullname = this.modal.locator('.panel-participant__head__name');
     this.participantUsername = this.modal.getByTestId('status-username');
 
     this.userEmailLabel = this.modal.getByRole('paragraph').getByText('Email');

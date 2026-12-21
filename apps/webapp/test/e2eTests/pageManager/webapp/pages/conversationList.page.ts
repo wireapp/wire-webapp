@@ -98,7 +98,7 @@ export class ConversationListPage {
       mutedIndicator: conversation.getByTitle('Muted conversation'),
       mentionIndicator: conversation.getByTitle('Unread mention'),
       unreadReplyIndicator: conversation.getByTitle('Unread reply'),
-      blockedIndicator: conversation.locator(`span[data-uie-name="status-label"] + span`),
+      blockedIndicator: conversation.getByText('Blocked', {exact: true}),
       joinCallButton: conversation.getByRole('button', {name: 'Join'}),
 
       // This is just syntactic sugar to allow capturing the enhanced locator from the open function
