@@ -688,10 +688,7 @@ export class App {
       let teamMembers: QualifiedId[] = [];
 
       if (isNonEmptyString(selfUser.teamId)) {
-        const {features, members} = await teamRepository.initTeam(
-          selfUser.teamId,
-          isLogin || hasMissingNotification(),
-        );
+        const {features, members} = await teamRepository.initTeam(selfUser.teamId, isLogin || hasMissingNotification());
         teamFeatures = features;
         teamMembers = members;
       } else {
