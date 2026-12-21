@@ -24,7 +24,7 @@ if [[ "$(git cat-file -t "refs/tags/${PRODUCTION_TAG}")" != 'tag' ]]; then
   exit 1
 fi
 
-production_tag_commit_sha="$(git rev-parse "refs/tags/${PRODUCTION_TAG}^{commit}")"
+production_tag_commit_sha="$(node "${script_directory}/../releaseCli/releaseMetadataCli.mts" validate-hosted-production-tag "${PRODUCTION_TAG}")"
 manifest_path="${DISTRIBUTION_CONTEXT_PATH}/distribution-manifest.json"
 
 validation_options=(

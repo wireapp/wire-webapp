@@ -637,12 +637,12 @@ jobs:
       should_deploy: ${{ steps.production_preflight.outputs.should_deploy }}
 
     steps:
-      - name: Checkout release commit
+      - name: Checkout trusted workflow tools
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: ${{ needs.build_artifact.outputs.release_commit_sha }}
+          ref: ${{ github.sha }}
 
       - name: Setup Node.js
         uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f
@@ -685,7 +685,7 @@ jobs:
               exit 1
             fi
 
-            production_tag_commit_sha="$(git rev-parse "${production_tag_name}^{commit}")"
+            production_tag_commit_sha="$(node ./tools/releaseCli/releaseMetadataCli.mts validate-hosted-production-tag "${production_tag_name}")"
 
             if [[ "${production_tag_commit_sha}" != "${RELEASE_COMMIT_SHA}" ]]; then
               echo "Production tag ${production_tag_name} points to ${production_tag_commit_sha}, expected ${RELEASE_COMMIT_SHA}." >&2
@@ -838,12 +838,20 @@ jobs:
       production_tag_action: ${{ steps.production_tag.outputs.production_tag_action }}
 
     steps:
-      - name: Checkout release commit
+      - name: Checkout trusted workflow tools and release history
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
-          fetch-depth: 1
-          ref: ${{ needs.build_artifact.outputs.release_commit_sha }}
+          fetch-depth: 0
+          ref: ${{ github.sha }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: Install release tooling
+        run: npm clean-install --ignore-scripts && npx just apply-patches
 
       - name: Create and push Production tag
         id: production_tag
@@ -881,7 +889,7 @@ jobs:
               exit 1
             fi
 
-            existing_production_tag_commit_sha="$(git rev-parse "${PRODUCTION_TAG_NAME}^{commit}")"
+            existing_production_tag_commit_sha="$(node ./tools/releaseCli/releaseMetadataCli.mts validate-hosted-production-tag "${PRODUCTION_TAG_NAME}")"
             if [[ "${existing_production_tag_commit_sha}" != "${RELEASE_COMMIT_SHA}" ]]; then
               echo "Production tag ${PRODUCTION_TAG_NAME} points to ${existing_production_tag_commit_sha}, expected ${RELEASE_COMMIT_SHA}." >&2
               exit 1
@@ -899,7 +907,7 @@ jobs:
 
           git config user.email "zebot@users.noreply.github.com"
           git config user.name "Zebot"
-          git tag --annotate "$PRODUCTION_TAG_NAME" --message "Release $PRODUCTION_TAG_NAME" "$RELEASE_COMMIT_SHA"
+          git tag --annotate "$PRODUCTION_TAG_NAME" --message "Release: $PRODUCTION_TAG_NAME" --message "Release kind: production" "$RELEASE_COMMIT_SHA"
           run_authenticated_git push origin "refs/tags/$PRODUCTION_TAG_NAME"
           unset git_authentication_header
 
@@ -1000,7 +1008,7 @@ jobs:
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
-          fetch-depth: 1
+          fetch-depth: 0
           ref: ${{ github.sha }}
 
       - name: Setup Node.js

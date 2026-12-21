@@ -44,6 +44,7 @@ type GitTagOptions = {
   readonly directoryPath: string;
   readonly tagName: string;
   readonly taggerDate?: string;
+  readonly tagMessage?: string;
 };
 
 type CreateStableReleaseOptions = {
@@ -90,7 +91,7 @@ function createAnnotatedTag(options: GitTagOptions): void {
     commandEnvironment.GIT_COMMITTER_DATE = options.taggerDate;
   }
 
-  execFileSync('git', ['tag', '-a', options.tagName, '-m', `Tag ${options.tagName}`], {
+  execFileSync('git', ['tag', '-a', options.tagName, '-m', options.tagMessage ?? `Tag ${options.tagName}`], {
     cwd: options.directoryPath,
     env: commandEnvironment,
     stdio: 'pipe',
@@ -104,16 +105,72 @@ function createStableRelease(options: CreateStableReleaseOptions): StableWebAppR
   return Object.freeze({version: versionResult.value, tagName: options.tagName, commitSha: options.commitSha});
 }
 
+function createMaintenanceAnnotation(options: {
+  readonly tagName: string;
+  readonly applicationVersion: string;
+  readonly commitSha: string;
+}): string {
+  const checksum = 'c'.repeat(64);
+  const workflowRunId = '123456';
+
+  return [
+    `Release: ${options.tagName}`,
+    'Release kind: maintenance',
+    'Release track: release/1.2',
+    `Application version: ${options.applicationVersion}`,
+    'Maintenance line key: v1.2.1-track',
+    'Source Production tag: v1.2.1',
+    `Maintenance commit: ${options.commitSha}`,
+    'Maintenance validation: passed',
+    `Source workflow run ID: ${workflowRunId}`,
+    `Distribution artifact: maintenance-distribution-${options.tagName}-1`,
+    `Distribution archive SHA-256: ${checksum}`,
+    `EBS artifact SHA-256: ${checksum}`,
+    `Workflow run URL: https://github.com/wireapp/wire-webapp/actions/runs/${workflowRunId}`,
+    'Dispatch reason: AVS security update',
+  ].join('\n');
+}
+
 describe('WebApp stable release Git discovery', () => {
-  it('ignores library, legacy, and Beta tags and resolves annotated WebApp tags to commits', async () => {
+  it('ignores library, legacy, Beta, and maintenance tags and resolves annotated WebApp tags to commits', async () => {
     const temporaryRepository = createTemporaryGitRepository();
 
     try {
       const oldStableCommit = createCommit(temporaryRepository.directoryPath, 'old.txt', 'old');
       createAnnotatedTag({directoryPath: temporaryRepository.directoryPath, tagName: 'v0.2.0'});
       const bootstrapCommit = createCommit(temporaryRepository.directoryPath, 'bootstrap.txt', 'bootstrap');
-      createAnnotatedTag({directoryPath: temporaryRepository.directoryPath, tagName: 'v1.0.0'});
+      createAnnotatedTag({
+        directoryPath: temporaryRepository.directoryPath,
+        tagName: 'v1.0.0',
+        tagMessage: 'Bootstrap WebApp SemVer v1.0.0 from 2026-10-06.1-production',
+      });
+      createAnnotatedTag({
+        directoryPath: temporaryRepository.directoryPath,
+        tagName: 'v1.1.0',
+        tagMessage: 'Release: v1.1.0\nRelease kind: production',
+      });
       createAnnotatedTag({directoryPath: temporaryRepository.directoryPath, tagName: 'v1.1.0-beta.1'});
+      createAnnotatedTag({directoryPath: temporaryRepository.directoryPath, tagName: 'v1.0.0-airgap-a-maintenance.1'});
+      const maintenanceStableTagName = 'v1.2.2';
+      createAnnotatedTag({
+        directoryPath: temporaryRepository.directoryPath,
+        tagName: maintenanceStableTagName,
+        tagMessage: createMaintenanceAnnotation({
+          tagName: maintenanceStableTagName,
+          applicationVersion: '1.2.2',
+          commitSha: bootstrapCommit,
+        }),
+      });
+      const maintenancePrereleaseTagName = 'v1.2.2-rc.1';
+      createAnnotatedTag({
+        directoryPath: temporaryRepository.directoryPath,
+        tagName: maintenancePrereleaseTagName,
+        tagMessage: createMaintenanceAnnotation({
+          tagName: maintenancePrereleaseTagName,
+          applicationVersion: '1.2.2-rc.1',
+          commitSha: bootstrapCommit,
+        }),
+      });
       createAnnotatedTag({directoryPath: temporaryRepository.directoryPath, tagName: '2026-10-06.1-production'});
       createAnnotatedTag({directoryPath: temporaryRepository.directoryPath, tagName: '@wireapp/core@1.2.3'});
 
@@ -123,9 +180,10 @@ describe('WebApp stable release Git discovery', () => {
 
       nodeAssert(actualReleasesResult.isOk);
       expect(actualReleasesResult.value).toEqual([
-        createStableRelease({version: '0.2.0', tagName: 'v0.2.0', commitSha: oldStableCommit}),
         createStableRelease({version: '1.0.0', tagName: 'v1.0.0', commitSha: bootstrapCommit}),
+        createStableRelease({version: '1.1.0', tagName: 'v1.1.0', commitSha: bootstrapCommit}),
       ]);
+      expect(oldStableCommit).not.toBe(bootstrapCommit);
     } finally {
       rmSync(temporaryRepository.directoryPath, {force: true, recursive: true});
     }
@@ -140,11 +198,13 @@ describe('WebApp stable release Git discovery', () => {
         directoryPath: temporaryRepository.directoryPath,
         tagName: 'v1.10.0',
         taggerDate: '2020-01-01T00:00:00Z',
+        tagMessage: 'Release: v1.10.0\nRelease kind: production',
       });
       createAnnotatedTag({
         directoryPath: temporaryRepository.directoryPath,
         tagName: 'v1.9.0',
         taggerDate: '2030-01-01T00:00:00Z',
+        tagMessage: 'Release: v1.9.0\nRelease kind: production',
       });
 
       const stableReleasesResult = await discoverStableWebAppReleases({
@@ -175,7 +235,7 @@ describe('WebApp stable release Git discovery', () => {
       });
 
       nodeAssert(actualReleasesResult.isErr);
-      expect(actualReleasesResult.error.message).toBe('Stable WebApp tag must be annotated: v1.0.0');
+      expect(actualReleasesResult.error.message).toContain('WebApp release tag must be annotated: v1.0.0');
     } finally {
       rmSync(temporaryRepository.directoryPath, {force: true, recursive: true});
     }

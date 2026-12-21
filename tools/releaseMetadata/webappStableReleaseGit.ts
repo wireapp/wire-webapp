@@ -17,8 +17,13 @@
  *
  */
 
+import {isError} from '@sindresorhus/is';
 import {Maybe, Result, Task, task} from 'true-myth';
 
+import {parseMaintenanceApplicationTagName, validateMaintenanceTagName} from './releaseMetadata.ts';
+import {isStableProductionReleaseIdentity} from './webappReleaseEligibility.ts';
+import type {WebAppReleaseIdentity} from './webappReleaseEligibility.ts';
+import {readWebAppReleaseIdentityFromGit} from './webappReleaseEligibilityGit.ts';
 import type {ExecuteWebAppReleaseGitCommand} from './webappReleaseHistoryGit.ts';
 import {parseBetaWebAppTagName, parseStableWebAppTagName} from './webappReleaseIdentity.ts';
 import type {WebAppVersion} from './webappVersion.ts';
@@ -38,151 +43,84 @@ export type SelectLatestStableWebAppReleaseOptions = {
   readonly stableReleases: readonly StableWebAppRelease[];
 };
 
-type ReadStableWebAppTagOptions = {
-  readonly executeGitCommand: ExecuteWebAppReleaseGitCommand;
-  readonly tagName: string;
-};
-
-type ExecuteGitCommandOptions = {
-  readonly executeGitCommand: ExecuteWebAppReleaseGitCommand;
-  readonly commandArguments: readonly string[];
-};
-
-const fullCommitShaPattern = /^[0-9a-f]{40}$/i;
 const intendedWebAppTagPrefixPattern = /^v\d/;
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
+type WebAppTagNameClassification = 'inspect-release-identity' | 'ignore';
 
-function executeGitCommand(options: ExecuteGitCommandOptions): Task<string, Error> {
-  const {executeGitCommand: runGitCommand, commandArguments} = options;
-
-  return task.tryOrElse(
-    (error: unknown): Error => {
-      return new Error(`Git command failed: git ${commandArguments.join(' ')}: ${errorMessage(error)}`, {
-        cause: error,
-      });
-    },
-    async (): Promise<string> => {
-      return runGitCommand(commandArguments);
-    },
-  );
-}
-
-function classifyWebAppTagName(tagName: string): Result<Maybe<WebAppVersion>, Error> {
+function classifyWebAppTagName(tagName: string): Result<WebAppTagNameClassification, Error> {
   const stableVersionResult = parseStableWebAppTagName(tagName);
   if (stableVersionResult.isOk) {
-    return Result.ok(Maybe.just(stableVersionResult.value));
+    if (stableVersionResult.value.startsWith('0.')) {
+      return Result.ok('ignore');
+    }
+
+    return Result.ok('inspect-release-identity');
   }
 
   const betaTagResult = parseBetaWebAppTagName(tagName);
   if (betaTagResult.isOk) {
-    return Result.ok(Maybe.nothing<WebAppVersion>());
+    return Result.ok('ignore');
+  }
+
+  const maintenanceTagResult = validateMaintenanceTagName(tagName);
+  if (maintenanceTagResult.isOk) {
+    return Result.ok('ignore');
+  }
+
+  const maintenanceApplicationTagResult = parseMaintenanceApplicationTagName(tagName);
+  if (maintenanceApplicationTagResult.isOk) {
+    return Result.ok('inspect-release-identity');
   }
 
   if (intendedWebAppTagPrefixPattern.test(tagName)) {
     return Result.err(new Error(`Malformed WebApp SemVer tag found in Git history: ${tagName}`));
   }
 
-  return Result.ok(Maybe.nothing<WebAppVersion>());
+  return Result.ok('ignore');
 }
 
-function readStableWebAppTag(options: ReadStableWebAppTagOptions): Task<StableWebAppRelease, Error> {
-  const {executeGitCommand: runGitCommand, tagName} = options;
-  return executeGitCommand({
-    executeGitCommand: runGitCommand,
-    commandArguments: ['cat-file', '-t', `refs/tags/${tagName}`],
-  })
-    .mapRejected(error => {
-      return new Error(`Unable to inspect stable WebApp tag ${tagName}: ${error.message}`, {cause: error});
-    })
-    .andThen(tagObjectType => {
-      if (tagObjectType.trim() !== 'tag') {
-        return Task.reject<StableWebAppRelease, Error>(new Error(`Stable WebApp tag must be annotated: ${tagName}`));
+export function discoverWebAppReleaseIdentities(
+  options: DiscoverStableWebAppReleasesOptions,
+): Task<readonly WebAppReleaseIdentity[], Error> {
+  const {executeGitCommand} = options;
+
+  return task.tryOrElse(
+    (error: unknown) => {
+      return isError(error) ? error : new Error(String(error));
+    },
+    async (): Promise<readonly WebAppReleaseIdentity[]> => {
+      const tagList = await executeGitCommand(['tag', '--list']);
+      const releases: WebAppReleaseIdentity[] = [];
+
+      for (const tagName of tagList.split(/\r?\n/u)) {
+        const classification = classifyWebAppTagName(tagName);
+        if (classification.isErr) {
+          throw classification.error;
+        }
+
+        if (classification.value === 'ignore') {
+          continue;
+        }
+
+        const identity = await readWebAppReleaseIdentityFromGit({executeGitCommand, tagName}).toPromise();
+        if (identity.isErr) {
+          throw identity.error;
+        }
+
+        releases.push(identity.value);
       }
 
-      return executeGitCommand({
-        executeGitCommand: runGitCommand,
-        commandArguments: ['rev-parse', '--verify', '--end-of-options', `refs/tags/${tagName}^{commit}`],
-      })
-        .mapRejected(error => {
-          return new Error(`Stable WebApp tag does not resolve to a commit: ${tagName}`, {cause: error});
-        })
-        .andThen(commitOutput => {
-          const commitSha = commitOutput.trim();
-          if (fullCommitShaPattern.test(commitSha) === false) {
-            return Task.reject<StableWebAppRelease, Error>(
-              new Error(`Stable WebApp tag did not resolve to a commit SHA: ${tagName}`),
-            );
-          }
-
-          const versionResult = parseStableWebAppTagName(tagName);
-          if (versionResult.isErr) {
-            return Task.reject<StableWebAppRelease, Error>(versionResult.error);
-          }
-
-          return Task.resolve(
-            Object.freeze({
-              version: versionResult.value,
-              tagName,
-              commitSha: commitSha.toLowerCase(),
-            }),
-          );
-        });
-    });
-}
-
-type ReadStableWebAppReleasesFromTagsOptions = {
-  readonly tagNames: readonly string[];
-  readonly tagIndex: number;
-  readonly stableReleases: readonly StableWebAppRelease[];
-  readonly executeGitCommand: ExecuteWebAppReleaseGitCommand;
-};
-
-function readStableWebAppReleasesFromTags(
-  options: ReadStableWebAppReleasesFromTagsOptions,
-): Task<readonly StableWebAppRelease[], Error> {
-  const tagName = options.tagNames.at(options.tagIndex);
-  if (tagName === undefined) {
-    return Task.resolve(Object.freeze(options.stableReleases));
-  }
-
-  const classificationResult = classifyWebAppTagName(tagName);
-  if (classificationResult.isErr) {
-    return Task.reject(classificationResult.error);
-  }
-
-  if (classificationResult.value.isNothing) {
-    return readStableWebAppReleasesFromTags({...options, tagIndex: options.tagIndex + 1});
-  }
-
-  return readStableWebAppTag({executeGitCommand: options.executeGitCommand, tagName}).andThen(stableRelease => {
-    return readStableWebAppReleasesFromTags({
-      ...options,
-      tagIndex: options.tagIndex + 1,
-      stableReleases: [...options.stableReleases, stableRelease],
-    });
-  });
+      return releases;
+    },
+  );
 }
 
 export function discoverStableWebAppReleases(
   options: DiscoverStableWebAppReleasesOptions,
 ): Task<readonly StableWebAppRelease[], Error> {
-  const {executeGitCommand: runGitCommand} = options;
-  return executeGitCommand({
-    executeGitCommand: runGitCommand,
-    commandArguments: ['tag', '--list'],
-  }).andThen(tagNamesOutput => {
-    const tagNames = tagNamesOutput.split(/\r?\n/).filter(tagName => {
-      return tagName.length > 0;
-    });
-
-    return readStableWebAppReleasesFromTags({
-      tagNames,
-      tagIndex: 0,
-      stableReleases: [],
-      executeGitCommand: runGitCommand,
+  return discoverWebAppReleaseIdentities(options).map(releases => {
+    return releases.filter(isStableProductionReleaseIdentity).map(release => {
+      return {version: release.version, tagName: release.tagName, commitSha: release.commitSha};
     });
   });
 }

@@ -23,10 +23,14 @@ jobs:
     name: Validate redeploy request
     runs-on: ubuntu-26.04
     outputs:
+      validated_commit: ${{ steps.verify_tag.outputs.validated_commit }}
       webapp_build_version: ${{ steps.validate.outputs.webapp_build_version }}
       tag: ${{ steps.validate.outputs.tag }}
 
     steps:
+      - name: Require trusted workflow source
+        run: test "$GITHUB_REF" = refs/heads/main
+
       - name: Checkout workflow source
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
@@ -61,25 +65,16 @@ jobs:
             echo "tag=${TAG}"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Verify SemVer Production tag is annotated
+      - name: Verify hosted Production identity
+        id: verify_tag
         env:
           TAG: ${{ steps.validate.outputs.tag }}
         run: |
           set -euo pipefail
 
-          if [[ "${TAG}" == v* ]]; then
-            git fetch --no-tags origin "refs/tags/${TAG}:refs/tags/${TAG}"
-
-            if [[ "$(git cat-file -t "refs/tags/${TAG}")" != 'tag' ]]; then
-              echo "SemVer Production tag ${TAG} is not annotated." >&2
-              exit 1
-            fi
-
-            if ! git rev-parse --verify "refs/tags/${TAG}^{commit}" >/dev/null; then
-              echo "SemVer Production tag ${TAG} does not resolve to a commit." >&2
-              exit 1
-            fi
-          fi
+          git fetch --no-tags origin "refs/tags/${TAG}:refs/tags/${TAG}"
+          validated_commit="$(node ./tools/releaseCli/releaseMetadataCli.mts validate-hosted-production-tag "${TAG}")"
+          echo "validated_commit=${validated_commit}" >> "$GITHUB_OUTPUT"
 
   build_artifact:
     name: Rebuild tagged release artifact
@@ -115,7 +110,7 @@ jobs:
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
-          ref: refs/tags/${{ needs.validate_request.outputs.tag }}
+          ref: ${{ needs.validate_request.outputs.validated_commit }}
           fetch-depth: 0
           path: selected-release
 

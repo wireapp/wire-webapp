@@ -17,9 +17,10 @@
  *
  */
 
-import {isError, isString} from '@sindresorhus/is';
+import {isError, isNonEmptyString} from '@sindresorhus/is';
 import {Command, CommanderError} from 'commander';
 
+import {execFileSync} from 'node:child_process';
 import {resolve} from 'node:path';
 import process from 'node:process';
 import {fileURLToPath} from 'node:url';
@@ -29,9 +30,11 @@ import {
   type ReleaseMetadataCliDependencies,
   type ReleaseMetadataCommand,
 } from '../releaseMetadata/releaseMetadataCli.ts';
+import {readHostedProductionTagCommitFromGit} from '../releaseMetadata/webappReleaseEligibilityGit.ts';
 
 type CreateReleaseMetadataCommandOptions = {
   readonly executeCommand: (command: ReleaseMetadataCommand) => Promise<number> | number;
+  readonly executeHostedProductionValidation: (tagName: string) => Promise<number> | number;
   readonly writeOutput: (message: string) => void;
   readonly writeError: (message: string) => void;
 };
@@ -78,6 +81,13 @@ export function createCommand(createCommandOptions: CreateReleaseMetadataCommand
     .argument('<production-tag>')
     .action(async (productionTag: string) => {
       await createCommandOptions.executeCommand({kind: 'validate-webapp-production-tag', productionTag});
+    });
+
+  command
+    .command('validate-hosted-production-tag')
+    .argument('<tag-name>')
+    .action(async (tagName: string) => {
+      await createCommandOptions.executeHostedProductionValidation(tagName);
     });
 
   command
@@ -146,6 +156,11 @@ export async function runReleaseMetadataCommand(
   let executionExitCode = 0;
   const command = createCommand({
     ...dependencies,
+    async executeHostedProductionValidation(tagName: string): Promise<number> {
+      executionExitCode = await dependencies.executeHostedProductionValidation(tagName);
+
+      return executionExitCode;
+    },
     async executeCommand(applicationCommand: ReleaseMetadataCommand): Promise<number> {
       executionExitCode = await dependencies.executeCommand(applicationCommand);
 
@@ -196,6 +211,23 @@ async function main(): Promise<void> {
       executeCommand(command: ReleaseMetadataCommand): number {
         return executeReleaseMetadataCommand(command, createRuntimeDependencies());
       },
+      async executeHostedProductionValidation(tagName: string): Promise<number> {
+        const releaseCommitResult = await readHostedProductionTagCommitFromGit({
+          async executeGitCommand(commandArguments) {
+            return execFileSync('git', [...commandArguments], {encoding: 'utf8'});
+          },
+          tagName,
+        }).toPromise();
+        if (releaseCommitResult.isErr) {
+          writeRuntimeError(releaseCommitResult.error.message);
+
+          return 1;
+        }
+
+        writeRuntimeOutputLine(releaseCommitResult.value);
+
+        return 0;
+      },
       writeError: writeRuntimeError,
       writeOutput: writeRuntimeCommandOutput,
     },
@@ -204,7 +236,7 @@ async function main(): Promise<void> {
 
 function isCurrentModuleEntrypoint(): boolean {
   const entrypointPath = process.argv[1];
-  return isString(entrypointPath) && fileURLToPath(import.meta.url) === resolve(entrypointPath);
+  return isNonEmptyString(entrypointPath) && fileURLToPath(import.meta.url) === resolve(entrypointPath);
 }
 
 function crash(error: unknown): void {

@@ -21,7 +21,7 @@ import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import process from 'node:process';
-import {spawnSync} from 'node:child_process';
+import {execFileSync, spawnSync} from 'node:child_process';
 import {describe, expect, it} from 'vitest';
 
 type NativeCommandResult = {
@@ -34,6 +34,12 @@ type WriteJsonFileOptions = {
   readonly directoryPath: string;
   readonly fileName: string;
   readonly value: unknown;
+};
+
+type RunNativeCommandInDirectoryOptions = {
+  readonly commandLineArguments: readonly string[];
+  readonly entrypointPath: string;
+  readonly workingDirectoryPath: string;
 };
 
 const releaseMetadataEntrypointPath = join(process.cwd(), 'tools/releaseCli/releaseMetadataCli.mts');
@@ -61,6 +67,44 @@ function runNativeCommand(entrypointPath: string, commandLineArguments: readonly
     standardError: childProcessResult.stderr,
     standardOutput: childProcessResult.stdout,
   };
+}
+
+function runNativeCommandInDirectory(options: RunNativeCommandInDirectoryOptions): NativeCommandResult {
+  const childProcessResult = spawnSync(process.execPath, [options.entrypointPath, ...options.commandLineArguments], {
+    cwd: options.workingDirectoryPath,
+    encoding: 'utf8',
+  });
+
+  return {
+    exitCode: childProcessResult.status,
+    standardError: childProcessResult.stderr,
+    standardOutput: childProcessResult.stdout,
+  };
+}
+
+function runGitCommand(workingDirectoryPath: string, commandLineArguments: readonly string[]): string {
+  return execFileSync('git', [...commandLineArguments], {
+    cwd: workingDirectoryPath,
+    encoding: 'utf8',
+    stdio: 'pipe',
+  });
+}
+
+function createTemporaryReleaseRepository(): {readonly commitSha: string; readonly directoryPath: string} {
+  const directoryPath = mkdtempSync(join(tmpdir(), 'wire-webapp-hosted-tag-cli-'));
+  runGitCommand(directoryPath, ['init', '--quiet']);
+  runGitCommand(directoryPath, ['config', 'user.name', 'Release Test']);
+  runGitCommand(directoryPath, ['config', 'user.email', 'release-test@example.invalid']);
+  runGitCommand(directoryPath, ['config', 'commit.gpgsign', 'false']);
+  runGitCommand(directoryPath, ['config', 'tag.gpgsign', 'false']);
+  writeFileSync(join(directoryPath, 'release.txt'), 'release', 'utf8');
+  runGitCommand(directoryPath, ['add', 'release.txt']);
+  runGitCommand(directoryPath, ['commit', '--quiet', '-m', 'Create release commit']);
+  const commitSha = runGitCommand(directoryPath, ['rev-parse', 'HEAD']).trim();
+  runGitCommand(directoryPath, ['tag', '-a', 'v1.7.0', '-m', 'Release: v1.7.0\nRelease kind: production']);
+  runGitCommand(directoryPath, ['tag', '2026-06-19.1-production']);
+
+  return {commitSha, directoryPath};
 }
 
 function writeJsonFile(writeJsonFileOptions: WriteJsonFileOptions): string {
@@ -103,6 +147,40 @@ describe('release metadata CLI entrypoint', () => {
     expect(stableTagResult.standardOutput).toBe('1.1.0\n');
     expect(historicalTagResult.exitCode).toBe(1);
     expect(historicalTagResult.standardError).toContain('Invalid stable WebApp tag name');
+  });
+
+  it('prints the peeled commit for a classified stable Production tag', () => {
+    const temporaryRepository = createTemporaryReleaseRepository();
+
+    try {
+      const actualResult = runNativeCommandInDirectory({
+        entrypointPath: releaseMetadataEntrypointPath,
+        commandLineArguments: ['validate-hosted-production-tag', 'v1.7.0'],
+        workingDirectoryPath: temporaryRepository.directoryPath,
+      });
+
+      expect(actualResult.exitCode).toBe(0);
+      expect(actualResult.standardOutput).toBe(`${temporaryRepository.commitSha}\n`);
+    } finally {
+      rmSync(temporaryRepository.directoryPath, {force: true, recursive: true});
+    }
+  });
+
+  it('preserves lightweight historical date-based Production validation', () => {
+    const temporaryRepository = createTemporaryReleaseRepository();
+
+    try {
+      const actualResult = runNativeCommandInDirectory({
+        entrypointPath: releaseMetadataEntrypointPath,
+        commandLineArguments: ['validate-hosted-production-tag', '2026-06-19.1-production'],
+        workingDirectoryPath: temporaryRepository.directoryPath,
+      });
+
+      expect(actualResult.exitCode).toBe(0);
+      expect(actualResult.standardOutput).toBe(`${temporaryRepository.commitSha}\n`);
+    } finally {
+      rmSync(temporaryRepository.directoryPath, {force: true, recursive: true});
+    }
   });
 
   it('preserves the variadic maintenance-tag contract', () => {

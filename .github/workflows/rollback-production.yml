@@ -36,10 +36,14 @@ jobs:
     permissions:
       contents: read
     outputs:
+      validated_commit: ${{ steps.verify_tag.outputs.validated_commit }}
       production_tag: ${{ steps.validate_production_tag.outputs.production_tag }}
       webapp_build_version: ${{ steps.validate_production_tag.outputs.webapp_build_version }}
 
     steps:
+      - name: Require trusted workflow source
+        run: test "$GITHUB_REF" = refs/heads/main
+
       - name: Validate confirmation and reason
         env:
           CONFIRM_ROLLBACK: ${{ inputs.confirm_rollback }}
@@ -84,27 +88,16 @@ jobs:
             echo "webapp_build_version=${webapp_build_version}"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Verify remote Production tag exists
+      - name: Verify hosted Production identity
+        id: verify_tag
         env:
           PRODUCTION_TAG: ${{ steps.validate_production_tag.outputs.production_tag }}
         run: |
           set -euo pipefail
 
-          git ls-remote --exit-code --tags "https://github.com/${GITHUB_REPOSITORY}.git" "refs/tags/${PRODUCTION_TAG}" >/dev/null
-
-          if [[ "${PRODUCTION_TAG}" == v* ]]; then
-            git fetch --no-tags origin "refs/tags/${PRODUCTION_TAG}:refs/tags/${PRODUCTION_TAG}"
-
-            if [[ "$(git cat-file -t "refs/tags/${PRODUCTION_TAG}")" != 'tag' ]]; then
-              echo "SemVer Production tag ${PRODUCTION_TAG} is not annotated." >&2
-              exit 1
-            fi
-
-            if ! git rev-parse --verify "refs/tags/${PRODUCTION_TAG}^{commit}" >/dev/null; then
-              echo "SemVer Production tag ${PRODUCTION_TAG} does not resolve to a commit." >&2
-              exit 1
-            fi
-          fi
+          git fetch --no-tags origin "refs/tags/${PRODUCTION_TAG}:refs/tags/${PRODUCTION_TAG}"
+          validated_commit="$(node ./tools/releaseCli/releaseMetadataCli.mts validate-hosted-production-tag "${PRODUCTION_TAG}")"
+          echo "validated_commit=${validated_commit}" >> "$GITHUB_OUTPUT"
 
   build_artifact:
     name: Rebuild rollback artifact
@@ -135,7 +128,7 @@ jobs:
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
-          ref: refs/tags/${{ needs.validate_request.outputs.production_tag }}
+          ref: ${{ needs.validate_request.outputs.validated_commit }}
           fetch-depth: 0
           path: selected-release
 

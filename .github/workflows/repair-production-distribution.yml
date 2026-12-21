@@ -44,6 +44,9 @@ jobs:
       expected_commit_sha: ${{ steps.resolve_tag.outputs.expected_commit_sha }}
 
     steps:
+      - name: Require trusted workflow source
+        run: test "$GITHUB_REF" = refs/heads/main
+
       - name: Checkout repository for tag validation
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
@@ -89,7 +92,7 @@ jobs:
             exit 1
           fi
 
-          expected_commit_sha="$(git rev-parse "refs/tags/${PRODUCTION_TAG}^{commit}")"
+          expected_commit_sha="$(node ./tools/releaseCli/releaseMetadataCli.mts validate-hosted-production-tag "${PRODUCTION_TAG}")"
           {
             echo "production_tag=${PRODUCTION_TAG}"
             echo "expected_commit_sha=${expected_commit_sha}"

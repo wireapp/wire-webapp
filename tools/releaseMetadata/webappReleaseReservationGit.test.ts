@@ -131,7 +131,10 @@ function createTemporaryRemoteRepository(): TemporaryRemoteRepository {
     fileName: 'stable.txt',
     fileContents: 'stable',
   });
-  runGitCommand({arguments: ['tag', '-a', 'v1.0.0', '-m', 'Bootstrap stable release'], workingDirectoryPath});
+  runGitCommand({
+    arguments: ['tag', '-a', 'v1.0.0', '-m', 'Bootstrap WebApp SemVer v1.0.0 from 2026-10-06.1-production'],
+    workingDirectoryPath,
+  });
   runGitCommand({arguments: ['push', '--quiet', '--set-upstream', 'origin', 'main', '--tags'], workingDirectoryPath});
 
   const targetCommit = createCommit({
@@ -202,7 +205,7 @@ function createConcurrentGitExecutor(options: SimulateConcurrentPushOptions): Ex
         return commandArgument.endsWith(`:refs/heads/${releaseBranch}`);
       });
 
-    if (isReservationPush && concurrentPushCompleted === false) {
+    if (isReservationPush && !concurrentPushCompleted) {
       runGitCommand({
         arguments: ['push', '--porcelain', 'origin', `${competingCommit}:refs/heads/${releaseBranch}`],
         workingDirectoryPath: repository.workingDirectoryPath,
