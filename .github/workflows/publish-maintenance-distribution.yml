@@ -12,6 +12,19 @@ on:
         description: 'Existing immutable, validated maintenance tag'
         required: true
         type: string
+      application_version:
+        description: 'SemVer version embedded in the validated application artifact'
+        required: true
+        type: string
+      source_production_tag:
+        description: 'Original Production tag for this maintenance line'
+        required: true
+        type: string
+      release_track:
+        description: 'Historical regular release series, for example release/1.2'
+        required: false
+        default: ''
+        type: string
       maintenance_commit_sha:
         description: 'Source commit recorded by the immutable maintenance tag'
         required: true
@@ -179,8 +192,11 @@ jobs:
           DISTRIBUTION_ARTIFACT_NAME: ${{ inputs.distribution_artifact_name }}
           DISTRIBUTION_CONTEXT_PATH: ${{ runner.temp }}/maintenance-docker-context
           EXPECTED_MAINTENANCE_COMMIT_SHA: ${{ inputs.maintenance_commit_sha }}
+          EXPECTED_APPLICATION_VERSION: ${{ inputs.application_version }}
           MAINTENANCE_LINE_KEY: ${{ inputs.maintenance_line_key }}
           MAINTENANCE_TAG: ${{ inputs.maintenance_tag }}
+          EXPECTED_RELEASE_TRACK: ${{ inputs.release_track }}
+          SOURCE_PRODUCTION_TAG: ${{ inputs.source_production_tag }}
           SOURCE_WORKFLOW_RUN_ID: ${{ inputs.source_workflow_run_id }}
         working-directory: selected-release
         run: bash ../workflow-source/tools/maintenanceRelease/validateMaintenanceDistribution.sh
@@ -196,6 +212,7 @@ jobs:
           DOCKER_PASSWORD: ${{ secrets.WEBTEAM_QUAY_PASSWORD }}
           DOCKER_USERNAME: ${{ secrets.WEBTEAM_QUAY_USERNAME }}
           DOCKER_REPOSITORY: ${{ env.DOCKER_REPOSITORY }}
+          MAINTENANCE_RELEASE: 'true'
           PRODUCTION_IMAGE_TAG_OUTPUT_PATH: ${{ runner.temp }}/maintenance-image-tag.txt
           PRODUCTION_TAG: ${{ inputs.maintenance_tag }}
           RELEASE_COMMIT_SHA: ${{ steps.validate_identity.outputs.maintenance_tag_commit_sha }}

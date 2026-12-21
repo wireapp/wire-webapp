@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       maintenance_tag:
-        description: 'Existing immutable validated maintenance tag, for example v1.1.0-airgap-a-maintenance.1'
+        description: 'Existing immutable validated maintenance tag, for example v1.2.2, v1.2.2-rc.1, or v1.1.0-airgap-a-maintenance.1'
         required: true
         type: string
       wire_builds_branch:
@@ -39,6 +39,9 @@ jobs:
     outputs:
       maintenance_line_key: ${{ steps.validate_recovery.outputs.maintenance_line_key }}
       maintenance_tag: ${{ steps.validate_recovery.outputs.maintenance_tag }}
+      application_version: ${{ steps.validate_recovery.outputs.application_version }}
+      source_production_tag: ${{ steps.validate_recovery.outputs.source_production_tag }}
+      release_track: ${{ steps.validate_recovery.outputs.release_track }}
       maintenance_commit_sha: ${{ steps.validate_recovery.outputs.maintenance_commit_sha }}
       source_workflow_run_id: ${{ steps.validate_recovery.outputs.source_workflow_run_id }}
       distribution_artifact_name: ${{ steps.validate_recovery.outputs.distribution_artifact_name }}
@@ -91,8 +94,8 @@ jobs:
             exit 1
           fi
 
-          maintenance_tag="$(node ./tools/releaseCli/releaseMetadataCli.mts validate-maintenance-tag "${MAINTENANCE_TAG}")"
-          maintenance_line_key="$(node ./tools/releaseCli/maintenanceReleaseCli.mts maintenance-line-key "${maintenance_tag}")"
+          maintenance_tag="${MAINTENANCE_TAG}"
+          application_version="$(node ./tools/releaseCli/maintenanceReleaseCli.mts application-version "${maintenance_tag}")"
           wire_builds_branch=''
 
           if [[ -n "${WIRE_BUILDS_BRANCH}" ]]; then
@@ -107,10 +110,37 @@ jobs:
           fi
 
           maintenance_commit_sha="$(git rev-parse --verify "refs/tags/${maintenance_tag}^{commit}")"
+          maintenance_tag_object_sha="$(git rev-parse --verify "refs/tags/${maintenance_tag}")"
           tag_annotation="$(git for-each-ref --format='%(contents)' "refs/tags/${maintenance_tag}")"
-          tag_source_workflow_run_id="$(awk -F': ' '$1 == "Source workflow run ID" { print substr($0, index($0, ": ") + 2); exit }' <<< "${tag_annotation}")"
-          tag_validation_status="$(awk -F': ' '$1 == "Maintenance validation" { print substr($0, index($0, ": ") + 2); exit }' <<< "${tag_annotation}")"
-          distribution_artifact_name="$(awk -F': ' '$1 == "Distribution artifact" { print substr($0, index($0, ": ") + 2); exit }' <<< "${tag_annotation}")"
+          release_track=''
+          if node ./tools/releaseCli/releaseMetadataCli.mts validate-maintenance-tag "${maintenance_tag}" >/dev/null 2>&1; then
+            tag_source_workflow_run_id="$(awk -F': ' '$1 == "Source workflow run ID" { print substr($0, index($0, ": ") + 2); exit }' <<< "${tag_annotation}")"
+            tag_validation_status="$(awk -F': ' '$1 == "Maintenance validation" { print substr($0, index($0, ": ") + 2); exit }' <<< "${tag_annotation}")"
+            distribution_artifact_name="$(awk -F': ' '$1 == "Distribution artifact" { print substr($0, index($0, ": ") + 2); exit }' <<< "${tag_annotation}")"
+            tag_source_production_tag="$(awk -F': ' '$1 == "Source Production tag" { print substr($0, index($0, ": ") + 2); exit }' <<< "${tag_annotation}")"
+            maintenance_line_key="$(node ./tools/releaseCli/maintenanceReleaseCli.mts maintenance-line-key "${maintenance_tag}")"
+            source_production_tag="${tag_source_production_tag}"
+          else
+            release_identity_json="$(node ./tools/releaseCli/maintenanceReleaseCli.mts \
+              classify-maintenance-tag \
+              --tag-name "${maintenance_tag}" \
+              --tag-object-sha "${maintenance_tag_object_sha}" \
+              --commit-sha "${maintenance_commit_sha}" \
+              --annotation "${tag_annotation}")"
+            tag_source_workflow_run_id="$(jq --raw-output '.sourceWorkflowRunId' <<< "${release_identity_json}")"
+            distribution_artifact_name="$(jq --raw-output '.distributionArtifactName' <<< "${release_identity_json}")"
+            maintenance_line_key="$(jq --raw-output '.maintenanceLineKey' <<< "${release_identity_json}")"
+            source_production_tag="$(jq --raw-output '.sourceProductionTag' <<< "${release_identity_json}")"
+            release_track="$(jq --raw-output '.releaseTrack' <<< "${release_identity_json}")"
+            tag_validation_status='passed'
+          fi
+
+          if [[ -z "${source_production_tag}" ]]; then
+            echo 'Maintenance tag metadata is missing its source Production tag.' >&2
+            exit 1
+          fi
+
+          node ./tools/releaseCli/releaseMetadataCli.mts validate-maintenance-source "${maintenance_line_key}" "${source_production_tag}" >/dev/null
 
           if [[ ! "${tag_source_workflow_run_id}" =~ ^[0-9]+$ ]] ||
             [[ "${tag_validation_status}" != 'passed' ]]; then
@@ -126,6 +156,9 @@ jobs:
           {
             echo "maintenance_line_key=${maintenance_line_key}"
             echo "maintenance_tag=${maintenance_tag}"
+            echo "application_version=${application_version}"
+            echo "source_production_tag=${source_production_tag}"
+            echo "release_track=${release_track}"
             echo "maintenance_commit_sha=${maintenance_commit_sha}"
             echo "source_workflow_run_id=${tag_source_workflow_run_id}"
             echo "distribution_artifact_name=${distribution_artifact_name}"
@@ -155,6 +188,9 @@ jobs:
     with:
       maintenance_line_key: ${{ needs.validate_recovery.outputs.maintenance_line_key }}
       maintenance_tag: ${{ needs.validate_recovery.outputs.maintenance_tag }}
+      application_version: ${{ needs.validate_recovery.outputs.application_version }}
+      source_production_tag: ${{ needs.validate_recovery.outputs.source_production_tag }}
+      release_track: ${{ needs.validate_recovery.outputs.release_track }}
       maintenance_commit_sha: ${{ needs.validate_recovery.outputs.maintenance_commit_sha }}
       source_workflow_run_id: ${{ needs.validate_recovery.outputs.source_workflow_run_id }}
       distribution_artifact_name: ${{ needs.validate_recovery.outputs.distribution_artifact_name }}
