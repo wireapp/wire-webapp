@@ -230,7 +230,7 @@
     "html-rspack-plugin": "6.1.12",
     "i18next-scanner": "4.8.0",
     "js-yaml": "4.3.3",
-    "jscpd": "5.4.3",
+    "jscpd": "5.4.4",
     "jsdom": "31.3.0",
     "jsdom-worker": "0.3.0",
     "less": "4.9.1",
