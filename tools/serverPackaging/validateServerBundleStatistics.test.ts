@@ -41,6 +41,24 @@ describe('server bundle dependency verification', () => {
     ]);
   });
 
+  it('rejects bundled Rspack and browser-opening dependencies in Unix and Windows paths', () => {
+    const actualFailures = validateServerBundleStatistics({
+      modules: [
+        {identifier: '/workspace/node_modules/@rspack/core/dist/index.js'},
+        {identifier: 'C:\\workspace\\node_modules\\@rspack\\dev-server\\dist\\index.js'},
+        {identifier: '/workspace/node_modules/opn/index.js'},
+        {modules: [{identifier: 'C:\\workspace\\node_modules\\opn\\index.js'}]},
+      ],
+    });
+
+    expect(actualFailures).toEqual([
+      'Unexpected development dependency in server bundle: /workspace/node_modules/@rspack/core/dist/index.js',
+      'Unexpected development dependency in server bundle: C:\\workspace\\node_modules\\@rspack\\dev-server\\dist\\index.js',
+      'Unexpected development dependency in server bundle: /workspace/node_modules/opn/index.js',
+      'Unexpected development dependency in server bundle: C:\\workspace\\node_modules\\opn\\index.js',
+    ]);
+  });
+
   it('rejects truncated module lists that could hide npm externals', () => {
     const actualFailures = validateServerBundleStatistics({modules: [{filteredChildren: 1}]});
 
