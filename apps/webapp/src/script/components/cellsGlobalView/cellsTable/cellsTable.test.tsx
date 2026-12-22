@@ -28,7 +28,7 @@ import {ReadableStream as NodeReadableStream} from 'node:stream/web';
 
 import {render, screen, waitFor, type RenderResult} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import {afterEach, describe, expect, it, vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {Maybe} from 'true-myth';
 
 import {CellsTable} from './cellsTable';
@@ -43,8 +43,8 @@ import {CellNode, CellNodeType} from '../../../types/cellNode';
 import {THEME_ID} from '../../../uiKit/identity/theme/theme';
 import {StyledApp} from '../../../uiKit/layout/styledApp/styledApp';
 import {translateForTest} from '../../../util/test/translateForTest';
-import * as fileDownload from '../../../util/fileDownload';
 import * as utilities from '../../../util/util';
+import * as archiveDownload from '../../conversation/conversationCells/cellsTable/streamArchiveToBrowser';
 import {CELLS_SELF_USER_DRIVE_ROLE} from '../../conversation/conversationCells/common/cellsSelfUserDriveRole/cellsSelfUserDriveRoleContext';
 
 const createNode = (id: string, type: CellNodeType): CellNode => {
@@ -138,6 +138,13 @@ describe.each([THEME_ID.LIGHT, THEME_ID.DARK])('global Files table in the %s the
 });
 
 describe('global Files bulk download', () => {
+  beforeEach(() => {
+    vi.spyOn(archiveDownload, 'streamArchiveToBrowser').mockImplementation(async ({openArchive}) => {
+      const archive = await openArchive();
+      await archive.pipeTo(new WritableStream());
+    });
+  });
+
   afterEach(() => {
     return vi.restoreAllMocks();
   });
@@ -160,7 +167,6 @@ describe('global Files bulk download', () => {
     const downloadSelectionArchive = vi.fn().mockImplementation(async () => {
       return createArchiveStream();
     });
-    const downloadBlob = vi.spyOn(fileDownload, 'downloadBlob').mockReturnValue(0);
     renderCellsTable(
       THEME_ID.LIGHT,
       true,
@@ -182,7 +188,7 @@ describe('global Files bulk download', () => {
     await user.click(screen.getByRole('checkbox', {name: 'cells.selection.allItemsOnPage'}));
     await user.click(screen.getByRole('button', {name: 'cells.bulkDownload.button'}));
     await waitFor(() => {
-      return expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'bulk-download.zip', 'application/zip');
+      return expect(screen.getByRole('button', {name: 'cells.bulkDownload.button'})).toBeEnabled();
     });
     expect(downloadSelectionArchive).toHaveBeenCalledTimes(1);
     expect(downloadSelectionArchive).toHaveBeenCalledWith({
@@ -259,7 +265,7 @@ describe('global Files bulk download', () => {
     expect(screen.queryByRole('button', {name: 'cells.bulkDownload.button'})).not.toBeInTheDocument();
   });
 
-  it('reports a download failure and retries the same selection', async () => {
+  it('reports a download failure and retries with the current selection', async () => {
     const user = userEvent.setup();
     const downloadSelectionArchive = vi
       .fn()
@@ -267,17 +273,25 @@ describe('global Files bulk download', () => {
       .mockImplementation(async () => {
         return createArchiveStream();
       });
-    const downloadBlob = vi.spyOn(fileDownload, 'downloadBlob').mockReturnValue(0);
-    renderCellsTable(THEME_ID.LIGHT, true, vi.fn(), [createNode('file', CellNodeType.FILE)], {
+    renderCellsTable(THEME_ID.LIGHT, true, vi.fn(), undefined, {
       downloadSelectionArchive,
     } as unknown as CellsRepository);
-    await user.click(screen.getByRole('checkbox', {name: 'Select file name'}));
+    const file = screen.getByRole('checkbox', {name: 'Select file name'});
+    await user.click(file);
     await user.click(screen.getByRole('button', {name: 'cells.bulkDownload.button'}));
     expect(await screen.findByRole('alert')).toHaveTextContent('cells.bulkDownload.failed');
+    await user.click(screen.getByRole('checkbox', {name: 'Select report name'}));
+    await user.click(file);
     await user.click(screen.getByRole('button', {name: 'cells.bulkDownload.button'}));
     await waitFor(() => {
-      return expect(downloadBlob).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', {name: 'cells.bulkDownload.button'})).toBeEnabled();
     });
     expect(downloadSelectionArchive).toHaveBeenCalledTimes(2);
+    expect(downloadSelectionArchive).toHaveBeenLastCalledWith({
+      paths: ['drive@example.com/report'],
+      archiveParentPath: 'drive@example.com',
+      abortController: expect.any(AbortController),
+    });
   });
 });
