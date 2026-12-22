@@ -145,7 +145,7 @@ export class CopyConfig {
     };
 
     const isGlob = (path: string): boolean => {
-      return /\*$/.test(path);
+      return path.includes('*');
     };
 
     if (isFile(destination) && !isFile(source)) {

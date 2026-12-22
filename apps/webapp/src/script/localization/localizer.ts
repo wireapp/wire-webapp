@@ -25,6 +25,7 @@ import da from '../../i18n/da-DK.json';
 import de from '../../i18n/de-DE.json';
 import el from '../../i18n/el-GR.json';
 import en from '../../i18n/en-US.json';
+import enOverride from '../../i18n/en-US.override.json';
 import es from '../../i18n/es-ES.json';
 import et from '../../i18n/et-EE.json';
 import fi from '../../i18n/fi-FI.json';
@@ -56,7 +57,11 @@ const strings = {
   da,
   de,
   el,
-  en,
+  en: {
+    ...en,
+    // The configuration setup can replace the empty default for a distribution.
+    ...enOverride,
+  },
   es,
   et,
   fi,

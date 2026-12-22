@@ -29,6 +29,7 @@ import {Text as TextAsset} from './text';
 
 import type {QualifiedUserClients} from '../../../apiClient/conversation/qualifiedUserClients';
 import {QualifiedId} from '../../../apiClient/user/qualifiedId';
+import {Config} from '../../../config';
 import type {QuoteEntity} from '../../../message/quoteEntity';
 import {SuperType} from '../../../message/superType';
 import {copyText} from '../../../util/clipboardUtil';
@@ -142,7 +143,8 @@ export class ContentMessage extends Message {
 
     if (!isNonEmptyString(file_name)) {
       const date = this.timestamp();
-      file_name = `Wire ${formatLocale(date, 'yyyy-MM-dd')} at ${formatTimeShort(date)}`;
+      const {BRAND_NAME: brandName} = Config.getConfig();
+      file_name = `${brandName} ${formatLocale(date, 'yyyy-MM-dd')} at ${formatTimeShort(date)}`;
     }
 
     if (isNonEmptyString(asset_et.file_type)) {

@@ -37,6 +37,9 @@ import Cookies from 'js-cookie';
 
 import {QUERY_KEY} from '../auth/route';
 
+// The bundle supplies branding before the runtime configuration is loaded.
+const brandName = process.env.BRAND_NAME ?? 'Wire';
+
 const browserCompatibilityCheckTimeoutInMilliseconds = 10000;
 
 function reportBrowserCheckError(error: unknown): void {
@@ -124,7 +127,7 @@ const supportsIndexDB = (): Promise<boolean> => {
 
 const checkBrowser = (): void => {
   if (!supportsCookies()) {
-    redirectUnsupportedBrowser("This browser doesn't support cookies to run the Wire app!");
+    redirectUnsupportedBrowser(`This browser doesn't support cookies to run the ${brandName} app!`);
     return;
   }
   // Skip the mobile browser check for OAuth
@@ -133,12 +136,12 @@ const checkBrowser = (): void => {
   }
 
   if (isMobileBrowser() && !window.location.pathname.includes('/auth/')) {
-    redirectUnsupportedBrowser("This browser doesn't support the Wire app on mobile devices!");
+    redirectUnsupportedBrowser(`This browser doesn't support the ${brandName} app on mobile devices!`);
     return;
   }
 
   if (!('RTCPeerConnection' in window)) {
-    redirectUnsupportedBrowser("This browser doesn't support RTC to run the Wire app!");
+    redirectUnsupportedBrowser(`This browser doesn't support RTC to run the ${brandName} app!`);
     return;
   }
   const indexDbSupportCheck = supportsIndexDB()
@@ -147,7 +150,7 @@ const checkBrowser = (): void => {
     })
     .then(isSupported => {
       if (!isSupported) {
-        redirectUnsupportedBrowser("This browser doesn't support IndexDB to run the Wire app!");
+        redirectUnsupportedBrowser(`This browser doesn't support IndexDB to run the ${brandName} app!`);
       }
     });
 

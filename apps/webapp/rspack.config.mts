@@ -81,6 +81,9 @@ function createTemplateParameters(): Record<string, string> {
     ASSET_VERSION: clientConfig.ASSET_VERSION,
     BRAND_NAME: clientConfig.BRAND_NAME,
     APP_BASE: clientConfig.APP_BASE,
+    WEBSITE_BASE: clientConfig.URL.WEBSITE_BASE,
+    WEBSITE_LABEL: clientConfig.WEBSITE_LABEL,
+    SUPPORT_INDEX: clientConfig.URL.SUPPORT.INDEX,
     OPEN_GRAPH_TITLE: environment.OPEN_GRAPH_TITLE,
     OPEN_GRAPH_DESCRIPTION: environment.OPEN_GRAPH_DESCRIPTION,
     OPEN_GRAPH_IMAGE_URL: environment.OPEN_GRAPH_IMAGE_URL,
@@ -261,6 +264,7 @@ function createRspackConfiguration(mode: 'development' | 'production' = 'product
       new rspack.DefinePlugin({
         'process.env': {
           NODE_ENV: JSON.stringify(mode),
+          BRAND_NAME: JSON.stringify(templateParameters.BRAND_NAME),
         },
       }),
       new rspack.CopyRspackPlugin({

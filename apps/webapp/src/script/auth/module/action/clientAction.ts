@@ -27,6 +27,7 @@ import {ClientType} from '../../../apiClient/client/clientType';
 import {RegisteredClient} from '../../../apiClient/client/registeredClient';
 import {FEATURE_KEY, FEATURE_STATUS} from '../../../apiClient/team/feature/featureList.types';
 import {Runtime} from '../../../commons/util/runtime';
+import {Config} from '../../../config';
 import type {ClientInfo} from '../../../core/client/clientInfo';
 import {ClientRemovedError} from '../../../core/client/clientRemovedError';
 import {getClientMLSConfig} from '../../../repositories/client/clientMlsConfig';
@@ -120,12 +121,13 @@ export class ClientAction {
     }
 
     if (Runtime.isDesktopApp()) {
+      const {BRAND_NAME: brandName} = Config.getConfig();
       if (Runtime.isMacOS()) {
-        deviceModel = 'Wire macOS';
+        deviceModel = `${brandName} macOS`;
       } else if (Runtime.isWindows()) {
-        deviceModel = 'Wire Windows';
+        deviceModel = `${brandName} Windows`;
       } else {
-        deviceModel = 'Wire Linux';
+        deviceModel = `${brandName} Linux`;
       }
     } else if (clientType === ClientType.TEMPORARY) {
       deviceModel = `${deviceModel} (Temporary)`;
