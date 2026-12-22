@@ -127,7 +127,8 @@ Each Beta candidate processes only its delta. Production reconstructs candidate 
 - The legacy tag-driven `publish-and-deploy-webapp.yml` workflow has been deleted. Its obsolete `dev`, `master`, staging-tag, Production-tag, and implicit publication triggers remain disabled. Operators publish from a release line through the workflows below.
 - The arbitrary manual release-artifact workflow and local staging and Production tag commands have been deleted. Hosted recovery remains available for eligible SemVer Production tags, and release-line automation remains separate from the normal cloud release path.
 - `wire-builds/main` remains Production-only and is never updated by an ordinary `main` push.
-- Development, Production, and release-line distributions share the same Helm repository and prerelease version namespace. Their Docker, Helm, and `wire-builds` publications use one shared, non-cancellable distribution lock.
+- Development, Production, and release-line distributions share the same Helm repository. Development charts use an independent `X.Y.Z-pre.N` sequence, while new Production and release-line GA or RC charts use the validated application version without the `v` tag prefix.
+- Helm `appVersion` remains the exact immutable Docker image tag, including its configuration version and commit. WebApp deployment templates use this value to select the image.
 - Edge verifies that its artifact still belongs to the current `main` commit after acquiring the deployment slot; stale Edge builds skip instead of moving Edge backwards.
 - Hosted Dev verifies that its artifact still belongs to the current `main` commit after acquiring its deployment slot; stale Hosted Dev builds skip instead of moving Hosted Dev backwards.
 - Development and verified Production distributions share one non-cancellable queued publication group with `queue: max`.
@@ -168,14 +169,15 @@ Each Beta candidate processes only its delta. Production reconstructs candidate 
 - A Production tag represents verified hosted Production deployment. The release is fully distributed only after the `wire-builds/main` update succeeds.
 - A distribution failure does not move or delete the Production tag. The WebApp release run remains failed and identifies the release as incomplete for customer-managed distribution.
 - A dedicated reusable distribution workflow is called explicitly by `Release WebApp` after the immutable Production tag exists. A separate manual repair workflow validates confirmation, reason, and the existing annotated Production tag before calling the same reusable workflow for a partial distribution failure. Release-line publication and repair workflows use their own reusable publisher after the validated release-line tag exists. Publication is not triggered by a tag listener.
-- Docker, Helm, and `wire-builds/main` publication is retry-safe and idempotent. Existing immutable image and chart identities are reused, and an exact `wire-builds` entry is a no-op.
-- The current WebApp distribution policy is preserved: when no matching chart exists, Helm publication uses the prerelease chart version sequence consumed by `wire-builds/main`.
+- Docker, Helm, and `wire-builds/main` publication is retry-safe and idempotent. Existing immutable image and chart identities are reused, and an exact `wire-builds` entry is a no-op. The chart archive is created conditionally, the S3 index update uses its observed ETag, and the published archive, digest, chart version, and image identity are verified before `wire-builds` changes.
+- Existing release charts through `v1.6.0` retain their published `0.x-pre.N` versions and verified archive digests during repair. The bootstrap `v1.0.0` chart retains its recorded date-based image identity. A missing or conflicting historical chart fails repair and is never replaced with an aligned chart.
+- New release charts use `helm package --version` and `--app-version`. The checked-out chart file is not rewritten during publication. Development allocation considers only the `X.Y.Z-pre.N` chart namespace, so GA and RC entries do not affect its sequence.
 - A `wire-builds/main` update may change only the top-level `version` and `helmCharts.webapp`; every other field and chart entry must remain byte-for-byte equivalent after normalized JSON comparison.
 - If Production runtime verification fails, Production remains untagged, the release workflow fails, Deployoholics receives a failure notification, and the release captain performs incident assessment.
 - If the current release branch commit already has the matching production tag, the release workflow must not redeploy that commit.
 - Production tags are immutable release history and are never moved or deleted.
 
-WebApp release support starts at `v1.0.0`. Its bootstrap annotation remains valid even though it references a date-based release. Earlier tags remain immutable history and are ignored during planning. They are ineligible for rollback, redeployment and distribution repair.
+WebApp release support starts at `v1.0.0`. Its bootstrap annotation remains valid even though it references a date-based release. Earlier tags remain immutable history and are ignored during planning. They are ineligible for rollback, redeployment and distribution repair. The historical chart compatibility boundary is based on the verified published release identities through `v1.6.0`, not a version-number cutoff. New stable and `-rc.N` releases, including fixes on older release lines, use their canonical application version.
 
 ### WebApp package version synchronization
 
