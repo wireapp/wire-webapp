@@ -48,7 +48,7 @@ import {ConsentType} from '../../apiClient/self/consentType';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 import type {QualifiedHandle} from '../../apiClient/user/qualifiedHandle';
 import {QualifiedId} from '../../apiClient/user/qualifiedId';
-import type {User as APIClientUser} from '../../apiClient/user/user';
+import {type User as APIClientUser, UserType} from '../../apiClient/user/user';
 import {UserAsset as APIClientUserAsset, UserAssetType as APIClientUserAssetType} from '../../apiClient/user/userAsset';
 import {SIGN_OUT_REASON} from '../../auth/signOutReason';
 import {TypedEventEmitter} from '../../commons/typedEventEmitter/typedEventEmitter';
@@ -287,6 +287,21 @@ export class UserRepository extends TypedEventEmitter<Events> {
       }),
     );
 
+    if (isNonEmptyString(selfUser.teamId)) {
+      const localIds = new Set([selfUser.id]);
+      for (const {id, domain} of usersToFetch) {
+        if (!isNonEmptyString(domain) || domain === selfUser.domain) {
+          localIds.add(id);
+        }
+      }
+      // Add all users that are part of the team but not directly connected to the self user
+      for (const user of dbUsers) {
+        if (!localIds.has(user.id) && this.filterValidTeamMember(user, selfUser)) {
+          usersWithAvailability.push(user);
+        }
+      }
+    }
+
     const mappedUsers = this.mapUserResponse(usersWithAvailability, failed, dbUsers);
 
     // Assign connections to users
@@ -310,6 +325,18 @@ export class UserRepository extends TypedEventEmitter<Events> {
 
     this.userState.users([selfUser, ...mappedUsers]);
     return mappedUsers;
+  }
+
+  private filterValidTeamMember(user: UserRecord, selfUser: User): boolean {
+    return (
+      user.team === selfUser.teamId &&
+      user.qualified_id?.domain === selfUser.domain &&
+      isNonEmptyString(user.id) &&
+      user.qualified_id.id === user.id &&
+      isNonEmptyString(user.name) &&
+      user.type === UserType.REGULAR &&
+      user.deleted !== true
+    );
   }
 
   /**
