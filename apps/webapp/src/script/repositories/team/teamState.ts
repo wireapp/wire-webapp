@@ -177,9 +177,8 @@ export class TeamState {
     });
 
     this.selfRole = ko.pureComputed(() => {
-      const roles = this.memberRoles();
-      const userId = this.userState.self()?.id;
-      return isNonEmptyString(userId) ? roleMap[roles[userId]] : undefined;
+      const self = this.userState.self();
+      return isNonEmptyString(self.id) ? roleMap[self.teamRole()] : undefined;
     });
 
     this.isCellsEnabled = ko.pureComputed(() => {

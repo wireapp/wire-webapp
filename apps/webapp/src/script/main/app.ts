@@ -42,12 +42,13 @@ import {ClientClassification} from '../apiClient/client/clientClassification';
 import {ClientType} from '../apiClient/client/clientType';
 import {FEATURE_KEY, FEATURE_STATUS, FeatureList} from '../apiClient/team/feature/featureList.types';
 import {QualifiedId} from '../apiClient/user/qualifiedId';
+import {LocalStorageKey} from '../auth/module/action/localStorageKeys';
 import {SIGN_OUT_REASON} from '../auth/signOutReason';
 import {createBrowserSystemNotificationApi} from '../browser/notification/createSystemNotificationApiFromBrowserNotification';
 import {Runtime} from '../commons/util/runtime';
 import {PrimaryModal} from '../components/modals/primaryModal';
 import {Config, Configuration} from '../config';
-import {EVENTS as CoreEvents} from '../core/account';
+import {EVENTS as CoreEvents, hasMissingNotification} from '../core/account';
 import {MLSServiceEvents} from '../core/messagingProtocols/mls/mlsService/mlsService';
 import {E2EIHandler} from '../e2eIdentity/e2eIdentityEnrollment';
 import {getModalOptions, ModalType} from '../e2eIdentity/modals/modals';
@@ -678,12 +679,16 @@ export class App {
         throw localClientResult.error;
       }
       const localClient = localClientResult.value;
+      const isLogin = localStorage.getItem(LocalStorageKey.AUTH.LOGIN_CLIENT_ID) === localClient.id;
+      if (isLogin) {
+        localStorage.removeItem(LocalStorageKey.AUTH.LOGIN_CLIENT_ID);
+      }
 
       let teamFeatures: FeatureList = {};
       let teamMembers: QualifiedId[] = [];
 
       if (isNonEmptyString(selfUser.teamId)) {
-        const {features, members} = await teamRepository.initTeam(selfUser.teamId);
+        const {features, members} = await teamRepository.initTeam(selfUser.teamId, isLogin || hasMissingNotification());
         teamFeatures = features;
         teamMembers = members;
       } else {
