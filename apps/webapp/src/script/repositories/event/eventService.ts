@@ -24,6 +24,7 @@ import {container} from 'tsyringe';
 import {Asset as ProtobufAsset} from '@wireapp/protocol-messaging';
 
 import {ClientEvent, CONVERSATION as CLIENT_CONVERSATION_EVENT} from './client';
+import {EventReplacementIndex} from './eventReplacementIndex';
 
 import {CONVERSATION_EVENT} from '../../apiClient/event/conversationEvent';
 import {QualifiedId} from '../../apiClient/user/qualifiedId';
@@ -65,6 +66,7 @@ const MAX_INDEXED_DB_LIMIT = 0xffffffff; // 4_294_967_295
 /** Handles all databases interactions related to events */
 export class EventService {
   logger: Logger;
+  private replacementIndex?: EventReplacementIndex;
 
   constructor(public readonly storageService = container.resolve(StorageService)) {
     this.logger = getLogger('EventService');
@@ -152,17 +154,14 @@ export class EventService {
       if (!isNullOrUndefined(this.storageService.db)) {
         const eventStore = this.storageService.db.table(StorageSchemata.OBJECT_STORE.EVENTS);
         // First lookup the event by its direct id (using the index)
-        const event = await eventStore.where('id').equals(eventId).first();
-        return isTruthy(event)
-          ? event
-          : // If the event was not found, fallback to filtering all the events and check if a `replacing` message is found
-            eventStore
-              .where('conversation')
-              .equals(conversationId)
-              .filter(item => {
-                return item.data?.replacing_message_id === eventId || item.id === eventId;
-              })
-              .first();
+        const event = await eventStore
+          .where('id')
+          .equals(eventId)
+          .filter(record => {
+            return record.conversation === conversationId;
+          })
+          .first();
+        return isTruthy(event) ? event : this.loadReplacingEvent(this.storageService.db, conversationId, eventId);
       }
 
       const records = await this.storageService.getAll<EventRecord>(StorageSchemata.OBJECT_STORE.EVENTS);
@@ -177,6 +176,18 @@ export class EventService {
       this.logger.error(logMessage, {error});
       throw error;
     }
+  }
+
+  private async loadReplacingEvent(
+    db: NonNullable<StorageService['db']>,
+    conversationId: string,
+    eventId: string,
+  ): Promise<EventRecord | undefined> {
+    if (this.replacementIndex?.db !== db) {
+      this.replacementIndex?.dispose();
+      this.replacementIndex = new EventReplacementIndex(db);
+    }
+    return this.replacementIndex.load(conversationId, eventId);
   }
 
   /**
