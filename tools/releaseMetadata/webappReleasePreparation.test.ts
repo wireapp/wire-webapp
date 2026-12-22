@@ -376,12 +376,43 @@ describe('prepareWebAppRelease', () => {
 
   it('preparation rejects malformed SemVer release branches', async () => {
     const testDependencies = createPreparationTestDependencies({
-      releaseBranches: [{releaseBranch: 'release/1.2', releaseCommitSha: activeReleaseCommitSha}],
+      releaseBranches: [{releaseBranch: 'release/1.02', releaseCommitSha: activeReleaseCommitSha}],
     });
     const actualResult = await prepareRelease({operation: 'continue'}, testDependencies.dependencies).toPromise();
 
     nodeAssert(actualResult.isErr);
-    expect(actualResult.error.message).toContain('Malformed WebApp release branch found in Git history: release/1.2');
+    expect(actualResult.error.message).toContain('Malformed WebApp release branch found in Git history: release/1.02');
+  });
+
+  it('ignores a maintenance release track while allocating regular release reservations', async () => {
+    const testDependencies = createPreparationTestDependencies({
+      releaseBranches: [{releaseBranch: 'release/1.2', releaseCommitSha: activeReleaseCommitSha}],
+    });
+    const actualResult = await prepareRelease(
+      {operation: 'start', targetCommit: dispatchCommitSha},
+      testDependencies.dependencies,
+    ).toPromise();
+
+    nodeAssert(actualResult.isOk);
+    expect(actualResult.value.releaseBranch).toBe('release/1.1.0');
+    expect(testDependencies.createdBranches).toEqual([
+      {releaseBranch: 'release/1.1.0', targetCommit: dispatchCommitSha},
+    ]);
+  });
+
+  it('cannot reopen a historical patch for hosted Beta using a three-part reservation', async () => {
+    const testDependencies = createPreparationTestDependencies({
+      stableReleases: [createStableRelease('1.6.0', 'v1.6.0', stableCommitSha)],
+      releaseBranches: [
+        {releaseBranch: 'release/1.2', releaseCommitSha: historicalReleaseCommitSha},
+        {releaseBranch: 'release/1.2.2', releaseCommitSha: activeReleaseCommitSha},
+      ],
+    });
+    const result = await prepareRelease({operation: 'continue'}, testDependencies.dependencies).toPromise();
+
+    nodeAssert(result.isErr);
+    expect(result.error.message).toContain('Stale WebApp release reservation');
+    expect(testDependencies.preparedBranchCommits).toEqual([]);
   });
 
   it('continue fails when no release is active', async () => {

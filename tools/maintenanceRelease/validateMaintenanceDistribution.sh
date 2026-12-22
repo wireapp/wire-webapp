@@ -6,8 +6,10 @@ set -euo pipefail
 : "${DISTRIBUTION_CONTEXT_PATH:?DISTRIBUTION_CONTEXT_PATH is required}"
 : "${DISTRIBUTION_ARTIFACT_NAME:?DISTRIBUTION_ARTIFACT_NAME is required}"
 : "${EXPECTED_MAINTENANCE_COMMIT_SHA:?EXPECTED_MAINTENANCE_COMMIT_SHA is required}"
+: "${EXPECTED_APPLICATION_VERSION:?EXPECTED_APPLICATION_VERSION is required}"
 : "${MAINTENANCE_LINE_KEY:?MAINTENANCE_LINE_KEY is required}"
 : "${MAINTENANCE_TAG:?MAINTENANCE_TAG is required}"
+: "${SOURCE_PRODUCTION_TAG:?SOURCE_PRODUCTION_TAG is required}"
 : "${SOURCE_WORKFLOW_RUN_ID:?SOURCE_WORKFLOW_RUN_ID is required}"
 
 script_directory="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -16,16 +18,22 @@ archive_path="${DISTRIBUTION_ARTIFACT_PATH}/maintenance-docker-context.tar.gz"
 manifest_path="${DISTRIBUTION_ARTIFACT_PATH}/distribution-manifest.json"
 tag_ref="refs/tags/${MAINTENANCE_TAG}"
 
-node "${workflow_source_directory}/tools/releaseCli/releaseMetadataCli.mts" \
-  validate-maintenance-tag "${MAINTENANCE_TAG}" >/dev/null
+validated_application_version="$(node "${workflow_source_directory}/tools/releaseCli/maintenanceReleaseCli.mts" \
+  application-version "${MAINTENANCE_TAG}")"
 
-validated_line_key="$(node "${workflow_source_directory}/tools/releaseCli/maintenanceReleaseCli.mts" \
-  maintenance-line-key "${MAINTENANCE_TAG}")"
+legacy_maintenance_tag='false'
+if node "${workflow_source_directory}/tools/releaseCli/releaseMetadataCli.mts" \
+  validate-maintenance-tag "${MAINTENANCE_TAG}" >/dev/null 2>&1; then
+  legacy_maintenance_tag='true'
+fi
 
-if [[ "${validated_line_key}" != "${MAINTENANCE_LINE_KEY}" ]]; then
-  echo "Maintenance tag ${MAINTENANCE_TAG} does not belong to line ${MAINTENANCE_LINE_KEY}." >&2
+if [[ "${validated_application_version}" != "${EXPECTED_APPLICATION_VERSION}" ]]; then
+  echo "Maintenance tag ${MAINTENANCE_TAG} does not identify application version ${EXPECTED_APPLICATION_VERSION}." >&2
   exit 1
 fi
+
+node "${workflow_source_directory}/tools/releaseCli/releaseMetadataCli.mts" \
+  validate-maintenance-source "${MAINTENANCE_LINE_KEY}" "${SOURCE_PRODUCTION_TAG}" >/dev/null
 
 if [[ "$(git cat-file -t "${tag_ref}")" != 'tag' ]]; then
   echo "Maintenance tag ${MAINTENANCE_TAG} is not annotated." >&2
@@ -33,6 +41,7 @@ if [[ "$(git cat-file -t "${tag_ref}")" != 'tag' ]]; then
 fi
 
 maintenance_tag_commit_sha="$(git rev-parse --verify "${tag_ref}^{commit}")"
+maintenance_tag_object_sha="$(git rev-parse --verify "${tag_ref}")"
 checked_out_commit_sha="$(git rev-parse --verify HEAD)"
 
 if [[ "${maintenance_tag_commit_sha}" != "${EXPECTED_MAINTENANCE_COMMIT_SHA}" ]] ||
@@ -42,17 +51,45 @@ if [[ "${maintenance_tag_commit_sha}" != "${EXPECTED_MAINTENANCE_COMMIT_SHA}" ]]
 fi
 
 tag_annotation="$(git for-each-ref --format='%(contents)' "${tag_ref}")"
-tag_source_workflow_run_id="$(awk -F': ' '$1 == "Source workflow run ID" { print substr($0, index($0, ": ") + 2); exit }' <<< "${tag_annotation}")"
-tag_distribution_artifact_name="$(awk -F': ' '$1 == "Distribution artifact" { print substr($0, index($0, ": ") + 2); exit }' <<< "${tag_annotation}")"
-tag_archive_checksum="$(awk -F': ' '$1 == "Distribution archive SHA-256" { print substr($0, index($0, ": ") + 2); exit }' <<< "${tag_annotation}")"
-tag_ebs_artifact_checksum="$(awk -F': ' '$1 == "EBS artifact SHA-256" { print substr($0, index($0, ": ") + 2); exit }' <<< "${tag_annotation}")"
-tag_validation_status="$(awk -F': ' '$1 == "Maintenance validation" { print substr($0, index($0, ": ") + 2); exit }' <<< "${tag_annotation}")"
-tag_source_production_tag="$(awk -F': ' '$1 == "Source Production tag" { print substr($0, index($0, ": ") + 2); exit }' <<< "${tag_annotation}")"
+if [[ "${legacy_maintenance_tag}" == 'true' ]]; then
+  tag_source_workflow_run_id="$(awk -F': ' '$1 == "Source workflow run ID" { print substr($0, index($0, ": ") + 2); exit }' <<< "${tag_annotation}")"
+  tag_distribution_artifact_name="$(awk -F': ' '$1 == "Distribution artifact" { print substr($0, index($0, ": ") + 2); exit }' <<< "${tag_annotation}")"
+  tag_archive_checksum="$(awk -F': ' '$1 == "Distribution archive SHA-256" { print substr($0, index($0, ": ") + 2); exit }' <<< "${tag_annotation}")"
+  tag_ebs_artifact_checksum="$(awk -F': ' '$1 == "EBS artifact SHA-256" { print substr($0, index($0, ": ") + 2); exit }' <<< "${tag_annotation}")"
+  tag_validation_status="$(awk -F': ' '$1 == "Maintenance validation" { print substr($0, index($0, ": ") + 2); exit }' <<< "${tag_annotation}")"
+  tag_source_production_tag="$(awk -F': ' '$1 == "Source Production tag" { print substr($0, index($0, ": ") + 2); exit }' <<< "${tag_annotation}")"
+else
+  release_identity_json="$(node "${workflow_source_directory}/tools/releaseCli/maintenanceReleaseCli.mts" \
+    classify-maintenance-tag \
+    --tag-name "${MAINTENANCE_TAG}" \
+    --tag-object-sha "${maintenance_tag_object_sha}" \
+    --commit-sha "${maintenance_tag_commit_sha}" \
+    --annotation "${tag_annotation}")"
+  tag_source_workflow_run_id="$(jq --raw-output '.sourceWorkflowRunId' <<< "${release_identity_json}")"
+  tag_distribution_artifact_name="$(jq --raw-output '.distributionArtifactName' <<< "${release_identity_json}")"
+  tag_archive_checksum="$(jq --raw-output '.distributionArchiveChecksum' <<< "${release_identity_json}")"
+  tag_ebs_artifact_checksum="$(jq --raw-output '.ebsArtifactChecksum' <<< "${release_identity_json}")"
+  tag_validation_status='passed'
+  tag_source_production_tag="$(jq --raw-output '.sourceProductionTag' <<< "${release_identity_json}")"
+  tag_application_version="$(jq --raw-output '.applicationVersion' <<< "${release_identity_json}")"
+  tag_maintenance_line_key="$(jq --raw-output '.maintenanceLineKey' <<< "${release_identity_json}")"
+  tag_release_track="$(jq --raw-output '.releaseTrack' <<< "${release_identity_json}")"
+fi
 if [[ "${tag_source_workflow_run_id}" != "${SOURCE_WORKFLOW_RUN_ID}" ]] ||
   [[ "${tag_distribution_artifact_name}" != "${DISTRIBUTION_ARTIFACT_NAME}" ]] ||
+  [[ "${tag_source_production_tag}" != "${SOURCE_PRODUCTION_TAG}" ]] ||
   [[ "${tag_validation_status}" != 'passed' ]]; then
   echo "Maintenance tag ${MAINTENANCE_TAG} does not record the validated source workflow and artifact." >&2
   exit 1
+fi
+
+if [[ "${legacy_maintenance_tag}" == 'false' ]]; then
+  if [[ "${tag_application_version}" != "${EXPECTED_APPLICATION_VERSION}" ]] ||
+    [[ "${tag_maintenance_line_key}" != "${MAINTENANCE_LINE_KEY}" ]] ||
+    [[ "${tag_release_track}" != "${EXPECTED_RELEASE_TRACK}" ]]; then
+    echo "Maintenance tag ${MAINTENANCE_TAG} has incomplete or inconsistent maintenance release metadata." >&2
+    exit 1
+  fi
 fi
 
 node "${workflow_source_directory}/tools/releaseCli/maintenanceReleaseCli.mts" \
@@ -90,6 +127,10 @@ node "${workflow_source_directory}/tools/releaseCli/maintenanceReleaseCli.mts" \
   --manifest-path "${manifest_path}" \
   --artifact-metadata-path "${DISTRIBUTION_CONTEXT_PATH}/apps/server/dist/version.json" \
   --maintenance-tag "${MAINTENANCE_TAG}" \
+  --maintenance-line-key "${MAINTENANCE_LINE_KEY}" \
+  --application-version "${EXPECTED_APPLICATION_VERSION}" \
+  --source-production-tag "${SOURCE_PRODUCTION_TAG}" \
+  --release-track "${EXPECTED_RELEASE_TRACK}" \
   --distribution-artifact-name "${DISTRIBUTION_ARTIFACT_NAME}" \
   --maintenance-commit-sha "${EXPECTED_MAINTENANCE_COMMIT_SHA}" \
   --source-run-id "${SOURCE_WORKFLOW_RUN_ID}" \
@@ -100,7 +141,7 @@ node "${workflow_source_directory}/tools/releaseCli/maintenanceReleaseCli.mts" \
   cd "${workflow_source_directory}"
   BUILD_ARTIFACT_PATH="${DISTRIBUTION_CONTEXT_PATH}/apps/server/dist/s3/ebs.zip" \
     EXPECTED_COMMIT="${EXPECTED_MAINTENANCE_COMMIT_SHA}" \
-    EXPECTED_VERSION="${MAINTENANCE_TAG}" \
+    EXPECTED_VERSION="${EXPECTED_APPLICATION_VERSION}" \
     npx just validate-build-artifact
 )
 

@@ -17,12 +17,14 @@
  *
  */
 
-import {isError} from '@sindresorhus/is';
+import {isError, isNonEmptyString} from '@sindresorhus/is';
 import {Command, CommanderError} from 'commander';
 
+import {execFileSync} from 'node:child_process';
 import process from 'node:process';
 
 import {createRuntimeKyHttpClient} from '../releaseGithub/githubHttpClient.ts';
+import {readHostedProductionTagCommitFromGit} from '../releaseMetadata/webappReleaseEligibilityGit.ts';
 import {
   createWebAppVersionSynchronizationOutput,
   serializeWebAppVersionSynchronizationOutput,
@@ -45,6 +47,7 @@ type SynchronizeCommand = {
 };
 
 type CreateWebAppVersionSynchronizationCommandOptions = {
+  readonly validateHostedProductionTag: (tagName: string) => Promise<void> | void;
   readonly executeCommand: (command: SynchronizeCommand) => Promise<void> | void;
   readonly writeOutput: (message: string) => void;
   readonly writeError: (message: string) => void;
@@ -95,6 +98,7 @@ function createCommand(createCommandOptions: CreateWebAppVersionSynchronizationC
     .command('synchronize')
     .argument('<production-tag>')
     .action(async (productionTagName: string): Promise<void> => {
+      await createCommandOptions.validateHostedProductionTag(productionTagName);
       await createCommandOptions.executeCommand({productionTagName});
     });
 
@@ -157,10 +161,23 @@ async function executeRuntimeCommand(command: SynchronizeCommand): Promise<void>
   writeRuntimeOutput(serializeWebAppVersionSynchronizationOutput(output));
 }
 
+async function validateRuntimeHostedProductionTag(tagName: string): Promise<void> {
+  const productionCommitResult = await readHostedProductionTagCommitFromGit({
+    async executeGitCommand(commandArguments) {
+      return execFileSync('git', [...commandArguments], {encoding: 'utf8'});
+    },
+    tagName,
+  }).toPromise();
+  if (productionCommitResult.isErr) {
+    throw productionCommitResult.error;
+  }
+}
+
 async function main(): Promise<void> {
   process.exitCode = await runWebAppVersionSynchronizationCommand(
     {commandLineArguments: process.argv.slice(runtimeCommandLineArgumentStartIndex)},
     {
+      validateHostedProductionTag: validateRuntimeHostedProductionTag,
       executeCommand: executeRuntimeCommand,
       writeError: writeRuntimeError,
       writeOutput: writeRuntimeOutput,
@@ -168,6 +185,7 @@ async function main(): Promise<void> {
   );
 }
 
-if (process.argv[1]?.endsWith('webappVersionSynchronization.mts') === true) {
+const entrypointPath = process.argv[1];
+if (isNonEmptyString(entrypointPath) && entrypointPath.endsWith('webappVersionSynchronization.mts')) {
   await main();
 }

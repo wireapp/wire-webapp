@@ -24,6 +24,7 @@ import {
   createNextBetaWebAppTagName,
   createStableWebAppTagName,
   createWebAppReleaseBranchName,
+  isPreOneWebAppVersion,
   parseBetaWebAppTagName,
   parseStableWebAppTagName,
   parseWebAppReleaseBranchName,
@@ -49,6 +50,17 @@ describe('WebApp SemVer release identity', () => {
 
     nodeAssert(actualVersionResult.isOk);
     expect(actualVersionResult.value).toBe('1.4.7');
+  });
+
+  it.each([
+    ['0.9.9', true],
+    ['1.0.0', false],
+    ['2.0.0', false],
+  ])('identifies whether WebApp version %s predates the supported release history', (version, expectedResult) => {
+    const versionResult = validateWebAppVersion(version);
+
+    nodeAssert(versionResult.isOk);
+    expect(isPreOneWebAppVersion(versionResult.value)).toBe(expectedResult);
   });
 
   it.each(['1.0.0', 'v1.0', 'v01.0.0', 'v1.0.0-beta.1', 'v1.0.0+build', 'v1.0.0-production'])(

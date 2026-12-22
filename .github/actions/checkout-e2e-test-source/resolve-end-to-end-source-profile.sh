@@ -17,7 +17,7 @@ if [[ -f "${source_contract}" ]]; then
 fi
 
 case "${source_compatibility_identity}" in
-  2026-09-23.1-production)
+  v1.0.0)
     printf 'legacy-yarn-nx\n'
     ;;
   v1.1.0|release/1.1.0)

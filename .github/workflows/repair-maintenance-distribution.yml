@@ -1,11 +1,11 @@
 ---
-name: Repair WebApp maintenance distribution
+name: Repair WebApp release track distribution
 
 on:
   workflow_dispatch:
     inputs:
       maintenance_tag:
-        description: 'Existing immutable validated maintenance tag, for example v1.1.0-airgap-a-maintenance.1'
+        description: 'Existing immutable validated release tag, for example v1.2.2, v1.2.2-rc.1, or v1.1.0-airgap-a-maintenance.1'
         required: true
         type: string
       wire_builds_branch:
@@ -14,7 +14,7 @@ on:
         default: ''
         type: string
       confirm_maintenance_repair:
-        description: 'I understand this reuses the existing validated artifact and immutable tag without rebuilding or changing the maintenance branch.'
+        description: 'I understand this reuses the existing validated artifact and immutable tag without rebuilding or changing the release track.'
         required: true
         default: false
         type: boolean
@@ -32,20 +32,23 @@ permissions: {}
 
 jobs:
   validate_recovery:
-    name: Validate maintenance distribution recovery
+    name: Validate release track distribution repair
     runs-on: ubuntu-26.04
     permissions:
       contents: read
     outputs:
       maintenance_line_key: ${{ steps.validate_recovery.outputs.maintenance_line_key }}
       maintenance_tag: ${{ steps.validate_recovery.outputs.maintenance_tag }}
+      application_version: ${{ steps.validate_recovery.outputs.application_version }}
+      source_production_tag: ${{ steps.validate_recovery.outputs.source_production_tag }}
+      release_track: ${{ steps.validate_recovery.outputs.release_track }}
       maintenance_commit_sha: ${{ steps.validate_recovery.outputs.maintenance_commit_sha }}
       source_workflow_run_id: ${{ steps.validate_recovery.outputs.source_workflow_run_id }}
       distribution_artifact_name: ${{ steps.validate_recovery.outputs.distribution_artifact_name }}
       wire_builds_branch: ${{ steps.validate_recovery.outputs.wire_builds_branch }}
 
     steps:
-      - name: Check out main maintenance workflow tools
+      - name: Check out main release workflow tools
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
@@ -57,7 +60,7 @@ jobs:
           set -euo pipefail
 
           if [[ "${GITHUB_REF}" != 'refs/heads/main' ]]; then
-            echo 'Repair WebApp maintenance distribution must be started with "Use workflow from: main".' >&2
+            echo 'Repair WebApp release track distribution must be started with "Use workflow from: main".' >&2
             echo "Received workflow ref: ${GITHUB_REF}" >&2
             exit 1
           fi
@@ -71,7 +74,7 @@ jobs:
       - name: Install current workflow tooling dependencies
         run: npm clean-install --ignore-scripts && npx just apply-patches
 
-      - name: Validate immutable maintenance distribution request
+      - name: Validate immutable release distribution request
         id: validate_recovery
         env:
           CONFIRM_MAINTENANCE_REPAIR: ${{ inputs.confirm_maintenance_repair }}
@@ -82,7 +85,7 @@ jobs:
           set -euo pipefail
 
           if [[ "${CONFIRM_MAINTENANCE_REPAIR}" != 'true' ]]; then
-            echo 'confirm_maintenance_repair must be true to repair a WebApp maintenance distribution.' >&2
+            echo 'confirm_maintenance_repair must be true to repair a WebApp release track distribution.' >&2
             exit 1
           fi
 
@@ -91,8 +94,8 @@ jobs:
             exit 1
           fi
 
-          maintenance_tag="$(node ./tools/releaseCli/releaseMetadataCli.mts validate-maintenance-tag "${MAINTENANCE_TAG}")"
-          maintenance_line_key="$(node ./tools/releaseCli/maintenanceReleaseCli.mts maintenance-line-key "${maintenance_tag}")"
+          maintenance_tag="${MAINTENANCE_TAG}"
+          application_version="$(node ./tools/releaseCli/maintenanceReleaseCli.mts application-version "${maintenance_tag}")"
           wire_builds_branch=''
 
           if [[ -n "${WIRE_BUILDS_BRANCH}" ]]; then
@@ -107,10 +110,37 @@ jobs:
           fi
 
           maintenance_commit_sha="$(git rev-parse --verify "refs/tags/${maintenance_tag}^{commit}")"
+          maintenance_tag_object_sha="$(git rev-parse --verify "refs/tags/${maintenance_tag}")"
           tag_annotation="$(git for-each-ref --format='%(contents)' "refs/tags/${maintenance_tag}")"
-          tag_source_workflow_run_id="$(awk -F': ' '$1 == "Source workflow run ID" { print substr($0, index($0, ": ") + 2); exit }' <<< "${tag_annotation}")"
-          tag_validation_status="$(awk -F': ' '$1 == "Maintenance validation" { print substr($0, index($0, ": ") + 2); exit }' <<< "${tag_annotation}")"
-          distribution_artifact_name="$(awk -F': ' '$1 == "Distribution artifact" { print substr($0, index($0, ": ") + 2); exit }' <<< "${tag_annotation}")"
+          release_track=''
+          if node ./tools/releaseCli/releaseMetadataCli.mts validate-maintenance-tag "${maintenance_tag}" >/dev/null 2>&1; then
+            tag_source_workflow_run_id="$(awk -F': ' '$1 == "Source workflow run ID" { print substr($0, index($0, ": ") + 2); exit }' <<< "${tag_annotation}")"
+            tag_validation_status="$(awk -F': ' '$1 == "Maintenance validation" { print substr($0, index($0, ": ") + 2); exit }' <<< "${tag_annotation}")"
+            distribution_artifact_name="$(awk -F': ' '$1 == "Distribution artifact" { print substr($0, index($0, ": ") + 2); exit }' <<< "${tag_annotation}")"
+            tag_source_production_tag="$(awk -F': ' '$1 == "Source Production tag" { print substr($0, index($0, ": ") + 2); exit }' <<< "${tag_annotation}")"
+            maintenance_line_key="$(node ./tools/releaseCli/maintenanceReleaseCli.mts maintenance-line-key "${maintenance_tag}")"
+            source_production_tag="${tag_source_production_tag}"
+          else
+            release_identity_json="$(node ./tools/releaseCli/maintenanceReleaseCli.mts \
+              classify-maintenance-tag \
+              --tag-name "${maintenance_tag}" \
+              --tag-object-sha "${maintenance_tag_object_sha}" \
+              --commit-sha "${maintenance_commit_sha}" \
+              --annotation "${tag_annotation}")"
+            tag_source_workflow_run_id="$(jq --raw-output '.sourceWorkflowRunId' <<< "${release_identity_json}")"
+            distribution_artifact_name="$(jq --raw-output '.distributionArtifactName' <<< "${release_identity_json}")"
+            maintenance_line_key="$(jq --raw-output '.maintenanceLineKey' <<< "${release_identity_json}")"
+            source_production_tag="$(jq --raw-output '.sourceProductionTag' <<< "${release_identity_json}")"
+            release_track="$(jq --raw-output '.releaseTrack' <<< "${release_identity_json}")"
+            tag_validation_status='passed'
+          fi
+
+          if [[ -z "${source_production_tag}" ]]; then
+            echo 'Maintenance tag metadata is missing its source Production tag.' >&2
+            exit 1
+          fi
+
+          node ./tools/releaseCli/releaseMetadataCli.mts validate-maintenance-source "${maintenance_line_key}" "${source_production_tag}" >/dev/null
 
           if [[ ! "${tag_source_workflow_run_id}" =~ ^[0-9]+$ ]] ||
             [[ "${tag_validation_status}" != 'passed' ]]; then
@@ -126,6 +156,9 @@ jobs:
           {
             echo "maintenance_line_key=${maintenance_line_key}"
             echo "maintenance_tag=${maintenance_tag}"
+            echo "application_version=${application_version}"
+            echo "source_production_tag=${source_production_tag}"
+            echo "release_track=${release_track}"
             echo "maintenance_commit_sha=${maintenance_commit_sha}"
             echo "source_workflow_run_id=${tag_source_workflow_run_id}"
             echo "distribution_artifact_name=${distribution_artifact_name}"
@@ -133,8 +166,8 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
           {
-            echo '## Maintenance distribution recovery request'
-            echo "- Immutable maintenance tag: ${maintenance_tag} (${maintenance_commit_sha})"
+            echo '## WebApp release track distribution repair'
+            echo "- Immutable release tag: ${maintenance_tag} (${maintenance_commit_sha})"
             echo "- Existing validated artifact: ${distribution_artifact_name} from run ${tag_source_workflow_run_id}"
             if [[ -n "${wire_builds_branch}" ]]; then
               echo "- Customer release branch: wire-builds/${wire_builds_branch}"
@@ -142,11 +175,11 @@ jobs:
               echo '- Customer release branch: not selected'
             fi
             echo "- Recovery reason: ${REASON}"
-            echo '- Source maintenance branch was not changed and the application was not rebuilt.'
+            echo '- Release track source was not changed and the application was not rebuilt.'
           } >> "$GITHUB_STEP_SUMMARY"
 
   publish_distribution:
-    name: Reuse validated maintenance distribution
+    name: Reuse validated release track distribution
     needs: validate_recovery
     permissions:
       actions: read
@@ -155,6 +188,9 @@ jobs:
     with:
       maintenance_line_key: ${{ needs.validate_recovery.outputs.maintenance_line_key }}
       maintenance_tag: ${{ needs.validate_recovery.outputs.maintenance_tag }}
+      application_version: ${{ needs.validate_recovery.outputs.application_version }}
+      source_production_tag: ${{ needs.validate_recovery.outputs.source_production_tag }}
+      release_track: ${{ needs.validate_recovery.outputs.release_track }}
       maintenance_commit_sha: ${{ needs.validate_recovery.outputs.maintenance_commit_sha }}
       source_workflow_run_id: ${{ needs.validate_recovery.outputs.source_workflow_run_id }}
       distribution_artifact_name: ${{ needs.validate_recovery.outputs.distribution_artifact_name }}

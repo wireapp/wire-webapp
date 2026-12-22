@@ -18,13 +18,15 @@
  */
 
 import nodeAssert from 'node:assert';
-import {execFileSync} from 'node:child_process';
-import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {execFileSync, spawnSync} from 'node:child_process';
+import {mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
+import {pathToFileURL} from 'node:url';
 
-import {isArray, isPlainObject, isString} from '@sindresorhus/is';
+import {isNonEmptyArray, isNonEmptyString, isPlainObject} from '@sindresorhus/is';
 import {load} from 'js-yaml';
+import {isDefined} from 'ts-extras';
 import {describe, expect, it} from 'vitest';
 
 function findWorkflowStep(steps: readonly unknown[], expectedStepId: string): Record<string, unknown> | undefined {
@@ -50,21 +52,157 @@ function findWorkflowStepByName(
   return undefined;
 }
 
+type CreateLocalReleaseFetchFixtureOptions = {
+  readonly malformedLegacyMaintenanceTag?: string;
+};
+
+type LocalReleaseFetchFixture = {
+  readonly fixtureDirectory: string;
+  readonly shallowRepositoryDirectory: string;
+};
+
+type ExecuteFixtureGitCommandOptions = {
+  readonly workingDirectory: string;
+  readonly commandArguments: readonly string[];
+};
+
+function executeFixtureGitCommand(options: ExecuteFixtureGitCommandOptions): string {
+  return execFileSync('git', [...options.commandArguments], {
+    cwd: options.workingDirectory,
+    encoding: 'utf8',
+    env: {...process.env, GIT_CONFIG_GLOBAL: '/dev/null'},
+  }).trim();
+}
+
+function createLocalReleaseFetchFixture(options: CreateLocalReleaseFetchFixtureOptions = {}): LocalReleaseFetchFixture {
+  const fixtureDirectory = mkdtempSync(path.join(tmpdir(), 'maintenance-track-fetch-'));
+  const sourceRepositoryDirectory = path.join(fixtureDirectory, 'source-repository');
+  const shallowRepositoryDirectory = path.join(fixtureDirectory, 'shallow-repository');
+  mkdirSync(sourceRepositoryDirectory);
+  executeFixtureGitCommand({
+    workingDirectory: sourceRepositoryDirectory,
+    commandArguments: ['init', '--initial-branch', 'release/1.2'],
+  });
+  executeFixtureGitCommand({
+    workingDirectory: sourceRepositoryDirectory,
+    commandArguments: ['config', 'user.name', 'Release Test'],
+  });
+  executeFixtureGitCommand({
+    workingDirectory: sourceRepositoryDirectory,
+    commandArguments: ['config', 'user.email', 'release-test@example.test'],
+  });
+  executeFixtureGitCommand({
+    workingDirectory: sourceRepositoryDirectory,
+    commandArguments: ['config', 'commit.gpgsign', 'false'],
+  });
+
+  const baseCommitPath = path.join(sourceRepositoryDirectory, 'release-source.txt');
+  writeFileSync(baseCommitPath, 'production source\n');
+  executeFixtureGitCommand({
+    workingDirectory: sourceRepositoryDirectory,
+    commandArguments: ['add', 'release-source.txt'],
+  });
+  executeFixtureGitCommand({
+    workingDirectory: sourceRepositoryDirectory,
+    commandArguments: ['commit', '--message', 'Add source release'],
+  });
+  const productionCommitSha = executeFixtureGitCommand({
+    workingDirectory: sourceRepositoryDirectory,
+    commandArguments: ['rev-parse', 'HEAD'],
+  });
+
+  writeFileSync(baseCommitPath, 'maintenance source\n');
+  executeFixtureGitCommand({
+    workingDirectory: sourceRepositoryDirectory,
+    commandArguments: ['commit', '--all', '--message', 'Add maintenance change'],
+  });
+  const maintenanceCommitSha = executeFixtureGitCommand({
+    workingDirectory: sourceRepositoryDirectory,
+    commandArguments: ['rev-parse', 'HEAD'],
+  });
+  executeFixtureGitCommand({
+    workingDirectory: sourceRepositoryDirectory,
+    commandArguments: ['tag', 'v1.2.1', productionCommitSha],
+  });
+  executeFixtureGitCommand({
+    workingDirectory: sourceRepositoryDirectory,
+    commandArguments: ['tag', 'v1.2.2-rc.1', maintenanceCommitSha],
+  });
+  executeFixtureGitCommand({
+    workingDirectory: sourceRepositoryDirectory,
+    commandArguments: ['tag', 'v1.2.2', maintenanceCommitSha],
+  });
+  for (const tagName of ['v0.9.9-airgap-a-maintenance.1', 'v1.2.1-avs-maintenance.1']) {
+    executeFixtureGitCommand({
+      workingDirectory: sourceRepositoryDirectory,
+      commandArguments: ['tag', tagName, productionCommitSha],
+    });
+  }
+  if (isDefined(options.malformedLegacyMaintenanceTag)) {
+    executeFixtureGitCommand({
+      workingDirectory: sourceRepositoryDirectory,
+      commandArguments: ['tag', options.malformedLegacyMaintenanceTag, productionCommitSha],
+    });
+  }
+
+  executeFixtureGitCommand({
+    workingDirectory: fixtureDirectory,
+    commandArguments: [
+      'clone',
+      '--branch',
+      'release/1.2',
+      '--depth',
+      '1',
+      '--no-tags',
+      pathToFileURL(sourceRepositoryDirectory).href,
+      shallowRepositoryDirectory,
+    ],
+  });
+  symlinkSync(process.cwd(), path.join(shallowRepositoryDirectory, 'workflow-source'), 'dir');
+
+  return {fixtureDirectory, shallowRepositoryDirectory};
+}
+
+function executeTrackHistoryFetchScript(options: {
+  readonly workingDirectory: string;
+  readonly scriptText: string;
+}): ReturnType<typeof spawnSync> {
+  const preservedMainSymlinkOptions = '--preserve-symlinks-main';
+  const nodeOptions = [process.env.NODE_OPTIONS, preservedMainSymlinkOptions].filter(Boolean).join(' ');
+
+  return spawnSync('bash', ['-c', options.scriptText], {
+    cwd: options.workingDirectory,
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      GIT_CONFIG_GLOBAL: '/dev/null',
+      NODE_OPTIONS: nodeOptions,
+      TRACK: 'release/1.2',
+    },
+  });
+}
+
 describe('maintenance distribution workflow boundaries', () => {
   it('supports artifact-only distribution and validates optional customer metadata before publishing', () => {
     const releaseWorkflowPath = path.join(process.cwd(), '.github/workflows/release-maintenance-webapp.yml');
     const releaseWorkflowDocument = load(readFileSync(releaseWorkflowPath, 'utf8'));
     nodeAssert(isPlainObject(releaseWorkflowDocument));
+    expect(releaseWorkflowDocument.name).toBe('Release WebApp from release track');
     nodeAssert(isPlainObject(releaseWorkflowDocument.on));
     nodeAssert(isPlainObject(releaseWorkflowDocument.on.workflow_dispatch));
     nodeAssert(isPlainObject(releaseWorkflowDocument.on.workflow_dispatch.inputs));
     nodeAssert(isPlainObject(releaseWorkflowDocument.on.workflow_dispatch.inputs.wire_builds_branch));
     expect(releaseWorkflowDocument.on.workflow_dispatch.inputs.wire_builds_branch.required).toBe(false);
+    nodeAssert(isPlainObject(releaseWorkflowDocument.on.workflow_dispatch.inputs.confirm_maintenance_release));
+    expect(releaseWorkflowDocument.on.workflow_dispatch.inputs.confirm_maintenance_release.description).toContain(
+      'distribution only',
+    );
 
     nodeAssert(isPlainObject(releaseWorkflowDocument.jobs));
     const validationJob = releaseWorkflowDocument.jobs.validate_request;
     nodeAssert(isPlainObject(validationJob));
-    nodeAssert(isArray(validationJob.steps));
+    nodeAssert(isNonEmptyArray(validationJob.steps));
+    expect(JSON.stringify(releaseWorkflowDocument)).toContain('# WebApp release track summary');
     const wireBuildsCheckout = findWorkflowStep(validationJob.steps, 'checkout_wire_builds_for_validation');
     const wireBuildsMetadataValidation = findWorkflowStep(validationJob.steps, 'validate_wire_builds_metadata');
     nodeAssert(wireBuildsCheckout !== undefined);
@@ -84,7 +222,9 @@ describe('maintenance distribution workflow boundaries', () => {
     nodeAssert(isPlainObject(publisherWorkflowDocument.jobs));
     const publicationJob = publisherWorkflowDocument.jobs.publish_distribution;
     nodeAssert(isPlainObject(publicationJob));
-    nodeAssert(isArray(publicationJob.steps));
+    expect(publisherWorkflowDocument.name).toBe('Publish WebApp maintenance distribution');
+    expect(publicationJob.name).toBe('Publish WebApp release track distribution');
+    nodeAssert(isNonEmptyArray(publicationJob.steps));
     const publicationSteps = publicationJob.steps;
     const validateWireBuildsBranch = findWorkflowStep(publicationSteps, 'validate_wire_builds_branch');
     const checkoutWireBuilds = findWorkflowStep(publicationSteps, 'checkout_wire_builds');
@@ -111,10 +251,13 @@ describe('maintenance distribution workflow boundaries', () => {
     expect(updateWireBuilds.if).toBe("${{ inputs.wire_builds_branch != '' }}");
     expect(distributionSummary.run).toContain('if [[ -z "${WIRE_BUILDS_BRANCH}" ]]');
     expect(distributionSummary.run).toContain('wire-builds update: skipped (no branch selected)');
+    expect(distributionSummary.run).toContain('## WebApp release track distribution');
 
     const repairWorkflowPath = path.join(process.cwd(), '.github/workflows/repair-maintenance-distribution.yml');
     const repairWorkflowDocument = load(readFileSync(repairWorkflowPath, 'utf8'));
     nodeAssert(isPlainObject(repairWorkflowDocument));
+    expect(repairWorkflowDocument.name).toBe('Repair WebApp release track distribution');
+    expect(JSON.stringify(repairWorkflowDocument)).toContain('## WebApp release track distribution repair');
     nodeAssert(isPlainObject(repairWorkflowDocument.on));
     nodeAssert(isPlainObject(repairWorkflowDocument.on.workflow_dispatch));
     nodeAssert(isPlainObject(repairWorkflowDocument.on.workflow_dispatch.inputs));
@@ -139,8 +282,8 @@ describe('maintenance distribution workflow boundaries', () => {
     const publicationJob = maintenanceJobs.publish_distribution;
     nodeAssert(isPlainObject(tagCreationJob));
     nodeAssert(isPlainObject(publicationJob));
-    nodeAssert(isArray(tagCreationJob.needs));
-    nodeAssert(isArray(publicationJob.needs));
+    nodeAssert(isNonEmptyArray(tagCreationJob.needs));
+    nodeAssert(isNonEmptyArray(publicationJob.needs));
 
     expect(tagCreationJob.needs).toContain('validate_maintenance');
     expect(publicationJob.needs).toContain('validate_maintenance');
@@ -157,7 +300,7 @@ describe('maintenance distribution workflow boundaries', () => {
     const maintenanceJobs = workflowDocument.jobs;
     const buildJob = maintenanceJobs.build_maintenance_artifact;
     nodeAssert(isPlainObject(buildJob));
-    nodeAssert(isArray(buildJob.steps));
+    nodeAssert(isNonEmptyArray(buildJob.steps));
 
     const sourceScriptCheck = findWorkflowStep(buildJob.steps, 'check_source_build_script');
     const maintenanceBuildStep = findWorkflowStep(buildJob.steps, 'build_application');
@@ -174,11 +317,244 @@ describe('maintenance distribution workflow boundaries', () => {
     expect(maintenanceBuildStep.run).toBe('./tools/maintenance/build.sh');
     nodeAssert(isPlainObject(maintenanceBuildStep.env));
     expect(maintenanceBuildStep.env.WIRE_WEBAPP_BUILD_VERSION).toBe(
-      '${{ needs.select_maintenance_tag.outputs.candidate_tag }}',
+      '${{ needs.prepare_maintenance_branch.outputs.application_version }}',
     );
     expect(maintenanceBuildStep.env.WIRE_WEBAPP_BUILD_COMMIT).toBe(
       '${{ needs.prepare_maintenance_branch.outputs.maintenance_commit_sha }}',
     );
+  });
+
+  it('offers opt-in maintenance pre-releases and gates release-track mutations', () => {
+    const workflowFilePath = path.join(process.cwd(), '.github/workflows/release-maintenance-webapp.yml');
+    const workflowDocument = load(readFileSync(workflowFilePath, 'utf8'));
+
+    nodeAssert(isPlainObject(workflowDocument));
+    nodeAssert(isPlainObject(workflowDocument.on));
+    nodeAssert(isPlainObject(workflowDocument.on.workflow_dispatch));
+    nodeAssert(isPlainObject(workflowDocument.on.workflow_dispatch.inputs));
+    const prereleaseInput = workflowDocument.on.workflow_dispatch.inputs.prerelease;
+    nodeAssert(isPlainObject(prereleaseInput));
+    expect(prereleaseInput.required).toBe(false);
+    expect(prereleaseInput.default).toBe(false);
+    expect(prereleaseInput.type).toBe('boolean');
+
+    nodeAssert(isPlainObject(workflowDocument.concurrency));
+    expect(workflowDocument.concurrency.group).toBe('release-maintenance-${{ inputs.source_branch }}');
+    expect(workflowDocument.concurrency['cancel-in-progress']).toBe(false);
+    expect(workflowDocument.concurrency.queue).toBe('max');
+
+    nodeAssert(isPlainObject(workflowDocument.jobs));
+    const validationJob = workflowDocument.jobs.validate_request;
+    nodeAssert(isPlainObject(validationJob));
+    nodeAssert(isNonEmptyArray(validationJob.steps));
+    const releaseTrackGate = findWorkflowStepByName(validationJob.steps, 'Require release track dispatch on main');
+    nodeAssert(isDefined(releaseTrackGate));
+    expect(validationJob.steps.at(0)).toBe(releaseTrackGate);
+    nodeAssert(isNonEmptyString(releaseTrackGate.run));
+    const requestValidation = findWorkflowStep(validationJob.steps, 'validate_request');
+    nodeAssert(isDefined(requestValidation));
+    nodeAssert(isNonEmptyString(requestValidation.run));
+    const requestValidationCases = [
+      [releaseTrackGate.run, {GITHUB_REF: 'refs/heads/main', TRACK: 'release/1.2'}, 0],
+      [releaseTrackGate.run, {GITHUB_REF: 'refs/heads/release/1.2', TRACK: 'release/1.2'}, 1],
+      [releaseTrackGate.run, {GITHUB_REF: 'refs/heads/main', TRACK: 'release/1.02'}, 1],
+      [
+        requestValidation.run,
+        {
+          CONFIRM_MAINTENANCE_RELEASE: 'false',
+          REASON: 'Release reason',
+          WIRE_BUILDS_BRANCH: '',
+          WIRE_BUILDS_WRITE_ACCESS_GH_TOKEN: '',
+          GITHUB_OUTPUT: '/dev/null',
+        },
+        1,
+      ],
+      [
+        requestValidation.run,
+        {
+          CONFIRM_MAINTENANCE_RELEASE: 'true',
+          REASON: '  \t ',
+          WIRE_BUILDS_BRANCH: '',
+          WIRE_BUILDS_WRITE_ACCESS_GH_TOKEN: '',
+          GITHUB_OUTPUT: '/dev/null',
+        },
+        1,
+      ],
+    ] as const;
+    for (const [scriptText, environment, expectedStatus] of requestValidationCases) {
+      const actualValidation = spawnSync('bash', ['-c', scriptText], {
+        encoding: 'utf8',
+        env: {
+          PATH: process.env.PATH,
+          ...environment,
+        },
+      });
+      expect(actualValidation.status).toBe(expectedStatus);
+    }
+
+    const preparationJob = workflowDocument.jobs.prepare_maintenance_branch;
+    nodeAssert(isPlainObject(preparationJob));
+    nodeAssert(isNonEmptyArray(preparationJob.steps));
+    const versionSelection = findWorkflowStepByName(preparationJob.steps, 'Compute Wire patch version');
+    nodeAssert(isDefined(versionSelection));
+    nodeAssert(isPlainObject(versionSelection.with));
+    expect(versionSelection.uses).toBe('wireapp/wire-rm-actions/version@1879eef853f3b9c5d55872c9fcfe04583db9d9bf');
+    expect(versionSelection.with['version-bump']).toBe('patch');
+    expect(versionSelection.with['release-type']).toBe("${{ inputs.prerelease && 'rc' || 'ga' }}");
+  });
+
+  it('revalidates the selected track version after blocking E2E and creates an annotated tag without force', () => {
+    const workflowDocument = load(
+      readFileSync(path.join(process.cwd(), '.github/workflows/release-maintenance-webapp.yml'), 'utf8'),
+    );
+    nodeAssert(isPlainObject(workflowDocument));
+    nodeAssert(isPlainObject(workflowDocument.jobs));
+    const tagCreationJob = workflowDocument.jobs.create_maintenance_tag;
+    nodeAssert(isPlainObject(tagCreationJob));
+    expect(tagCreationJob.needs).toEqual([
+      'prepare_maintenance_branch',
+      'build_maintenance_artifact',
+      'validate_maintenance',
+    ]);
+    nodeAssert(isNonEmptyArray(tagCreationJob.steps));
+
+    const versionRevalidation = findWorkflowStepByName(tagCreationJob.steps, 'Compute Wire patch version');
+    const createTag = findWorkflowStepByName(tagCreationJob.steps, 'Verify validated release and create immutable tag');
+    nodeAssert(isDefined(versionRevalidation));
+    nodeAssert(isDefined(createTag));
+    nodeAssert(isPlainObject(versionRevalidation.with));
+    expect(versionRevalidation.with['expected-version']).toBe(
+      '${{ needs.prepare_maintenance_branch.outputs.application_version }}',
+    );
+    expect(createTag.run).toContain('git tag --annotate "${TAG}"');
+    expect(createTag.run).toContain('git push origin "${tag_ref}:${tag_ref}"');
+    expect(createTag.run).not.toContain('git push --force');
+    expect(createTag.run).toContain('Release kind: maintenance');
+  });
+
+  it('fetches complete release history while excluding validated legacy maintenance tags', () => {
+    const workflowDocument = load(
+      readFileSync(path.join(process.cwd(), '.github/workflows/release-maintenance-webapp.yml'), 'utf8'),
+    );
+    nodeAssert(isPlainObject(workflowDocument));
+    nodeAssert(isPlainObject(workflowDocument.jobs));
+    const preparationJob = workflowDocument.jobs.prepare_maintenance_branch;
+    const tagCreationJob = workflowDocument.jobs.create_maintenance_tag;
+    nodeAssert(isPlainObject(preparationJob));
+    nodeAssert(isPlainObject(tagCreationJob));
+    nodeAssert(isNonEmptyArray(preparationJob.steps));
+    nodeAssert(isNonEmptyArray(tagCreationJob.steps));
+
+    const preparationCheckoutStep = findWorkflowStepByName(
+      preparationJob.steps,
+      'Checkout release track before filtered history fetch',
+    );
+    const preparationFetchStep = findWorkflowStepByName(
+      preparationJob.steps,
+      'Fetch release track history without legacy maintenance tags',
+    );
+    const preparationSourceStep = findWorkflowStep(preparationJob.steps, 'source');
+    const tagCreationCheckoutStep = findWorkflowStepByName(
+      tagCreationJob.steps,
+      'Checkout release track before filtered history fetch',
+    );
+    const tagCreationFetchStep = findWorkflowStepByName(
+      tagCreationJob.steps,
+      'Fetch release track history without legacy maintenance tags',
+    );
+    const tagCreationSourceStep = findWorkflowStep(tagCreationJob.steps, 'source');
+    nodeAssert(isDefined(preparationFetchStep));
+    nodeAssert(isDefined(preparationCheckoutStep));
+    nodeAssert(isDefined(preparationSourceStep));
+    nodeAssert(isDefined(tagCreationCheckoutStep));
+    nodeAssert(isDefined(tagCreationFetchStep));
+    nodeAssert(isDefined(tagCreationSourceStep));
+    nodeAssert(isNonEmptyString(preparationFetchStep.run));
+    nodeAssert(isPlainObject(preparationCheckoutStep.with));
+    nodeAssert(isPlainObject(tagCreationCheckoutStep.with));
+    expect(preparationCheckoutStep.with['fetch-depth']).toBe(1);
+    expect(preparationCheckoutStep.with['fetch-tags']).toBe(false);
+    expect(tagCreationCheckoutStep.with['fetch-depth']).toBe(1);
+    expect(tagCreationCheckoutStep.with['fetch-tags']).toBe(false);
+    expect(tagCreationFetchStep.run).toBe(preparationFetchStep.run);
+    expect(preparationJob.steps.indexOf(preparationFetchStep)).toBeLessThan(
+      preparationJob.steps.indexOf(preparationSourceStep),
+    );
+    expect(tagCreationJob.steps.indexOf(tagCreationFetchStep)).toBeLessThan(
+      tagCreationJob.steps.indexOf(tagCreationSourceStep),
+    );
+
+    const fixture = createLocalReleaseFetchFixture();
+    try {
+      const actualFetchResult = executeTrackHistoryFetchScript({
+        workingDirectory: fixture.shallowRepositoryDirectory,
+        scriptText: preparationFetchStep.run,
+      });
+      expect(actualFetchResult.status).toBe(0);
+
+      const fetchedTagNames = executeFixtureGitCommand({
+        workingDirectory: fixture.shallowRepositoryDirectory,
+        commandArguments: ['tag', '--list'],
+      }).split(/\r?\n/u);
+      expect(fetchedTagNames).toContain('v1.2.1');
+      expect(fetchedTagNames).toContain('v1.2.2');
+      expect(fetchedTagNames).toContain('v1.2.2-rc.1');
+      expect(fetchedTagNames).not.toContain('v0.9.9-airgap-a-maintenance.1');
+      expect(fetchedTagNames).not.toContain('v1.2.1-avs-maintenance.1');
+      expect(
+        executeFixtureGitCommand({
+          workingDirectory: fixture.shallowRepositoryDirectory,
+          commandArguments: ['rev-list', '--count', 'HEAD'],
+        }),
+      ).toBe('2');
+    } finally {
+      rmSync(fixture.fixtureDirectory, {recursive: true, force: true});
+    }
+  });
+
+  it('fails before fetching when a legacy maintenance tag is malformed', () => {
+    const workflowDocument = load(
+      readFileSync(path.join(process.cwd(), '.github/workflows/release-maintenance-webapp.yml'), 'utf8'),
+    );
+    nodeAssert(isPlainObject(workflowDocument));
+    nodeAssert(isPlainObject(workflowDocument.jobs));
+    const preparationJob = workflowDocument.jobs.prepare_maintenance_branch;
+    nodeAssert(isPlainObject(preparationJob));
+    nodeAssert(isNonEmptyArray(preparationJob.steps));
+    const fetchStep = findWorkflowStepByName(
+      preparationJob.steps,
+      'Fetch release track history without legacy maintenance tags',
+    );
+    nodeAssert(isDefined(fetchStep));
+    nodeAssert(isNonEmptyString(fetchStep.run));
+
+    const fixture = createLocalReleaseFetchFixture({
+      malformedLegacyMaintenanceTag: 'v1.2.1-avs-maintenance.invalid',
+    });
+    try {
+      const actualFetchResult = executeTrackHistoryFetchScript({
+        workingDirectory: fixture.shallowRepositoryDirectory,
+        scriptText: fetchStep.run,
+      });
+      const fetchOutput = `${actualFetchResult.stdout}\n${actualFetchResult.stderr}`;
+
+      expect(actualFetchResult.status).not.toBe(0);
+      expect(fetchOutput).toContain('Malformed legacy maintenance tag on origin: v1.2.1-avs-maintenance.invalid');
+      expect(
+        executeFixtureGitCommand({
+          workingDirectory: fixture.shallowRepositoryDirectory,
+          commandArguments: ['tag', '--list'],
+        }),
+      ).toBe('');
+      expect(
+        executeFixtureGitCommand({
+          workingDirectory: fixture.shallowRepositoryDirectory,
+          commandArguments: ['rev-parse', '--is-shallow-repository'],
+        }),
+      ).toBe('true');
+    } finally {
+      rmSync(fixture.fixtureDirectory, {recursive: true, force: true});
+    }
   });
 
   it('restores the current runtime only after the historical source build', () => {
@@ -189,7 +565,7 @@ describe('maintenance distribution workflow boundaries', () => {
     nodeAssert(isPlainObject(workflowDocument.jobs));
     const buildJob = workflowDocument.jobs.build_maintenance_artifact;
     nodeAssert(isPlainObject(buildJob));
-    nodeAssert(isArray(buildJob.steps));
+    nodeAssert(isNonEmptyArray(buildJob.steps));
 
     const sourceRuntimeSetup = findWorkflowStepByName(buildJob.steps, 'Setup maintenance source Node.js');
     const sourceBuild = findWorkflowStep(buildJob.steps, 'build_application');
@@ -272,10 +648,10 @@ describe('maintenance distribution workflow boundaries', () => {
     nodeAssert(isPlainObject(workflowDocument.jobs));
     const buildJob = workflowDocument.jobs.build_maintenance_artifact;
     nodeAssert(isPlainObject(buildJob));
-    nodeAssert(isArray(buildJob.steps));
+    nodeAssert(isNonEmptyArray(buildJob.steps));
     const contextAssemblyStep = findWorkflowStep(buildJob.steps, 'artifact_metadata');
     nodeAssert(contextAssemblyStep !== undefined);
-    nodeAssert(isString(contextAssemblyStep.run));
+    nodeAssert(isNonEmptyString(contextAssemblyStep.run));
     const checksumStepOffset = contextAssemblyStep.run.indexOf('\nartifact_checksum=');
     nodeAssert(checksumStepOffset > 0);
 
@@ -374,7 +750,7 @@ describe('maintenance distribution workflow boundaries', () => {
     const publisherJobs = workflowDocument.jobs;
     const publicationJob = publisherJobs.publish_distribution;
     nodeAssert(isPlainObject(publicationJob));
-    nodeAssert(isArray(publicationJob.steps));
+    nodeAssert(isNonEmptyArray(publicationJob.steps));
 
     const publicationSteps = publicationJob.steps;
     const stepIds = publicationSteps.map((workflowStep: unknown) => {

@@ -20,6 +20,7 @@
 import {Maybe, Result, Task, task} from 'true-myth';
 import {z} from 'zod';
 
+import {parseMaintenanceReleaseTrack} from '../maintenanceRelease/maintenanceReleaseTrack.ts';
 import {
   createGitHubApiRoot,
   createGitHubHeaders,
@@ -131,7 +132,11 @@ function parsePullRequestPage(githubResponse: unknown): Result<ParsedPullRequest
     };
   });
   const supportedMergedPullRequests = pullRequests.filter(pullRequest => {
-    const targetsSupportedBranch = pullRequest.baseBranch === 'main' || pullRequest.baseBranch.startsWith('release/');
+    const isMaintenanceReleaseTrack = parseMaintenanceReleaseTrack(pullRequest.baseBranch).isOk;
+    const targetsSupportedBranch =
+      pullRequest.baseBranch === 'main' ||
+      (pullRequest.baseBranch.startsWith('release/') && !isMaintenanceReleaseTrack);
+
     return pullRequest.mergedAt.isJust && targetsSupportedBranch;
   });
 

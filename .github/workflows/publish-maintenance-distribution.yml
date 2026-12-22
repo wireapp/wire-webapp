@@ -12,6 +12,19 @@ on:
         description: 'Existing immutable, validated maintenance tag'
         required: true
         type: string
+      application_version:
+        description: 'SemVer version embedded in the validated application artifact'
+        required: true
+        type: string
+      source_production_tag:
+        description: 'Original Production tag for this maintenance line'
+        required: true
+        type: string
+      release_track:
+        description: 'Historical regular release series, for example release/1.2'
+        required: false
+        default: ''
+        type: string
       maintenance_commit_sha:
         description: 'Source commit recorded by the immutable maintenance tag'
         required: true
@@ -64,7 +77,7 @@ env:
 
 jobs:
   publish_distribution:
-    name: Publish Docker, Helm, and optional wire-builds maintenance metadata
+    name: Publish WebApp release track distribution
     runs-on: ubuntu-26.04
     permissions:
       actions: read
@@ -179,8 +192,11 @@ jobs:
           DISTRIBUTION_ARTIFACT_NAME: ${{ inputs.distribution_artifact_name }}
           DISTRIBUTION_CONTEXT_PATH: ${{ runner.temp }}/maintenance-docker-context
           EXPECTED_MAINTENANCE_COMMIT_SHA: ${{ inputs.maintenance_commit_sha }}
+          EXPECTED_APPLICATION_VERSION: ${{ inputs.application_version }}
           MAINTENANCE_LINE_KEY: ${{ inputs.maintenance_line_key }}
           MAINTENANCE_TAG: ${{ inputs.maintenance_tag }}
+          EXPECTED_RELEASE_TRACK: ${{ inputs.release_track }}
+          SOURCE_PRODUCTION_TAG: ${{ inputs.source_production_tag }}
           SOURCE_WORKFLOW_RUN_ID: ${{ inputs.source_workflow_run_id }}
         working-directory: selected-release
         run: bash ../workflow-source/tools/maintenanceRelease/validateMaintenanceDistribution.sh
@@ -196,6 +212,7 @@ jobs:
           DOCKER_PASSWORD: ${{ secrets.WEBTEAM_QUAY_PASSWORD }}
           DOCKER_USERNAME: ${{ secrets.WEBTEAM_QUAY_USERNAME }}
           DOCKER_REPOSITORY: ${{ env.DOCKER_REPOSITORY }}
+          MAINTENANCE_RELEASE: 'true'
           PRODUCTION_IMAGE_TAG_OUTPUT_PATH: ${{ runner.temp }}/maintenance-image-tag.txt
           PRODUCTION_TAG: ${{ inputs.maintenance_tag }}
           RELEASE_COMMIT_SHA: ${{ steps.validate_identity.outputs.maintenance_tag_commit_sha }}
@@ -228,7 +245,7 @@ jobs:
         working-directory: wire-builds
         run: ../workflow-source/tools/wireBuilds/updateWireBuilds.sh
 
-      - name: Summarize maintenance distribution
+      - name: Summarize release track distribution
         id: distribution_summary
         if: ${{ always() }}
         env:
@@ -254,9 +271,9 @@ jobs:
           fi
 
           {
-            echo '## WebApp maintenance distribution'
-            echo "- Maintenance tag: ${MAINTENANCE_TAG}"
-            echo "- Maintenance source commit: ${MAINTENANCE_COMMIT_SHA}"
+            echo '## WebApp release track distribution'
+            echo "- Release tag: ${MAINTENANCE_TAG}"
+            echo "- Release source commit: ${MAINTENANCE_COMMIT_SHA}"
             echo "- Validated distribution artifact: ${DISTRIBUTION_ARTIFACT_NAME} from run ${SOURCE_WORKFLOW_RUN_ID}"
             echo "- Docker result: ${DOCKER_RESULT} (quay.io/wire/webapp:${DOCKER_IMAGE_TAG})"
             echo "- Helm result: ${HELM_RESULT} (charts-webapp/webapp:${HELM_CHART_VERSION}, appVersion ${DOCKER_IMAGE_TAG})"

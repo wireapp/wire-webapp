@@ -100,32 +100,6 @@ function createClient(
 }
 
 describe('GitHub Release client', () => {
-  it('lists all GitHub tag names with pagination', async () => {
-    const firstPage = Array.from({length: 100}, (_, tagIndex) => {
-      return {name: `tag-${tagIndex + 1}`};
-    });
-    const fakeHttpClient = createFakeHttpClient({
-      responseForRequest(request) {
-        return request.url.searchParams.get('page') === '1' ? firstPage : [{name: 'tag-101'}];
-      },
-    });
-    const githubReleaseClient = createClient(fakeHttpClient.httpClient);
-
-    const actualResult = await githubReleaseClient.listTagNames();
-
-    nodeAssert(actualResult.isOk);
-    expect(actualResult.value).toHaveLength(101);
-    expect(actualResult.value[100]).toBe('tag-101');
-    expect(
-      fakeHttpClient.requests.map(request => {
-        return request.url.toString();
-      }),
-    ).toEqual([
-      'https://api.github.example/repos/wireapp/wire-webapp/tags?per_page=100&page=1',
-      'https://api.github.example/repos/wireapp/wire-webapp/tags?per_page=100&page=2',
-    ]);
-  });
-
   it('finds an existing draft GitHub Release in the releases collection', async () => {
     const productionTagName = 'v1.1.0';
     const existingRelease = createReleaseResponse(productionTagName, true);

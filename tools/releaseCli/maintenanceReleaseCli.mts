@@ -17,7 +17,7 @@
  *
  */
 
-import {isError} from '@sindresorhus/is';
+import {isError, isNonEmptyString} from '@sindresorhus/is';
 import {Command, CommanderError} from 'commander';
 import type {Result as ResultType} from 'true-myth';
 
@@ -34,11 +34,18 @@ import {
   validateMaintenanceWireBuildsBranch,
   validateMaintenanceWireBuildsMetadata,
 } from '../maintenanceRelease/maintenanceRelease.ts';
+import {parseMaintenanceApplicationTagName, validateMaintenanceTagName} from '../releaseMetadata/releaseMetadata.ts';
+import {classifyWebAppReleaseTag} from '../releaseMetadata/webappReleaseEligibility.ts';
+import type {WebAppReleaseIdentity} from '../releaseMetadata/webappReleaseEligibility.ts';
 
 type MaintenanceDistributionOptionValues = {
   readonly manifestPath: string;
   readonly artifactMetadataPath: string;
   readonly maintenanceTag: string;
+  readonly maintenanceLineKey?: string;
+  readonly applicationVersion?: string;
+  readonly sourceProductionTag?: string;
+  readonly releaseTrack?: string;
   readonly distributionArtifactName: string;
   readonly maintenanceCommitSha: string;
   readonly sourceRunId: string;
@@ -53,6 +60,13 @@ type MaintenanceDistributionArtifactOptionValues = {
 
 type WireBuildsBuildJsonOptionValues = {
   readonly buildJsonPath: string;
+};
+
+type ClassifyMaintenanceTagOptionValues = {
+  readonly tagName: string;
+  readonly tagObjectSha: string;
+  readonly commitSha: string;
+  readonly annotation: string;
 };
 
 function parseJsonFile(filePath: string): unknown {
@@ -73,6 +87,18 @@ function writeMaintenanceValidationResult(result: ResultType<string, Error>): nu
   }
 
   process.stdout.write(`${result.value}\n`);
+
+  return 0;
+}
+
+function writeClassifiedMaintenanceTag(result: ResultType<WebAppReleaseIdentity, Error>): number {
+  if (result.isErr) {
+    process.stderr.write(`${result.error.message}\n`);
+
+    return 1;
+  }
+
+  process.stdout.write(`${JSON.stringify(result.value)}\n`);
 
   return 0;
 }
@@ -138,6 +164,59 @@ function createMaintenanceReleaseCommand(): Command {
     });
 
   command
+    .command('application-version')
+    .argument('<maintenance-tag>')
+    .action((maintenanceTag: string) => {
+      const legacyMaintenanceTagResult = validateMaintenanceTagName(maintenanceTag);
+
+      if (legacyMaintenanceTagResult.isOk) {
+        process.exitCode = writeMaintenanceValidationResult(
+          legacyMaintenanceTagResult.map(() => {
+            return legacyMaintenanceTagResult.value as string;
+          }),
+        );
+
+        return;
+      }
+
+      process.exitCode = writeMaintenanceValidationResult(
+        parseMaintenanceApplicationTagName(maintenanceTag).map(parsedMaintenanceTag => {
+          return parsedMaintenanceTag.applicationVersion;
+        }),
+      );
+    });
+
+  command
+    .command('classify-maintenance-tag')
+    .requiredOption('--tag-name <tag>')
+    .requiredOption('--tag-object-sha <sha>')
+    .requiredOption('--commit-sha <sha>')
+    .requiredOption('--annotation <text>')
+    .action((optionValues: ClassifyMaintenanceTagOptionValues) => {
+      const releaseIdentityResult = classifyWebAppReleaseTag({
+        tagName: optionValues.tagName,
+        tagObjectSha: optionValues.tagObjectSha,
+        commitSha: optionValues.commitSha,
+        annotation: optionValues.annotation,
+      });
+
+      if (releaseIdentityResult.isErr) {
+        process.exitCode = writeClassifiedMaintenanceTag(releaseIdentityResult);
+
+        return;
+      }
+
+      if (releaseIdentityResult.value.kind !== 'maintenance') {
+        process.stderr.write(`Release tag ${optionValues.tagName} is not a maintenance release.\n`);
+        process.exitCode = 1;
+
+        return;
+      }
+
+      process.exitCode = writeClassifiedMaintenanceTag(releaseIdentityResult);
+    });
+
+  command
     .command('validate-distribution-artifact-name')
     .requiredOption('--distribution-artifact-name <name>')
     .requiredOption('--maintenance-tag <tag>')
@@ -157,6 +236,10 @@ function createMaintenanceReleaseCommand(): Command {
     .requiredOption('--source-run-id <id>')
     .requiredOption('--ebs-checksum <sha256>')
     .requiredOption('--context-checksum <sha256>')
+    .option('--maintenance-line-key <line-key>')
+    .option('--application-version <version>')
+    .option('--source-production-tag <tag>')
+    .option('--release-track <track>')
     .action((optionValues: MaintenanceDistributionOptionValues) => {
       const manifest = parseJsonFile(optionValues.manifestPath);
       const artifactMetadata = parseJsonFile(optionValues.artifactMetadataPath);
@@ -164,6 +247,10 @@ function createMaintenanceReleaseCommand(): Command {
         manifest,
         artifactMetadata,
         expectedMaintenanceTag: optionValues.maintenanceTag,
+        expectedMaintenanceLineKey: optionValues.maintenanceLineKey,
+        expectedApplicationVersion: optionValues.applicationVersion,
+        expectedSourceProductionTag: optionValues.sourceProductionTag,
+        expectedReleaseTrack: optionValues.releaseTrack,
         expectedDistributionArtifactName: optionValues.distributionArtifactName,
         expectedMaintenanceCommitSha: optionValues.maintenanceCommitSha,
         expectedSourceWorkflowRunId: optionValues.sourceRunId,
@@ -205,7 +292,7 @@ async function main(): Promise<void> {
 function isCurrentModuleEntrypoint(): boolean {
   const entrypointPath = process.argv[1];
 
-  return typeof entrypointPath === 'string' && fileURLToPath(import.meta.url) === resolve(entrypointPath);
+  return isNonEmptyString(entrypointPath) && fileURLToPath(import.meta.url) === resolve(entrypointPath);
 }
 
 if (isCurrentModuleEntrypoint()) {

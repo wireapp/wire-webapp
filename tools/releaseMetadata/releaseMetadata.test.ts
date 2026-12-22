@@ -21,28 +21,19 @@ import nodeAssert from 'node:assert';
 
 import {
   createMaintenanceBranchName,
+  createMaintenanceApplicationTagName,
   createNextMaintenanceTagName,
+  parseMaintenanceApplicationTagName,
   validateMaintenanceBranchName,
   validateMaintenanceLineKey,
   validateMaintenanceSource,
   validateMaintenanceTagName,
-  validateProductionTagName,
 } from './releaseMetadata.ts';
 import {resolveWebappBuildVersion} from './webappProductionRelease.ts';
 import {describe, expect, it} from 'vitest';
 
 describe('releaseMetadata', () => {
-  it('validateProductionTagName() accepts a production tag name', () => {
-    const productionTagName = '2026-06-19.1-production';
-
-    const actualProductionTagName = validateProductionTagName(productionTagName);
-
-    nodeAssert(actualProductionTagName.isOk === true);
-
-    expect(actualProductionTagName.value).toBe(productionTagName);
-  });
-
-  it.each(['2026-07-27.1-airgap-a', '2026-07-27.1-airgap-hotfix'])(
+  it.each(['v1.1.0-airgap-a', 'v1.2.0-airgap-hotfix'])(
     'validateMaintenanceLineKey() accepts valid maintenance line key "%s"',
     maintenanceLineKey => {
       const actualMaintenanceLineKey = validateMaintenanceLineKey(maintenanceLineKey);
@@ -66,19 +57,52 @@ describe('releaseMetadata', () => {
   });
 
   it.each([
+    ['v1.2.2-rc.1', '1.2.2-rc.1', 'prerelease'],
+    ['v1.2.2-rc.10', '1.2.2-rc.10', 'prerelease'],
+    ['v1.2.2', '1.2.2', 'stable'],
+  ] as const)('parses maintenance Git tag %s separately from its application version', (tagName, version, kind) => {
+    const actualMaintenanceTag = parseMaintenanceApplicationTagName(tagName);
+
+    nodeAssert(actualMaintenanceTag.isOk);
+    expect(actualMaintenanceTag.value.applicationVersion).toBe(version);
+    expect(actualMaintenanceTag.value.kind).toBe(kind);
+  });
+
+  it.each([
+    'v0.9.9',
+    'v01.2.2',
+    'v1.02.2',
+    'v1.2.02',
+    'v1.2.2-rc.0',
+    'v1.2.2-rc.01',
+    'v1.2.2-rc.9007199254740992',
+    'v1.2.2-beta.1',
+    'v1.2.2-pre.1',
+  ])('rejects malformed or unsupported maintenance Git tag %s', invalidTagName => {
+    const actualMaintenanceTag = parseMaintenanceApplicationTagName(invalidTagName);
+
+    nodeAssert(actualMaintenanceTag.isErr);
+  });
+
+  it.each(['1.2.2', '1.2.2-rc.1'])('creates a maintenance Git tag for application version %s', version => {
+    const actualMaintenanceTag = createMaintenanceApplicationTagName(version);
+
+    nodeAssert(actualMaintenanceTag.isOk);
+    expect(actualMaintenanceTag.value).toBe(`v${version}`);
+  });
+
+  it.each([
     'v1.1-airgap-a',
     'v01.1.0-airgap-a',
     'v1.1.0',
-    '2026-07-27.0-airgap-a',
-    '2026-07-27-airgap-a',
-    '2026-7-27.1-airgap-a',
-    '2026-07-27.1',
-    '2026-07-27.1-Airgap-a',
-    '2026-07-27.1-airgap--a',
-    '2026-07-27.1-airgap-',
-    '2026-07-27.1-air_gap',
-    '2026-07-27.1-airgap/a',
-    '2026-07-27.1-airgap a',
+    'v0.9.9-airgap-a',
+    'v1.1.0',
+    'v1.1.0-Airgap-a',
+    'v1.1.0-airgap--a',
+    'v1.1.0-airgap-',
+    'v1.1.0-air_gap',
+    'v1.1.0-airgap/a',
+    'v1.1.0-airgap a',
   ])('validateMaintenanceLineKey() rejects malformed maintenance line key "%s"', invalidMaintenanceLineKey => {
     const actualMaintenanceLineKey = validateMaintenanceLineKey(invalidMaintenanceLineKey);
 
@@ -88,17 +112,17 @@ describe('releaseMetadata', () => {
   });
 
   it('createMaintenanceBranchName() creates the maintenance branch name', () => {
-    const maintenanceLineKey = '2026-07-27.1-airgap-a';
+    const maintenanceLineKey = 'v1.1.0-airgap-a';
 
     const actualMaintenanceBranchName = createMaintenanceBranchName(maintenanceLineKey);
 
     nodeAssert(actualMaintenanceBranchName.isOk);
 
-    expect(actualMaintenanceBranchName.value).toBe('maintenance/2026-07-27.1-airgap-a');
+    expect(actualMaintenanceBranchName.value).toBe('maintenance/v1.1.0-airgap-a');
   });
 
   it('validateMaintenanceBranchName() accepts a generated maintenance branch name', () => {
-    const maintenanceBranchName = 'maintenance/2026-07-27.1-airgap-a';
+    const maintenanceBranchName = 'maintenance/v1.1.0-airgap-a';
 
     const actualMaintenanceBranchName = validateMaintenanceBranchName(maintenanceBranchName);
 
@@ -107,7 +131,7 @@ describe('releaseMetadata', () => {
     expect(actualMaintenanceBranchName.value).toBe(maintenanceBranchName);
   });
 
-  it.each(['maintenance/2026-07-27.0-airgap-a', 'release/1.1.0', 'maintenance/2026-07-27.1-airgap--a'])(
+  it.each(['maintenance/v0.9.9-airgap-a', 'release/1.1.0', 'maintenance/v1.1.0-airgap--a'])(
     'validateMaintenanceBranchName() rejects invalid maintenance branch name "%s"',
     invalidMaintenanceBranchName => {
       const actualMaintenanceBranchName = validateMaintenanceBranchName(invalidMaintenanceBranchName);
@@ -120,7 +144,7 @@ describe('releaseMetadata', () => {
     },
   );
 
-  it.each(['2026-07-27.1-airgap-a-maintenance.1', '2026-07-27.1-airgap-a-hotfix-maintenance.10'])(
+  it.each(['v0.9.9-airgap-a-maintenance.1', 'v1.1.0-airgap-a-maintenance.1', 'v1.2.0-airgap-hotfix-maintenance.10'])(
     'validateMaintenanceTagName() accepts a valid maintenance tag "%s"',
     maintenanceTagName => {
       const actualMaintenanceTagName = validateMaintenanceTagName(maintenanceTagName);
@@ -132,13 +156,13 @@ describe('releaseMetadata', () => {
   );
 
   it.each([
-    '2026-07-27.0-airgap-a-maintenance.1',
-    '2026-07-27.1-airgap-a-maintenance.0',
-    '2026-07-27.1-airgap-a-maintenance.x',
-    '2026-07-27.1-Airgap-a-maintenance.1',
-    '2026-07-27.1-airgap--a-maintenance.1',
-    '2026-07-27.1-airgap-a-maintenance-1',
-    '2026-07-27.1-airgap-a-maintenance.1/extra',
+    '2026-07-27.1-airgap-a-maintenance.1',
+    'v1.1.0-airgap-a-maintenance.0',
+    'v1.1.0-airgap-a-maintenance.x',
+    'v1.1.0-Airgap-a-maintenance.1',
+    'v1.1.0-airgap--a-maintenance.1',
+    'v1.1.0-airgap-a-maintenance-1',
+    'v1.1.0-airgap-a-maintenance.1/extra',
   ])('validateMaintenanceTagName() rejects invalid maintenance tag "%s"', invalidMaintenanceTagName => {
     const actualMaintenanceTagName = validateMaintenanceTagName(invalidMaintenanceTagName);
 
@@ -148,60 +172,52 @@ describe('releaseMetadata', () => {
   });
 
   it('createNextMaintenanceTagName() starts at maintenance.1 with an empty history', () => {
-    const actualNextMaintenanceTagName = createNextMaintenanceTagName('2026-07-27.1-airgap-a', []);
+    const actualNextMaintenanceTagName = createNextMaintenanceTagName('v1.1.0-airgap-a', []);
 
     nodeAssert(actualNextMaintenanceTagName.isOk);
 
-    expect(actualNextMaintenanceTagName.value).toBe('2026-07-27.1-airgap-a-maintenance.1');
+    expect(actualNextMaintenanceTagName.value).toBe('v1.1.0-airgap-a-maintenance.1');
   });
 
   it('createNextMaintenanceTagName() increments maintenance.9 to maintenance.10', () => {
-    const actualNextMaintenanceTagName = createNextMaintenanceTagName('2026-07-27.1-airgap-a', [
-      '2026-07-27.1-airgap-a-maintenance.9',
+    const actualNextMaintenanceTagName = createNextMaintenanceTagName('v1.1.0-airgap-a', [
+      'v1.1.0-airgap-a-maintenance.9',
     ]);
 
     nodeAssert(actualNextMaintenanceTagName.isOk);
 
-    expect(actualNextMaintenanceTagName.value).toBe('2026-07-27.1-airgap-a-maintenance.10');
+    expect(actualNextMaintenanceTagName.value).toBe('v1.1.0-airgap-a-maintenance.10');
   });
 
   it('createNextMaintenanceTagName() ignores malformed and different-line maintenance tags', () => {
-    const maintenanceLineKey = '2026-07-27.1-airgap-a';
+    const maintenanceLineKey = 'v1.1.0-airgap-a';
     const existingTagNames = [
-      '2026-07-27.1-airgap-ab-maintenance.99',
-      '2026-07-27.1-airgap-a-maintenance.0',
-      '2026-07-27.1-airgap-a-maintenance.01',
-      '2026-07-27.1-airgap-a-maintenance.x',
-      '2026-07-27.1-airgap-a-maintenance.2-extra',
-      '2026-07-27.1-airgap-a-maintenance.2',
+      'v1.1.0-airgap-ab-maintenance.99',
+      'v1.1.0-airgap-a-maintenance.0',
+      'v1.1.0-airgap-a-maintenance.01',
+      'v1.1.0-airgap-a-maintenance.x',
+      'v1.1.0-airgap-a-maintenance.2-extra',
+      'v1.1.0-airgap-a-maintenance.2',
     ];
 
     const actualNextMaintenanceTagName = createNextMaintenanceTagName(maintenanceLineKey, existingTagNames);
 
     nodeAssert(actualNextMaintenanceTagName.isOk);
 
-    expect(actualNextMaintenanceTagName.value).toBe('2026-07-27.1-airgap-a-maintenance.3');
+    expect(actualNextMaintenanceTagName.value).toBe('v1.1.0-airgap-a-maintenance.3');
   });
 
   it('createNextMaintenanceTagName() ignores unrelated tags', () => {
-    const actualNextMaintenanceTagName = createNextMaintenanceTagName('2026-07-27.1-airgap-a', [
-      '2026-07-27.1-airgap-b-maintenance.9',
-      '2026-07-27.1-airgap-a-maintenance.2',
-      '2026-07-27.1-production',
+    const actualNextMaintenanceTagName = createNextMaintenanceTagName('v1.1.0-airgap-a', [
+      'v1.1.0-airgap-b-maintenance.9',
+      'v1.1.0-airgap-a-maintenance.2',
+      'v1.1.0',
       'unrelated-tag',
     ]);
 
     nodeAssert(actualNextMaintenanceTagName.isOk);
 
-    expect(actualNextMaintenanceTagName.value).toBe('2026-07-27.1-airgap-a-maintenance.3');
-  });
-
-  it('validateMaintenanceSource() accepts a matching Production tag', () => {
-    const actualSourceProductionTag = validateMaintenanceSource('2026-07-27.1-airgap-a', '2026-07-27.1-production');
-
-    nodeAssert(actualSourceProductionTag.isOk);
-
-    expect(actualSourceProductionTag.value).toBe('2026-07-27.1-production');
+    expect(actualNextMaintenanceTagName.value).toBe('v1.1.0-airgap-a-maintenance.3');
   });
 
   it('validateMaintenanceSource() accepts a matching stable SemVer Production tag', () => {
@@ -223,38 +239,24 @@ describe('releaseMetadata', () => {
   });
 
   it('validateMaintenanceSource() rejects a Production tag from a different release identifier', () => {
-    const actualSourceProductionTag = validateMaintenanceSource('2026-07-27.1-airgap-a', '2026-07-28.1-production');
+    const actualSourceProductionTag = validateMaintenanceSource('v1.1.0-airgap-a', 'v1.2.0');
 
     nodeAssert(actualSourceProductionTag.isErr);
 
     expect(actualSourceProductionTag.error.message).toBe(
-      'Source production tag 2026-07-28.1-production does not belong to maintenance line 2026-07-27.1-airgap-a',
+      'Source production tag v1.2.0 does not belong to maintenance line v1.1.0-airgap-a',
     );
   });
 
-  it('validateMaintenanceSource() rejects a legacy Production tag', () => {
-    const actualSourceProductionTag = validateMaintenanceSource('2026-07-27.1-airgap-a', '2026-07-27-production.1');
+  it('validateMaintenanceSource() rejects a date-based Production tag', () => {
+    const actualSourceProductionTag = validateMaintenanceSource('v1.1.0-airgap-a', '2026-07-27.1-production');
 
     nodeAssert(actualSourceProductionTag.isErr);
-
-    expect(actualSourceProductionTag.error.message).toBe('Invalid production tag name: 2026-07-27-production.1');
   });
 
-  it.each(['2026-06-19.0-production', '2026-06-19-production.1', '2026-06-19.1-beta.1', 'release/1.1.0'])(
-    'validateProductionTagName() rejects invalid production tag name "%s"',
-    invalidProductionTagName => {
-      const actualProductionTagName = validateProductionTagName(invalidProductionTagName);
-
-      nodeAssert(actualProductionTagName.isErr === true);
-
-      expect(actualProductionTagName.error.message).toBe(`Invalid production tag name: ${invalidProductionTagName}`);
-    },
-  );
-
   it.each([
-    ['2026-06-19.1-production', '2026-06-19.1'],
-    ['2026-10-06.1-production', '2026-10-06.1'],
-    ['2026-06-19-production.1', '2026-06-19-production.1'],
+    ['v1.0.0', '1.0.0'],
+    ['v1.2.0', '1.2.0'],
   ])(
     'resolveWebappBuildVersion() preserves the version for production tag "%s"',
     (productionTagName, expectedVersion) => {
@@ -273,7 +275,7 @@ describe('releaseMetadata', () => {
   it.each([
     ['', 'main', 'main-025edc6'],
     ['', 'development', 'dev-025edc6'],
-    ['2026-07-20-staging.1', 'development', 'dev-025edc6'],
+    ['v1.2.0-staging.1', 'development', 'dev-025edc6'],
   ])(
     'resolveWebappBuildVersion() resolves build reference "%s" on the %s channel to "%s"',
     (buildReferenceName, buildChannel, expectedVersion) => {
@@ -298,11 +300,11 @@ describe('releaseMetadata', () => {
   });
 
   it('resolveWebappBuildVersion() rejects unknown non-empty tags', () => {
-    const actualBuildVersion = resolveWebappBuildVersion('2026-06-19.1-production.unknown', '025edc6', 'development');
+    const actualBuildVersion = resolveWebappBuildVersion('v1.0.0-production.unknown', '025edc6', 'development');
 
     nodeAssert(actualBuildVersion.isErr === true);
 
-    expect(actualBuildVersion.error.message).toBe('Invalid production tag name: 2026-06-19.1-production.unknown');
+    expect(actualBuildVersion.error.message).toBe('Invalid production tag name: v1.0.0-production.unknown');
   });
 
   it('resolveWebappBuildVersion() requires a production tag on the production channel', () => {
@@ -315,13 +317,13 @@ describe('releaseMetadata', () => {
 
   it('resolveWebappBuildVersion() rejects a non-production tag on the production channel', () => {
     const actualBuildVersion = resolveWebappBuildVersion(
-      '2026-07-20-staging.1',
+      'v1.0.0-beta.1',
       '025edc663787b3d2da366f21a5958013201e6cd4',
       'production',
     );
 
     nodeAssert(actualBuildVersion.isErr === true);
 
-    expect(actualBuildVersion.error.message).toBe('Invalid production tag name: 2026-07-20-staging.1');
+    expect(actualBuildVersion.error.message).toBe('Invalid production tag name: v1.0.0-beta.1');
   });
 });

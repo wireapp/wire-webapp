@@ -55,6 +55,12 @@ function createSynchronizationRequest(
 }
 
 describe('WebApp version synchronization identity', () => {
+  it.each(['v1.2.2-rc.1', 'v1.2.2-pre.1'])('rejects non-stable release synchronization for %s', productionTagName => {
+    const actualRequestResult = createWebAppVersionSynchronizationRequest(productionTagName);
+
+    expect(actualRequestResult.isErr).toBe(true);
+  });
+
   it('creates and validates the version-only synchronization branch', () => {
     const branchNameResult = createWebAppVersionSynchronizationBranchName('1.1.0');
 

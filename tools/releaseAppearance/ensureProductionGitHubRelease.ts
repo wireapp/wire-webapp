@@ -17,12 +17,13 @@
  *
  */
 
-import {Maybe, Result, Task} from 'true-myth';
+import {Result, Task} from 'true-myth';
 
 import type {GitHubReleaseClient, GitHubReleaseRecord} from './githubReleaseClient.ts';
+import {precedingProductionRelease} from './releaseHistory.ts';
 
-import {compareWebAppVersions, validateWebAppVersion} from '../releaseMetadata/webappVersion.ts';
-import type {WebAppVersion} from '../releaseMetadata/webappVersion.ts';
+import {parseStableWebAppTagName} from '../releaseMetadata/webappReleaseIdentity.ts';
+import type {StableWebAppRelease} from '../releaseMetadata/webappStableReleaseGit.ts';
 
 export type ProductionGitHubReleaseAction = 'created' | 'already_draft' | 'already_published';
 export type ProductionGitHubReleaseState = 'draft' | 'published';
@@ -40,72 +41,11 @@ export type EnsureProductionGitHubReleaseOptions = {
 
 export type EnsureProductionGitHubReleaseDependencies = {
   readonly githubReleaseClient: GitHubReleaseClient;
-};
-
-type StableProductionTag = {
-  readonly tagName: string;
-  readonly version: WebAppVersion;
+  readonly productionReleases: readonly StableWebAppRelease[];
 };
 
 const noPrecedingProductionReleaseNotes =
   'No preceding stable WebApp Production release was found. Add the customer-facing changelog manually before publication.';
-
-function parseStableProductionTag(productionTagName: string): Result<StableProductionTag, Error> {
-  if (productionTagName.startsWith('v') === false) {
-    return Result.err(new Error(`Invalid stable WebApp Production tag: ${productionTagName}`));
-  }
-
-  const versionResult = validateWebAppVersion(productionTagName.slice(1));
-  if (versionResult.isErr) {
-    return Result.err(
-      new Error(`Invalid stable WebApp Production tag: ${productionTagName}`, {cause: versionResult.error}),
-    );
-  }
-
-  if (productionTagName !== `v${versionResult.value}`) {
-    return Result.err(new Error(`Invalid stable WebApp Production tag: ${productionTagName}`));
-  }
-
-  return Result.ok({tagName: productionTagName, version: versionResult.value});
-}
-
-function selectPrecedingStableProductionTag(
-  productionTagNames: readonly string[],
-  currentProductionTag: StableProductionTag,
-): Maybe<StableProductionTag> {
-  let precedingProductionTag: Maybe<StableProductionTag> = Maybe.nothing<StableProductionTag>();
-
-  for (const productionTagName of productionTagNames) {
-    const productionTagResult = parseStableProductionTag(productionTagName);
-    if (productionTagResult.isErr) {
-      continue;
-    }
-
-    const candidateProductionTag = productionTagResult.value;
-    const currentVersionComparison = compareWebAppVersions(
-      candidateProductionTag.version,
-      currentProductionTag.version,
-    );
-    if (currentVersionComparison.isErr || currentVersionComparison.value >= 0) {
-      continue;
-    }
-
-    if (precedingProductionTag.isNothing) {
-      precedingProductionTag = Maybe.just(candidateProductionTag);
-      continue;
-    }
-
-    const candidateComparison = compareWebAppVersions(
-      candidateProductionTag.version,
-      precedingProductionTag.value.version,
-    );
-    if (candidateComparison.isOk && candidateComparison.value > 0) {
-      precedingProductionTag = Maybe.just(candidateProductionTag);
-    }
-  }
-
-  return precedingProductionTag;
-}
 
 function createExistingReleaseHandoff(
   productionTagName: string,
@@ -144,7 +84,7 @@ function createNewReleaseHandoff(
     );
   }
 
-  if (createdRelease.isDraft === false) {
+  if (!createdRelease.isDraft) {
     return Result.err(new Error(`The GitHub Release for ${productionTagName} was not created as a draft.`));
   }
 
@@ -155,41 +95,48 @@ export function ensureProductionGitHubRelease(
   options: EnsureProductionGitHubReleaseOptions,
   dependencies: EnsureProductionGitHubReleaseDependencies,
 ): Task<ProductionGitHubReleaseHandoff, Error> {
-  const productionTagResult = parseStableProductionTag(options.productionTagName);
-  if (productionTagResult.isErr) {
-    return Task.reject(productionTagResult.error);
+  const {productionTagName} = options;
+  const version = parseStableWebAppTagName(productionTagName);
+  if (version.isErr) {
+    return Task.reject(new Error(`Invalid stable WebApp Production tag: ${productionTagName}`));
   }
 
-  const productionTagName = productionTagResult.value.tagName;
+  const isHostedRelease = dependencies.productionReleases.some(release => {
+    return release.tagName === productionTagName;
+  });
+  if (!isHostedRelease) {
+    return Task.reject(new Error(`Not a hosted Production release: ${productionTagName}`));
+  }
+
   return dependencies.githubReleaseClient.findReleaseByTag({tagName: productionTagName}).andThen(existingRelease => {
     if (existingRelease.isJust) {
       return createExistingReleaseHandoff(productionTagName, existingRelease.value);
     }
 
-    return dependencies.githubReleaseClient.listTagNames().andThen(productionTagNames => {
-      const precedingProductionTag = selectPrecedingStableProductionTag(productionTagNames, productionTagResult.value);
-      if (precedingProductionTag.isNothing) {
-        return dependencies.githubReleaseClient
-          .createDraftRelease({productionTagName, body: noPrecedingProductionReleaseNotes})
-          .andThen(createdRelease => {
-            return createNewReleaseHandoff(productionTagName, createdRelease);
-          });
-      }
-
+    const precedingProductionTag = precedingProductionRelease(dependencies.productionReleases, {
+      version: version.value,
+    });
+    if (precedingProductionTag.isNothing) {
       return dependencies.githubReleaseClient
-        .generateReleaseNotes({
-          productionTagName,
-          precedingProductionTagName: precedingProductionTag.value.tagName,
-        })
-        .andThen(generatedReleaseNotes => {
-          return dependencies.githubReleaseClient.createDraftRelease({
-            productionTagName,
-            body: generatedReleaseNotes.body,
-          });
-        })
+        .createDraftRelease({productionTagName, body: noPrecedingProductionReleaseNotes})
         .andThen(createdRelease => {
           return createNewReleaseHandoff(productionTagName, createdRelease);
         });
-    });
+    }
+
+    return dependencies.githubReleaseClient
+      .generateReleaseNotes({
+        productionTagName,
+        precedingProductionTagName: precedingProductionTag.value.tagName,
+      })
+      .andThen(generatedReleaseNotes => {
+        return dependencies.githubReleaseClient.createDraftRelease({
+          productionTagName,
+          body: generatedReleaseNotes.body,
+        });
+      })
+      .andThen(createdRelease => {
+        return createNewReleaseHandoff(productionTagName, createdRelease);
+      });
   });
 }

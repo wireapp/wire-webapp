@@ -153,6 +153,28 @@ describe('GitHub client', () => {
     expect(pullRequest.value.mergedAt.value).toBe('2026-07-21T00:00:00Z');
   });
 
+  it('excludes maintenance track backports while retaining historical release branch fixes', async () => {
+    const fakeHttpClient = createFakeHttpClient({
+      responseForRequest() {
+        return [
+          createPullRequestResponseWithBaseBranch(1, 'release/1.2'),
+          createPullRequestResponseWithBaseBranch(2, 'release/1.7.0'),
+          createPullRequestResponseWithBaseBranch(3, 'release/2026-10-06.1'),
+          createPullRequestResponseWithBaseBranch(4, 'release/q3-2026'),
+        ];
+      },
+    });
+    const githubClient = createClient(fakeHttpClient.httpClient);
+    const result = await githubClient.listPullRequestsForCommit({commitSha: 'shared-commit'}).toPromise();
+
+    nodeAssert(result.isOk);
+    expect(result.value).toMatchObject([
+      {number: 2, baseBranch: 'release/1.7.0'},
+      {number: 3, baseBranch: 'release/2026-10-06.1'},
+      {number: 4, baseBranch: 'release/q3-2026'},
+    ]);
+  });
+
   it('continues pull request pagination based on raw item count', async () => {
     const firstPage = Array.from({length: 100}, (_, itemIndex) => {
       if (itemIndex === 0) {

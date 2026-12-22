@@ -52,11 +52,11 @@ describe('build artifact metadata validation', () => {
     expect(validationResult.value).toStrictEqual(mainBuildMetadata);
   });
 
-  it('accepts an explicit release identifier', () => {
+  it.each(['1.0.0', '1.2.2-rc.1'])('accepts release version %s', version => {
     const releaseMetadata = {
       ...mainBuildMetadata,
-      version: '2026-07-20.1',
-      assetVersion: '2026-07-20.1-025edc6',
+      version,
+      assetVersion: `${version}-025edc6`,
     };
 
     const validationResult = validateBuildArtifactMetadata({

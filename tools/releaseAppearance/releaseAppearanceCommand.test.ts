@@ -21,6 +21,7 @@ import nodeAssert from 'node:assert';
 import {spawn} from 'node:child_process';
 
 import {createFactory} from '@enormora/objectory';
+import {isError} from '@sindresorhus/is';
 import {Maybe, Task, task} from 'true-myth';
 
 import {renderPersistentComment} from './releaseAppearance.ts';
@@ -237,7 +238,7 @@ function createPullRequest(number: number): PullRequestRecord {
 function promiseToTask<valueType>(operation: () => Promise<valueType>): Task<valueType, Error> {
   return task.tryOrElse(
     (error: unknown): Error => {
-      return error instanceof Error ? error : new Error('Fake GitHub client operation failed');
+      return isError(error) ? error : new Error('Fake GitHub client operation failed');
     },
     (): Promise<valueType> => {
       return operation();
@@ -317,8 +318,16 @@ function createFakeGitCommand(fakeGitCommandOptions: FakeGitCommandOptions = {})
 
   return async function executeFakeGitCommand(commandArguments: readonly string[]): Promise<string> {
     const command = commandArguments.join(' ');
-    if (command === 'tag --list -- v*') {
-      return bootstrap ? '' : `${previousProductionTag}\n`;
+    if (command === 'tag --list') {
+      return bootstrap ? productionTag : `${previousProductionTag}\n${productionTag}\n`;
+    }
+    if (/^rev-parse --verify --end-of-options refs\/tags\/v\d+\.\d+\.\d+$/u.test(command)) {
+      return 'a'.repeat(40);
+    }
+    if (command.startsWith('for-each-ref --format=%(contents) refs/tags/')) {
+      const tagName = command.split('refs/tags/').at(-1);
+
+      return `Release: ${tagName}\n\nRelease kind: production\n`;
     }
     if (command === 'tag --list -- *-beta.*') {
       return `${betaTags

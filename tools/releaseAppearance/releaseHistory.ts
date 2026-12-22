@@ -27,8 +27,13 @@ import {
   parseProductionTag,
   validateSameReleaseVersion,
 } from './releaseAppearance.ts';
-import type {BetaCandidate, ProductionTag, ReleaseAppearanceIdentity} from './releaseAppearance.ts';
+import type {BetaCandidate, ReleaseAppearanceIdentity} from './releaseAppearance.ts';
 
+import {
+  discoverStableWebAppReleases,
+  selectLatestStableWebAppRelease,
+} from '../releaseMetadata/webappStableReleaseGit.ts';
+import type {StableWebAppRelease} from '../releaseMetadata/webappStableReleaseGit.ts';
 import {compareWebAppVersions} from '../releaseMetadata/webappVersion.ts';
 
 export type ExecuteGitCommand = (commandArguments: readonly string[]) => Promise<string>;
@@ -103,10 +108,6 @@ export type PlanNextBetaPreviewHistoryOptions = {
 
 type TagAnnotation = 'annotated' | 'lightweight';
 
-type ProductionTagRecord = ProductionTag & {
-  readonly tagName: string;
-};
-
 type BetaCandidateRecord = BetaCandidate & {
   readonly tagName: string;
 };
@@ -118,11 +119,6 @@ type BetaReleaseTagRecord = BetaCandidateRecord & {
 
 type BetaCandidateCommitRecord = BetaCandidateRecord & {
   readonly commit: string;
-};
-
-type FindPrecedingProductionTagOptions = {
-  readonly executeGitCommand: ExecuteGitCommand;
-  readonly currentRelease: ReleaseAppearanceIdentity;
 };
 
 type CreateCommitRangeOptions = {
@@ -142,19 +138,6 @@ type ParseMatchingBetaCandidateOptions = {
   readonly betaTagName: string;
   readonly release: ReleaseAppearanceIdentity;
   readonly candidateNumber: bigint;
-};
-
-type SelectPrecedingProductionTagOptions = {
-  readonly productionTagName: string;
-  readonly currentRelease: ReleaseAppearanceIdentity;
-  readonly precedingProductionTag: Maybe<ProductionTagRecord>;
-};
-
-type SelectProductionTagCandidateOptions = {
-  readonly productionTagName: string;
-  readonly candidateRelease: ReleaseAppearanceIdentity;
-  readonly currentRelease: ReleaseAppearanceIdentity;
-  readonly precedingProductionTag: Maybe<ProductionTagRecord>;
 };
 
 type ReadBetaCandidateCommitRecordOptions = {
@@ -303,56 +286,19 @@ function readTaggerTimestamp(executeGitCommand: ExecuteGitCommand, tagName: stri
   });
 }
 
-function selectProductionTagCandidate(
-  selectProductionTagCandidateOptions: SelectProductionTagCandidateOptions,
-): Result<Maybe<ProductionTagRecord>, Error> {
-  const {productionTagName, candidateRelease, currentRelease, precedingProductionTag} =
-    selectProductionTagCandidateOptions;
-  const productionTagRecord: ProductionTagRecord = {
-    release: candidateRelease,
-    tagName: productionTagName,
-  };
-  const comparisonToCurrentResult = compareWebAppVersions(productionTagRecord.release.version, currentRelease.version);
-  if (comparisonToCurrentResult.isErr) {
-    return Result.err(comparisonToCurrentResult.error);
-  }
+export function precedingProductionRelease(
+  productionReleases: readonly StableWebAppRelease[],
+  currentRelease: ReleaseAppearanceIdentity,
+): Maybe<StableWebAppRelease> {
+  const precedingReleases = productionReleases.filter(release => {
+    const comparison = compareWebAppVersions(release.version, currentRelease.version);
 
-  if (comparisonToCurrentResult.value >= 0) {
-    return createSuccess(precedingProductionTag);
-  }
-
-  if (precedingProductionTag.isNothing) {
-    return createSuccess(Maybe.just(productionTagRecord));
-  }
-
-  const comparisonToPrecedingResult = compareWebAppVersions(
-    productionTagRecord.release.version,
-    precedingProductionTag.value.release.version,
-  );
-  if (comparisonToPrecedingResult.isErr) {
-    return Result.err(comparisonToPrecedingResult.error);
-  }
-
-  return createSuccess(
-    comparisonToPrecedingResult.value > 0 ? Maybe.just(productionTagRecord) : precedingProductionTag,
-  );
-}
-
-function selectPrecedingProductionTag(
-  options: SelectPrecedingProductionTagOptions,
-): Result<Maybe<ProductionTagRecord>, Error> {
-  const {productionTagName, currentRelease, precedingProductionTag} = options;
-  const parsedProductionTagResult = parseProductionTag(productionTagName);
-  if (parsedProductionTagResult.isErr) {
-    return createSuccess(precedingProductionTag);
-  }
-
-  return selectProductionTagCandidate({
-    productionTagName,
-    candidateRelease: parsedProductionTagResult.value.release,
-    currentRelease,
-    precedingProductionTag,
+    return comparison.isOk && comparison.value < 0;
   });
+
+  const latest = selectLatestStableWebAppRelease({stableReleases: precedingReleases});
+
+  return latest.isOk ? Maybe.just(latest.value) : Maybe.nothing();
 }
 
 function parseBetaCandidateRecord(betaTagName: string): readonly BetaCandidateRecord[] {
@@ -376,7 +322,7 @@ function parseMatchingBetaCandidateRecord(
   const betaCandidate = {...parsedBetaCandidateResult.value, tagName: betaTagName};
   const isMatchingRelease = haveSameReleaseAppearanceIdentity(betaCandidate.release, release);
   const isThroughRequestedCandidate = betaCandidate.candidateNumber <= candidateNumber;
-  if (isMatchingRelease === false || isThroughRequestedCandidate === false) {
+  if (!isMatchingRelease || !isThroughRequestedCandidate) {
     return [];
   }
 
@@ -494,33 +440,6 @@ async function createCandidateRanges(
   }
 
   return candidateRanges;
-}
-
-async function findPrecedingProductionTag(
-  findPrecedingProductionTagOptions: FindPrecedingProductionTagOptions,
-): Promise<Maybe<ProductionTagRecord>> {
-  const {executeGitCommand, currentRelease} = findPrecedingProductionTagOptions;
-  const productionTagNames = await unwrapTask(listTagNames(executeGitCommand, ['v*']));
-
-  let precedingProductionTag: Maybe<ProductionTagRecord> = Maybe.nothing<ProductionTagRecord>();
-  for (const productionTagName of productionTagNames) {
-    const precedingProductionTagResult = selectPrecedingProductionTag({
-      productionTagName,
-      currentRelease,
-      precedingProductionTag,
-    });
-    if (precedingProductionTagResult.isErr) {
-      throw precedingProductionTagResult.error;
-    }
-
-    precedingProductionTag = precedingProductionTagResult.value;
-  }
-
-  if (precedingProductionTag.isJust) {
-    await unwrapTask(requireAnnotatedTag(executeGitCommand, precedingProductionTag.value.tagName));
-  }
-
-  return precedingProductionTag;
 }
 
 function createBetaCandidateTagName(release: ReleaseAppearanceIdentity, candidateNumber: bigint): string {
@@ -701,7 +620,7 @@ async function listBetaCandidatesThroughPromotedTag(
   const promotedBetaTagWasFound = betaCandidateRecords.some(betaCandidate => {
     return betaCandidate.tagName === currentTagName;
   });
-  if (promotedBetaTagWasFound === false) {
+  if (!promotedBetaTagWasFound) {
     throw new Error(`Promoted Beta tag was not found in matching tags: ${currentTagName}`);
   }
 
@@ -746,10 +665,11 @@ export function planBetaReleaseHistory(
         throw new Error(`Beta tag does not point to the release commit: ${currentBetaTag}`);
       }
 
-      const precedingProductionTag = await findPrecedingProductionTag({
-        executeGitCommand,
-        currentRelease: parsedBetaCandidateResult.value.release,
-      });
+      const productionReleases = await unwrapTask(discoverStableWebAppReleases({executeGitCommand}));
+      const precedingProductionTag = precedingProductionRelease(
+        productionReleases,
+        parsedBetaCandidateResult.value.release,
+      );
       if (precedingProductionTag.isNothing) {
         return {kind: 'bootstrap'};
       }
@@ -823,10 +743,18 @@ export function planProductionReleaseHistory(
         throw new Error(`Promoted Beta tag does not point to the release commit: ${promotedBetaTag}`);
       }
 
-      const precedingProductionTag = await findPrecedingProductionTag({
-        executeGitCommand,
-        currentRelease: parsedProductionTagResult.value.release,
+      const productionReleases = await unwrapTask(discoverStableWebAppReleases({executeGitCommand}));
+      const isHostedRelease = productionReleases.some(release => {
+        return release.tagName === currentProductionTag && release.commitSha === currentProductionCommit;
       });
+      if (!isHostedRelease) {
+        throw new Error(`Not a hosted Production release: ${currentProductionTag}`);
+      }
+
+      const precedingProductionTag = precedingProductionRelease(
+        productionReleases,
+        parsedProductionTagResult.value.release,
+      );
       if (precedingProductionTag.isNothing) {
         return {kind: 'bootstrap'};
       }

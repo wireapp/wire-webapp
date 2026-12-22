@@ -17,18 +17,21 @@
  *
  */
 
-import {isError, isNonEmptyStringAndNotWhitespace, isString} from '@sindresorhus/is';
+import {isError, isNonEmptyString, isNonEmptyStringAndNotWhitespace} from '@sindresorhus/is';
 import {Command, CommanderError} from 'commander';
 import {Result} from 'true-myth';
 
+import {execFile} from 'node:child_process';
 import {resolve} from 'node:path';
 import process from 'node:process';
 import {fileURLToPath} from 'node:url';
+import {promisify} from 'node:util';
 
 import {ensureProductionGitHubRelease} from '../releaseAppearance/ensureProductionGitHubRelease.ts';
 import type {ProductionGitHubReleaseHandoff} from '../releaseAppearance/ensureProductionGitHubRelease.ts';
 import {createGitHubReleaseClient} from '../releaseAppearance/githubReleaseClient.ts';
 import {createRuntimeKyHttpClient} from '../releaseGithub/githubHttpClient.ts';
+import {discoverStableWebAppReleases} from '../releaseMetadata/webappStableReleaseGit.ts';
 
 type CreateEnsureProductionGitHubReleaseCommandOptions = {
   readonly executeCommand: (productionTagName: string) => Promise<void> | void;
@@ -48,7 +51,7 @@ function readRequiredEnvironmentValue(
 ): Result<string, Error> {
   const environmentValue = environment[environmentVariableName];
 
-  if (isNonEmptyStringAndNotWhitespace(environmentValue) === false) {
+  if (!isNonEmptyStringAndNotWhitespace(environmentValue)) {
     return Result.err(new Error(`Required environment variable is missing: ${environmentVariableName}`));
   }
 
@@ -164,7 +167,22 @@ async function executeRuntimeCommand(productionTagName: string): Promise<void> {
     githubRepository: runtimeEnvironment.githubRepository,
     githubToken: runtimeEnvironment.githubToken,
   });
-  const handoffResult = await ensureProductionGitHubRelease({productionTagName}, {githubReleaseClient}).toPromise();
+  const executeFile = promisify(execFile);
+  const productionReleases = await discoverStableWebAppReleases({
+    async executeGitCommand(commandArguments) {
+      const result = await executeFile('git', [...commandArguments], {encoding: 'utf8'});
+
+      return result.stdout;
+    },
+  }).toPromise();
+  if (productionReleases.isErr) {
+    throw productionReleases.error;
+  }
+
+  const handoffResult = await ensureProductionGitHubRelease(
+    {productionTagName},
+    {githubReleaseClient, productionReleases: productionReleases.value},
+  ).toPromise();
 
   if (handoffResult.isErr) {
     throw handoffResult.error;
@@ -185,7 +203,7 @@ async function main(): Promise<void> {
 function isCurrentModuleEntrypoint(): boolean {
   const entrypointPath = process.argv[1];
 
-  return isString(entrypointPath) && fileURLToPath(import.meta.url) === resolve(entrypointPath);
+  return isNonEmptyString(entrypointPath) && fileURLToPath(import.meta.url) === resolve(entrypointPath);
 }
 
 function crash(error: unknown): void {

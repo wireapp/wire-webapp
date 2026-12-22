@@ -72,10 +72,7 @@ jobs:
             git fetch origin "refs/tags/${PRODUCTION_TAG_NAME}:refs/tags/${PRODUCTION_TAG_NAME}"
           unset git_authentication_header
 
-          if [[ "$(git cat-file -t "refs/tags/${PRODUCTION_TAG_NAME}")" != 'tag' ]]; then
-            echo "Stable WebApp Production tag must be annotated: ${PRODUCTION_TAG_NAME}" >&2
-            exit 1
-          fi
+          node ./tools/releaseCli/releaseMetadataCli.mts validate-hosted-production-tag "${PRODUCTION_TAG_NAME}" >/dev/null
 
           echo "production_tag_name=${PRODUCTION_TAG_NAME}" >> "$GITHUB_OUTPUT"
 
