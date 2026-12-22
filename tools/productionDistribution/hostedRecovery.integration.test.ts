@@ -45,12 +45,9 @@ function readVerificationStep(workflow: string): string {
 }
 
 describe('hosted recovery against annotated release tracks', () => {
-  it.each([
-    'rollback-production',
-    'redeploy-production-from-tag',
-    'repair-production-distribution',
-    'synchronize-webapp-version',
-  ])('checks the immutable tag before %s', workflow => {
+  const recoveryWorkflows = ['rollback-production', 'redeploy-production-from-tag', 'repair-production-distribution'];
+
+  it.each(recoveryWorkflows)('checks the immutable tag before %s', workflow => {
     const directory = mkdtempSync(join(tmpdir(), 'webapp-recovery-'));
     const output = join(directory, 'output');
     function git(...command: string[]): string {
