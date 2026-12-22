@@ -98,7 +98,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 1
-          ref: ${{ inputs.maintenance_tag }}
+          ref: refs/tags/${{ inputs.maintenance_tag }}
           path: selected-release
 
       - name: Checkout current distribution tooling
