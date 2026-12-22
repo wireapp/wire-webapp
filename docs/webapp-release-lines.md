@@ -47,7 +47,7 @@ Check the selected source's build commands before hosted recovery. The current j
 
 For a supported historical series starting at 1.0, create `release/X.Y` at the commit of its latest hosted Production patch. For an existing backport branch, use the reviewed descendant containing the backports. Verify ancestry and review the complete delta. Stop on any existing destination, competing reservation or omitted release. Existing three-part branches matching their published Production tags are closed reservations and can stay. Keep the original refs.
 
-For [AVS update #23597](https://github.com/wireapp/wire-webapp/pull/23597), the existing `release/1.2` line was created from the approved historical branch. Verify its current head and the source tags before dispatching a release.
+The following commands are the historical creation check for [AVS update #23597](https://github.com/wireapp/wire-webapp/pull/23597). They verify the original `release/1.2` head at `dbf1cafab9b83475f513b0ba237e5d2cad338f6c` and are not the expected head for current releases. Before a current dispatch, verify that the release line points at the reviewed current head and check the source tags.
 
 ```sh
 rtk git fetch --no-tags origin refs/heads/maintenance/v1.2.1-avs refs/tags/v1.2.1:refs/tags/v1.2.1
@@ -69,12 +69,40 @@ For subsequent fixes, cherry-pick only the reviewed fix onto a branch based on t
 ## Publish and repair
 
 1. In Actions select **Release WebApp from release line** from **main**. Set `source_branch` to `release/1.2`, check `prerelease`, set `confirm_release`, and give a public, non-sensitive `reason`. Leave `wire_builds_branch` empty. Check the resolved commit and version in the run.
-2. Verify the blocking precommit tests, annotated `v1.2.2-rc.1`, checksums, Quay image and matching Helm chart. Confirm that hosted targets and the default wire-builds branches were untouched.
-3. Verify the release line still points at the approved candidate. Repeat from **main** with **prerelease** clear for `v1.2.2`. This separately builds and validates `1.2.2`. A changed head includes new changes and requires review. Direct stable publication also works without step 1.
+2. Verify the blocking precommit tests, annotated `v1.2.3-rc.1`, checksums, Quay image and matching Helm chart. Confirm that hosted targets and the default wire-builds branches were untouched.
+3. Verify the release line still points at the approved candidate. Repeat from **main** with **prerelease** clear for `v1.2.3`. This separately builds and validates `1.2.3`. A changed head includes new changes and requires review. Direct stable publication also works without step 1.
 4. If publication fails after tagging, use **Repair WebApp release line distribution** from **main**. Set `tag` to the immutable release tag, set `confirm_repair`, and provide a non-sensitive `reason`. Leave `wire_builds_branch` empty unless repeating the same explicitly selected customer update. Repair verifies the original run and retained checksums and reuses the validated archive. Stop if evidence is missing or expired (90 days). Never recreate the tag or rebuild to repair it.
+
+## Helm chart versions and repair compatibility
+
+The validated application release version is the canonical version for a new release chart. New release-line RC and GA tags such as `v1.2.3-rc.1` and `v1.2.3` publish charts `1.2.3-rc.1` and `1.2.3`. The previously published release-line `v1.2.2` retains its pinned chart identity described below. The leading Git tag `v` is omitted from new chart versions. `appVersion` remains the exact immutable Docker image tag produced by the Docker publisher, including its configuration version and commit. The chart is packaged with explicit Helm version overrides and the checked-out `Chart.yaml` is left unchanged.
+
+Development charts keep a separate `X.Y.Z-pre.N` sequence. Its allocator considers only charts in that namespace. Stable and RC chart versions do not change the development chart version.
+
+Historical chart compatibility is an explicit set of release identities supported by publication evidence. Each entry pins the canonical application version, the original chart version, the exact immutable image tag in `appVersion`, and the verified archive digest. Distribution repair reuses the historical chart only when that complete identity matches. New or unlisted releases publish with the canonical application version. Both the regular Production distribution repair workflow and the dedicated release-line distribution repair workflow retain this behavior.
+
+| Application release | Original chart version |
+| --- | --- |
+| `v1.0.0` | `0.8.0-pre.3789` |
+| `v1.1.0` | `0.8.0-pre.3907` |
+| `v1.2.0` | `0.8.0-pre.4021` |
+| `v1.2.1` | `0.8.0-pre.4045` |
+| `v1.2.2` | `0.8.0-pre.4442` |
+| `v1.3.0` | `0.8.0-pre.4226` |
+| `v1.4.0` | `0.8.0-pre.4264` |
+| `v1.5.0` | `0.8.0-pre.4311` |
+| `v1.6.0` | `0.8.0-pre.4384` |
+
+Release-line `v1.2.2` at commit `a2f5b781d800996caaba26090597f3e06301d7d7` is pinned to chart `0.8.0-pre.4442`, `appVersion` `v1.2.2-v0.34.9-0-a2f5b78`, and archive SHA-256 `7718ed7e04120d2a024bdb685a910a6ea09f23c55a4956688bb0677c74d674ba`. This identity was verified in the [release publication run](https://github.com/wireapp/wire-webapp/actions/runs/51059368934/job/157652144885). A new `v1.2.3` release uses chart `1.2.3`. The historical `v1.2.2` chart remains at `0.8.0-pre.4442`.
+
+The SemVer compatibility boundary starts at `v1.0.0`. Its original chart version `0.8.0-pre.3789`, `appVersion` `2026-10-06.1-production-v0.34.9-0-2dc009e`, and archive digest `22137b346446b1751585d98e921c0c65d3dd6e46048891959ec104c0c94058e5` remain pinned. Repair reuses this chart only when the verified immutable Docker image tag matches the archived `appVersion`; otherwise publication fails. Existing SemVer artifact validation remains mandatory, with no exception for the original artifact.
+
+Previously published legacy maintenance releases may be repaired only when the exact immutable image is already present in one existing chart. They do not receive a newly allocated chart version. Missing chart archives, a conflicting chart identity or content, duplicate chart identities, and changed historical digests fail without replacing the archive.
+
+The publisher creates a new chart archive with an S3 conditional write. Pinned historical repairs verify the existing chart metadata and archive digest without packaging a replacement. It merges the repository index against the observed ETag and verifies the final metadata, relative archive URL, digest and immutable image tag. After a conditional index write failure, a retry reuses the archive and reads the current index ETag before merging. `wire-builds` receives the actual verified S3 chart version. When WebApp metadata changes, wire-builds independently bumps its top-level build version; an exact no-op leaves that top-level version unchanged. The chart version does not replace the build version, and unrelated component metadata is preserved.
 
 ## Release Manager boundary
 
-The [pinned Wire actions](https://github.com/wireapp/wire-rm-actions/tree/1879eef853f3b9c5d55872c9fcfe04583db9d9bf) supply release source and version selection. The WebApp distribution manifest binds the build and validation evidence for repair. Registration remains separate. Current S3 charts retain their independent chart version and image reference.
+The [pinned Wire actions](https://github.com/wireapp/wire-rm-actions/tree/1879eef853f3b9c5d55872c9fcfe04583db9d9bf) supply release source and version selection. The WebApp distribution manifest binds the build and validation evidence for repair. Registration remains separate.
 
-Before registration, agree the component mapping, compatibility declaration, release notes and GA/RC policy with Release Manager owners. Verify publication environment and OIDC authorization, immutable image and OCI chart digests, release-line commit and run provenance, and the shared component release manifest. An archive checksum cannot stand in for a registry digest. Verify downstream rollout behavior before sending any notification. This workflow does not notify Release Manager or publish a GitHub Release.
+Before registration, agree the component mapping, compatibility declaration, release notes and GA/RC policy with Release Manager owners. Verify publication environment and OIDC authorization, immutable image and OCI chart digests, release-line commit and run provenance, and the shared component release manifest. An archive checksum cannot stand in for a registry digest. Verify downstream rollout behavior before sending any notification. The S3 Helm chart version aligns with the canonical application version for new SemVer releases while its `appVersion` retains the immutable image tag. This workflow does not notify Release Manager or publish a GitHub Release.
