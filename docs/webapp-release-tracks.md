@@ -2,20 +2,35 @@
 
 ## Before activation
 
-Keep `WEBAPP_RELEASE_TRACKS_ENABLED` unset throughout the merge. The workflow reads this variable on dispatch from `main`. Clearing it stops new releases but does not cancel runs already in progress.
+Keep **Release WebApp from release track** disabled in GitHub Actions until all rollout checks pass. Preserve the workflow file at `.github/workflows/release-maintenance-webapp.yml`. With approval, disable it before merging.
+
+```sh
+rtk gh workflow disable 328421269 --repo wireapp/wire-webapp
+```
+
+Run these checks immediately before and after the merge. Require ID `328421269`, the same path, state `disabled_manually` and no incomplete runs. Disabling does not cancel runs. If the ID or state changes, stop and secure the workflow before proceeding. Leave the track uncreated until the post-merge check passes.
+
+```sh
+rtk gh api repos/wireapp/wire-webapp/actions/workflows/release-maintenance-webapp.yml --jq '[.id,.path,.state]'
+rtk gh api --paginate 'repos/wireapp/wire-webapp/actions/workflows/328421269/runs?per_page=100' --jq '.workflow_runs[] | select(.status != "completed") | [.id,.status]'
+```
+
+Repair is a separate manual workflow. It requires an existing validated tag and retained artifact. The reusable publisher has no manual trigger. Disabling the release workflow does not disable either path.
 
 ### Hand off the active regular release
 
-1. Pause regular dispatches and reruns. Drain the release queue, including jobs awaiting approval. Resolve any partial Production deployment before proceeding.
+1. Pause regular dispatches and reruns. Check release, repair, deployment and synchronization runs, including jobs awaiting approval. Resolve any partial Production deployment before proceeding.
 2. Immediately before merging, check `rtk git ls-remote origin 'refs/heads/release/1.7.0' 'refs/tags/v1.7.0*'`. With only Beta tags, leave the reservation and Betas intact. Merge the readers and writer together. Dispatch a **new** Release WebApp run from updated `main` with `operation=continue` and confirmation. Let Beta, E2E and Production approval run normally. Verify the annotated GA tag names the release and says `Release kind: production`.
 3. If the old writer already published `v1.7.0`, stop before merging. Its `Release v1.7.0` message would block stable discovery because the historical inventory ends at `v1.6.0`. Verify the tag object, peeled commit and successful hosted deployment against that run. Add only the verified tag and exact annotation to the historical inventory with a regression test, rerun discovery and merge. Never retag or continue an already completed release.
 
 ### Administrator checks before enabling tracks
 
-- In **Settings → Rules → Rulesets**, verify active ruleset 19042743 still covers `release/*` and `maintenance/*`. Reuse it. For tags matching `v*`, restrict creation to the approved release writer. Separately restrict updates and deletion without granting the creator bypass. Verify the actual writer can create tags and old workflows cannot. A shared write token or blanket Actions bypass cannot distinguish workflow revisions.
-- In **Settings → Environments → wire-webapp-prod**, allow only the `main` branch after checking dependent jobs. Remove `release/*`, retain required review and prevent self-review and administrator bypass. Deny pending approvals for old runs. Reruns can retain an old workflow SHA even on `main`. Require verification of the workflow path and reviewed SHA before granting credentials or approval. Ref filtering alone is insufficient.
-- Audit **Settings → Secrets and variables → Actions** and inherited organization secrets. Remove historical jobs' access to privileged AWS, Quay, chart, wire-builds and synchronization credentials. Rotate exposed long-lived credentials and scope replacements to approved jobs through protected environments or an external credential policy verifying workflow and revision. Check jobs outside the Production environment, including publication and synchronization. Moving secrets alone can break those jobs. Keep tracks disabled until the jobs can use scoped credentials and old revisions and reruns are demonstrably denied.
-- Verify registry write restrictions, shared action access and the dedicated maintenance validation environment. After verifying the controls, set the repository **Actions variable** `WEBAPP_RELEASE_TRACKS_ENABLED` to `true` under **Settings → Secrets and variables → Actions → Variables**.
+- In **Settings → Rules → Rulesets**, verify active ruleset 19042743 still covers `release/*` and `maintenance/*`. Reuse it. For tags matching `v*`, restrict creation to the approved release writer. Separately restrict updates and deletion without granting the creator bypass. Verify creation for all three jobs, including regular Beta (`create_beta_tag`), regular Production (`create_production_tag`) and release tracks (`create_maintenance_tag`). All three currently use the built-in GitHub token with write access to contents. Verify that old workflows cannot create tags. A blanket Actions bypass cannot distinguish workflow revisions. Use a dedicated writer restricted to approved tag jobs before enforcing creation restrictions.
+- In **Settings → Environments → wire-webapp-prod**, allow only the `main` branch after checking dependent jobs. Remove `release/*`, retain required review and prevent self-review and administrator bypass. Deny pending approvals for old runs. Reruns use the original SHA even on `main`. Reject unreviewed workflow revisions. Check the actual deployment job because the regular Production approval is a separate job.
+- Audit **Settings → Secrets and variables → Actions** and inherited organization secrets. Remove historical jobs' access to privileged AWS, Quay, chart, wire-builds and synchronization credentials. Scope credentials to approved jobs through protected environments. Include publication and synchronization jobs that currently run outside the Production environment. Ensure other jobs sharing those credentials retain only the permissions they need. Keep tracks disabled until the jobs can use scoped credentials and old revisions and reruns are demonstrably denied.
+- Verify Quay tag immutability and writer permissions, S3 chart publication access, shared action access and the dedicated maintenance validation environment. Confirm that repair preserves existing images and charts.
+
+After a separate activation approval, run `rtk gh workflow enable 328421269 --repo wireapp/wire-webapp`. Repeat the ID and path check and require `active`. Enabling also permits eligible older runs to be rerun. If relying on expiry, check that the [30-day rerun window](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs) has closed for each unsafe run. This does not block new dispatches from old branches. Start only fresh runs from reviewed `main`.
 
 ## Supported releases
 
@@ -49,10 +64,10 @@ For subsequent fixes, cherry-pick only the reviewed fix onto a branch based on t
 
 ## Publish and repair
 
-1. In Actions select **Release Maintenance WebApp** from **main**, enter `release/1.2`, check **prerelease**, confirm and give a public, non-sensitive reason. Leave the optional customer branch empty unless explicitly authorized. Check the resolved commit and version in the run.
+1. In Actions select **Release WebApp from release track** from **main**, enter `release/1.2`, check **prerelease**, confirm and give a public, non-sensitive reason. Leave the optional customer branch empty unless explicitly authorized. Check the resolved commit and version in the run.
 2. Verify the blocking precommit tests, annotated `v1.2.2-rc.1`, checksums, Quay image and matching Helm chart. Confirm that hosted targets and the default wire-builds branches were untouched.
 3. Verify the track still points at the approved candidate. Repeat from **main** with **prerelease** clear for `v1.2.2`. This separately builds and validates `1.2.2`. A changed head includes new changes and requires review. Direct stable publication also works without step 1.
-4. If publication fails after tagging, use **Repair WebApp maintenance distribution** from **main** with the exact tag and same optional branch. It verifies the original run and retained checksums and reuses the validated archive. Stop if evidence is missing or expired (90 days). Never recreate the tag or rebuild to repair it.
+4. If publication fails after tagging, use **Repair WebApp release track distribution** from **main** with the exact tag and same optional branch. It verifies the original run and retained checksums and reuses the validated archive. Stop if evidence is missing or expired (90 days). Never recreate the tag or rebuild to repair it.
 
 ## Release Manager boundary
 
