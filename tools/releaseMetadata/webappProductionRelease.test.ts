@@ -39,25 +39,16 @@ describe('WebApp Production release tags', () => {
     });
   });
 
-  it('parses the bootstrap legacy Production tag without changing its build version', () => {
-    const actualProductionReleaseResult = parseWebAppProductionRelease('2026-10-06.1-production');
-
-    nodeAssert(actualProductionReleaseResult.isOk);
-    expect(actualProductionReleaseResult.value).toEqual({
-      kind: 'legacy',
-      tagName: '2026-10-06.1-production',
-      buildVersion: '2026-10-06.1',
-    });
-  });
-
   it.each([
     '1.0.0',
+    'v0.9.9',
     'v1.1',
     'v01.0.0',
     'v1.0.0-beta.1',
     'v1.0.0-production',
     'v1.0.0+build',
     '2026-10-06-production.1',
+    '2026-10-06.1-production',
   ])('rejects invalid WebApp Production tag %s', tagName => {
     const actualProductionReleaseResult = parseWebAppProductionRelease(tagName);
 
@@ -92,11 +83,11 @@ describe('WebApp Production build version resolution', () => {
     expect(actualBuildVersionResult.isErr).toBe(true);
   });
 
-  it('preserves historical timestamp Production build versions', () => {
+  it('rejects historical timestamp Production build references', () => {
     const historicalBuildVersion = '2026-10-06-production.1';
     const actualBuildVersionResult = resolveWebappBuildVersion(historicalBuildVersion, 'a'.repeat(40), 'production');
 
-    nodeAssert(actualBuildVersionResult.isOk);
-    expect(actualBuildVersionResult.value).toBe(historicalBuildVersion);
+    nodeAssert(actualBuildVersionResult.isErr);
+    expect(actualBuildVersionResult.error.message).toContain('Invalid production tag name');
   });
 });

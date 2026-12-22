@@ -21,8 +21,6 @@ import {isNonEmptyString, isPlainObject} from '@sindresorhus/is';
 import {Result} from 'true-myth';
 
 import {isBuildMetadata} from '../../apps/server/configuration/buildMetadata.ts';
-import type {BuildMetadata} from '../../apps/server/configuration/buildMetadata.ts';
-import {isLegacyTimestampBuildVersion} from '../buildArtifact/legacyBuildMetadata.ts';
 import {parseWebAppProductionRelease} from '../releaseMetadata/webappProductionRelease.ts';
 
 export type ProductionDistributionManifest = {
@@ -71,57 +69,6 @@ function getNonEmptyString(value: unknown): string | undefined {
   return value;
 }
 
-type LegacyProductionDistributionArtifactMetadata = {
-  readonly version: string;
-  readonly commit: string;
-};
-
-function validateProductionDistributionArtifactMetadata(
-  artifactMetadata: unknown,
-  artifactVersion: string,
-  productionBuildVersion: string,
-  releaseCommitSha: string,
-  acceptsLegacyTimestampBuildMetadata: boolean,
-): Result<BuildMetadata | LegacyProductionDistributionArtifactMetadata, Error> {
-  if (isBuildMetadata(artifactMetadata)) {
-    if (artifactMetadata.version !== artifactVersion) {
-      return Result.err(new Error('Distribution artifact version does not match the manifest'));
-    }
-
-    if (artifactMetadata.version !== productionBuildVersion) {
-      return Result.err(new Error('Distribution artifact version does not match the release version'));
-    }
-
-    if (artifactMetadata.commit !== releaseCommitSha) {
-      return Result.err(new Error('Distribution artifact commit does not match the Production tag commit'));
-    }
-
-    return Result.ok(artifactMetadata);
-  }
-
-  if (
-    acceptsLegacyTimestampBuildMetadata &&
-    isRecord(artifactMetadata) &&
-    isNonEmptyString(artifactMetadata.version) &&
-    isLegacyTimestampBuildVersion(artifactMetadata.version) &&
-    isNonEmptyString(artifactMetadata.commit) &&
-    !('assetVersion' in artifactMetadata) &&
-    !('builtAt' in artifactMetadata)
-  ) {
-    if (artifactMetadata.version !== artifactVersion) {
-      return Result.err(new Error('Legacy distribution artifact version does not match the manifest'));
-    }
-
-    if (artifactMetadata.commit !== releaseCommitSha) {
-      return Result.err(new Error('Legacy distribution artifact commit does not match the Production tag commit'));
-    }
-
-    return Result.ok({version: artifactMetadata.version, commit: artifactMetadata.commit});
-  }
-
-  return Result.err(new Error('Distribution artifact metadata is invalid'));
-}
-
 export function validateProductionDistributionManifest(
   options: DistributionManifestValidationOptions,
 ): Result<ProductionDistributionManifest, Error> {
@@ -145,8 +92,7 @@ export function validateProductionDistributionManifest(
     return Result.err(new Error('Distribution manifest must be a JSON object'));
   }
 
-  const productionRelease = productionReleaseResult.value;
-  const productionBuildVersion = productionRelease.buildVersion;
+  const productionBuildVersion = productionReleaseResult.value.buildVersion;
   const manifestReleaseVersion = getNonEmptyString(options.manifest.releaseIdentifier);
   const manifestReleaseCommitSha = getNonEmptyString(options.manifest.releaseCommitSha);
   const artifactVersion = getNonEmptyString(options.manifest.artifactVersion);
@@ -170,16 +116,21 @@ export function validateProductionDistributionManifest(
     return Result.err(new Error('Distribution manifest artifact version must not be empty'));
   }
 
-  const artifactMetadataResult = validateProductionDistributionArtifactMetadata(
-    options.artifactMetadata,
-    artifactVersion,
-    productionBuildVersion,
-    options.productionTagCommitSha,
-    productionRelease.kind === 'legacy',
-  );
+  const {artifactMetadata} = options;
+  if (!isBuildMetadata(artifactMetadata)) {
+    return Result.err(new Error('Distribution artifact metadata is invalid'));
+  }
 
-  if (artifactMetadataResult.isErr) {
-    return Result.err(artifactMetadataResult.error);
+  if (artifactMetadata.version !== artifactVersion) {
+    return Result.err(new Error('Distribution artifact version does not match the manifest'));
+  }
+
+  if (artifactMetadata.version !== productionBuildVersion) {
+    return Result.err(new Error('Distribution artifact version does not match the release version'));
+  }
+
+  if (artifactMetadata.commit !== options.productionTagCommitSha) {
+    return Result.err(new Error('Distribution artifact commit does not match the Production tag commit'));
   }
 
   if (cloudArtifactChecksum === undefined) {

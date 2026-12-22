@@ -166,7 +166,7 @@ describe('release metadata CLI entrypoint', () => {
     }
   });
 
-  it('preserves lightweight historical date-based Production validation', () => {
+  it('rejects a lightweight pre-SemVer Production tag', () => {
     const temporaryRepository = createTemporaryReleaseRepository();
 
     try {
@@ -176,8 +176,8 @@ describe('release metadata CLI entrypoint', () => {
         workingDirectoryPath: temporaryRepository.directoryPath,
       });
 
-      expect(actualResult.exitCode).toBe(0);
-      expect(actualResult.standardOutput).toBe(`${temporaryRepository.commitSha}\n`);
+      expect(actualResult.exitCode).toBe(1);
+      expect(actualResult.standardOutput).toBe('');
     } finally {
       rmSync(temporaryRepository.directoryPath, {force: true, recursive: true});
     }
@@ -186,14 +186,14 @@ describe('release metadata CLI entrypoint', () => {
   it('preserves the variadic maintenance-tag contract', () => {
     const actualResult = runNativeCommand(releaseMetadataEntrypointPath, [
       'next-maintenance-tag',
-      '2026-07-27.1-airgap-a',
-      '2026-07-27.1-airgap-b-maintenance.9',
-      '2026-07-27.1-airgap-a-maintenance.9',
-      '2026-07-27.1-production',
+      'v1.2.1-airgap-a',
+      'v1.2.1-airgap-b-maintenance.9',
+      'v1.2.1-airgap-a-maintenance.9',
+      'v1.2.1',
     ]);
 
     expect(actualResult.exitCode).toBe(0);
-    expect(actualResult.standardOutput).toBe('2026-07-27.1-airgap-a-maintenance.10\n');
+    expect(actualResult.standardOutput).toBe('v1.2.1-airgap-a-maintenance.10\n');
   });
 
   it('rejects unknown commands with a non-zero exit code', () => {
@@ -321,7 +321,7 @@ describe('production distribution CLI entrypoint', () => {
         '--manifest-path',
         manifestPath,
         '--production-tag',
-        '2026-06-19.1-production',
+        'v1.2.1',
         '--production-tag-commit-sha',
         'a'.repeat(40),
         '--expected-commit-sha',

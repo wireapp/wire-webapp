@@ -151,28 +151,31 @@ describe('hosted Production tag Git adapter', () => {
       }).toPromise();
 
       nodeAssert(actualCommitResult.isErr);
-      expect(actualCommitResult.error.message).toContain('not eligible for hosted Production');
+      if (tagName === 'v1.2.2') {
+        expect(actualCommitResult.error.message).toContain('not eligible for hosted Production');
+      } else {
+        expect(actualCommitResult.error.message).toContain('Invalid stable WebApp Production tag');
+      }
     } finally {
       rmSync(temporaryRepository.directoryPath, {force: true, recursive: true});
     }
   });
 
-  it('accepts a historical lightweight date-based Production tag', async () => {
-    const temporaryRepository = createTemporaryGitRepository();
-    const tagName = '2026-06-19.1-production';
-
-    try {
-      runGitCommand({commandArguments: ['tag', tagName], directoryPath: temporaryRepository.directoryPath});
-
+  it.each(['2026-06-19.1-production', '2026-06-19-production.1', 'v0.9.9'])(
+    'rejects unsupported hosted Production tag %s before Git access',
+    async tagName => {
+      let gitCommandWasCalled = false;
       const actualCommitResult = await readHostedProductionTagCommitFromGit({
-        executeGitCommand: temporaryRepository.executeGitCommand,
+        async executeGitCommand() {
+          gitCommandWasCalled = true;
+
+          return '';
+        },
         tagName,
       }).toPromise();
 
-      nodeAssert(actualCommitResult.isOk);
-      expect(actualCommitResult.value).toBe(temporaryRepository.commitSha);
-    } finally {
-      rmSync(temporaryRepository.directoryPath, {force: true, recursive: true});
-    }
-  });
+      nodeAssert(actualCommitResult.isErr);
+      expect(gitCommandWasCalled).toBe(false);
+    },
+  );
 });

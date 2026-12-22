@@ -20,7 +20,6 @@
 import {isError} from '@sindresorhus/is';
 import {Task, task} from 'true-myth';
 
-import {parseMaintenanceApplicationTagName} from './releaseMetadata.ts';
 import {parseWebAppProductionRelease} from './webappProductionRelease.ts';
 import {classifyWebAppReleaseTag} from './webappReleaseEligibility.ts';
 import type {WebAppReleaseIdentity} from './webappReleaseEligibility.ts';
@@ -108,45 +107,14 @@ export function readHostedProductionTagCommitFromGit(
   const productionReleaseResult = parseWebAppProductionRelease(tagName);
 
   if (productionReleaseResult.isErr) {
-    const maintenanceApplicationTagResult = parseMaintenanceApplicationTagName(tagName);
-    if (maintenanceApplicationTagResult.isOk) {
-      return readWebAppReleaseIdentityFromGit({executeGitCommand, tagName}).andThen(releaseIdentity => {
-        if (releaseIdentity.kind === 'maintenance') {
-          return Task.reject(new Error(`Maintenance release ${tagName} is not eligible for hosted Production`));
-        }
-
-        return Task.resolve(releaseIdentity.commitSha);
-      });
-    }
-
     return Task.reject(productionReleaseResult.error);
   }
 
-  if (productionReleaseResult.value.kind === 'semver') {
-    return readWebAppReleaseIdentityFromGit({executeGitCommand, tagName}).andThen(releaseIdentity => {
-      if (releaseIdentity.kind !== 'production') {
-        return Task.reject(new Error(`Maintenance release ${tagName} is not eligible for hosted Production`));
-      }
+  return readWebAppReleaseIdentityFromGit({executeGitCommand, tagName}).andThen(releaseIdentity => {
+    if (releaseIdentity.kind !== 'production') {
+      return Task.reject(new Error(`Maintenance release ${tagName} is not eligible for hosted Production`));
+    }
 
-      return Task.resolve(releaseIdentity.commitSha);
-    });
-  }
-
-  return task.tryOrElse(
-    (error: unknown): Error => {
-      const errorMessage = isError(error) ? error.message : String(error);
-      return new Error(`Unable to verify historical Production tag ${tagName}: ${errorMessage}`, {cause: error});
-    },
-    async (): Promise<string> => {
-      const tagReference = `refs/tags/${tagName}`;
-      const commitSha = (
-        await executeGitCommand(['rev-parse', '--verify', '--end-of-options', `${tagReference}^{commit}`])
-      ).trim();
-      if (!fullCommitShaPattern.test(commitSha)) {
-        throw new Error(`Historical Production tag did not resolve to a commit SHA: ${tagName}`);
-      }
-
-      return commitSha.toLowerCase();
-    },
-  );
+    return Task.resolve(releaseIdentity.commitSha);
+  });
 }

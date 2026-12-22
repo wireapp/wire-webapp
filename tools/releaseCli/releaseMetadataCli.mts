@@ -70,13 +70,6 @@ export function createCommand(createCommandOptions: CreateReleaseMetadataCommand
     });
 
   command
-    .command('validate-production-tag')
-    .argument('<production-tag>')
-    .action(async (productionTag: string) => {
-      await createCommandOptions.executeCommand({kind: 'validate-production-tag', productionTag});
-    });
-
-  command
     .command('validate-webapp-production-tag')
     .argument('<production-tag>')
     .action(async (productionTag: string) => {

@@ -9,12 +9,7 @@ set -euo pipefail
 
 script_directory="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-if [[ "${PRODUCTION_TAG}" == v* ]]; then
-  node "${script_directory}/../releaseCli/releaseMetadataCli.mts" validate-webapp-production-tag "${PRODUCTION_TAG}" >/dev/null
-elif [[ ! "${PRODUCTION_TAG}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}\.[1-9][0-9]*-production$ ]]; then
-  echo "Production tag must be YYYY-MM-DD.N-production or a stable WebApp SemVer tag: ${PRODUCTION_TAG}" >&2
-  exit 1
-fi
+node "${script_directory}/../releaseCli/releaseMetadataCli.mts" validate-webapp-production-tag "${PRODUCTION_TAG}" >/dev/null
 
 git ls-remote --exit-code --tags origin "refs/tags/${PRODUCTION_TAG}" >/dev/null
 git fetch --no-tags origin "refs/tags/${PRODUCTION_TAG}:refs/tags/${PRODUCTION_TAG}"

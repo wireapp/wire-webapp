@@ -132,10 +132,12 @@ function createLocalReleaseFetchFixture(options: CreateLocalReleaseFetchFixtureO
     workingDirectory: sourceRepositoryDirectory,
     commandArguments: ['tag', 'v1.2.2', maintenanceCommitSha],
   });
-  executeFixtureGitCommand({
-    workingDirectory: sourceRepositoryDirectory,
-    commandArguments: ['tag', 'v1.2.1-avs-maintenance.1', productionCommitSha],
-  });
+  for (const tagName of ['v0.9.9-airgap-a-maintenance.1', 'v1.2.1-avs-maintenance.1']) {
+    executeFixtureGitCommand({
+      workingDirectory: sourceRepositoryDirectory,
+      commandArguments: ['tag', tagName, productionCommitSha],
+    });
+  }
   if (isDefined(options.malformedLegacyMaintenanceTag)) {
     executeFixtureGitCommand({
       workingDirectory: sourceRepositoryDirectory,
@@ -447,6 +449,7 @@ describe('maintenance distribution workflow boundaries', () => {
       expect(fetchedTagNames).toContain('v1.2.1');
       expect(fetchedTagNames).toContain('v1.2.2');
       expect(fetchedTagNames).toContain('v1.2.2-rc.1');
+      expect(fetchedTagNames).not.toContain('v0.9.9-airgap-a-maintenance.1');
       expect(fetchedTagNames).not.toContain('v1.2.1-avs-maintenance.1');
       expect(
         executeFixtureGitCommand({

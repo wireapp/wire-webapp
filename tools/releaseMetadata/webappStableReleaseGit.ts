@@ -25,7 +25,7 @@ import {isStableProductionReleaseIdentity} from './webappReleaseEligibility.ts';
 import type {WebAppReleaseIdentity} from './webappReleaseEligibility.ts';
 import {readWebAppReleaseIdentityFromGit} from './webappReleaseEligibilityGit.ts';
 import type {ExecuteWebAppReleaseGitCommand} from './webappReleaseHistoryGit.ts';
-import {parseBetaWebAppTagName, parseStableWebAppTagName} from './webappReleaseIdentity.ts';
+import {isPreOneWebAppVersion, parseBetaWebAppTagName, parseStableWebAppTagName} from './webappReleaseIdentity.ts';
 import type {WebAppVersion} from './webappVersion.ts';
 import {compareWebAppVersions} from './webappVersion.ts';
 
@@ -50,7 +50,7 @@ type WebAppTagNameClassification = 'inspect-release-identity' | 'ignore';
 function classifyWebAppTagName(tagName: string): Result<WebAppTagNameClassification, Error> {
   const stableVersionResult = parseStableWebAppTagName(tagName);
   if (stableVersionResult.isOk) {
-    if (stableVersionResult.value.startsWith('0.')) {
+    if (isPreOneWebAppVersion(stableVersionResult.value)) {
       return Result.ok('ignore');
     }
 

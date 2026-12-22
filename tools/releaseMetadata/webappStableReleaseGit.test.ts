@@ -150,6 +150,7 @@ describe('WebApp stable release Git discovery', () => {
         tagMessage: 'Release: v1.1.0\nRelease kind: production',
       });
       createAnnotatedTag({directoryPath: temporaryRepository.directoryPath, tagName: 'v1.1.0-beta.1'});
+      createAnnotatedTag({directoryPath: temporaryRepository.directoryPath, tagName: 'v0.9.9-airgap-a-maintenance.1'});
       createAnnotatedTag({directoryPath: temporaryRepository.directoryPath, tagName: 'v1.0.0-airgap-a-maintenance.1'});
       const maintenanceStableTagName = 'v1.2.2';
       createAnnotatedTag({
@@ -172,6 +173,7 @@ describe('WebApp stable release Git discovery', () => {
         }),
       });
       createAnnotatedTag({directoryPath: temporaryRepository.directoryPath, tagName: '2026-10-06.1-production'});
+      createAnnotatedTag({directoryPath: temporaryRepository.directoryPath, tagName: '2026-10-06-production.1'});
       createAnnotatedTag({directoryPath: temporaryRepository.directoryPath, tagName: '@wireapp/core@1.2.3'});
 
       const actualReleasesResult = await discoverStableWebAppReleases({
@@ -241,23 +243,28 @@ describe('WebApp stable release Git discovery', () => {
     }
   });
 
-  it('fails closed for malformed WebApp-like tags', async () => {
-    const temporaryRepository = createTemporaryGitRepository();
+  it.each(['v1.0.0-production', 'v0.9.9-airgap-a-maintenance.invalid'])(
+    'fails closed for malformed WebApp-like tag %s',
+    async malformedTagName => {
+      const temporaryRepository = createTemporaryGitRepository();
 
-    try {
-      createCommit(temporaryRepository.directoryPath, 'release.txt', 'stable');
-      createAnnotatedTag({directoryPath: temporaryRepository.directoryPath, tagName: 'v1.0.0-production'});
+      try {
+        createCommit(temporaryRepository.directoryPath, 'release.txt', 'stable');
+        createAnnotatedTag({directoryPath: temporaryRepository.directoryPath, tagName: malformedTagName});
 
-      const actualReleasesResult = await discoverStableWebAppReleases({
-        executeGitCommand: temporaryRepository.executeGitCommand,
-      });
+        const actualReleasesResult = await discoverStableWebAppReleases({
+          executeGitCommand: temporaryRepository.executeGitCommand,
+        });
 
-      nodeAssert(actualReleasesResult.isErr);
-      expect(actualReleasesResult.error.message).toContain('Malformed WebApp SemVer tag');
-    } finally {
-      rmSync(temporaryRepository.directoryPath, {force: true, recursive: true});
-    }
-  });
+        nodeAssert(actualReleasesResult.isErr);
+        expect(actualReleasesResult.error.message).toContain(
+          `Malformed WebApp SemVer tag found in Git history: ${malformedTagName}`,
+        );
+      } finally {
+        rmSync(temporaryRepository.directoryPath, {force: true, recursive: true});
+      }
+    },
+  );
 
   it('reports an explicit error when no stable WebApp tag exists', () => {
     const actualLatestReleaseResult = selectLatestStableWebAppRelease({stableReleases: []});

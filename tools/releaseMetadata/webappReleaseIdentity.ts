@@ -24,6 +24,10 @@ import type {WebAppVersion} from './webappVersion.ts';
 
 export type StableWebAppTagName = `v${WebAppVersion}`;
 
+export function isPreOneWebAppVersion(version: WebAppVersion): boolean {
+  return version.startsWith('0.');
+}
+
 export type ParsedBetaWebAppTagName = {
   readonly version: WebAppVersion;
   readonly candidateNumber: number;

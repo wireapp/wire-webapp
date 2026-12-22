@@ -81,16 +81,6 @@ describe('releaseMetadataCli', () => {
     expect(actualResult.errors[0]).toContain('v1.1.0-beta.2');
   });
 
-  it('validates a production tag name', () => {
-    const actualResult = runCommand({kind: 'validate-production-tag', productionTag: '2026-06-19.1-production'});
-
-    expect(actualResult).toEqual({
-      errors: [],
-      exitCode: 0,
-      outputs: ['2026-06-19.1-production'],
-    });
-  });
-
   it('validates a stable SemVer WebApp Production tag name', () => {
     const actualResult = runCommand({kind: 'validate-webapp-production-tag', productionTag: 'v1.1.0'});
 
@@ -129,24 +119,9 @@ describe('releaseMetadataCli', () => {
     });
 
     expect(actualResult).toEqual({
-      errors: ['Invalid production tag name: 2026-10-06-production.1'],
+      errors: ['Invalid stable WebApp Production tag: 2026-10-06-production.1'],
       exitCode: 1,
       outputs: [],
-    });
-  });
-
-  it('prints the ADR webapp build version', () => {
-    const actualResult = runCommand({
-      kind: 'webapp-build-version',
-      buildReference: '2026-06-19.1-production',
-      fullCommitSha: '025edc663787b3d2da366f21a5958013201e6cd4',
-      environmentName: 'development',
-    });
-
-    expect(actualResult).toEqual({
-      errors: [],
-      exitCode: 0,
-      outputs: ['2026-06-19.1'],
     });
   });
 
@@ -162,21 +137,6 @@ describe('releaseMetadataCli', () => {
       errors: [],
       exitCode: 0,
       outputs: ['1.1.0'],
-    });
-  });
-
-  it('prints the complete legacy webapp build version', () => {
-    const actualResult = runCommand({
-      kind: 'webapp-build-version',
-      buildReference: '2026-06-19-production.1',
-      fullCommitSha: '025edc663787b3d2da366f21a5958013201e6cd4',
-      environmentName: 'development',
-    });
-
-    expect(actualResult).toEqual({
-      errors: [],
-      exitCode: 0,
-      outputs: ['2026-06-19-production.1'],
     });
   });
 
@@ -198,31 +158,21 @@ describe('releaseMetadataCli', () => {
     },
   );
 
-  it('rejects an invalid production tag name', () => {
-    const actualResult = runCommand({kind: 'validate-production-tag', productionTag: '2026-06-19.0-production'});
-
-    expect(actualResult).toEqual({
-      errors: ['Invalid production tag name: 2026-06-19.0-production'],
-      exitCode: 1,
-      outputs: [],
-    });
-  });
-
   it('prints a maintenance branch name for a valid maintenance line key', () => {
-    const actualResult = runCommand({kind: 'maintenance-branch', maintenanceLineKey: '2026-07-27.1-airgap-a'});
+    const actualResult = runCommand({kind: 'maintenance-branch', maintenanceLineKey: 'v1.2.1-airgap-a'});
 
     expect(actualResult).toEqual({
       errors: [],
       exitCode: 0,
-      outputs: ['maintenance/2026-07-27.1-airgap-a'],
+      outputs: ['maintenance/v1.2.1-airgap-a'],
     });
   });
 
   it('rejects an invalid maintenance line key', () => {
-    const actualResult = runCommand({kind: 'maintenance-branch', maintenanceLineKey: '2026-07-27.0-airgap-a'});
+    const actualResult = runCommand({kind: 'maintenance-branch', maintenanceLineKey: 'v1.02.1-airgap-a'});
 
     expect(actualResult).toEqual({
-      errors: ['Invalid maintenance line key: 2026-07-27.0-airgap-a'],
+      errors: ['Invalid maintenance line key: v1.02.1-airgap-a'],
       exitCode: 1,
       outputs: [],
     });
@@ -231,24 +181,24 @@ describe('releaseMetadataCli', () => {
   it('validates a maintenance tag name', () => {
     const actualResult = runCommand({
       kind: 'validate-maintenance-tag',
-      maintenanceTag: '2026-07-27.1-airgap-a-maintenance.1',
+      maintenanceTag: 'v1.2.1-airgap-a-maintenance.1',
     });
 
     expect(actualResult).toEqual({
       errors: [],
       exitCode: 0,
-      outputs: ['2026-07-27.1-airgap-a-maintenance.1'],
+      outputs: ['v1.2.1-airgap-a-maintenance.1'],
     });
   });
 
   it('rejects a malformed maintenance tag name', () => {
     const actualResult = runCommand({
       kind: 'validate-maintenance-tag',
-      maintenanceTag: '2026-07-27.1-airgap-a-maintenance.0',
+      maintenanceTag: 'v1.2.1-airgap-a-maintenance.0',
     });
 
     expect(actualResult).toEqual({
-      errors: ['Invalid maintenance tag name: 2026-07-27.1-airgap-a-maintenance.0'],
+      errors: ['Invalid maintenance tag name: v1.2.1-airgap-a-maintenance.0'],
       exitCode: 1,
       outputs: [],
     });
@@ -257,60 +207,54 @@ describe('releaseMetadataCli', () => {
   it('prints the next maintenance tag name and ignores unrelated tags', () => {
     const actualResult = runCommand({
       kind: 'next-maintenance-tag',
-      maintenanceLineKey: '2026-07-27.1-airgap-a',
-      existingTagNames: [
-        '2026-07-27.1-airgap-b-maintenance.9',
-        '2026-07-27.1-airgap-a-maintenance.9',
-        '2026-07-27.1-production',
-      ],
+      maintenanceLineKey: 'v1.2.1-airgap-a',
+      existingTagNames: ['v1.2.1-airgap-b-maintenance.9', 'v1.2.1-airgap-a-maintenance.9', 'v1.2.1'],
     });
 
     expect(actualResult).toEqual({
       errors: [],
       exitCode: 0,
-      outputs: ['2026-07-27.1-airgap-a-maintenance.10'],
+      outputs: ['v1.2.1-airgap-a-maintenance.10'],
     });
   });
 
   it('prints the next maintenance tag name when there is no existing tag', () => {
     const actualResult = runCommand({
       kind: 'next-maintenance-tag',
-      maintenanceLineKey: '2026-07-27.1-airgap-a',
+      maintenanceLineKey: 'v1.2.1-airgap-a',
       existingTagNames: [],
     });
 
     expect(actualResult).toEqual({
       errors: [],
       exitCode: 0,
-      outputs: ['2026-07-27.1-airgap-a-maintenance.1'],
+      outputs: ['v1.2.1-airgap-a-maintenance.1'],
     });
   });
 
   it('validates a matching maintenance source Production tag', () => {
     const actualResult = runCommand({
       kind: 'validate-maintenance-source',
-      maintenanceLineKey: '2026-07-27.1-airgap-a',
-      sourceProductionTag: '2026-07-27.1-production',
+      maintenanceLineKey: 'v1.2.1-airgap-a',
+      sourceProductionTag: 'v1.2.1',
     });
 
     expect(actualResult).toEqual({
       errors: [],
       exitCode: 0,
-      outputs: ['2026-07-27.1-production'],
+      outputs: ['v1.2.1'],
     });
   });
 
   it('rejects a mismatching maintenance source Production tag', () => {
     const actualResult = runCommand({
       kind: 'validate-maintenance-source',
-      maintenanceLineKey: '2026-07-27.1-airgap-a',
-      sourceProductionTag: '2026-07-28.1-production',
+      maintenanceLineKey: 'v1.2.1-airgap-a',
+      sourceProductionTag: 'v1.2.2',
     });
 
     expect(actualResult).toEqual({
-      errors: [
-        'Source production tag 2026-07-28.1-production does not belong to maintenance line 2026-07-27.1-airgap-a',
-      ],
+      errors: ['Source production tag v1.2.2 does not belong to maintenance line v1.2.1-airgap-a'],
       exitCode: 1,
       outputs: [],
     });
@@ -319,12 +263,12 @@ describe('releaseMetadataCli', () => {
   it('rejects a legacy maintenance source Production tag', () => {
     const actualResult = runCommand({
       kind: 'validate-maintenance-source',
-      maintenanceLineKey: '2026-07-27.1-airgap-a',
+      maintenanceLineKey: 'v1.2.1-airgap-a',
       sourceProductionTag: '2026-07-27-production.1',
     });
 
     expect(actualResult).toEqual({
-      errors: ['Invalid production tag name: 2026-07-27-production.1'],
+      errors: ['Invalid stable WebApp tag name: 2026-07-27-production.1'],
       exitCode: 1,
       outputs: [],
     });

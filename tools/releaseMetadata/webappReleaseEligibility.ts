@@ -24,7 +24,7 @@ import {z} from 'zod';
 
 import {parseMaintenanceApplicationTagName} from './releaseMetadata.ts';
 import type {MaintenanceApplicationTagName, MaintenanceLineKey} from './releaseMetadata.ts';
-import {parseStableWebAppTagName} from './webappReleaseIdentity.ts';
+import {isPreOneWebAppVersion, parseStableWebAppTagName} from './webappReleaseIdentity.ts';
 import type {StableWebAppTagName} from './webappReleaseIdentity.ts';
 import type {WebAppVersion} from './webappVersion.ts';
 
@@ -209,6 +209,10 @@ export function classifyWebAppReleaseTag(options: WebAppReleaseTagInput): Result
   const version = parseStableWebAppTagName(tagName);
   if (version.isErr) {
     return Result.err(version.error);
+  }
+
+  if (isPreOneWebAppVersion(version.value)) {
+    return Result.err(new Error(`WebApp Production releases must be v1.0.0 or later: ${tagName}`));
   }
 
   return Result.ok({

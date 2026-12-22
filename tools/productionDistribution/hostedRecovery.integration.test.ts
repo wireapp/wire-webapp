@@ -67,6 +67,8 @@ describe('hosted recovery against annotated release tracks', () => {
       git('remote', 'add', 'origin', directory);
       git('commit', '-q', '--allow-empty', '-m', 'source');
       git('tag', '-a', 'v1.2.1', '-m', 'Release v1.2.1');
+      git('tag', '-a', 'v1.0.0', '-m', 'Bootstrap WebApp SemVer v1.0.0 from 2026-10-06.1-production');
+      git('tag', '-a', 'v1.7.0', '-m', 'Release: v1.7.0\nRelease kind: production');
       git('commit', '-q', '--allow-empty', '-m', 'backport');
       const commit = git('rev-parse', 'HEAD');
       const script = readVerificationStep(workflow).replaceAll(
@@ -74,8 +76,14 @@ describe('hosted recovery against annotated release tracks', () => {
         '"${RELEASE_METADATA_CLI}"',
       );
 
-      for (const tag of ['v1.2.2-rc.1', 'v1.2.2', 'v1.2.1']) {
-        if (tag !== 'v1.2.1') {
+      const hostedTags = ['v1.0.0', 'v1.2.1', 'v1.7.0'];
+      const unsupportedTags = ['2026-03-09-production.0', '2026-10-06.1-production'];
+      for (const tag of unsupportedTags) {
+        git('tag', '-a', tag, '-m', `Release ${tag}`);
+      }
+
+      for (const tag of ['v1.2.2-rc.1', 'v1.2.2', ...unsupportedTags, ...hostedTags]) {
+        if (tag.startsWith('v1.2.2')) {
           const annotation = [
             `Release: ${tag}`,
             'Release kind: maintenance',
@@ -110,7 +118,7 @@ describe('hosted recovery against annotated release tracks', () => {
             REASON: 'Exercise recovery',
           },
         });
-        expect(result.status, result.stderr).toBe(tag === 'v1.2.1' ? 0 : 1);
+        expect(result.status, result.stderr).toBe(hostedTags.includes(tag) ? 0 : 1);
       }
       const outputs = readFileSync(output, 'utf8');
       expect(outputs).not.toContain('v1.2.2');

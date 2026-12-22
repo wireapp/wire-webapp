@@ -54,19 +54,22 @@ function createMaintenanceAnnotation(options: {
 }
 
 describe('WebApp release tag eligibility', () => {
-  it.each(['v1.0.0', 'v1.6.0'])('accepts known historical Production release %s', tagName => {
-    const annotation =
-      tagName === 'v1.0.0' ? 'Bootstrap WebApp SemVer v1.0.0 from 2026-10-06.1-production' : `Release ${tagName}`;
-    const actualIdentityResult = classifyWebAppReleaseTag({
-      tagName,
-      tagObjectSha,
-      commitSha: releaseCommitSha,
-      annotation,
-    });
+  it.each(['v1.0.0', 'v1.1.0', 'v1.2.0', 'v1.2.1', 'v1.3.0', 'v1.4.0', 'v1.5.0', 'v1.6.0'])(
+    'accepts known historical Production release %s',
+    tagName => {
+      const annotation =
+        tagName === 'v1.0.0' ? 'Bootstrap WebApp SemVer v1.0.0 from 2026-10-06.1-production' : `Release ${tagName}`;
+      const actualIdentityResult = classifyWebAppReleaseTag({
+        tagName,
+        tagObjectSha,
+        commitSha: releaseCommitSha,
+        annotation,
+      });
 
-    nodeAssert(actualIdentityResult.isOk);
-    expect(actualIdentityResult.value).toMatchObject({kind: 'production', tagName, historical: true});
-  });
+      nodeAssert(actualIdentityResult.isOk);
+      expect(actualIdentityResult.value).toMatchObject({kind: 'production', tagName, historical: true});
+    },
+  );
 
   it('accepts a new explicitly classified Production release', () => {
     const actualIdentityResult = classifyWebAppReleaseTag({
@@ -105,6 +108,7 @@ describe('WebApp release tag eligibility', () => {
   });
 
   it.each([
+    {tagName: 'v0.9.9', annotation: 'Release: v0.9.9\nRelease kind: production'},
     {tagName: 'v1.7.0', annotation: 'Release v1.7.0'},
     {tagName: 'v1.7.0', annotation: 'Release: v1.7.0\nRelease kind: unknown'},
     {tagName: 'v1.7.0', annotation: 'Release: v1.7.0\nRelease kind: production\nRelease kind: maintenance'},

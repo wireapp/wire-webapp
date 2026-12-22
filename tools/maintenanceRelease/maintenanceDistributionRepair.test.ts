@@ -218,15 +218,6 @@ function readMaintenanceRecoveryValidationScript(workflowPath: string): string {
 describe('maintenance distribution repair validation', () => {
   it.each([
     {
-      description: 'legacy maintenance release',
-      maintenanceTag: '2026-07-27.1-airgap-a-maintenance.1',
-      applicationVersion: '2026-07-27.1-airgap-a-maintenance.1',
-      maintenanceLineKey: '2026-07-27.1-airgap-a',
-      sourceProductionTag: '2026-07-27.1-production',
-      releaseTrack: '',
-      isLegacyTag: true,
-    },
-    {
       description: 'v-prefixed legacy maintenance release',
       maintenanceTag: 'v1.1.0-airgap-a-maintenance.1',
       applicationVersion: 'v1.1.0-airgap-a-maintenance.1',

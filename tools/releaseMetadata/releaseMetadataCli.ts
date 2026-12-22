@@ -24,7 +24,6 @@ import {
   createNextMaintenanceTagName,
   validateMaintenanceSource,
   validateMaintenanceTagName,
-  validateProductionTagName,
 } from './releaseMetadata.ts';
 import {resolveWebappBuildVersion, validateWebAppProductionTagName} from './webappProductionRelease.ts';
 import {
@@ -69,10 +68,6 @@ export type ReleaseMetadataCommand =
       readonly sourceProductionTag: string;
     }
   | {
-      readonly kind: 'validate-production-tag';
-      readonly productionTag: string;
-    }
-  | {
       readonly kind: 'validate-webapp-production-tag';
       readonly productionTag: string;
     }
@@ -97,7 +92,6 @@ function writeResult(
     | ReturnType<typeof resolveWebappBuildVersion>
     | ReturnType<typeof validateMaintenanceSource>
     | ReturnType<typeof validateMaintenanceTagName>
-    | ReturnType<typeof validateProductionTagName>
     | ReturnType<typeof validateWebAppProductionTagName>
     | ReturnType<typeof parseStableWebAppTagName>,
   dependencies: ReleaseMetadataCliDependencies,
@@ -156,9 +150,6 @@ export function executeReleaseMetadataCommand(
         ),
         dependencies,
       );
-    })
-    .with({kind: 'validate-production-tag'}, validateProductionTagCommand => {
-      return writeResult(validateProductionTagName(validateProductionTagCommand.productionTag), dependencies);
     })
     .with({kind: 'validate-webapp-production-tag'}, validateWebAppProductionTagCommand => {
       return writeResult(

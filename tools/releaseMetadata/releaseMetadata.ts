@@ -26,15 +26,8 @@ import type {StableWebAppTagName} from './webappReleaseIdentity.ts';
 import {validateWebAppVersion} from './webappVersion.ts';
 import type {WebAppVersion} from './webappVersion.ts';
 
-type NonZeroDecimalDigit = '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9';
-
-// Retained for maintenance lines and immutable historical Production tags.
-export type ReleaseIdentifier =
-  NonEmptyString<`${number}${number}${number}${number}-${number}${number}-${number}${number}.${NonZeroDecimalDigit}${string}`>;
-export type ProductionTagName = NonEmptyString<`${ReleaseIdentifier}-production`>;
-export type MaintenanceReleaseIdentifier = ReleaseIdentifier | StableWebAppTagName;
-export type MaintenanceSourceProductionTagName = ProductionTagName | StableWebAppTagName;
-export type MaintenanceLineKey = NonEmptyString<`${MaintenanceReleaseIdentifier}-${string}`>;
+export type MaintenanceSourceProductionTagName = StableWebAppTagName;
+export type MaintenanceLineKey = NonEmptyString<`${StableWebAppTagName}-${string}`>;
 export type MaintenanceBranchName = NonEmptyString<`maintenance/${MaintenanceLineKey}`>;
 export type MaintenanceTagName = NonEmptyString<`${MaintenanceLineKey}-maintenance.${number}`>;
 export type MaintenanceApplicationTagName = NonEmptyString<`v${string}`>;
@@ -54,19 +47,16 @@ export type ParsedMaintenanceApplicationTag =
     };
 export type WebappBuildChannel = 'main' | 'development' | 'production';
 
-const releaseDatePattern = String.raw`\d{4}-\d{2}-\d{2}`;
-const releaseIdentifierPattern = String.raw`${releaseDatePattern}\.[1-9]\d*`;
-const stableWebAppReleaseIdentifierPattern = String.raw`v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)`;
-const maintenanceReleaseIdentifierPattern = String.raw`(?:${releaseIdentifierPattern}|${stableWebAppReleaseIdentifierPattern})`;
-const productionTagNamePattern = new RegExp(`^(${releaseIdentifierPattern})-production$`);
+const stableWebAppReleaseIdentifierPattern = String.raw`v[1-9]\d*\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)`;
+const legacyMaintenanceReleaseIdentifierPattern = String.raw`v(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)`;
 const maintenanceLineKeyPattern = new RegExp(
-  String.raw`^${maintenanceReleaseIdentifierPattern}-[a-z0-9]+(?:-[a-z0-9]+)*$`,
+  String.raw`^${stableWebAppReleaseIdentifierPattern}-[a-z0-9]+(?:-[a-z0-9]+)*$`,
 );
 const maintenanceBranchNamePattern = new RegExp(
-  String.raw`^maintenance/${maintenanceReleaseIdentifierPattern}-[a-z0-9]+(?:-[a-z0-9]+)*$`,
+  String.raw`^maintenance/${stableWebAppReleaseIdentifierPattern}-[a-z0-9]+(?:-[a-z0-9]+)*$`,
 );
 const maintenanceTagNamePattern = new RegExp(
-  String.raw`^${maintenanceReleaseIdentifierPattern}-[a-z0-9]+(?:-[a-z0-9]+)*-maintenance\.[1-9]\d*$`,
+  String.raw`^${legacyMaintenanceReleaseIdentifierPattern}-[a-z0-9]+(?:-[a-z0-9]+)*-maintenance\.[1-9]\d*$`,
 );
 const maintenanceTagNumberPattern = /^[1-9]\d*$/;
 const maintenanceApplicationTagNamePattern =
@@ -88,16 +78,6 @@ function isMaintenanceTagName(value: string): value is MaintenanceTagName {
   const matchesMaintenanceTagNamePattern = maintenanceTagNamePattern.test(value);
 
   return matchesMaintenanceTagNamePattern;
-}
-
-export function validateProductionTagName(productionTagName: string): Result<ProductionTagName, Error> {
-  const productionTagNameMatchesPattern = productionTagNamePattern.test(productionTagName);
-
-  if (!productionTagNameMatchesPattern) {
-    return Result.err(new Error(`Invalid production tag name: ${productionTagName}`));
-  }
-
-  return Result.ok(productionTagName as ProductionTagName);
 }
 
 export function validateMaintenanceLineKey(maintenanceLineKey: string): Result<MaintenanceLineKey, Error> {
@@ -252,21 +232,15 @@ export function validateMaintenanceSource(
     return Result.err(maintenanceLineKeyResult.error);
   }
 
-  const sourceProductionTagResult = sourceProductionTag.startsWith('v')
-    ? parseStableWebAppTagName(sourceProductionTag).map(() => {
-        return sourceProductionTag as StableWebAppTagName;
-      })
-    : validateProductionTagName(sourceProductionTag);
+  const sourceProductionTagResult = parseStableWebAppTagName(sourceProductionTag).map(() => {
+    return sourceProductionTag as StableWebAppTagName;
+  });
 
   if (sourceProductionTagResult.isErr) {
     return Result.err(sourceProductionTagResult.error);
   }
 
-  const expectedMaintenanceReleaseIdentifier = sourceProductionTagResult.value.endsWith('-production')
-    ? sourceProductionTagResult.value.slice(0, -'-production'.length)
-    : sourceProductionTagResult.value;
-
-  if (!maintenanceLineKeyResult.value.startsWith(`${expectedMaintenanceReleaseIdentifier}-`)) {
+  if (!maintenanceLineKeyResult.value.startsWith(`${sourceProductionTagResult.value}-`)) {
     return Result.err(
       new Error(
         `Source production tag ${sourceProductionTag} does not belong to maintenance line ${maintenanceLineKey}`,

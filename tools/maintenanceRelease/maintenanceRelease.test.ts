@@ -179,6 +179,30 @@ describe('maintenance release decisions', () => {
     expect(actualLineKey.value).toBe('v1.1.0-airgap-a');
   });
 
+  it('recognizes but rejects pre-1.0 legacy maintenance tags for distribution repair', () => {
+    const preOneLegacyMaintenanceTag = 'v0.9.9-airgap-a-maintenance.1';
+    const actualLineKey = maintenanceLineKeyFromTag(preOneLegacyMaintenanceTag);
+    const actualArtifactName = validateMaintenanceDistributionArtifactName(
+      `maintenance-distribution-${preOneLegacyMaintenanceTag}-1`,
+      preOneLegacyMaintenanceTag,
+    );
+    const actualManifest = validateMaintenanceDistributionManifest({
+      manifest: {},
+      artifactMetadata: {},
+      expectedMaintenanceTag: preOneLegacyMaintenanceTag,
+      expectedDistributionArtifactName: `maintenance-distribution-${preOneLegacyMaintenanceTag}-1`,
+      expectedMaintenanceCommitSha: maintenanceCommitSha,
+      expectedSourceWorkflowRunId: sourceWorkflowRunId,
+      expectedEbsArtifactChecksum: ebsArtifactChecksum,
+      expectedDockerContextArchiveChecksum: dockerContextArchiveChecksum,
+    });
+
+    nodeAssert(actualLineKey.isErr);
+    nodeAssert(actualArtifactName.isOk);
+    nodeAssert(actualManifest.isErr);
+    expect(actualManifest.error.message).toContain('Invalid maintenance line key');
+  });
+
   it('validates a SemVer maintenance distribution using its explicit line and application version', () => {
     const maintenanceTag = 'v1.2.2-rc.1';
     const maintenanceLineKey = 'v1.2.1-track';
