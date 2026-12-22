@@ -22,7 +22,7 @@ import {ReactElement, type JSX} from 'react';
 import {CSSObject, useTheme} from '@emotion/react';
 import {isNonEmptyString, isNullOrUndefined} from '@sindresorhus/is';
 import ReactSelect, {GroupBase, SelectComponentsConfig, StylesConfig} from 'react-select';
-import type {StateManagerProps} from 'react-select/dist/declarations/src/stateManager';
+import type {Props as StateManagerProps} from 'react-select';
 
 import {BaseSelectDropdownIndicator} from './baseSelect/baseSelectDropdownIndicator';
 import {customStyles} from './select.styles';

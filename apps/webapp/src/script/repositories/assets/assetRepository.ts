@@ -18,7 +18,6 @@
  */
 
 import {isNonEmptyString, isNullOrUndefined, isUndefined} from '@sindresorhus/is';
-import type {NonEmptyString} from '@sindresorhus/is/distribution/types';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
 import ko from 'knockout';
 import {container, singleton} from 'tsyringe';
@@ -44,6 +43,7 @@ import type {Logger} from '../../logger/logger';
 import {Core} from '../../service/coreSingleton';
 import {stripImageExifData} from '../../util/imageUtil';
 import {getLogger} from '../../util/logger';
+import type {NonEmptyString} from '../../util/nonEmptyString.types';
 import {downloadBlob, loadFileBuffer, loadImage} from '../../util/util';
 import {WebWorker} from '../../util/worker';
 import {Conversation} from '../entity/conversation';
