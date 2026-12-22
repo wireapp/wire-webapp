@@ -161,7 +161,7 @@ function readCompositeActionRunScript(actionPath: string, stepName: string): str
 
 const legacyProfiles: readonly LegacyProfileCase[] = [
   {
-    identity: '2026-09-23.1-production',
+    identity: 'v1.0.0',
     profile: 'legacy-yarn-nx',
     testDirectory: 'apps/webapp/test/e2e_tests',
     startupPath: 'apps/webapp/test/e2e_tests/specs/CriticalFlow/startupHasNoConsoleErrors.spec.ts',
@@ -310,6 +310,14 @@ describe('source-owned E2E compatibility contract', () => {
       });
       expect(actualUnknownProfile.status).toBe(1);
       expect(actualUnknownProfile.stderr).toContain('Add the source-owned E2E contract');
+
+      const actualUnsupportedDateIdentity = runBashScript({
+        scriptPath: sourceProfileResolver,
+        workingDirectory: workflowRoot,
+        arguments: [sourceRoot, '2026-09-23.1-production'],
+      });
+      expect(actualUnsupportedDateIdentity.status).toBe(1);
+      expect(actualUnsupportedDateIdentity.stderr).toContain('has no supported legacy profile');
 
       const profileCase = legacyProfiles[2];
       nodeAssert(profileCase !== undefined);
