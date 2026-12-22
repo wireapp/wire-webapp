@@ -251,7 +251,7 @@ describe('maintenance distribution repair validation', () => {
       const fixture = createMaintenanceDistributionFixture(rootDirectoryPath, fixtureOptions);
       const distributionArtifactName = `maintenance-distribution-${fixtureOptions.maintenanceTag}-1`;
       const recoveryWorkflowValidation = readMaintenanceRecoveryValidationScript(
-        path.join(process.cwd(), '.github/workflows/repair-maintenance-distribution.yml'),
+        path.join(process.cwd(), '.github/workflows/repair-release-line-distribution.yml'),
       )
         .replaceAll('node ./tools/releaseCli/maintenanceReleaseCli.mts', 'node "${MAINTENANCE_RELEASE_CLI}"')
         .replaceAll('node ./tools/releaseCli/releaseMetadataCli.mts', 'node "${RELEASE_METADATA_CLI}"');
@@ -263,7 +263,7 @@ describe('maintenance distribution repair validation', () => {
         cwd: fixture.repositoryDirectoryPath,
         env: {
           ...process.env,
-          CONFIRM_MAINTENANCE_REPAIR: 'true',
+          CONFIRM_REPAIR: 'true',
           MAINTENANCE_TAG: fixtureOptions.maintenanceTag,
           REASON: 'Exercise temporary maintenance distribution recovery',
           WIRE_BUILDS_BRANCH: '',
@@ -307,13 +307,13 @@ describe('maintenance distribution repair validation', () => {
     }
   });
 
-  it('downloads the artifact from its recorded workflow run without building an application during repair', () => {
+  it('downloads the artifact from its original workflow run after workflow renaming without rebuilding', () => {
     const repairWorkflow = readFileSync(
-      path.join(process.cwd(), '.github/workflows/repair-maintenance-distribution.yml'),
+      path.join(process.cwd(), '.github/workflows/repair-release-line-distribution.yml'),
       'utf8',
     );
     const distributionWorkflow = readFileSync(
-      path.join(process.cwd(), '.github/workflows/publish-maintenance-distribution.yml'),
+      path.join(process.cwd(), '.github/workflows/publish-release-line-distribution.yml'),
       'utf8',
     );
 
@@ -323,6 +323,6 @@ describe('maintenance distribution repair validation', () => {
     );
     expect(repairWorkflow).not.toContain('build_application');
     expect(repairWorkflow).not.toContain('tools/maintenance/build.sh');
-    nodeAssert(distributionWorkflow.includes('name: Download validated maintenance distribution artifact'));
+    nodeAssert(distributionWorkflow.includes('name: Download validated release line distribution artifact'));
   });
 });

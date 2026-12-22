@@ -165,7 +165,7 @@ function maintenanceIdentity(
     identity.value.maintenanceLineKey === `${sourceProductionTag}-track` &&
     fields['Workflow run URL'].endsWith(`/actions/runs/${sourceWorkflowRunId}`);
   if (!consistentEvidence) {
-    return Result.err(new Error(`Inconsistent maintenance evidence for ${tagName}`));
+    return Result.err(new Error(`Inconsistent release line evidence for ${tagName}`));
   }
 
   return Result.ok({

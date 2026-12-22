@@ -182,7 +182,7 @@ export async function validateMaintenanceReleaseTrack(
 function createMaintenanceReleaseTrackCommand(): Command {
   const command = new Command()
     .name('maintenanceTrackCli')
-    .description('Validate a historical WebApp maintenance release track.')
+    .description('Validate a historical WebApp release line.')
     .exitOverride();
 
   command

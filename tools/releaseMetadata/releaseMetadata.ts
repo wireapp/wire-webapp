@@ -82,7 +82,7 @@ function isMaintenanceTagName(value: string): value is MaintenanceTagName {
 
 export function validateMaintenanceLineKey(maintenanceLineKey: string): Result<MaintenanceLineKey, Error> {
   if (!isMaintenanceLineKey(maintenanceLineKey)) {
-    return Result.err(new Error(`Invalid maintenance line key: ${maintenanceLineKey}`));
+    return Result.err(new Error(`Invalid release line key: ${maintenanceLineKey}`));
   }
 
   return Result.ok(maintenanceLineKey);
@@ -100,7 +100,7 @@ export function createMaintenanceBranchName(maintenanceLineKey: string): Result<
 
 export function validateMaintenanceBranchName(maintenanceBranchName: string): Result<MaintenanceBranchName, Error> {
   if (!isMaintenanceBranchName(maintenanceBranchName)) {
-    return Result.err(new Error(`Invalid maintenance branch name: ${maintenanceBranchName}`));
+    return Result.err(new Error(`Invalid legacy branch name: ${maintenanceBranchName}`));
   }
 
   return Result.ok(maintenanceBranchName);
@@ -108,7 +108,7 @@ export function validateMaintenanceBranchName(maintenanceBranchName: string): Re
 
 export function validateMaintenanceTagName(maintenanceTagName: string): Result<MaintenanceTagName, Error> {
   if (!isMaintenanceTagName(maintenanceTagName)) {
-    return Result.err(new Error(`Invalid maintenance tag name: ${maintenanceTagName}`));
+    return Result.err(new Error(`Invalid legacy tag name: ${maintenanceTagName}`));
   }
 
   return Result.ok(maintenanceTagName);
@@ -120,7 +120,7 @@ export function parseMaintenanceApplicationTagName(
   const tagNameMatch = maintenanceApplicationTagNamePattern.exec(maintenanceTagName);
 
   if (isNull(tagNameMatch)) {
-    return Result.err(new Error(`Invalid SemVer maintenance tag name: ${maintenanceTagName}`));
+    return Result.err(new Error(`Invalid SemVer release line tag name: ${maintenanceTagName}`));
   }
 
   const majorVersion = tagNameMatch.groups?.major;
@@ -129,7 +129,7 @@ export function parseMaintenanceApplicationTagName(
   const prereleaseNumberText = tagNameMatch.groups?.prereleaseNumber;
 
   if (isUndefined(majorVersion) || isUndefined(minorVersion) || isUndefined(patchVersion)) {
-    return Result.err(new Error(`Invalid SemVer maintenance tag name: ${maintenanceTagName}`));
+    return Result.err(new Error(`Invalid SemVer release line tag name: ${maintenanceTagName}`));
   }
 
   const stableVersion = `${majorVersion}.${minorVersion}.${patchVersion}`;
@@ -152,7 +152,7 @@ export function parseMaintenanceApplicationTagName(
   const prereleaseNumber = Number(prereleaseNumberText);
 
   if (!isSafeInteger(prereleaseNumber)) {
-    return Result.err(new Error(`Invalid SemVer maintenance tag name: ${maintenanceTagName}`));
+    return Result.err(new Error(`Invalid SemVer release line tag name: ${maintenanceTagName}`));
   }
 
   const applicationVersion = `${stableVersion}-rc.${prereleaseNumberText}`;
@@ -183,7 +183,7 @@ export function validateMaintenanceApplicationVersion(applicationVersion: string
   const maintenanceTagResult = createMaintenanceApplicationTagName(applicationVersion);
 
   if (maintenanceTagResult.isErr) {
-    return Result.err(new Error(`Invalid maintenance application version: ${applicationVersion}`));
+    return Result.err(new Error(`Invalid application version: ${applicationVersion}`));
   }
 
   return Result.ok(applicationVersion);
@@ -242,9 +242,7 @@ export function validateMaintenanceSource(
 
   if (!maintenanceLineKeyResult.value.startsWith(`${sourceProductionTagResult.value}-`)) {
     return Result.err(
-      new Error(
-        `Source production tag ${sourceProductionTag} does not belong to maintenance line ${maintenanceLineKey}`,
-      ),
+      new Error(`Source production tag ${sourceProductionTag} does not belong to release line ${maintenanceLineKey}`),
     );
   }
 

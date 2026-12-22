@@ -1,0 +1,80 @@
+# WebApp historical release lines
+
+## Rename rollout
+
+Before merging, pause dispatches and reruns. Check all three workflows, including the release and repair runs that call the reusable publisher. Each command must return no incomplete runs. Wait for any active runs to finish.
+
+```sh
+rtk gh api --paginate 'repos/wireapp/wire-webapp/actions/workflows/release-maintenance-webapp.yml/runs?per_page=100' --jq '.workflow_runs[] | select(.status != "completed") | [.id,.status]'
+rtk gh api --paginate 'repos/wireapp/wire-webapp/actions/workflows/publish-maintenance-distribution.yml/runs?per_page=100' --jq '.workflow_runs[] | select(.status != "completed") | [.id,.status]'
+rtk gh api --paginate 'repos/wireapp/wire-webapp/actions/workflows/repair-maintenance-distribution.yml/runs?per_page=100' --jq '.workflow_runs[] | select(.status != "completed") | [.id,.status]'
+```
+
+After merging, verify the registered filenames, IDs and states. In Actions, confirm that **Run workflow** offers `main` for the new release and repair workflows and is unavailable for the old names. Do not start a run to check this.
+
+```sh
+rtk gh workflow list --all --repo wireapp/wire-webapp
+rtk gh api 'repos/wireapp/wire-webapp/actions/workflows?per_page=100' --jq '.workflows[] | select(.path | test("release-webapp-from-release-line|publish-release-line-distribution|repair-release-line-distribution|release-maintenance-webapp|publish-maintenance-distribution|repair-maintenance-distribution")) | [.id,.path,.state]'
+rtk gh workflow view release-webapp-from-release-line.yml --repo wireapp/wire-webapp
+rtk gh workflow view publish-release-line-distribution.yml --repo wireapp/wire-webapp
+rtk gh workflow view repair-release-line-distribution.yml --repo wireapp/wire-webapp
+```
+
+GitHub may assign new workflow IDs after the renames. Resolve IDs from paths above instead of assuming they are preserved. If an old ID remains dispatchable or a new ID needs an activation-state change, get separate approval before changing its state. Check that historical runs and artifacts remain visible under their existing run IDs. Repair resolves the run ID recorded in the immutable release tag and downloads the validated artifact from that run, so a workflow filename change does not change the artifact lookup identity. The publisher remains reusable and has no manual trigger.
+
+For automation, switch the release confirmation to `confirm_release`. Repair now takes `tag` and `confirm_repair`. The reusable publisher keeps its existing inputs.
+
+### Required release-line checks
+
+We trust authorized maintainers and reviewed workflows. These checks prevent accidental promotion of a distribution-only release through supported operations.
+
+- Verify branch ruleset `19042743` protects the release line and tag ruleset `30199342` blocks updates and deletions of `v*` without bypass actors. Beta, Production and release-line jobs use the built-in GitHub token to create tags.
+- Confirm `wire-webapp-prod` allows only `main`, requires review and prevents self-review. Keep regular Production approval outside the deployment queue so waiting for approval cannot delay emergency rollback.
+- Verify rollback, redeployment, Production distribution repair and version synchronization reject release-line RC and GA tags. Check pending jobs and eligible historical reruns, including those from `main`. Reruns retain the original workflow revision. Stop if an older run can deploy a release-line version.
+- Confirm blocking release-line E2E validation runs before tagging. Publication must use the validated artifact and repair must reuse it. Check that publishing the versioned image and chart does not trigger hosted deployment or update `wire-builds/main` or `wire-builds/dev`. Leave `wire_builds_branch` empty to skip all customer updates.
+
+### Optional infrastructure hardening
+
+Dedicated tag writers and creation restrictions, disabling administrator bypass, additional environments, OIDC migration and changes to shared AWS, registry or wire-builds permissions are separate initiatives. Revisit them before activation only if a specific supported path can bypass release isolation.
+
+## Supported releases
+
+Release operations start at `v1.0.0`. Keep earlier tags in Git. Ignore them during planning and never use them for rollback, redeployment or distribution repair. The bootstrap annotation on `v1.0.0` references the previous date-based release and remains valid. Only verified hosted SemVer releases qualify for hosted recovery. Existing SemVer-based maintenance tags retain their repair path.
+
+Check the selected source's build commands before hosted recovery. The current jobs require npm and the `configure-webapp` and `package-server-public` just recipes. The original `v1.0.0` and `v1.1.0` trees lack those recipes. Both tags pass identity checks, but rebuilding them requires a separate source-compatible procedure.
+
+## Create a release line only when needed
+
+For a supported historical series starting at 1.0, create `release/X.Y` at the commit of its latest hosted Production patch. For an existing backport branch, use the reviewed descendant containing the backports. Verify ancestry and review the complete delta. Stop on any existing destination, competing reservation or omitted release. Existing three-part branches matching their published Production tags are closed reservations and can stay. Keep the original refs.
+
+For [AVS update #23597](https://github.com/wireapp/wire-webapp/pull/23597), the existing `release/1.2` line was created from the approved historical branch. Verify its current head and the source tags before dispatching a release.
+
+```sh
+rtk git fetch --no-tags origin refs/heads/maintenance/v1.2.1-avs refs/tags/v1.2.1:refs/tags/v1.2.1
+rtk git ls-remote origin refs/heads/maintenance/v1.2.1-avs refs/heads/release/1.2 'refs/heads/release/1.2.*' 'refs/tags/v1.2.*'
+rtk git rev-parse 'v1.2.1^{commit}'
+rtk git merge-base --is-ancestor v1.2.1 dbf1cafab9b83475f513b0ba237e5d2cad338f6c
+rtk git merge-base --is-ancestor 79bac21c820103b47f4fdbe0c3b3053c2e5b208d dbf1cafab9b83475f513b0ba237e5d2cad338f6c
+rtk git diff v1.2.1 dbf1cafab9b83475f513b0ba237e5d2cad338f6c
+```
+
+Expect the source branch at the exact SHA above, `release/1.2` at that SHA, `v1.2.1` at `b87e1580a8a35019e55026bedbea78bd592f1816`, both ancestry checks to succeed and only the AVS change from 10.5.19 to 10.5.54 in the WebApp manifest and lockfile plus the follow-up Jest initialization fix in `CallingRepository.test.ts`. Review that additional commit as well. Stop on any discrepancy.
+
+```sh
+rtk git ls-remote --heads origin refs/heads/release/1.2
+```
+
+For subsequent fixes, cherry-pick only the reviewed fix onto a branch based on the release line and merge a reviewed pull request targeting that line. Preserve its historical build script and E2E contract.
+
+## Publish and repair
+
+1. In Actions select **Release WebApp from release line** from **main**. Set `source_branch` to `release/1.2`, check `prerelease`, set `confirm_release`, and give a public, non-sensitive `reason`. Leave `wire_builds_branch` empty. Check the resolved commit and version in the run.
+2. Verify the blocking precommit tests, annotated `v1.2.2-rc.1`, checksums, Quay image and matching Helm chart. Confirm that hosted targets and the default wire-builds branches were untouched.
+3. Verify the release line still points at the approved candidate. Repeat from **main** with **prerelease** clear for `v1.2.2`. This separately builds and validates `1.2.2`. A changed head includes new changes and requires review. Direct stable publication also works without step 1.
+4. If publication fails after tagging, use **Repair WebApp release line distribution** from **main**. Set `tag` to the immutable release tag, set `confirm_repair`, and provide a non-sensitive `reason`. Leave `wire_builds_branch` empty unless repeating the same explicitly selected customer update. Repair verifies the original run and retained checksums and reuses the validated archive. Stop if evidence is missing or expired (90 days). Never recreate the tag or rebuild to repair it.
+
+## Release Manager boundary
+
+The [pinned Wire actions](https://github.com/wireapp/wire-rm-actions/tree/1879eef853f3b9c5d55872c9fcfe04583db9d9bf) supply release source and version selection. The WebApp distribution manifest binds the build and validation evidence for repair. Registration remains separate. Current S3 charts retain their independent chart version and image reference.
+
+Before registration, agree the component mapping, compatibility declaration, release notes and GA/RC policy with Release Manager owners. Verify publication environment and OIDC authorization, immutable image and OCI chart digests, release-line commit and run provenance, and the shared component release manifest. An archive checksum cannot stand in for a registry digest. Verify downstream rollout behavior before sending any notification. This workflow does not notify Release Manager or publish a GitHub Release.

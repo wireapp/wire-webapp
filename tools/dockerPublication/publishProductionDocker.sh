@@ -39,7 +39,7 @@ if [[ "${MAINTENANCE_RELEASE:-false}" == 'true' ]]; then
   alias_manifest="$(maintenance_manifest "${stable_image_reference}")"
   if [[ "${immutable_manifest}" == absent ]]; then
     if [[ "${alias_manifest}" != absent ]]; then
-      echo "Maintenance alias exists without its immutable image." >&2
+      echo "Image alias exists without its immutable image." >&2
       exit 1
     fi
 
@@ -59,7 +59,7 @@ if [[ "${MAINTENANCE_RELEASE:-false}" == 'true' ]]; then
     alias_manifest="$(maintenance_manifest "${stable_image_reference}")"
   fi
   if [[ "${alias_manifest}" != "${immutable_manifest}" ]]; then
-    echo "Maintenance image alias ${stable_image_reference} already points to different content." >&2
+    echo "Release line image alias ${stable_image_reference} already points to different content." >&2
     exit 1
   fi
 elif docker manifest inspect "${immutable_image_reference}" >/dev/null 2>&1; then

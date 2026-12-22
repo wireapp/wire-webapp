@@ -1,15 +1,15 @@
 ---
-name: Publish WebApp maintenance distribution
+name: Publish WebApp release line distribution
 
 on:
   workflow_call:
     inputs:
       maintenance_line_key:
-        description: 'Validated maintenance line key'
+        description: 'Validated release line key'
         required: true
         type: string
       maintenance_tag:
-        description: 'Existing immutable, validated maintenance tag'
+        description: 'Existing immutable, validated release line tag'
         required: true
         type: string
       application_version:
@@ -17,7 +17,7 @@ on:
         required: true
         type: string
       source_production_tag:
-        description: 'Original Production tag for this maintenance line'
+        description: 'Original Production tag for this release line'
         required: true
         type: string
       release_track:
@@ -26,11 +26,11 @@ on:
         default: ''
         type: string
       maintenance_commit_sha:
-        description: 'Source commit recorded by the immutable maintenance tag'
+        description: 'Source commit recorded by the immutable release line tag'
         required: true
         type: string
       source_workflow_run_id:
-        description: 'Run that created and validated the maintenance distribution artifact'
+        description: 'Run that created and validated the release line distribution artifact'
         required: true
         type: string
       distribution_artifact_name:
@@ -53,7 +53,7 @@ on:
         description: 'Verified wire-builds customer branch commit'
         value: ${{ jobs.publish_distribution.outputs.wire_builds_commit_sha }}
       distribution_result:
-        description: 'Maintenance distribution result'
+        description: 'Release line distribution result'
         value: ${{ jobs.publish_distribution.outputs.distribution_result }}
     secrets:
       WEBTEAM_QUAY_USERNAME:
@@ -77,7 +77,7 @@ env:
 
 jobs:
   publish_distribution:
-    name: Publish WebApp release track distribution
+    name: Publish WebApp release line distribution
     runs-on: ubuntu-26.04
     permissions:
       actions: read
@@ -93,7 +93,7 @@ jobs:
       distribution_result: ${{ steps.distribution_summary.outputs.distribution_result }}
 
     steps:
-      - name: Checkout exact maintenance tag
+      - name: Checkout exact release line tag
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
@@ -176,7 +176,7 @@ jobs:
           BUILD_JSON_PATH: ${{ github.workspace }}/wire-builds/build.json
         run: node ./tools/releaseCli/maintenanceReleaseCli.mts validate-wire-builds-build-json --build-json-path "${BUILD_JSON_PATH}"
 
-      - name: Download validated maintenance distribution artifact
+      - name: Download validated release line distribution artifact
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
         with:
           name: ${{ inputs.distribution_artifact_name }}
@@ -245,7 +245,7 @@ jobs:
         working-directory: wire-builds
         run: ../workflow-source/tools/wireBuilds/updateWireBuilds.sh
 
-      - name: Summarize release track distribution
+      - name: Summarize release line distribution
         id: distribution_summary
         if: ${{ always() }}
         env:
@@ -271,7 +271,7 @@ jobs:
           fi
 
           {
-            echo '## WebApp release track distribution'
+            echo '## WebApp release line distribution'
             echo "- Release tag: ${MAINTENANCE_TAG}"
             echo "- Release source commit: ${MAINTENANCE_COMMIT_SHA}"
             echo "- Validated distribution artifact: ${DISTRIBUTION_ARTIFACT_NAME} from run ${SOURCE_WORKFLOW_RUN_ID}"

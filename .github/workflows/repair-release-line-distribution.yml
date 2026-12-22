@@ -1,10 +1,10 @@
 ---
-name: Repair WebApp release track distribution
+name: Repair WebApp release line distribution
 
 on:
   workflow_dispatch:
     inputs:
-      maintenance_tag:
+      tag:
         description: 'Existing immutable validated release tag, for example v1.2.2, v1.2.2-rc.1, or v1.1.0-airgap-a-maintenance.1'
         required: true
         type: string
@@ -13,8 +13,8 @@ on:
         required: false
         default: ''
         type: string
-      confirm_maintenance_repair:
-        description: 'I understand this reuses the existing validated artifact and immutable tag without rebuilding or changing the release track.'
+      confirm_repair:
+        description: 'Confirm repair using the existing validated artifact and immutable tag without rebuilding or changing the release line.'
         required: true
         default: false
         type: boolean
@@ -24,7 +24,7 @@ on:
         type: string
 
 concurrency:
-  group: repair-maintenance-distribution-${{ inputs.maintenance_tag }}
+  group: repair-maintenance-distribution-${{ inputs.tag }}
   cancel-in-progress: false
   queue: max
 
@@ -32,7 +32,7 @@ permissions: {}
 
 jobs:
   validate_recovery:
-    name: Validate release track distribution repair
+    name: Validate release line distribution repair
     runs-on: ubuntu-26.04
     permissions:
       contents: read
@@ -60,7 +60,7 @@ jobs:
           set -euo pipefail
 
           if [[ "${GITHUB_REF}" != 'refs/heads/main' ]]; then
-            echo 'Repair WebApp release track distribution must be started with "Use workflow from: main".' >&2
+            echo 'Repair WebApp release line distribution must be started with "Use workflow from: main".' >&2
             echo "Received workflow ref: ${GITHUB_REF}" >&2
             exit 1
           fi
@@ -77,15 +77,15 @@ jobs:
       - name: Validate immutable release distribution request
         id: validate_recovery
         env:
-          CONFIRM_MAINTENANCE_REPAIR: ${{ inputs.confirm_maintenance_repair }}
-          MAINTENANCE_TAG: ${{ inputs.maintenance_tag }}
+          CONFIRM_REPAIR: ${{ inputs.confirm_repair }}
+          MAINTENANCE_TAG: ${{ inputs.tag }}
           REASON: ${{ inputs.reason }}
           WIRE_BUILDS_BRANCH: ${{ inputs.wire_builds_branch }}
         run: |
           set -euo pipefail
 
-          if [[ "${CONFIRM_MAINTENANCE_REPAIR}" != 'true' ]]; then
-            echo 'confirm_maintenance_repair must be true to repair a WebApp release track distribution.' >&2
+          if [[ "${CONFIRM_REPAIR}" != 'true' ]]; then
+            echo 'confirm_repair must be true to repair a WebApp release line distribution.' >&2
             exit 1
           fi
 
@@ -105,7 +105,7 @@ jobs:
           git fetch --no-tags origin "refs/tags/${maintenance_tag}:refs/tags/${maintenance_tag}"
 
           if [[ "$(git cat-file -t "refs/tags/${maintenance_tag}")" != 'tag' ]]; then
-            echo "Maintenance tag ${maintenance_tag} is not annotated." >&2
+            echo "Release line tag ${maintenance_tag} is not annotated." >&2
             exit 1
           fi
 
@@ -136,7 +136,7 @@ jobs:
           fi
 
           if [[ -z "${source_production_tag}" ]]; then
-            echo 'Maintenance tag metadata is missing its source Production tag.' >&2
+            echo 'Release line tag metadata is missing its source Production tag.' >&2
             exit 1
           fi
 
@@ -144,7 +144,7 @@ jobs:
 
           if [[ ! "${tag_source_workflow_run_id}" =~ ^[0-9]+$ ]] ||
             [[ "${tag_validation_status}" != 'passed' ]]; then
-            echo 'The maintenance tag does not identify this source run and its validated distribution artifact.' >&2
+            echo 'The release line tag does not identify this source run and its validated distribution artifact.' >&2
             exit 1
           fi
 
@@ -166,7 +166,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
           {
-            echo '## WebApp release track distribution repair'
+            echo '## WebApp release line distribution repair'
             echo "- Immutable release tag: ${maintenance_tag} (${maintenance_commit_sha})"
             echo "- Existing validated artifact: ${distribution_artifact_name} from run ${tag_source_workflow_run_id}"
             if [[ -n "${wire_builds_branch}" ]]; then
@@ -175,16 +175,16 @@ jobs:
               echo '- Customer release branch: not selected'
             fi
             echo "- Recovery reason: ${REASON}"
-            echo '- Release track source was not changed and the application was not rebuilt.'
+            echo '- Release line source was not changed and the application was not rebuilt.'
           } >> "$GITHUB_STEP_SUMMARY"
 
   publish_distribution:
-    name: Reuse validated release track distribution
+    name: Reuse validated release line distribution
     needs: validate_recovery
     permissions:
       actions: read
       contents: read
-    uses: ./.github/workflows/publish-maintenance-distribution.yml
+    uses: ./.github/workflows/publish-release-line-distribution.yml
     with:
       maintenance_line_key: ${{ needs.validate_recovery.outputs.maintenance_line_key }}
       maintenance_tag: ${{ needs.validate_recovery.outputs.maintenance_tag }}

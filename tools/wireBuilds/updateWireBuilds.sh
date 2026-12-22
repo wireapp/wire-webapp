@@ -18,7 +18,7 @@ validate_maintenance_wire_builds_metadata() {
 case "${wire_builds_target_branch}" in
   main | dev)
     if [[ "${WIRE_BUILDS_ALLOW_CUSTOM_BRANCHES:-false}" == 'true' ]]; then
-      echo "Maintenance distribution cannot update wire-builds/${wire_builds_target_branch}." >&2
+      echo "Release line distribution cannot update wire-builds/${wire_builds_target_branch}." >&2
       exit 1
     fi
     ;;

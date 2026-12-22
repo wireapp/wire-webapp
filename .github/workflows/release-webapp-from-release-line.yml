@@ -1,11 +1,11 @@
 ---
-name: Release WebApp from release track
+name: Release WebApp from release line
 
 on:
   workflow_dispatch:
     inputs:
       source_branch:
-        description: 'Historical WebApp release track to build, for example release/1.2'
+        description: 'Historical release line, for example release/1.2'
         required: true
         type: string
       prerelease:
@@ -18,8 +18,8 @@ on:
         required: false
         default: ''
         type: string
-      confirm_maintenance_release:
-        description: 'Confirm building, validating and publishing from a WebApp release track for distribution only'
+      confirm_release:
+        description: 'Confirm release for distribution without hosted deployment'
         required: true
         default: false
         type: boolean
@@ -49,17 +49,17 @@ jobs:
       wire_builds_branch: ${{ steps.validate_request.outputs.wire_builds_branch }}
 
     steps:
-      - name: Require release track dispatch on main
+      - name: Require release line dispatch on main
         env:
           TRACK: ${{ inputs.source_branch }}
         run: |
           set -euo pipefail
           if [[ "$GITHUB_REF" != refs/heads/main ]]; then
-            echo 'Release WebApp from release track must be started from main.' >&2
+            echo 'Release WebApp from release line must be started from main.' >&2
             exit 1
           fi
           if [[ ! "$TRACK" =~ ^release/[1-9][0-9]*\.(0|[1-9][0-9]*)$ ]]; then
-            echo 'Expected a release track such as release/1.2.' >&2
+            echo 'Expected a release line such as release/1.2.' >&2
             exit 1
           fi
 
@@ -79,18 +79,18 @@ jobs:
       - name: Install dependencies
         run: npm clean-install --ignore-scripts && npx just apply-patches
 
-      - name: Validate maintenance request
+      - name: Validate release line request
         id: validate_request
         env:
-          CONFIRM_MAINTENANCE_RELEASE: ${{ inputs.confirm_maintenance_release }}
+          CONFIRM_RELEASE: ${{ inputs.confirm_release }}
           REASON: ${{ inputs.reason }}
           WIRE_BUILDS_BRANCH: ${{ inputs.wire_builds_branch }}
           WIRE_BUILDS_WRITE_ACCESS_GH_TOKEN: ${{ secrets.WIRE_BUILDS_WRITE_ACCESS_GH_TOKEN }}
         run: |
           set -euo pipefail
 
-          if [[ "${CONFIRM_MAINTENANCE_RELEASE}" != 'true' ]]; then
-            echo 'confirm_maintenance_release must be true to publish from a WebApp release track.' >&2
+          if [[ "${CONFIRM_RELEASE}" != 'true' ]]; then
+            echo 'confirm_release must be true to publish from a WebApp release line.' >&2
             exit 1
           fi
 
@@ -132,7 +132,7 @@ jobs:
         run: node ./tools/releaseCli/maintenanceReleaseCli.mts validate-wire-builds-build-json --build-json-path "${BUILD_JSON_PATH}"
 
   prepare_maintenance_branch:
-    name: Resolve release track and patch version
+    name: Resolve release line and patch version
     runs-on: ubuntu-26.04
     needs: validate_request
     permissions:
@@ -145,7 +145,7 @@ jobs:
       source_production_tag: ${{ steps.identity.outputs.source_production_tag }}
       source_commit_sha: ${{ steps.identity.outputs.source_commit_sha }}
     steps:
-      - name: Checkout release track before filtered history fetch
+      - name: Checkout release line before filtered history fetch
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
@@ -170,7 +170,7 @@ jobs:
         working-directory: workflow-source
         run: npm clean-install --ignore-scripts && npx just apply-patches
 
-      - name: Fetch release track history without legacy maintenance tags
+      - name: Fetch release line history without legacy line-specific tags
         id: fetch_track_history
         env:
           TRACK: ${{ inputs.source_branch }}
@@ -187,7 +187,7 @@ jobs:
 
             maintenance_tag_name="${remote_tag_reference#refs/tags/}"
             validated_maintenance_tag_name="$(node workflow-source/tools/releaseCli/releaseMetadataCli.mts validate-maintenance-tag "${maintenance_tag_name}")" || {
-              echo "Malformed legacy maintenance tag on origin: ${maintenance_tag_name}" >&2
+              echo "Malformed legacy line-specific tag on origin: ${maintenance_tag_name}" >&2
               exit 1
             }
             legacy_maintenance_tag_refspecs+=("^refs/tags/${validated_maintenance_tag_name}")
@@ -198,7 +198,7 @@ jobs:
             'refs/tags/v*:refs/tags/v*' \
             "${legacy_maintenance_tag_refspecs[@]}"
 
-      - name: Resolve release track commit
+      - name: Resolve release line commit
         id: source
         uses: wireapp/wire-rm-actions/release-source@1879eef853f3b9c5d55872c9fcfe04583db9d9bf # v0.2.0
         with:
@@ -214,7 +214,7 @@ jobs:
           release-type: ${{ inputs.prerelease && 'rc' || 'ga' }}
           version-bump: patch
 
-      - name: Check cumulative historical track and regular reservations
+      - name: Check cumulative release line and regular reservations
         id: identity
         env:
           TRACK: ${{ inputs.source_branch }}
@@ -235,7 +235,7 @@ jobs:
           echo "Selected ${TAG} from ${TRACK} at ${SOURCE_SHA}"
 
   build_maintenance_artifact:
-    name: Build exact release track artifact
+    name: Build exact release line artifact
     runs-on: ubuntu-26.04
     needs: prepare_maintenance_branch
     env:
@@ -251,7 +251,7 @@ jobs:
       distribution_archive_checksum: ${{ steps.artifact_metadata.outputs.distribution_archive_checksum }}
 
     steps:
-      - name: Checkout current maintenance workflow tools
+      - name: Checkout current release workflow tools
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
@@ -259,7 +259,7 @@ jobs:
           ref: ${{ github.sha }}
           path: workflow-source
 
-      - name: Checkout exact maintenance application commit
+      - name: Checkout exact release line source commit
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
@@ -267,7 +267,7 @@ jobs:
           ref: ${{ needs.prepare_maintenance_branch.outputs.maintenance_commit_sha }}
           path: maintenance-source
 
-      - name: Verify exact maintenance application commit
+      - name: Verify exact release line source commit
         env:
           EXPECTED_MAINTENANCE_COMMIT_SHA: ${{ needs.prepare_maintenance_branch.outputs.maintenance_commit_sha }}
         run: |
@@ -276,39 +276,39 @@ jobs:
           maintenance_commit_sha="$(git -C maintenance-source rev-parse HEAD)"
 
           if [[ "${maintenance_commit_sha}" != "${EXPECTED_MAINTENANCE_COMMIT_SHA}" ]]; then
-            echo "Checked out ${maintenance_commit_sha}, expected maintenance commit ${EXPECTED_MAINTENANCE_COMMIT_SHA}." >&2
+            echo "Checked out ${maintenance_commit_sha}, expected release line commit ${EXPECTED_MAINTENANCE_COMMIT_SHA}." >&2
             exit 1
           fi
 
-          echo "Building application source from maintenance commit ${maintenance_commit_sha}."
+          echo "Building application source from release line commit ${maintenance_commit_sha}."
 
       - name: Verify Git LFS binary pointers
         uses: $/.github/actions/verify-git-lfs-files
         with:
           repository-directory: maintenance-source
 
-      - name: Require maintenance source build script
+      - name: Require release line source build script
         id: check_source_build_script
         working-directory: maintenance-source
         run: |
           set -euo pipefail
 
           if [[ ! -f tools/maintenance/build.sh ]]; then
-            echo '::error::Maintenance source must provide tools/maintenance/build.sh. Backport the source-era build script with the reviewed maintenance fix.'
+            echo '::error::Release line source must provide tools/maintenance/build.sh. Backport the source-era build script with the reviewed release-line change.'
             exit 1
           fi
 
           if [[ ! -x tools/maintenance/build.sh ]]; then
-            echo '::error::Maintenance source tools/maintenance/build.sh must be executable.'
+            echo '::error::Release line source tools/maintenance/build.sh must be executable.'
             exit 1
           fi
 
-      - name: Setup maintenance source Node.js
+      - name: Setup release line source Node.js
         uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f
         with:
           node-version-file: 'maintenance-source/.nvmrc'
 
-      - name: Build maintenance application
+      - name: Build release line application
         id: build_application
         working-directory: maintenance-source
         env:
@@ -327,7 +327,7 @@ jobs:
         working-directory: workflow-source
         run: npm clean-install --ignore-scripts && npx just apply-patches
 
-      - name: Validate maintenance artifact metadata
+      - name: Validate release line artifact metadata
         id: validate_artifact_metadata
         working-directory: workflow-source
         env:
@@ -336,7 +336,7 @@ jobs:
           EXPECTED_VERSION: ${{ needs.prepare_maintenance_branch.outputs.application_version }}
         run: npx just validate-build-artifact
 
-      - name: Create immutable maintenance Docker context
+      - name: Create immutable release line Docker context
         id: artifact_metadata
         working-directory: maintenance-source
         env:
@@ -406,7 +406,7 @@ jobs:
           echo "EBS artifact SHA-256: ${artifact_checksum}"
           echo "Docker context SHA-256: ${distribution_archive_checksum}"
 
-      - name: Upload maintenance artifact
+      - name: Upload release line artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: ${{ steps.artifact_metadata.outputs.artifact_name }}
@@ -414,7 +414,7 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-      - name: Upload maintenance distribution context
+      - name: Upload release line distribution context
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: ${{ steps.artifact_metadata.outputs.distribution_artifact_name }}
@@ -423,7 +423,7 @@ jobs:
           retention-days: 90
 
   validate_maintenance:
-    name: Validate through the maintenance precommit path
+    name: Validate through the release line precommit path
     needs: [prepare_maintenance_branch, build_maintenance_artifact]
     permissions:
       contents: read
@@ -438,6 +438,7 @@ jobs:
       expectedCommit: ${{ needs.build_maintenance_artifact.outputs.artifact_commit }}
       sourceCompatibilityIdentity: ${{ needs.prepare_maintenance_branch.outputs.source_production_tag }}
       grep: '@regression|@crit-flow-web'
+      # Testiny uses this exact title to look up existing runs.
       testinyRunName: WebApp maintenance ${{ needs.build_maintenance_artifact.outputs.artifact_version }}
     secrets:
       OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
@@ -456,7 +457,7 @@ jobs:
       maintenance_tag_action: ${{ steps.create_maintenance_tag.outputs.maintenance_tag_action }}
 
     steps:
-      - name: Checkout release track before filtered history fetch
+      - name: Checkout release line before filtered history fetch
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
@@ -481,13 +482,13 @@ jobs:
         working-directory: workflow-source
         run: npm clean-install --ignore-scripts && npx just apply-patches
 
-      - name: Fetch release track history without legacy maintenance tags
+      - name: Fetch release line history without legacy line-specific tags
         id: fetch_track_history
         env:
           TRACK: ${{ inputs.source_branch }}
         run: *fetch_track_history_without_legacy_tags
 
-      - name: Resolve release track commit
+      - name: Resolve release line commit
         id: source
         uses: wireapp/wire-rm-actions/release-source@1879eef853f3b9c5d55872c9fcfe04583db9d9bf # v0.2.0
         with:
@@ -533,7 +534,7 @@ jobs:
           line_key="$(jq -er .maintenanceLineKey <<< "${identity}")"
           remote_head="$(git ls-remote --exit-code origin "refs/heads/${TRACK}" | cut -f1)"
           if [[ "${remote_head}" != "${VALIDATED_SHA}" ]]; then
-            echo 'Release track moved during validation. Start a new run.' >&2
+            echo 'Release line moved during validation. Start a new run.' >&2
             exit 1
           fi
 
@@ -571,7 +572,7 @@ jobs:
           echo 'maintenance_tag_action=created' >> "$GITHUB_OUTPUT"
 
   publish_distribution:
-    name: Publish validated release track distribution
+    name: Publish validated release line distribution
     needs:
       [
         validate_request,
@@ -584,7 +585,7 @@ jobs:
     permissions:
       actions: read
       contents: read
-    uses: ./.github/workflows/publish-maintenance-distribution.yml
+    uses: ./.github/workflows/publish-release-line-distribution.yml
     with:
       maintenance_line_key: ${{ needs.prepare_maintenance_branch.outputs.maintenance_line_key }}
       release_track: ${{ inputs.source_branch }}
@@ -603,7 +604,7 @@ jobs:
       WIRE_BUILDS_WRITE_ACCESS_GH_TOKEN: ${{ secrets.WIRE_BUILDS_WRITE_ACCESS_GH_TOKEN }}
 
   maintenance_summary:
-    name: Write release track summary
+    name: Write release line summary
     runs-on: ubuntu-26.04
     if: ${{ always() }}
     needs:
@@ -629,6 +630,7 @@ jobs:
       REASON: ${{ inputs.reason }}
       SOURCE_COMMIT_SHA: ${{ needs.prepare_maintenance_branch.outputs.source_commit_sha || 'unavailable' }}
       SOURCE_PRODUCTION_TAG: ${{ needs.prepare_maintenance_branch.outputs.source_production_tag || 'unavailable' }}
+      # Keep the external Testiny lookup title unchanged.
       TESTINY_RUN_NAME: WebApp maintenance ${{ needs.prepare_maintenance_branch.outputs.application_version || 'unavailable' }}
       VALIDATION_RESULT: ${{ needs.validate_maintenance.result }}
       VALIDATION_URL: ${{ needs.validate_maintenance.outputs.precommit_url || 'unavailable' }}
@@ -649,12 +651,12 @@ jobs:
           fi
 
           {
-            echo '# WebApp release track summary'
+            echo '# WebApp release line summary'
             echo
-            echo "- Release track: ${MAINTENANCE_BRANCH}"
+            echo "- Release line: ${MAINTENANCE_BRANCH}"
             echo "- Source Production tag: ${SOURCE_PRODUCTION_TAG}"
             echo "- Source Production commit: ${SOURCE_COMMIT_SHA}"
-            echo "- Release track commit: ${MAINTENANCE_COMMIT_SHA}"
+            echo "- Release line commit: ${MAINTENANCE_COMMIT_SHA}"
             echo "- Release tag: ${MAINTENANCE_TAG} (${MAINTENANCE_TAG_ACTION})"
             echo "- Artifact: ${ARTIFACT_NAME}"
             echo "- Artifact version: ${ARTIFACT_VERSION}"
@@ -682,9 +684,9 @@ jobs:
 
             if [[ "${MAINTENANCE_TAG}" != 'not created' ]] && [[ "${DISTRIBUTION_JOB_RESULT}" != 'success' ]]; then
               if [[ -n "${WIRE_BUILDS_BRANCH}" ]]; then
-                echo "- Recovery: run Repair WebApp release track distribution for ${MAINTENANCE_TAG} and select ${WIRE_BUILDS_BRANCH}; it retrieves the validated artifact recorded by the tag."
+                echo "- Recovery: run Repair WebApp release line distribution for ${MAINTENANCE_TAG} and select ${WIRE_BUILDS_BRANCH}; it retrieves the validated artifact recorded by the tag."
               else
-                echo "- Recovery: run Repair WebApp release track distribution for ${MAINTENANCE_TAG}; it retrieves the validated artifact recorded by the tag."
+                echo "- Recovery: run Repair WebApp release line distribution for ${MAINTENANCE_TAG}; it retrieves the validated artifact recorded by the tag."
               fi
             fi
           } >> "$GITHUB_STEP_SUMMARY"

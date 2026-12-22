@@ -108,7 +108,7 @@ describe('releaseMetadata', () => {
 
     nodeAssert(actualMaintenanceLineKey.isErr);
 
-    expect(actualMaintenanceLineKey.error.message).toBe(`Invalid maintenance line key: ${invalidMaintenanceLineKey}`);
+    expect(actualMaintenanceLineKey.error.message).toBe(`Invalid release line key: ${invalidMaintenanceLineKey}`);
   });
 
   it('createMaintenanceBranchName() creates the maintenance branch name', () => {
@@ -139,7 +139,7 @@ describe('releaseMetadata', () => {
       nodeAssert(actualMaintenanceBranchName.isErr);
 
       expect(actualMaintenanceBranchName.error.message).toBe(
-        `Invalid maintenance branch name: ${invalidMaintenanceBranchName}`,
+        `Invalid legacy branch name: ${invalidMaintenanceBranchName}`,
       );
     },
   );
@@ -168,7 +168,7 @@ describe('releaseMetadata', () => {
 
     nodeAssert(actualMaintenanceTagName.isErr);
 
-    expect(actualMaintenanceTagName.error.message).toBe(`Invalid maintenance tag name: ${invalidMaintenanceTagName}`);
+    expect(actualMaintenanceTagName.error.message).toBe(`Invalid legacy tag name: ${invalidMaintenanceTagName}`);
   });
 
   it('createNextMaintenanceTagName() starts at maintenance.1 with an empty history', () => {
@@ -234,7 +234,7 @@ describe('releaseMetadata', () => {
     nodeAssert(actualSourceProductionTag.isErr);
 
     expect(actualSourceProductionTag.error.message).toBe(
-      'Source production tag v1.2.0 does not belong to maintenance line v1.1.0-airgap-a',
+      'Source production tag v1.2.0 does not belong to release line v1.1.0-airgap-a',
     );
   });
 
@@ -244,7 +244,7 @@ describe('releaseMetadata', () => {
     nodeAssert(actualSourceProductionTag.isErr);
 
     expect(actualSourceProductionTag.error.message).toBe(
-      'Source production tag v1.2.0 does not belong to maintenance line v1.1.0-airgap-a',
+      'Source production tag v1.2.0 does not belong to release line v1.1.0-airgap-a',
     );
   });
 

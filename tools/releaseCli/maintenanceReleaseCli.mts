@@ -128,7 +128,7 @@ function writeGitValidatedMaintenanceBranch(branchName: string): number {
 function createMaintenanceReleaseCommand(): Command {
   const command = new Command()
     .name('maintenanceReleaseCli')
-    .description('Validate maintenance release and distribution identity.')
+    .description('Validate release line and distribution identity.')
     .exitOverride();
 
   command
@@ -207,7 +207,7 @@ function createMaintenanceReleaseCommand(): Command {
       }
 
       if (releaseIdentityResult.value.kind !== 'maintenance') {
-        process.stderr.write(`Release tag ${optionValues.tagName} is not a maintenance release.\n`);
+        process.stderr.write(`Tag ${optionValues.tagName} does not belong to a release line.\n`);
         process.exitCode = 1;
 
         return;
@@ -266,7 +266,7 @@ function createMaintenanceReleaseCommand(): Command {
         return;
       }
 
-      process.stdout.write('Maintenance distribution identity verified.\n');
+      process.stdout.write('Release line distribution identity verified.\n');
       process.exitCode = 0;
     });
 
