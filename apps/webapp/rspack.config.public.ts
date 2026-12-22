@@ -23,7 +23,7 @@ import {isPlainObject} from '@sindresorhus/is';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-import rspackConfiguration from './rspack.config.mts';
+import rspackConfiguration from './rspack.config.ts';
 
 const configFilePath = fileURLToPath(import.meta.url);
 const configDirectoryPath = path.dirname(configFilePath);

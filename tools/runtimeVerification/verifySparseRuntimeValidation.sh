@@ -26,8 +26,8 @@ function copy_sparse_runtime_files() {
     "${repository_root}/.github/actions/verify-webapp-runtime/verify-webapp-runtime.sh" \
     "${sparse_fixture_directory}/.github/actions/verify-webapp-runtime/verify-webapp-runtime.sh"
   cp \
-    "${repository_root}/tools/runtimeVerification/validateRuntimeResponses.mts" \
-    "${sparse_fixture_directory}/tools/runtimeVerification/validateRuntimeResponses.mts"
+    "${repository_root}/tools/runtimeVerification/validateRuntimeResponsesCli.ts" \
+    "${sparse_fixture_directory}/tools/runtimeVerification/validateRuntimeResponsesCli.ts"
   cp \
     "${repository_root}/tools/runtimeVerification/validateRuntimeResponses.ts" \
     "${sparse_fixture_directory}/tools/runtimeVerification/validateRuntimeResponses.ts"

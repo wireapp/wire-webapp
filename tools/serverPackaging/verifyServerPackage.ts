@@ -23,7 +23,7 @@ import {mkdtempSync, readdirSync, readFileSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 
-import {verifyServerRuntime} from './verifyServerRuntime.mts';
+import {verifyServerRuntime} from './verifyServerRuntime.ts';
 
 async function main(): Promise<void> {
   const deploymentDirectory = mkdtempSync(join(tmpdir(), 'packaged-server-'));

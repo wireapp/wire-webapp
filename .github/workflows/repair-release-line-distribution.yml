@@ -95,11 +95,11 @@ jobs:
           fi
 
           maintenance_tag="${MAINTENANCE_TAG}"
-          application_version="$(node ./tools/releaseCli/maintenanceReleaseCli.mts application-version "${maintenance_tag}")"
+          application_version="$(node ./tools/releaseCli/maintenanceReleaseCli.ts application-version "${maintenance_tag}")"
           wire_builds_branch=''
 
           if [[ -n "${WIRE_BUILDS_BRANCH}" ]]; then
-            wire_builds_branch="$(node ./tools/releaseCli/maintenanceReleaseCli.mts validate-wire-builds-branch "${WIRE_BUILDS_BRANCH}")"
+            wire_builds_branch="$(node ./tools/releaseCli/maintenanceReleaseCli.ts validate-wire-builds-branch "${WIRE_BUILDS_BRANCH}")"
           fi
 
           git fetch --no-tags origin "refs/tags/${maintenance_tag}:refs/tags/${maintenance_tag}"
@@ -113,15 +113,15 @@ jobs:
           maintenance_tag_object_sha="$(git rev-parse --verify "refs/tags/${maintenance_tag}")"
           tag_annotation="$(git for-each-ref --format='%(contents)' "refs/tags/${maintenance_tag}")"
           release_track=''
-          if node ./tools/releaseCli/releaseMetadataCli.mts validate-maintenance-tag "${maintenance_tag}" >/dev/null 2>&1; then
+          if node ./tools/releaseCli/releaseMetadataCli.ts validate-maintenance-tag "${maintenance_tag}" >/dev/null 2>&1; then
             tag_source_workflow_run_id="$(awk -F': ' '$1 == "Source workflow run ID" { print substr($0, index($0, ": ") + 2); exit }' <<< "${tag_annotation}")"
             tag_validation_status="$(awk -F': ' '$1 == "Maintenance validation" { print substr($0, index($0, ": ") + 2); exit }' <<< "${tag_annotation}")"
             distribution_artifact_name="$(awk -F': ' '$1 == "Distribution artifact" { print substr($0, index($0, ": ") + 2); exit }' <<< "${tag_annotation}")"
             tag_source_production_tag="$(awk -F': ' '$1 == "Source Production tag" { print substr($0, index($0, ": ") + 2); exit }' <<< "${tag_annotation}")"
-            maintenance_line_key="$(node ./tools/releaseCli/maintenanceReleaseCli.mts maintenance-line-key "${maintenance_tag}")"
+            maintenance_line_key="$(node ./tools/releaseCli/maintenanceReleaseCli.ts maintenance-line-key "${maintenance_tag}")"
             source_production_tag="${tag_source_production_tag}"
           else
-            release_identity_json="$(node ./tools/releaseCli/maintenanceReleaseCli.mts \
+            release_identity_json="$(node ./tools/releaseCli/maintenanceReleaseCli.ts \
               classify-maintenance-tag \
               --tag-name "${maintenance_tag}" \
               --tag-object-sha "${maintenance_tag_object_sha}" \
@@ -140,7 +140,7 @@ jobs:
             exit 1
           fi
 
-          node ./tools/releaseCli/releaseMetadataCli.mts validate-maintenance-source "${maintenance_line_key}" "${source_production_tag}" >/dev/null
+          node ./tools/releaseCli/releaseMetadataCli.ts validate-maintenance-source "${maintenance_line_key}" "${source_production_tag}" >/dev/null
 
           if [[ ! "${tag_source_workflow_run_id}" =~ ^[0-9]+$ ]] ||
             [[ "${tag_validation_status}" != 'passed' ]]; then
@@ -148,7 +148,7 @@ jobs:
             exit 1
           fi
 
-          node ./tools/releaseCli/maintenanceReleaseCli.mts \
+          node ./tools/releaseCli/maintenanceReleaseCli.ts \
             validate-distribution-artifact-name \
             --distribution-artifact-name "${distribution_artifact_name}" \
             --maintenance-tag "${maintenance_tag}" >/dev/null

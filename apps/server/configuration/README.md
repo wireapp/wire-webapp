@@ -29,9 +29,9 @@ If `FEDERATION` is not set, `APP_BASE`, `BACKEND_REST`, and `BACKEND_WS` must re
 ### How configuration repositories are used
 
 - `apps/webapp/app-config/package.json` pins configuration repositories and versions.
-- `npx just configure-webapp` runs the repository tool in `tools/configuration/` using `apps/webapp/.copyconfigrc.mjs`.
+- `npx just configure-webapp` runs the repository tool in `tools/configuration/` using `apps/webapp/.copyconfigrc.js`.
 - That step copies repository content into `apps/webapp/resource/` and writes repo `.env.defaults` into workspace root `.env.defaults`.
-- Configuration selection order in `.copyconfigrc.mjs`:
+- Configuration selection order in `.copyconfigrc.js`:
   1. If `FORCED_CONFIG_URL` is set, that URL is used directly.
   2. Otherwise, if `DISTRIBUTION` is set (and not `wire`), it selects dependency key `wire-web-config-default-${DISTRIBUTION}`.
   3. Otherwise, if the current commit tag contains `staging` or `production`, it selects `master`.

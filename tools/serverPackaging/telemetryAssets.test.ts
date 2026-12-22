@@ -28,7 +28,7 @@ const workspaceDirectory = path.resolve(__dirname, '../..');
 const nativeCompilerPath = path.join(workspaceDirectory, 'node_modules/@typescript/native-compiler/bin/tsc');
 const upstreamSdkPath = path.join(workspaceDirectory, 'node_modules/countly-sdk-web/lib/countly.min.js');
 const telemetryModuleUrl = pathToFileURL(
-  path.join(workspaceDirectory, 'tools/serverPackaging/telemetryAssets.mts'),
+  path.join(workspaceDirectory, 'tools/serverPackaging/telemetryAssets.ts'),
 ).href;
 
 describe('standalone telemetry SDK', () => {
@@ -88,7 +88,7 @@ describe('standalone telemetry SDK', () => {
 
   it('copies server assets from the script location when invoked outside the repository', () => {
     const serverOutputDirectory = mkdtempSync(path.join(tmpdir(), 'server-native-esm-assets-'));
-    const assetCopyScriptPath = path.join(workspaceDirectory, 'apps/server/bin/copyServerAssets.mts');
+    const assetCopyScriptPath = path.join(workspaceDirectory, 'apps/server/bin/copyServerAssets.ts');
 
     try {
       execFileSync(process.execPath, [assetCopyScriptPath, '--bundle'], {

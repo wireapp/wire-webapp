@@ -650,6 +650,44 @@ describe('maintenance distribution workflow boundaries', () => {
     expect(releaseE2E.with.sourceCompatibilityIdentity).toBe('${{ needs.build_artifact.outputs.release_branch }}');
   });
 
+  it('uses workflow-owned tools to tag a continued release commit by its reserved SHA', () => {
+    const workflowDocument = load(
+      readFileSync(path.join(process.cwd(), '.github/workflows/release-webapp.yml'), 'utf8'),
+    );
+    nodeAssert(isPlainObject(workflowDocument));
+    nodeAssert(isPlainObject(workflowDocument.jobs));
+    const createBetaTagJob = workflowDocument.jobs.create_beta_tag;
+    nodeAssert(isPlainObject(createBetaTagJob));
+    nodeAssert(isNonEmptyArray(createBetaTagJob.steps));
+
+    const workflowToolsCheckout = findWorkflowStepByName(
+      createBetaTagJob.steps,
+      'Checkout workflow-owned release tools',
+    );
+    const betaTagCreation = findWorkflowStepByName(createBetaTagJob.steps, 'Create and push Beta tag');
+    nodeAssert(isDefined(workflowToolsCheckout));
+    nodeAssert(isDefined(betaTagCreation));
+    nodeAssert(isPlainObject(workflowToolsCheckout.with));
+    nodeAssert(isNonEmptyString(betaTagCreation.run));
+    expect(workflowToolsCheckout.with.ref).toBe('${{ github.sha }}');
+    expect(betaTagCreation.env).toMatchObject({
+      RELEASE_COMMIT_SHA: '${{ needs.build_artifact.outputs.release_commit_sha }}',
+    });
+    expect(betaTagCreation.run).toContain(
+      'run_authenticated_git fetch --no-tags --depth=1 origin "$RELEASE_COMMIT_SHA"',
+    );
+    expect(
+      betaTagCreation.run.indexOf('run_authenticated_git fetch --no-tags --depth=1 origin "$RELEASE_COMMIT_SHA"'),
+    ).toBeLessThan(
+      betaTagCreation.run.indexOf(
+        'git tag --annotate "$beta_tag_name" --message "Release $beta_tag_name" "$RELEASE_COMMIT_SHA"',
+      ),
+    );
+    expect(betaTagCreation.run).toContain(
+      'git tag --annotate "$beta_tag_name" --message "Release $beta_tag_name" "$RELEASE_COMMIT_SHA"',
+    );
+  });
+
   it('keeps the main source build entry point on the npm and Just process', () => {
     const buildScriptPath = path.join(process.cwd(), 'tools/maintenance/build.sh');
     const maintenanceBuildScript = readFileSync(buildScriptPath, 'utf8');

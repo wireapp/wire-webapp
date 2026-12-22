@@ -42,18 +42,18 @@ type RunNativeCommandInDirectoryOptions = {
   readonly workingDirectoryPath: string;
 };
 
-const releaseMetadataEntrypointPath = join(process.cwd(), 'tools/releaseCli/releaseMetadataCli.mts');
-const productionDistributionEntrypointPath = join(process.cwd(), 'tools/releaseCli/productionDistributionCli.mts');
-const releaseAppearanceEntrypointPath = join(process.cwd(), 'tools/releaseCli/releaseAppearanceCommand.mts');
-const previewNextBetaEntrypointPath = join(process.cwd(), 'tools/releaseCli/previewNextBetaCommand.mts');
+const releaseMetadataEntrypointPath = join(process.cwd(), 'tools/releaseCli/releaseMetadataCli.ts');
+const productionDistributionEntrypointPath = join(process.cwd(), 'tools/releaseCli/productionDistributionCli.ts');
+const releaseAppearanceEntrypointPath = join(process.cwd(), 'tools/releaseCli/releaseAppearanceCommand.ts');
+const previewNextBetaEntrypointPath = join(process.cwd(), 'tools/releaseCli/previewNextBetaCommand.ts');
 const webAppVersionSynchronizationEntrypointPath = join(
   process.cwd(),
-  'tools/releaseCli/webappVersionSynchronization.mts',
+  'tools/releaseCli/webappVersionSynchronization.ts',
 );
-const webAppReleaseEntrypointPath = join(process.cwd(), 'tools/releaseCli/webappRelease.mts');
+const webAppReleaseEntrypointPath = join(process.cwd(), 'tools/releaseCli/webappRelease.ts');
 const ensureProductionGitHubReleaseEntrypointPath = join(
   process.cwd(),
-  'tools/releaseCli/ensureProductionGitHubRelease.mts',
+  'tools/releaseCli/ensureProductionGitHubRelease.ts',
 );
 
 function runNativeCommand(entrypointPath: string, commandLineArguments: readonly string[]): NativeCommandResult {

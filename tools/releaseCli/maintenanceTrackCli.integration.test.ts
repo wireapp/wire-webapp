@@ -56,7 +56,7 @@ describe('Wire release track CLI', () => {
           const result = spawnSync(
             process.execPath,
             [
-              resolve('tools/releaseCli/maintenanceTrackCli.mts'),
+              resolve('tools/releaseCli/maintenanceTrackCli.ts'),
               'validate',
               'release/1.2',
               version,

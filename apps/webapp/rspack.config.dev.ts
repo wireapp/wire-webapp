@@ -22,7 +22,7 @@ import {isPlainObject} from '@sindresorhus/is';
 
 import {fileURLToPath} from 'node:url';
 
-import {createRspackConfiguration} from './rspack.config.mts';
+import {createRspackConfiguration} from './rspack.config.ts';
 
 const rspackConfiguration = createRspackConfiguration('development');
 const developmentCache = rspackConfiguration.cache;

@@ -253,8 +253,8 @@ describe('maintenance distribution repair validation', () => {
       const recoveryWorkflowValidation = readMaintenanceRecoveryValidationScript(
         path.join(process.cwd(), '.github/workflows/repair-release-line-distribution.yml'),
       )
-        .replaceAll('node ./tools/releaseCli/maintenanceReleaseCli.mts', 'node "${MAINTENANCE_RELEASE_CLI}"')
-        .replaceAll('node ./tools/releaseCli/releaseMetadataCli.mts', 'node "${RELEASE_METADATA_CLI}"');
+        .replaceAll('node ./tools/releaseCli/maintenanceReleaseCli.ts', 'node "${MAINTENANCE_RELEASE_CLI}"')
+        .replaceAll('node ./tools/releaseCli/releaseMetadataCli.ts', 'node "${RELEASE_METADATA_CLI}"');
       const validatorScriptPath = path.join(
         process.cwd(),
         'tools/maintenanceRelease/validateMaintenanceDistribution.sh',
@@ -267,8 +267,8 @@ describe('maintenance distribution repair validation', () => {
           MAINTENANCE_TAG: fixtureOptions.maintenanceTag,
           REASON: 'Exercise temporary maintenance distribution recovery',
           WIRE_BUILDS_BRANCH: '',
-          MAINTENANCE_RELEASE_CLI: path.resolve('tools/releaseCli/maintenanceReleaseCli.mts'),
-          RELEASE_METADATA_CLI: path.resolve('tools/releaseCli/releaseMetadataCli.mts'),
+          MAINTENANCE_RELEASE_CLI: path.resolve('tools/releaseCli/maintenanceReleaseCli.ts'),
+          RELEASE_METADATA_CLI: path.resolve('tools/releaseCli/releaseMetadataCli.ts'),
           GITHUB_OUTPUT: fixture.githubOutputPath,
           GITHUB_STEP_SUMMARY: fixture.githubStepSummaryPath,
         },

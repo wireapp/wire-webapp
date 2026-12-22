@@ -17,7 +17,7 @@
  *
  */
 
-import {runWebAppVersionSynchronizationCommand} from './webappVersionSynchronization.mts';
+import {runWebAppVersionSynchronizationCommand} from './webappVersionSynchronization.ts';
 import {describe, expect, it} from 'vitest';
 
 describe('WebApp version synchronization Production eligibility', () => {

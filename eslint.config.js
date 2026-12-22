@@ -73,10 +73,10 @@ const existingRuleFileIgnores = [
   'apps/webapp/*.config.*',
   '!apps/webapp/playwright.config.ts',
   '!apps/webapp/playwright.rspack.config.ts',
-  '!apps/webapp/rspack.config.mts',
-  '!apps/webapp/rspack.config.dev.mts',
-  '!apps/webapp/rspack.config.public.mts',
-  '!apps/server/rspack.config.mts',
+  '!apps/webapp/rspack.config.ts',
+  '!apps/webapp/rspack.config.dev.ts',
+  '!apps/webapp/rspack.config.public.ts',
+  '!apps/server/rspack.config.ts',
   '!apps/server/configuration/client.config.ts',
   '!apps/server/configuration/server.config.ts',
   '!**/*.config.test.*',
@@ -103,10 +103,10 @@ const productionFileIgnorePatterns = [
   '**/setupTests.*',
   '**/*.test.*',
   '**/*.spec.*',
-  'apps/webapp/.copyconfigrc.mjs',
+  'apps/webapp/.copyconfigrc.js',
   'apps/webapp/playwright.config.ts',
   'apps/webapp/playwright.rspack.config.ts',
-  'apps/webapp/rspack.config*.mts',
+  'apps/webapp/rspack.config*.ts',
   'apps/server/configuration/client.config.ts',
   'apps/server/configuration/server.config.ts',
   'apps/webapp/src/script/uiKit/emotion.d.ts',
@@ -437,66 +437,7 @@ const productionConfigs = [
     },
   },
   {
-    files: ['**/*.mts'],
-    languageOptions: {
-      parser: tsParser,
-      parserOptions: {
-        projectService: true,
-        tsconfigRootDir: repositoryRootDirectory,
-        ecmaVersion: 'latest',
-        sourceType: 'module',
-      },
-      globals: {
-        ...runtimeGlobals,
-        NodeJS: 'readonly',
-      },
-    },
-  },
-  {
-    files: ['apps/server/rspack.config.mts'],
-    languageOptions: {
-      parser: tsParser,
-      parserOptions: {
-        project: './apps/server/tsconfig.rspack.json',
-        projectService: false,
-        tsconfigRootDir: repositoryRootDirectory,
-        sourceType: 'module',
-      },
-      globals: runtimeGlobals,
-    },
-    rules: {'import/no-default-export': 'off'},
-  },
-  {
-    files: [
-      'apps/webapp/rspack.config.mts',
-      'apps/webapp/rspack.config.dev.mts',
-      'apps/webapp/rspack.config.public.mts',
-    ],
-    languageOptions: {
-      parser: tsParser,
-      parserOptions: {
-        project: './apps/webapp/tsconfig.rspack.json',
-        projectService: false,
-        tsconfigRootDir: repositoryRootDirectory,
-        ecmaVersion: 'latest',
-        sourceType: 'module',
-      },
-      globals: {
-        ...runtimeGlobals,
-        NodeJS: 'readonly',
-      },
-    },
-    rules: {
-      // Rspack's config loader requires default exports for these configuration files.
-      'import/no-default-export': 'off',
-    },
-  },
-  {
-    files: [
-      '**/*.{ts,tsx}',
-      'tools/releaseCli/webappVersionSynchronization.mts',
-      'tools/releaseCli/pullRequestSemverPolicy.mts',
-    ],
+    files: ['**/*.{ts,tsx}'],
     languageOptions: {
       parser: tsParser,
       parserOptions: {
@@ -634,15 +575,6 @@ const productionConfigs = [
     },
   },
   {
-    files: ['tools/releaseCli/**/*.mts'],
-    languageOptions: {
-      parserOptions: {
-        project: './tsconfig.release-cli.json',
-        projectService: false,
-      },
-    },
-  },
-  {
     files: ['tools/releaseCli/**/*.ts'],
     languageOptions: {
       parserOptions: {
@@ -653,11 +585,11 @@ const productionConfigs = [
   },
   {
     files: [
-      'tools/buildArtifact/**/*.mts',
-      'tools/configuration/**/*.mts',
-      'tools/dockerPublication/**/*.mts',
-      'tools/runtimeVerification/**/*.mts',
-      'tools/serverPackaging/**/*.mts',
+      'tools/buildArtifact/**/*.ts',
+      'tools/configuration/**/*.ts',
+      'tools/dockerPublication/**/*.ts',
+      'tools/runtimeVerification/**/*.ts',
+      'tools/serverPackaging/**/*.ts',
     ],
     languageOptions: {
       parserOptions: {
@@ -797,7 +729,6 @@ const testTypeScriptFilePatterns = [
   'apps/**/*.spec.*.ts',
   'apps/**/setupTests.ts',
   'tools/**/*.test.ts',
-  'tools/**/*.test.mts',
 ];
 
 const testTsxFilePatterns = testTypeScriptFilePatterns.map(filePattern => filePattern.replaceAll('.ts', '.tsx'));
@@ -919,6 +850,20 @@ const config = [
   },
   ...productionConfigs,
   {
+    files: ['apps/server/rspack.config.ts'],
+    languageOptions: {
+      parser: tsParser,
+      parserOptions: {
+        project: './apps/server/tsconfig.rspack.json',
+        projectService: false,
+        tsconfigRootDir: repositoryRootDirectory,
+        sourceType: 'module',
+      },
+      globals: runtimeGlobals,
+    },
+    rules: {'import/no-default-export': 'off'},
+  },
+  {
     files: ['apps/webapp/playwright.config.ts', 'apps/webapp/playwright.rspack.config.ts'],
     languageOptions: {
       parser: tsParser,
@@ -936,11 +881,7 @@ const config = [
     },
   },
   {
-    files: [
-      'apps/webapp/rspack.config.mts',
-      'apps/webapp/rspack.config.dev.mts',
-      'apps/webapp/rspack.config.public.mts',
-    ],
+    files: ['apps/webapp/rspack.config.ts', 'apps/webapp/rspack.config.dev.ts', 'apps/webapp/rspack.config.public.ts'],
     languageOptions: {
       parser: tsParser,
       parserOptions: {

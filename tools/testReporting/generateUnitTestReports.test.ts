@@ -94,7 +94,7 @@ describe('generate-unit-test-reports', (): void => {
 
     expect(actualDiscoveryCommand).toEqual({
       command: 'npx',
-      commandArguments: ['vitest', 'list', '--config', './vitest.config.mts', '--filesOnly', '--json'],
+      commandArguments: ['vitest', 'list', '--config', './vitest.config.ts', '--filesOnly', '--json'],
     });
     expect(actualTestCommand).toEqual({
       command: 'npx',

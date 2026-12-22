@@ -13,6 +13,6 @@
     "incremental": true,
     "tsBuildInfoFile": "target/buildcache/release-cli-type-check.tsbuildinfo"
   },
-  "include": ["tools/releaseCli/**/*.mts", "tools/releaseCli/**/*.ts"],
+  "include": ["tools/releaseCli/**/*.ts"],
   "exclude": ["node_modules", "dist", "tmp"]
 }

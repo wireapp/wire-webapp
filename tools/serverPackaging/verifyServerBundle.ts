@@ -24,7 +24,7 @@ import {readFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 
 import {validateServerBundleStatistics} from './validateServerBundleStatistics.ts';
-import {verifyServerRuntime} from './verifyServerRuntime.mts';
+import {verifyServerRuntime} from './verifyServerRuntime.ts';
 
 async function main(): Promise<void> {
   try {

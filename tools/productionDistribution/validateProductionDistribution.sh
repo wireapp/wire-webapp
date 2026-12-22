@@ -9,7 +9,7 @@ set -euo pipefail
 
 script_directory="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-node "${script_directory}/../releaseCli/releaseMetadataCli.mts" validate-webapp-production-tag "${PRODUCTION_TAG}" >/dev/null
+node "${script_directory}/../releaseCli/releaseMetadataCli.ts" validate-webapp-production-tag "${PRODUCTION_TAG}" >/dev/null
 
 git ls-remote --exit-code --tags origin "refs/tags/${PRODUCTION_TAG}" >/dev/null
 git fetch --no-tags origin "refs/tags/${PRODUCTION_TAG}:refs/tags/${PRODUCTION_TAG}"
@@ -19,7 +19,7 @@ if [[ "$(git cat-file -t "refs/tags/${PRODUCTION_TAG}")" != 'tag' ]]; then
   exit 1
 fi
 
-production_tag_commit_sha="$(node "${script_directory}/../releaseCli/releaseMetadataCli.mts" validate-hosted-production-tag "${PRODUCTION_TAG}")"
+production_tag_commit_sha="$(node "${script_directory}/../releaseCli/releaseMetadataCli.ts" validate-hosted-production-tag "${PRODUCTION_TAG}")"
 manifest_path="${DISTRIBUTION_CONTEXT_PATH}/distribution-manifest.json"
 
 validation_options=(

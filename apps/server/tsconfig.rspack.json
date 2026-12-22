@@ -6,5 +6,5 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["rspack.config.mts"]
+  "include": ["rspack.config.ts"]
 }

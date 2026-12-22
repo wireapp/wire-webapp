@@ -24,7 +24,7 @@ import dotenv from 'dotenv';
 
 import appPackage from './app-config/package.json' with {type: 'json'};
 import rootPackage from '../../package.json' with {type: 'json'};
-import {selectConfiguration} from './bin/configurationSelection.mjs';
+import {selectConfiguration} from './bin/configurationSelection.js';
 
 const rootDirectory = path.resolve(import.meta.dirname, '../..');
 

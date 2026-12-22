@@ -18,11 +18,11 @@ archive_path="${DISTRIBUTION_ARTIFACT_PATH}/maintenance-docker-context.tar.gz"
 manifest_path="${DISTRIBUTION_ARTIFACT_PATH}/distribution-manifest.json"
 tag_ref="refs/tags/${MAINTENANCE_TAG}"
 
-validated_application_version="$(node "${workflow_source_directory}/tools/releaseCli/maintenanceReleaseCli.mts" \
+validated_application_version="$(node "${workflow_source_directory}/tools/releaseCli/maintenanceReleaseCli.ts" \
   application-version "${MAINTENANCE_TAG}")"
 
 legacy_maintenance_tag='false'
-if node "${workflow_source_directory}/tools/releaseCli/releaseMetadataCli.mts" \
+if node "${workflow_source_directory}/tools/releaseCli/releaseMetadataCli.ts" \
   validate-maintenance-tag "${MAINTENANCE_TAG}" >/dev/null 2>&1; then
   legacy_maintenance_tag='true'
 fi
@@ -32,7 +32,7 @@ if [[ "${validated_application_version}" != "${EXPECTED_APPLICATION_VERSION}" ]]
   exit 1
 fi
 
-node "${workflow_source_directory}/tools/releaseCli/releaseMetadataCli.mts" \
+node "${workflow_source_directory}/tools/releaseCli/releaseMetadataCli.ts" \
   validate-maintenance-source "${MAINTENANCE_LINE_KEY}" "${SOURCE_PRODUCTION_TAG}" >/dev/null
 
 if [[ "$(git cat-file -t "${tag_ref}")" != 'tag' ]]; then
@@ -59,7 +59,7 @@ if [[ "${legacy_maintenance_tag}" == 'true' ]]; then
   tag_validation_status="$(awk -F': ' '$1 == "Maintenance validation" { print substr($0, index($0, ": ") + 2); exit }' <<< "${tag_annotation}")"
   tag_source_production_tag="$(awk -F': ' '$1 == "Source Production tag" { print substr($0, index($0, ": ") + 2); exit }' <<< "${tag_annotation}")"
 else
-  release_identity_json="$(node "${workflow_source_directory}/tools/releaseCli/maintenanceReleaseCli.mts" \
+  release_identity_json="$(node "${workflow_source_directory}/tools/releaseCli/maintenanceReleaseCli.ts" \
     classify-maintenance-tag \
     --tag-name "${MAINTENANCE_TAG}" \
     --tag-object-sha "${maintenance_tag_object_sha}" \
@@ -92,12 +92,12 @@ if [[ "${legacy_maintenance_tag}" == 'false' ]]; then
   fi
 fi
 
-node "${workflow_source_directory}/tools/releaseCli/maintenanceReleaseCli.mts" \
+node "${workflow_source_directory}/tools/releaseCli/maintenanceReleaseCli.ts" \
   validate-distribution-artifact-name \
   --distribution-artifact-name "${tag_distribution_artifact_name}" \
   --maintenance-tag "${MAINTENANCE_TAG}" >/dev/null
 
-node "${workflow_source_directory}/tools/releaseCli/releaseMetadataCli.mts" \
+node "${workflow_source_directory}/tools/releaseCli/releaseMetadataCli.ts" \
   validate-maintenance-source "${MAINTENANCE_LINE_KEY}" "${tag_source_production_tag}" >/dev/null
 
 if [[ ! -f "${archive_path}" ]] || [[ ! -f "${manifest_path}" ]]; then
@@ -122,7 +122,7 @@ if [[ "${actual_ebs_artifact_checksum}" != "${tag_ebs_artifact_checksum}" ]]; th
   exit 1
 fi
 
-node "${workflow_source_directory}/tools/releaseCli/maintenanceReleaseCli.mts" \
+node "${workflow_source_directory}/tools/releaseCli/maintenanceReleaseCli.ts" \
   validate-distribution \
   --manifest-path "${manifest_path}" \
   --artifact-metadata-path "${DISTRIBUTION_CONTEXT_PATH}/apps/server/dist/version.json" \

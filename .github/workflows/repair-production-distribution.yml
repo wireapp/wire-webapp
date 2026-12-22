@@ -82,7 +82,7 @@ jobs:
             exit 1
           fi
 
-          node ./tools/releaseCli/releaseMetadataCli.mts validate-webapp-production-tag "${PRODUCTION_TAG}" >/dev/null
+          node ./tools/releaseCli/releaseMetadataCli.ts validate-webapp-production-tag "${PRODUCTION_TAG}" >/dev/null
 
           git ls-remote --exit-code --tags origin "refs/tags/${PRODUCTION_TAG}" >/dev/null
           git fetch --no-tags origin "refs/tags/${PRODUCTION_TAG}:refs/tags/${PRODUCTION_TAG}"
@@ -92,7 +92,7 @@ jobs:
             exit 1
           fi
 
-          expected_commit_sha="$(node ./tools/releaseCli/releaseMetadataCli.mts validate-hosted-production-tag "${PRODUCTION_TAG}")"
+          expected_commit_sha="$(node ./tools/releaseCli/releaseMetadataCli.ts validate-hosted-production-tag "${PRODUCTION_TAG}")"
           {
             echo "production_tag=${PRODUCTION_TAG}"
             echo "expected_commit_sha=${expected_commit_sha}"
