@@ -33,6 +33,7 @@ import {
   pendingOnboardingStatusFeatureToggleName,
   sendCallLogsFeatureToggleName,
   pendingOfflineMessagesFeatureToggleName,
+  minimizeSelfViewFeatureToggleName,
   connectionQualityFeatureToggleName,
   startupFeatureToggleNames,
   forTestsOnlyFeatureToggleName,
@@ -52,6 +53,7 @@ const featureToggleNamesWithDedicatedExistenceTests = [
   pendingOnboardingStatusFeatureToggleName,
   sendCallLogsFeatureToggleName,
   pendingOfflineMessagesFeatureToggleName,
+  minimizeSelfViewFeatureToggleName,
   connectionQualityFeatureToggleName,
 ] as const;
 
@@ -141,6 +143,17 @@ describe('startupFeatureToggles', function () {
 
     expect(startupFeatureToggles.isFeatureToggleEnabled(applockRefactoredFeatureToggleName)).toBe(false);
     expect(startupFeatureToggles.enabledFeatureToggleNames).toEqual([]);
+  });
+
+  it('keeps self-view minimization disabled by default and enables it via the startup URL', () => {
+    const disabled = createStartupFeatureTogglesFromLocationSearch('');
+    expect(disabled.isFeatureToggleEnabled(minimizeSelfViewFeatureToggleName)).toBe(false);
+
+    const enabled = createStartupFeatureTogglesFromLocationSearch(
+      `?${startupFeatureToggleQueryParameterName}=${minimizeSelfViewFeatureToggleName}`,
+    );
+    expect(enabled.isFeatureToggleEnabled(minimizeSelfViewFeatureToggleName)).toBe(true);
+    expect(enabled.enabledFeatureToggleNames).toEqual([minimizeSelfViewFeatureToggleName]);
   });
 
   it('keeps sending call logs disabled by default and enables it through developer settings', () => {
@@ -297,6 +310,7 @@ describe('startupFeatureToggles', function () {
       pendingOnboardingStatusFeatureToggleName,
       sendCallLogsFeatureToggleName,
       pendingOfflineMessagesFeatureToggleName,
+      minimizeSelfViewFeatureToggleName,
       connectionQualityFeatureToggleName,
     ]);
   });

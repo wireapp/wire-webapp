@@ -29,6 +29,7 @@ export const pendingOnboardingStatusFeatureToggleName = 'pending-onboarding-stat
 
 export const sendCallLogsFeatureToggleName = 'send-call-logs';
 export const pendingOfflineMessagesFeatureToggleName = 'pending-offline-messages';
+export const minimizeSelfViewFeatureToggleName = 'minimize-self-view';
 export const connectionQualityFeatureToggleName = 'connection-quality';
 
 export const startupFeatureToggleRegistry = [
@@ -43,6 +44,7 @@ export const startupFeatureToggleRegistry = [
   {name: pendingOnboardingStatusFeatureToggleName, previewDefaultEnabled: true},
   {name: sendCallLogsFeatureToggleName, previewDefaultEnabled: false},
   {name: pendingOfflineMessagesFeatureToggleName, previewDefaultEnabled: false},
+  {name: minimizeSelfViewFeatureToggleName, previewDefaultEnabled: false},
   {name: connectionQualityFeatureToggleName, previewDefaultEnabled: false},
 ] as const;
 
@@ -73,3 +75,28 @@ export function selectPreviewDefaultEnabledStartupFeatureToggleNames(
 
 export const previewDefaultEnabledStartupFeatureToggleNames: readonly StartupFeatureToggleName[] =
   selectPreviewDefaultEnabledStartupFeatureToggleNames(startupFeatureToggleRegistry);
+
+// Matches EDGE_WEBAPP_URL in .github/workflows/publish-main.yml; APP_BASE is the runtime identity source.
+const WIRE_EDGE_APP_BASE_ORIGIN = 'https://wire-webapp-edge.wire.com';
+
+export function selectDefaultEnabledStartupFeatureToggleNames(options: {
+  readonly appBaseUrl: string;
+  readonly defaultEnabledFeatureToggleNames: readonly StartupFeatureToggleName[];
+}): readonly StartupFeatureToggleName[] {
+  const {appBaseUrl, defaultEnabledFeatureToggleNames} = options;
+  let appBaseOrigin: string;
+
+  try {
+    appBaseOrigin = new URL(appBaseUrl).origin;
+  } catch {
+    return defaultEnabledFeatureToggleNames;
+  }
+
+  if (appBaseOrigin !== WIRE_EDGE_APP_BASE_ORIGIN) {
+    return defaultEnabledFeatureToggleNames;
+  }
+
+  return defaultEnabledFeatureToggleNames.includes(minimizeSelfViewFeatureToggleName)
+    ? defaultEnabledFeatureToggleNames
+    : [...defaultEnabledFeatureToggleNames, minimizeSelfViewFeatureToggleName];
+}
