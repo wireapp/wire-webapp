@@ -22,6 +22,7 @@ import {match} from 'ts-pattern';
 
 import {
   hasExpectedWireBuildsWebappFields,
+  nextDevelopmentHelmChartVersion,
   selectHelmChartVersion,
   validateProductionDistributionManifest,
 } from './productionDistribution.ts';
@@ -46,7 +47,14 @@ type ValidateManifestCommand = {
 type SelectHelmChartCommand = {
   readonly kind: 'select-helm-chart';
   readonly chartsPath: string;
+  readonly releaseVersion: string;
   readonly imageTag: string;
+};
+
+type NextDevelopmentHelmChartVersionCommand = {
+  readonly kind: 'next-development-helm-chart-version';
+  readonly chartsPath: string;
+  readonly sourceChartVersion: string;
 };
 
 type WireBuildsFieldsMatchCommand = {
@@ -59,7 +67,10 @@ type WireBuildsFieldsMatchCommand = {
 };
 
 export type ProductionDistributionCommand =
-  ValidateManifestCommand | SelectHelmChartCommand | WireBuildsFieldsMatchCommand;
+  | ValidateManifestCommand
+  | SelectHelmChartCommand
+  | NextDevelopmentHelmChartVersionCommand
+  | WireBuildsFieldsMatchCommand;
 
 function parseJson(jsonText: string): unknown {
   try {
@@ -101,6 +112,20 @@ function readPublishedHelmCharts(value: unknown): readonly PublishedHelmChart[] 
   });
 }
 
+function readPublishedHelmChartVersions(value: unknown): readonly string[] {
+  if (!isArray(value)) {
+    throw new Error('Published Helm chart search results must be an array.');
+  }
+
+  return value.map((publishedChart, chartIndex) => {
+    if (!isPlainObject(publishedChart) || !isNonEmptyString(publishedChart.version)) {
+      throw new Error(`Published Helm chart at index ${chartIndex} has invalid version metadata.`);
+    }
+
+    return publishedChart.version;
+  });
+}
+
 export function executeProductionDistributionCommand(
   command: ProductionDistributionCommand,
   dependencies: ProductionDistributionCommandDependencies,
@@ -126,17 +151,43 @@ export function executeProductionDistributionCommand(
       const publishedCharts = readPublishedHelmCharts(
         parseJson(dependencies.readFile(selectHelmChartCommand.chartsPath)),
       );
-      const selectionResult = selectHelmChartVersion(publishedCharts, selectHelmChartCommand.imageTag);
+      const selectionResult = selectHelmChartVersion({
+        publishedCharts,
+        applicationVersion: selectHelmChartCommand.releaseVersion,
+        immutableImageTag: selectHelmChartCommand.imageTag,
+      });
 
       if (selectionResult.isErr) {
         throw selectionResult.error;
       }
 
       if (selectionResult.value.kind === 'reuse') {
-        dependencies.writeOutput(`reuse:${selectionResult.value.version}`);
+        const archiveDigestSuffix =
+          selectionResult.value.expectedArchiveSha256 === undefined
+            ? ''
+            : `:${selectionResult.value.expectedArchiveSha256}`;
+
+        dependencies.writeOutput(`reuse:${selectionResult.value.version}${archiveDigestSuffix}`);
       } else {
-        dependencies.writeOutput('publish');
+        dependencies.writeOutput(`publish:${selectionResult.value.version}`);
       }
+
+      return 0;
+    })
+    .with({kind: 'next-development-helm-chart-version'}, nextDevelopmentHelmChartVersionCommand => {
+      const publishedChartVersions = readPublishedHelmChartVersions(
+        parseJson(dependencies.readFile(nextDevelopmentHelmChartVersionCommand.chartsPath)),
+      );
+      const nextChartVersionResult = nextDevelopmentHelmChartVersion({
+        publishedChartVersions,
+        sourceChartVersion: nextDevelopmentHelmChartVersionCommand.sourceChartVersion,
+      });
+
+      if (nextChartVersionResult.isErr) {
+        throw nextChartVersionResult.error;
+      }
+
+      dependencies.writeOutput(nextChartVersionResult.value);
 
       return 0;
     })

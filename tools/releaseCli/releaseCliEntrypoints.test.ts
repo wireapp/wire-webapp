@@ -269,12 +269,14 @@ describe('production distribution CLI entrypoint', () => {
         'select-helm-chart',
         '--charts-path',
         chartsPath,
+        '--release-version',
+        '1.2.3',
         '--image-tag',
-        'dev-test-image',
+        'v1.2.3-v0.34.9-0-1234567',
       ]);
 
       expect(actualResult.exitCode).toBe(0);
-      expect(actualResult.standardOutput).toBe('publish\n');
+      expect(actualResult.standardOutput).toBe('publish:1.2.3\n');
     } finally {
       rmSync(temporaryDirectoryPath, {force: true, recursive: true});
     }
@@ -287,14 +289,16 @@ describe('production distribution CLI entrypoint', () => {
       const chartsPath = writeJsonFile({
         directoryPath: temporaryDirectoryPath,
         fileName: 'charts.json',
-        value: [{version: '1.2.3', app_version: 'dev-test-image'}],
+        value: [{version: '1.2.3', app_version: 'v1.2.3-v0.34.9-0-1234567'}],
       });
       const actualResult = runNativeCommand(productionDistributionEntrypointPath, [
         'select-helm-chart',
         '--charts-path',
         chartsPath,
+        '--release-version',
+        '1.2.3',
         '--image-tag',
-        'dev-test-image',
+        'v1.2.3-v0.34.9-0-1234567',
       ]);
 
       expect(actualResult.exitCode).toBe(0);
@@ -342,6 +346,8 @@ describe('production distribution CLI entrypoint', () => {
       'select-helm-chart',
       '--charts-path',
       '/dev/null',
+      '--release-version',
+      '1.2.3',
       '--image-tag',
       'dev-test-image',
       '--unknown-option',
@@ -354,8 +360,10 @@ describe('production distribution CLI entrypoint', () => {
   it('rejects missing required options with a non-zero exit code', () => {
     const actualResult = runNativeCommand(productionDistributionEntrypointPath, [
       'select-helm-chart',
+      '--release-version',
+      '1.2.3',
       '--image-tag',
-      'dev-test-image',
+      'v1.2.3-v0.34.9-0-1234567',
     ]);
 
     expect(actualResult.exitCode).toBe(1);

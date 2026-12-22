@@ -14,12 +14,22 @@ helm repo update
 
 published_charts_path="${RUNNER_TEMP}/published-development-webapp-charts.json"
 helm search repo "${CHART_REPOSITORY_NAME}/webapp" --devel --versions --output json |
-  jq '[.[] | select(.version | contains("-pre."))]' > "${published_charts_path}"
+  jq '[.[] | select(.version | test("^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)-pre\\.(0|[1-9][0-9]*)$"))]' > "${published_charts_path}"
 
-helm_action="$(
-  "${script_directory}/../productionDistribution/runProductionDistributionCli.sh" \
-    select-helm-chart --charts-path "${published_charts_path}" --image-tag "${DOCKER_IMAGE_TAG}"
-)"
+matching_chart_versions="$(jq --raw-output --arg image_tag "${DOCKER_IMAGE_TAG}" \
+  '[.[] | select(.app_version == $image_tag) | .version] | join("\\n")' "${published_charts_path}")"
+matching_chart_count="$(jq --arg image_tag "${DOCKER_IMAGE_TAG}" \
+  '[.[] | select(.app_version == $image_tag)] | length' "${published_charts_path}")"
+
+if [[ "${matching_chart_count}" -gt 1 ]]; then
+  echo "More than one development Helm chart matches image tag ${DOCKER_IMAGE_TAG}." >&2
+  exit 1
+fi
+
+helm_action='publish'
+if [[ "${matching_chart_count}" == '1' ]]; then
+  helm_action="reuse:${matching_chart_versions}"
+fi
 
 case "${helm_action}" in
   reuse:*)
@@ -27,7 +37,7 @@ case "${helm_action}" in
     echo "Reusing existing matching prerelease Helm chart version ${chart_version}."
     ;;
   publish)
-    chart_version="$("${script_directory}/chartNextVersion.sh" prerelease)"
+    chart_version="$("${script_directory}/chartNextVersion.sh" prerelease "${published_charts_path}")"
     CHART_VERSION="${chart_version}" IMAGE_TAG="${DOCKER_IMAGE_TAG}" \
       yq -i '.version = strenv(CHART_VERSION) | .appVersion = strenv(IMAGE_TAG)' charts/webapp/Chart.yaml
     chart_package_directory="${RUNNER_TEMP}/development-webapp-chart"

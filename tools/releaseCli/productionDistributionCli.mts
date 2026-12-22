@@ -48,7 +48,13 @@ type ValidateManifestOptionValues = {
 
 type SelectHelmChartOptionValues = {
   readonly chartsPath: string;
+  readonly releaseVersion: string;
   readonly imageTag: string;
+};
+
+type NextDevelopmentHelmChartVersionOptionValues = {
+  readonly chartsPath: string;
+  readonly sourceChartVersion: string;
 };
 
 type WireBuildsFieldsMatchOptionValues = {
@@ -92,12 +98,26 @@ export function createCommand(createCommandOptions: CreateProductionDistribution
   command
     .command('select-helm-chart')
     .requiredOption('--charts-path <path>')
+    .requiredOption('--release-version <version>')
     .requiredOption('--image-tag <tag>')
     .action(async (optionValues: SelectHelmChartOptionValues) => {
       await createCommandOptions.executeCommand({
         kind: 'select-helm-chart',
         chartsPath: optionValues.chartsPath,
+        releaseVersion: optionValues.releaseVersion,
         imageTag: optionValues.imageTag,
+      });
+    });
+
+  command
+    .command('next-development-helm-chart-version')
+    .requiredOption('--charts-path <path>')
+    .requiredOption('--source-chart-version <version>')
+    .action(async (optionValues: NextDevelopmentHelmChartVersionOptionValues) => {
+      await createCommandOptions.executeCommand({
+        kind: 'next-development-helm-chart-version',
+        chartsPath: optionValues.chartsPath,
+        sourceChartVersion: optionValues.sourceChartVersion,
       });
     });
 
