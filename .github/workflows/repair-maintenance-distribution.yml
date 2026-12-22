@@ -1,11 +1,11 @@
 ---
-name: Repair WebApp maintenance distribution
+name: Repair WebApp release track distribution
 
 on:
   workflow_dispatch:
     inputs:
       maintenance_tag:
-        description: 'Existing immutable validated maintenance tag, for example v1.2.2, v1.2.2-rc.1, or v1.1.0-airgap-a-maintenance.1'
+        description: 'Existing immutable validated release tag, for example v1.2.2, v1.2.2-rc.1, or v1.1.0-airgap-a-maintenance.1'
         required: true
         type: string
       wire_builds_branch:
@@ -14,7 +14,7 @@ on:
         default: ''
         type: string
       confirm_maintenance_repair:
-        description: 'I understand this reuses the existing validated artifact and immutable tag without rebuilding or changing the maintenance branch.'
+        description: 'I understand this reuses the existing validated artifact and immutable tag without rebuilding or changing the release track.'
         required: true
         default: false
         type: boolean
@@ -32,7 +32,7 @@ permissions: {}
 
 jobs:
   validate_recovery:
-    name: Validate maintenance distribution recovery
+    name: Validate release track distribution repair
     runs-on: ubuntu-26.04
     permissions:
       contents: read
@@ -48,7 +48,7 @@ jobs:
       wire_builds_branch: ${{ steps.validate_recovery.outputs.wire_builds_branch }}
 
     steps:
-      - name: Check out main maintenance workflow tools
+      - name: Check out main release workflow tools
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
@@ -60,7 +60,7 @@ jobs:
           set -euo pipefail
 
           if [[ "${GITHUB_REF}" != 'refs/heads/main' ]]; then
-            echo 'Repair WebApp maintenance distribution must be started with "Use workflow from: main".' >&2
+            echo 'Repair WebApp release track distribution must be started with "Use workflow from: main".' >&2
             echo "Received workflow ref: ${GITHUB_REF}" >&2
             exit 1
           fi
@@ -74,7 +74,7 @@ jobs:
       - name: Install current workflow tooling dependencies
         run: npm clean-install --ignore-scripts && npx just apply-patches
 
-      - name: Validate immutable maintenance distribution request
+      - name: Validate immutable release distribution request
         id: validate_recovery
         env:
           CONFIRM_MAINTENANCE_REPAIR: ${{ inputs.confirm_maintenance_repair }}
@@ -85,7 +85,7 @@ jobs:
           set -euo pipefail
 
           if [[ "${CONFIRM_MAINTENANCE_REPAIR}" != 'true' ]]; then
-            echo 'confirm_maintenance_repair must be true to repair a WebApp maintenance distribution.' >&2
+            echo 'confirm_maintenance_repair must be true to repair a WebApp release track distribution.' >&2
             exit 1
           fi
 
@@ -166,8 +166,8 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
           {
-            echo '## Maintenance distribution recovery request'
-            echo "- Immutable maintenance tag: ${maintenance_tag} (${maintenance_commit_sha})"
+            echo '## WebApp release track distribution repair'
+            echo "- Immutable release tag: ${maintenance_tag} (${maintenance_commit_sha})"
             echo "- Existing validated artifact: ${distribution_artifact_name} from run ${tag_source_workflow_run_id}"
             if [[ -n "${wire_builds_branch}" ]]; then
               echo "- Customer release branch: wire-builds/${wire_builds_branch}"
@@ -175,11 +175,11 @@ jobs:
               echo '- Customer release branch: not selected'
             fi
             echo "- Recovery reason: ${REASON}"
-            echo '- Source maintenance branch was not changed and the application was not rebuilt.'
+            echo '- Release track source was not changed and the application was not rebuilt.'
           } >> "$GITHUB_STEP_SUMMARY"
 
   publish_distribution:
-    name: Reuse validated maintenance distribution
+    name: Reuse validated release track distribution
     needs: validate_recovery
     permissions:
       actions: read

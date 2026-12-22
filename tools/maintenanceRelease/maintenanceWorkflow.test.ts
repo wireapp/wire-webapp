@@ -187,16 +187,22 @@ describe('maintenance distribution workflow boundaries', () => {
     const releaseWorkflowPath = path.join(process.cwd(), '.github/workflows/release-maintenance-webapp.yml');
     const releaseWorkflowDocument = load(readFileSync(releaseWorkflowPath, 'utf8'));
     nodeAssert(isPlainObject(releaseWorkflowDocument));
+    expect(releaseWorkflowDocument.name).toBe('Release WebApp from release track');
     nodeAssert(isPlainObject(releaseWorkflowDocument.on));
     nodeAssert(isPlainObject(releaseWorkflowDocument.on.workflow_dispatch));
     nodeAssert(isPlainObject(releaseWorkflowDocument.on.workflow_dispatch.inputs));
     nodeAssert(isPlainObject(releaseWorkflowDocument.on.workflow_dispatch.inputs.wire_builds_branch));
     expect(releaseWorkflowDocument.on.workflow_dispatch.inputs.wire_builds_branch.required).toBe(false);
+    nodeAssert(isPlainObject(releaseWorkflowDocument.on.workflow_dispatch.inputs.confirm_maintenance_release));
+    expect(releaseWorkflowDocument.on.workflow_dispatch.inputs.confirm_maintenance_release.description).toContain(
+      'distribution only',
+    );
 
     nodeAssert(isPlainObject(releaseWorkflowDocument.jobs));
     const validationJob = releaseWorkflowDocument.jobs.validate_request;
     nodeAssert(isPlainObject(validationJob));
     nodeAssert(isNonEmptyArray(validationJob.steps));
+    expect(JSON.stringify(releaseWorkflowDocument)).toContain('# WebApp release track summary');
     const wireBuildsCheckout = findWorkflowStep(validationJob.steps, 'checkout_wire_builds_for_validation');
     const wireBuildsMetadataValidation = findWorkflowStep(validationJob.steps, 'validate_wire_builds_metadata');
     nodeAssert(wireBuildsCheckout !== undefined);
@@ -216,6 +222,8 @@ describe('maintenance distribution workflow boundaries', () => {
     nodeAssert(isPlainObject(publisherWorkflowDocument.jobs));
     const publicationJob = publisherWorkflowDocument.jobs.publish_distribution;
     nodeAssert(isPlainObject(publicationJob));
+    expect(publisherWorkflowDocument.name).toBe('Publish WebApp maintenance distribution');
+    expect(publicationJob.name).toBe('Publish WebApp release track distribution');
     nodeAssert(isNonEmptyArray(publicationJob.steps));
     const publicationSteps = publicationJob.steps;
     const validateWireBuildsBranch = findWorkflowStep(publicationSteps, 'validate_wire_builds_branch');
@@ -243,10 +251,13 @@ describe('maintenance distribution workflow boundaries', () => {
     expect(updateWireBuilds.if).toBe("${{ inputs.wire_builds_branch != '' }}");
     expect(distributionSummary.run).toContain('if [[ -z "${WIRE_BUILDS_BRANCH}" ]]');
     expect(distributionSummary.run).toContain('wire-builds update: skipped (no branch selected)');
+    expect(distributionSummary.run).toContain('## WebApp release track distribution');
 
     const repairWorkflowPath = path.join(process.cwd(), '.github/workflows/repair-maintenance-distribution.yml');
     const repairWorkflowDocument = load(readFileSync(repairWorkflowPath, 'utf8'));
     nodeAssert(isPlainObject(repairWorkflowDocument));
+    expect(repairWorkflowDocument.name).toBe('Repair WebApp release track distribution');
+    expect(JSON.stringify(repairWorkflowDocument)).toContain('## WebApp release track distribution repair');
     nodeAssert(isPlainObject(repairWorkflowDocument.on));
     nodeAssert(isPlainObject(repairWorkflowDocument.on.workflow_dispatch));
     nodeAssert(isPlainObject(repairWorkflowDocument.on.workflow_dispatch.inputs));
@@ -336,11 +347,50 @@ describe('maintenance distribution workflow boundaries', () => {
     const validationJob = workflowDocument.jobs.validate_request;
     nodeAssert(isPlainObject(validationJob));
     nodeAssert(isNonEmptyArray(validationJob.steps));
-    const releaseTrackGate = findWorkflowStepByName(validationJob.steps, 'Require authorized track releases on main');
+    const releaseTrackGate = findWorkflowStepByName(validationJob.steps, 'Require release track dispatch on main');
     nodeAssert(isDefined(releaseTrackGate));
     expect(validationJob.steps.at(0)).toBe(releaseTrackGate);
-    expect(releaseTrackGate.run).toContain('WEBAPP_RELEASE_TRACKS_ENABLED=true');
-    expect(releaseTrackGate.env).toMatchObject({ENABLED: '${{ vars.WEBAPP_RELEASE_TRACKS_ENABLED }}'});
+    nodeAssert(isNonEmptyString(releaseTrackGate.run));
+    const requestValidation = findWorkflowStep(validationJob.steps, 'validate_request');
+    nodeAssert(isDefined(requestValidation));
+    nodeAssert(isNonEmptyString(requestValidation.run));
+    const requestValidationCases = [
+      [releaseTrackGate.run, {GITHUB_REF: 'refs/heads/main', TRACK: 'release/1.2'}, 0],
+      [releaseTrackGate.run, {GITHUB_REF: 'refs/heads/release/1.2', TRACK: 'release/1.2'}, 1],
+      [releaseTrackGate.run, {GITHUB_REF: 'refs/heads/main', TRACK: 'release/1.02'}, 1],
+      [
+        requestValidation.run,
+        {
+          CONFIRM_MAINTENANCE_RELEASE: 'false',
+          REASON: 'Release reason',
+          WIRE_BUILDS_BRANCH: '',
+          WIRE_BUILDS_WRITE_ACCESS_GH_TOKEN: '',
+          GITHUB_OUTPUT: '/dev/null',
+        },
+        1,
+      ],
+      [
+        requestValidation.run,
+        {
+          CONFIRM_MAINTENANCE_RELEASE: 'true',
+          REASON: '  \t ',
+          WIRE_BUILDS_BRANCH: '',
+          WIRE_BUILDS_WRITE_ACCESS_GH_TOKEN: '',
+          GITHUB_OUTPUT: '/dev/null',
+        },
+        1,
+      ],
+    ] as const;
+    for (const [scriptText, environment, expectedStatus] of requestValidationCases) {
+      const actualValidation = spawnSync('bash', ['-c', scriptText], {
+        encoding: 'utf8',
+        env: {
+          PATH: process.env.PATH,
+          ...environment,
+        },
+      });
+      expect(actualValidation.status).toBe(expectedStatus);
+    }
 
     const preparationJob = workflowDocument.jobs.prepare_maintenance_branch;
     nodeAssert(isPlainObject(preparationJob));

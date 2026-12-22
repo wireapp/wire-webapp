@@ -1,11 +1,11 @@
 ---
-name: Release Maintenance WebApp
+name: Release WebApp from release track
 
 on:
   workflow_dispatch:
     inputs:
       source_branch:
-        description: 'Release track, for example release/1.2'
+        description: 'Historical WebApp release track to build, for example release/1.2'
         required: true
         type: string
       prerelease:
@@ -19,12 +19,12 @@ on:
         default: ''
         type: string
       confirm_maintenance_release:
-        description: 'Build, validate and publish this release track for distribution only'
+        description: 'Confirm building, validating and publishing from a WebApp release track for distribution only'
         required: true
         default: false
         type: boolean
       reason:
-        description: 'Required non-sensitive reason. Included in public Git tag metadata and the workflow summary.'
+        description: 'Required non-sensitive reason. Included in public release tag metadata and the workflow summary.'
         required: true
         type: string
 
@@ -41,7 +41,7 @@ env:
 
 jobs:
   validate_request:
-    name: Validate maintenance request
+    name: Validate release request
     runs-on: ubuntu-26.04
     permissions:
       contents: read
@@ -49,14 +49,13 @@ jobs:
       wire_builds_branch: ${{ steps.validate_request.outputs.wire_builds_branch }}
 
     steps:
-      - name: Require authorized track releases on main
+      - name: Require release track dispatch on main
         env:
-          ENABLED: ${{ vars.WEBAPP_RELEASE_TRACKS_ENABLED }}
           TRACK: ${{ inputs.source_branch }}
         run: |
           set -euo pipefail
-          if [[ "$GITHUB_REF" != refs/heads/main || "$ENABLED" != true ]]; then
-            echo 'Release tracks require main and WEBAPP_RELEASE_TRACKS_ENABLED=true after hosted recovery safeguards are deployed.' >&2
+          if [[ "$GITHUB_REF" != refs/heads/main ]]; then
+            echo 'Release WebApp from release track must be started from main.' >&2
             exit 1
           fi
           if [[ ! "$TRACK" =~ ^release/[1-9][0-9]*\.(0|[1-9][0-9]*)$ ]]; then
@@ -91,7 +90,7 @@ jobs:
           set -euo pipefail
 
           if [[ "${CONFIRM_MAINTENANCE_RELEASE}" != 'true' ]]; then
-            echo 'confirm_maintenance_release must be true to start a WebApp maintenance release.' >&2
+            echo 'confirm_maintenance_release must be true to publish from a WebApp release track.' >&2
             exit 1
           fi
 
@@ -236,7 +235,7 @@ jobs:
           echo "Selected ${TAG} from ${TRACK} at ${SOURCE_SHA}"
 
   build_maintenance_artifact:
-    name: Build exact maintenance artifact
+    name: Build exact release track artifact
     runs-on: ubuntu-26.04
     needs: prepare_maintenance_branch
     env:
@@ -424,7 +423,7 @@ jobs:
           retention-days: 90
 
   validate_maintenance:
-    name: Validate through maintenance precommit path
+    name: Validate through the maintenance precommit path
     needs: [prepare_maintenance_branch, build_maintenance_artifact]
     permissions:
       contents: read
@@ -447,7 +446,7 @@ jobs:
       TESTINY_API_KEY: ${{ secrets.TESTINY_API_KEY }}
 
   create_maintenance_tag:
-    name: Create immutable maintenance tag
+    name: Create immutable release tag
     runs-on: ubuntu-26.04
     needs: [prepare_maintenance_branch, build_maintenance_artifact, validate_maintenance]
     permissions:
@@ -572,7 +571,7 @@ jobs:
           echo 'maintenance_tag_action=created' >> "$GITHUB_OUTPUT"
 
   publish_distribution:
-    name: Publish validated maintenance distribution
+    name: Publish validated release track distribution
     needs:
       [
         validate_request,
@@ -604,7 +603,7 @@ jobs:
       WIRE_BUILDS_WRITE_ACCESS_GH_TOKEN: ${{ secrets.WIRE_BUILDS_WRITE_ACCESS_GH_TOKEN }}
 
   maintenance_summary:
-    name: Write maintenance release summary
+    name: Write release track summary
     runs-on: ubuntu-26.04
     if: ${{ always() }}
     needs:
@@ -650,13 +649,13 @@ jobs:
           fi
 
           {
-            echo '# WebApp maintenance release summary'
+            echo '# WebApp release track summary'
             echo
             echo "- Release track: ${MAINTENANCE_BRANCH}"
             echo "- Source Production tag: ${SOURCE_PRODUCTION_TAG}"
             echo "- Source Production commit: ${SOURCE_COMMIT_SHA}"
-            echo "- Maintenance commit: ${MAINTENANCE_COMMIT_SHA}"
-            echo "- Maintenance tag: ${MAINTENANCE_TAG} (${MAINTENANCE_TAG_ACTION})"
+            echo "- Release track commit: ${MAINTENANCE_COMMIT_SHA}"
+            echo "- Release tag: ${MAINTENANCE_TAG} (${MAINTENANCE_TAG_ACTION})"
             echo "- Artifact: ${ARTIFACT_NAME}"
             echo "- Artifact version: ${ARTIFACT_VERSION}"
             echo "- EBS artifact SHA-256: ${ARTIFACT_CHECKSUM}"
@@ -683,9 +682,9 @@ jobs:
 
             if [[ "${MAINTENANCE_TAG}" != 'not created' ]] && [[ "${DISTRIBUTION_JOB_RESULT}" != 'success' ]]; then
               if [[ -n "${WIRE_BUILDS_BRANCH}" ]]; then
-                echo "- Recovery: run Repair WebApp maintenance distribution for ${MAINTENANCE_TAG} and select ${WIRE_BUILDS_BRANCH}; it retrieves the validated artifact recorded by the tag."
+                echo "- Recovery: run Repair WebApp release track distribution for ${MAINTENANCE_TAG} and select ${WIRE_BUILDS_BRANCH}; it retrieves the validated artifact recorded by the tag."
               else
-                echo "- Recovery: run Repair WebApp maintenance distribution for ${MAINTENANCE_TAG}; it retrieves the validated artifact recorded by the tag."
+                echo "- Recovery: run Repair WebApp release track distribution for ${MAINTENANCE_TAG}; it retrieves the validated artifact recorded by the tag."
               fi
             fi
           } >> "$GITHUB_STEP_SUMMARY"
