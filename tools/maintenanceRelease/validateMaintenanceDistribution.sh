@@ -150,3 +150,4 @@ bash "${script_directory}/../serverPackaging/validateDistributionRuntime.sh" \
 
 echo "maintenance_tag_commit_sha=${maintenance_tag_commit_sha}" >> "${GITHUB_OUTPUT}"
 echo "maintenance_artifact_name=${tag_distribution_artifact_name}" >> "${GITHUB_OUTPUT}"
+echo "application_version=${EXPECTED_APPLICATION_VERSION}" >> "${GITHUB_OUTPUT}"

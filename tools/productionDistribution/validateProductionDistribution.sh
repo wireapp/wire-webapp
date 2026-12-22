@@ -41,6 +41,7 @@ bash "${script_directory}/../serverPackaging/validateDistributionRuntime.sh" \
   "${DISTRIBUTION_CONTEXT_PATH}" "${production_tag_commit_sha}" package-lock.json .npmrc
 
 cloud_artifact_checksum="$(jq --raw-output '.cloudArtifactChecksum' "${manifest_path}")"
+release_version="$(jq --raw-output '.releaseIdentifier' "${manifest_path}")"
 actual_cloud_artifact_checksum="$(sha256sum "${DISTRIBUTION_CONTEXT_PATH}/apps/server/dist/s3/ebs.zip" | awk '{print $1}')"
 if [[ "${actual_cloud_artifact_checksum}" != "${cloud_artifact_checksum}" ]]; then
   echo 'The distribution context EBS checksum does not match its manifest.' >&2
@@ -48,3 +49,4 @@ if [[ "${actual_cloud_artifact_checksum}" != "${cloud_artifact_checksum}" ]]; th
 fi
 
 echo "production_tag_commit_sha=${production_tag_commit_sha}" >> "${GITHUB_OUTPUT}"
+echo "release_version=${release_version}" >> "${GITHUB_OUTPUT}"
