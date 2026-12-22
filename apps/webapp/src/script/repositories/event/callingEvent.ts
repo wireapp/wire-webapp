@@ -20,6 +20,7 @@
 import {CALL} from './client';
 
 import type {QualifiedUserClients} from '../../apiClient/conversation/qualifiedUserClients';
+import type {SUBCONVERSATION_ID} from '../../apiClient/conversation/subconversation';
 import type {QualifiedId} from '../../apiClient/user/qualifiedId';
 import type {InCallEmojiType} from '../../core/conversation/inCallEmojiType';
 import {CALL_MESSAGE_TYPE} from '../calling/enum/callMessageType';
@@ -62,4 +63,6 @@ export interface CallingEvent {
   time?: string;
   type: CALL;
   senderClientId?: string;
+  /** set when the message was sent in a subconversation of the conversation (e.g. relayed to call guests) */
+  subconv?: SUBCONVERSATION_ID;
 }

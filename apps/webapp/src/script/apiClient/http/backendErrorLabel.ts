@@ -61,6 +61,8 @@ export enum BackendErrorLabel {
 
   // Conversation errors
   TOO_MANY_MEMBERS = 'too-many-members',
+  TOO_MANY_CALL_GUESTS = 'too-many-call-guests',
+  CALL_INVITATIONS_DISABLED = 'call-invitations-disabled',
   NO_CONVERSATION = 'no-conversation',
   NO_CONVERSATION_CODE = 'no-conversation-code',
   NOT_CONNECTED = 'not-connected',

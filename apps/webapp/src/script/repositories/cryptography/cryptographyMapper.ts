@@ -69,6 +69,7 @@ import {toError} from '../../util/toError';
 import {base64ToArray, arrayToBase64} from '../../util/util';
 import {AssetTransferState} from '../assets/assetTransferState';
 import {CALL_MESSAGE_TYPE} from '../calling/enum/callMessageType';
+import {sanitizeInCallEmojis} from '../calling/inCallEmojis';
 import {ConversationEphemeralHandler} from '../conversation/conversationEphemeralHandler';
 import type {MessageAddEvent} from '../conversation/eventBuilder/eventBuilder';
 import type {CallingEvent} from '../event/callingEvent';
@@ -145,6 +146,7 @@ type MappedCallingContent = {
   content: CallingEvent['content'];
   sender: string | undefined;
   senderClientId: string | undefined;
+  subconv: CallingEvent['subconv'];
   targetConversation: Calling['qualifiedConversationId'];
   type: typeof ClientEvent.CALL.E_CALL;
 };
@@ -175,11 +177,27 @@ type MappedLocation = {data: {location: MappedLocationData}; type: typeof Client
 type MappedReaction = {data: {message_id: string; reaction: string}; type: typeof ClientEvent.CONVERSATION.REACTION};
 type MappedInCallEmoji = {
   content: {emojis: InCallEmoji['emojis']; type: CALL_MESSAGE_TYPE.EMOJIS};
+  subconv: CallingEvent['subconv'];
   type: typeof ClientEvent.CALL.IN_CALL_EMOJI;
 };
 type MappedInCallHandRaise = {
   content: {isHandUp: boolean; type: CALL_MESSAGE_TYPE.HAND_RAISED};
+  subconv: CallingEvent['subconv'];
   type: typeof ClientEvent.CALL.IN_CALL_HAND_RAISE;
+};
+
+/**
+ * Subconversations only carry calls. A call guest is a member of the conference subconversation of a 1:1
+ * conversation, not of the conversation: anything but calling messages sent there must never show up in it.
+ */
+const SUBCONVERSATION_EVENT_TYPES: ReadonlySet<string> = new Set([
+  ClientEvent.CALL.E_CALL,
+  ClientEvent.CALL.IN_CALL_EMOJI,
+  ClientEvent.CALL.IN_CALL_HAND_RAISE,
+]);
+
+const getSubconversation = (event: EncryptedEvent): CallingEvent['subconv'] => {
+  return event.type === CONVERSATION_EVENT.MLS_MESSAGE_ADD ? event.subconv : undefined;
 };
 type MappedGenericMessageMetadata = {
   conversation: string;
@@ -274,6 +292,16 @@ export class CryptographyMapper {
     }
 
     const mappedEvent = this._mapGenericMessage(genericMessage, event);
+    if (
+      !isUndefined(mappedEvent) &&
+      !isUndefined(getSubconversation(event)) &&
+      !SUBCONVERSATION_EVENT_TYPES.has(mappedEvent.type)
+    ) {
+      this.logger.warn('Ignoring a message sent in a subconversation that is not about the call', {
+        type: mappedEvent.type,
+      });
+      return undefined;
+    }
     // Read from the outermost message: an ephemeral one carries it on its wrapper, not on the message inside
     const writtenTime = toWrittenTime(genericMessage.clientCreatedAtMillis);
     return isUndefined(mappedEvent) || isUndefined(writtenTime)
@@ -365,12 +393,12 @@ export class CryptographyMapper {
       }
 
       case GenericMessageType.IN_CALL_EMOJI: {
-        specificContent = this._mapInCallEmoji(genericMessage.inCallEmoji as InCallEmoji);
+        specificContent = this._mapInCallEmoji(genericMessage.inCallEmoji as InCallEmoji, event);
         break;
       }
 
       case GenericMessageType.IN_CALL_HAND_RAISE: {
-        specificContent = this._mapInCallHandRaise(genericMessage.inCallHandRaise as InCallHandRaise);
+        specificContent = this._mapInCallHandRaise(genericMessage.inCallHandRaise as InCallHandRaise, event);
         break;
       }
 
@@ -598,6 +626,7 @@ export class CryptographyMapper {
       targetConversation: calling.qualifiedConversationId,
       sender: event.type === CONVERSATION_EVENT.OTR_MESSAGE_ADD ? event.data.sender : undefined,
       senderClientId: event.type === CONVERSATION_EVENT.MLS_MESSAGE_ADD ? event.senderClientId : undefined,
+      subconv: getSubconversation(event),
       type: ClientEvent.CALL.E_CALL,
     };
   }
@@ -790,22 +819,25 @@ export class CryptographyMapper {
     };
   }
 
-  private _mapInCallEmoji(emojis: InCallEmoji): MappedInCallEmoji {
+  private _mapInCallEmoji(emojis: InCallEmoji, event: EncryptedEvent): MappedInCallEmoji {
     return {
       content: {
-        emojis: emojis.emojis,
+        // Reactions come from other users and are shown as many times as they say: only a few are kept
+        emojis: sanitizeInCallEmojis(emojis.emojis),
         type: CALL_MESSAGE_TYPE.EMOJIS,
       },
+      subconv: getSubconversation(event),
       type: ClientEvent.CALL.IN_CALL_EMOJI,
     };
   }
 
-  private _mapInCallHandRaise(handRaise: InCallHandRaise): MappedInCallHandRaise {
+  private _mapInCallHandRaise(handRaise: InCallHandRaise, event: EncryptedEvent): MappedInCallHandRaise {
     return {
       content: {
         isHandUp: handRaise.isHandUp,
         type: CALL_MESSAGE_TYPE.HAND_RAISED,
       },
+      subconv: getSubconversation(event),
       type: ClientEvent.CALL.IN_CALL_HAND_RAISE,
     };
   }

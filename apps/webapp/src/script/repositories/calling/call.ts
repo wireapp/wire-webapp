@@ -100,6 +100,8 @@ export class Call {
     // @ts-ignore
     private readonly mediaDevicesHandler: MediaDevicesHandler,
     isMuted: boolean = false,
+    /** Whether the self user was invited into this call as call guest, without being a member of the conversation */
+    public readonly isSelfCallGuest: boolean = false,
   ) {
     this.initialType = callType;
     this.selfClientId = selfParticipant?.clientId;

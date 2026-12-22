@@ -437,6 +437,7 @@ export const CallingCell: FunctionComponent<CallingCellProps> = ({
             toggleDetachedWindow={toggleDetachedWindow}
             isDetachedWindow={isDetachedWindow}
             conversationID={conversation.id}
+            isConversationLinkDisabled={call.isSelfCallGuest}
           />
 
           {(isOngoing || selfHasActiveVideo) && !isDetachedWindow && videoGrid?.grid?.length > 0 && isFullUi ? (

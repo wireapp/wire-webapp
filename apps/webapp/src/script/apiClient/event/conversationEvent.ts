@@ -17,6 +17,7 @@
  *
  */
 
+import type {ConversationCallGuestAddData, ConversationCallGuestRemoveData} from '../conversation/callGuest';
 import type {ConversationAccessUpdateData} from '../conversation/data/conversationAccessUpdateData';
 import {ConversationAddPermissionUpdateData} from '../conversation/data/conversationAddPermissionUpdateData';
 import {ConversationAdminlessDeleteReminderData} from '../conversation/data/conversationAdminlessDeleteReminderData';
@@ -40,6 +41,8 @@ import type {QualifiedId} from '../user/qualifiedId';
 
 export enum CONVERSATION_EVENT {
   ACCESS_UPDATE = 'conversation.access-update',
+  CALL_GUEST_ADD = 'conversation.call-guest-add',
+  CALL_GUEST_REMOVE = 'conversation.call-guest-remove',
   PROTOCOL_UPDATE = 'conversation.protocol-update',
   CODE_DELETE = 'conversation.code-delete',
   CODE_UPDATE = 'conversation.code-update',
@@ -68,6 +71,8 @@ export enum CONVERSATION_EVENT {
 
 export type ConversationEventData =
   | ConversationAccessUpdateData
+  | ConversationCallGuestAddData
+  | ConversationCallGuestRemoveData
   | ConversationProtocolUpdateData
   | ConversationCodeUpdateData
   | ConversationConnectRequestData
@@ -89,6 +94,8 @@ export type ConversationEventData =
 
 export type ConversationEvent =
   | ConversationAccessUpdateEvent
+  | ConversationCallGuestAddEvent
+  | ConversationCallGuestRemoveEvent
   | ConversationProtocolUpdateEvent
   | ConversationCodeDeleteEvent
   | ConversationConnectRequestEvent
@@ -124,6 +131,18 @@ export interface BaseConversationEvent {
 export interface ConversationAccessUpdateEvent extends BaseConversationEvent {
   data: ConversationAccessUpdateData;
   type: CONVERSATION_EVENT.ACCESS_UPDATE;
+}
+
+/** Users were invited into the call of a 1:1 conversation. Sent to the conversation members and to the guests. */
+export interface ConversationCallGuestAddEvent extends BaseConversationEvent {
+  data: ConversationCallGuestAddData;
+  type: CONVERSATION_EVENT.CALL_GUEST_ADD;
+}
+
+/** Call guests were removed from the call of a 1:1 conversation. Sent to the conversation members and to the guests. */
+export interface ConversationCallGuestRemoveEvent extends BaseConversationEvent {
+  data: ConversationCallGuestRemoveData;
+  type: CONVERSATION_EVENT.CALL_GUEST_REMOVE;
 }
 
 export interface ConversationProtocolUpdateEvent extends BaseConversationEvent {

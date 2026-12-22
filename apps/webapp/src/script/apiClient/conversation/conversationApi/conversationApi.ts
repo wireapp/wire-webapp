@@ -41,6 +41,7 @@ import {getRetryRequestConfig, type RequestRetryOptions} from '../../http/failFa
 import {HttpClient} from '../../http/httpClient';
 import {CONVERSATION_PROTOCOL} from '../../team/feature/featureList.types';
 import type {QualifiedId} from '../../user/qualifiedId';
+import {type CallGuestList, callGuestListSchema, type CallGuestsAddPayload} from '../callGuest';
 import {ADD_PERMISSION, type Conversation, type MLS1to1Conversation, type MLSConversation} from '../conversation';
 import type {ConversationCode, JoinConversationByCodePayload} from '../conversationCode';
 import {
@@ -101,6 +102,7 @@ export class ConversationAPI {
     CONVERSATIONS: 'conversations',
     SUBCONVERSATIONS: 'subconversations',
     GROUP_INFO: 'groupinfo',
+    GUESTS: 'guests',
     MLS: 'mls',
     RESET_CONVERSATION: 'reset-conversation',
     JOIN: 'join',
@@ -300,6 +302,62 @@ export class ConversationAPI {
 
     const response = await this.client.sendRequest<ArrayBuffer>(config);
     return new Uint8Array(response.data);
+  }
+
+  private subconversationGuestsUrl(conversationId: QualifiedId, subconversationId: SUBCONVERSATION_ID): string {
+    const baseUrl = this.generateBaseConversationUrl(conversationId);
+    return `${baseUrl}/${ConversationAPI.URL.SUBCONVERSATIONS}/${subconversationId}/${ConversationAPI.URL.GUESTS}`;
+  }
+
+  /**
+   * Invite users into the call of a 1:1 conversation without adding them to the conversation (API v20+).
+   * @param conversationId The 1:1 conversation hosting the call
+   * @param subconversationId The subconversation in which the call runs
+   * @param payload The users to invite
+   * @returns The full list of current call guests
+   */
+  public async postSubconversationGuests(
+    conversationId: QualifiedId,
+    subconversationId: SUBCONVERSATION_ID,
+    payload: CallGuestsAddPayload,
+  ): Promise<CallGuestList> {
+    const url = this.subconversationGuestsUrl(conversationId, subconversationId);
+
+    const response = await this.client.sendJSON<unknown>({method: 'post', url, data: payload});
+    return callGuestListSchema.parse(response.data);
+  }
+
+  /**
+   * List the users invited into the call of a 1:1 conversation (API v20+).
+   * @param conversationId The 1:1 conversation hosting the call
+   * @param subconversationId The subconversation in which the call runs
+   */
+  public async getSubconversationGuests(
+    conversationId: QualifiedId,
+    subconversationId: SUBCONVERSATION_ID,
+  ): Promise<CallGuestList> {
+    const url = this.subconversationGuestsUrl(conversationId, subconversationId);
+
+    const response = await this.client.sendJSON<unknown>({method: 'get', url});
+    return callGuestListSchema.parse(response.data);
+  }
+
+  /**
+   * Remove a user from the guests of the call of a 1:1 conversation (API v20+).
+   * Conversation members can remove any guest, guests can only remove themselves.
+   * @param conversationId The 1:1 conversation hosting the call
+   * @param subconversationId The subconversation in which the call runs
+   * @param userId The guest to remove
+   */
+  public async deleteSubconversationGuest(
+    conversationId: QualifiedId,
+    subconversationId: SUBCONVERSATION_ID,
+    userId: QualifiedId,
+  ): Promise<void> {
+    const userPath = `${encodeURIComponent(userId.domain)}/${encodeURIComponent(userId.id)}`;
+    const url = `${this.subconversationGuestsUrl(conversationId, subconversationId)}/${userPath}`;
+
+    await this.client.sendJSON({method: 'delete', url});
   }
 
   /**

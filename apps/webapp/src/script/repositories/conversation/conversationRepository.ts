@@ -4031,7 +4031,13 @@ export class ConversationRepository {
       return Promise.reject(new Error('Conversation Repository Event Handling: Event missing'));
     }
 
-    const ignoredEvents: (CONVERSATION_EVENT | CLIENT_CONVERSATION_EVENT)[] = [CONVERSATION_EVENT.MLS_MESSAGE_ADD];
+    const ignoredEvents: (CONVERSATION_EVENT | CLIENT_CONVERSATION_EVENT)[] = [
+      CONVERSATION_EVENT.MLS_MESSAGE_ADD,
+      // Handled by the CallingRepository: a call guest does not know the conversation (it must not be fetched),
+      // and a guest leaving the call must not be added to the conversation as unknown sender.
+      CONVERSATION_EVENT.CALL_GUEST_ADD,
+      CONVERSATION_EVENT.CALL_GUEST_REMOVE,
+    ];
     if (ignoredEvents.includes(eventJson?.type)) {
       return Promise.resolve();
     }

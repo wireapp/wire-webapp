@@ -29,6 +29,7 @@ import {randomUUID} from 'crypto';
 import {ConversationAPI} from './conversationApi';
 
 import {AccessTokenStore} from '../../auth/accessTokenStore';
+import {SUBCONVERSATION_ID} from '../subconversation';
 import {HttpClient} from '../../http/httpClient';
 
 const reportedDetachedErrors: unknown[] = [];
@@ -111,6 +112,54 @@ describe('ConversationAPI', () => {
       await conversationApi.getConversationList(idsToSkip);
 
       expect(conversationApi.getConversationsByQualifiedIds).toHaveBeenCalledWith(ids);
+    });
+  });
+
+  describe('call guests', () => {
+    const conversationId = {domain: 'wire.example', id: 'conversation-id'};
+    const guestId = {domain: 'wire.example', id: 'guest-id'};
+    const callGuest = {
+      qualified_id: guestId,
+      inviter: {domain: 'wire.example', id: 'inviter-id'},
+      created_at: '2026-01-01T00:00:00.000Z',
+      expires_at: '2026-01-01T01:00:00.000Z',
+    };
+    const guestsUrl = '/conversations/wire.example/conversation-id/subconversations/conference/guests';
+
+    it('posts the invited users and returns the validated guest list', async () => {
+      const {client, conversationApi} = createConversationApiWithClientForTest();
+      vi.spyOn(client, 'sendJSON').mockResolvedValueOnce({status: 200, data: {guests: [callGuest]}} as AxiosResponse);
+
+      const result = await conversationApi.postSubconversationGuests(conversationId, SUBCONVERSATION_ID.CONFERENCE, {
+        qualified_users: [guestId],
+      });
+
+      expect(client.sendJSON).toHaveBeenCalledWith({
+        method: 'post',
+        url: guestsUrl,
+        data: {qualified_users: [guestId]},
+      });
+      expect(result).toEqual({guests: [callGuest]});
+    });
+
+    it('rejects a malformed guest list', async () => {
+      const {client, conversationApi} = createConversationApiWithClientForTest();
+      vi.spyOn(client, 'sendJSON').mockResolvedValueOnce({status: 200, data: {guests: [{id: 1}]}} as AxiosResponse);
+
+      await expect(
+        conversationApi.getSubconversationGuests(conversationId, SUBCONVERSATION_ID.CONFERENCE),
+      ).rejects.toThrow();
+    });
+
+    it('deletes a guest with an escaped user path', async () => {
+      const {client, conversationApi} = createConversationApiWithClientForTest();
+
+      await conversationApi.deleteSubconversationGuest(conversationId, SUBCONVERSATION_ID.CONFERENCE, {
+        domain: 'wire.example',
+        id: '../self',
+      });
+
+      expect(client.sendJSON).toHaveBeenCalledWith({method: 'delete', url: `${guestsUrl}/wire.example/..%2Fself`});
     });
   });
 
