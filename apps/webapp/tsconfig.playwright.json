@@ -8,9 +8,7 @@
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "noEmit": true,
     "resolveJsonModule": true,
-    "types": ["node"],
-    // Keep the root's legacy declaration path mapping from affecting Playwright runtime resolution.
-    "paths": {}
+    "types": ["node"]
   },
   "include": [
     "playwright.config.ts",

@@ -30,7 +30,7 @@ import {amplify} from 'amplify';
 import ko from 'knockout';
 import {isDefined} from 'ts-extras';
 import {container} from 'tsyringe';
-import {Cancelable, debounce} from 'underscore';
+import {debounce} from 'underscore';
 
 import {LegalHoldStatus} from '@wireapp/protocol-messaging';
 
@@ -118,7 +118,7 @@ export class Conversation {
   private readonly logger: Logger;
   public readonly mutedState: ko.Observable<number>;
   public readonly mutedTimestamp: ko.Observable<number>;
-  private readonly publishPersistState: (() => void) & Cancelable;
+  private readonly publishPersistState: ReturnType<typeof debounce<() => void>>;
   private shouldPersistStateChanges: boolean;
   public blockLegalHoldMessage: boolean;
   public hasCreationMessage: boolean;

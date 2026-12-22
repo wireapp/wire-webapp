@@ -15,11 +15,6 @@
     "forceConsistentCasingInFileNames": true,
     "noImplicitAny": true,
     "noImplicitReturns": true,
-    // Compatibility mappings for projects whose package declarations need explicit entrypoints.
-    "paths": {
-      "@sindresorhus/is": ["./node_modules/@sindresorhus/is/distribution/index.d.ts"],
-      "ts-extras": ["./node_modules/ts-extras/distribution/index.d.ts"]
-    },
     "noUnusedLocals": true,
     "resolveJsonModule": true,
     "importHelpers": true,

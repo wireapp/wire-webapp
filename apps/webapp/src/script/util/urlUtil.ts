@@ -18,8 +18,8 @@
  */
 
 import {isNonEmptyString, isNull} from '@sindresorhus/is';
-import type {NonEmptyString} from '@sindresorhus/is/distribution/types';
 
+import type {NonEmptyString} from './nonEmptyString.types';
 import {includesString} from './stringUtil';
 
 export const appendParameter = (url: string, parameter: string): string => {

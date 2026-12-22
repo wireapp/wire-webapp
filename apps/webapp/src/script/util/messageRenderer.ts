@@ -37,7 +37,7 @@ interface MentionText {
 }
 
 interface MarkdownItWithOptions extends MarkdownIt {
-  options: MarkdownIt.Options;
+  options: MarkdownIt['options'];
 }
 
 // Note: We are using "Underscore.js" to escape HTML in the original message

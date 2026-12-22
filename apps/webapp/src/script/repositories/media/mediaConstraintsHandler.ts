@@ -18,7 +18,6 @@
  */
 
 import {isNonEmptyString, isNullOrUndefined} from '@sindresorhus/is';
-import type {NonEmptyString} from '@sindresorhus/is/distribution/types';
 import {Maybe} from 'true-myth';
 import {container} from 'tsyringe';
 
@@ -28,6 +27,7 @@ import {VIDEO_QUALITY_MODE} from './videoQualityMode';
 
 import type {Logger} from '../../logger/logger';
 import {getLogger} from '../../util/logger';
+import type {NonEmptyString} from '../../util/nonEmptyString.types';
 import {UserState} from '../user/userState';
 
 interface Config {
