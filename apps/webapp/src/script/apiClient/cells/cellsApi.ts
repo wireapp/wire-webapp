@@ -81,6 +81,45 @@ const ZIP_EMPTY_ARCHIVE_SIGNATURE = [
   ZIP_SIGNATURE_EMPTY_END,
 ] as const;
 const ZIP_SIGNATURES = [ZIP_LOCAL_FILE_HEADER_SIGNATURE, ZIP_EMPTY_ARCHIVE_SIGNATURE] as const;
+const ZIP_READ_BYTES = 262_144; // 256 KiB
+
+type ZipSourceReader = Pick<ReadableStreamDefaultReader<Uint8Array<ArrayBuffer>>, 'read' | 'cancel' | 'releaseLock'>;
+
+const getZipSourceReader = (source: ReadableStream<Uint8Array>): ZipSourceReader => {
+  try {
+    const reader = source.getReader({mode: 'byob'});
+    return {
+      read: () => {
+        return reader.read(new Uint8Array(ZIP_READ_BYTES));
+      },
+      cancel: reason => {
+        return reader.cancel(reason);
+      },
+      releaseLock: () => {
+        return reader.releaseLock();
+      },
+    };
+  } catch (error) {
+    if (!(error instanceof TypeError)) {
+      throw error;
+    }
+  }
+
+  // Some sources expose only a default reader. Copy its chunks before enqueueing them into a byte stream.
+  const reader = source.getReader();
+  return {
+    async read() {
+      const chunk = await reader.read();
+      return chunk.done ? {done: true, value: undefined} : {done: false, value: chunk.value.slice()};
+    },
+    cancel: reason => {
+      return reader.cancel(reason);
+    },
+    releaseLock: () => {
+      return reader.releaseLock();
+    },
+  };
+};
 
 const isZipPrefix = (bytes: Uint8Array): boolean => {
   return ZIP_SIGNATURES.some(signature => {
@@ -90,9 +129,9 @@ const isZipPrefix = (bytes: Uint8Array): boolean => {
   });
 };
 
-const readZipPrefix = async (reader: ReadableStreamDefaultReader<Uint8Array>): Promise<Uint8Array[]> => {
+const readZipPrefix = async (reader: ZipSourceReader): Promise<Uint8Array<ArrayBuffer>[]> => {
   const prefix = new Uint8Array(ZIP_SIGNATURE_LENGTH);
-  const chunks: Uint8Array[] = [];
+  const chunks: Uint8Array<ArrayBuffer>[] = [];
   let offset = 0;
 
   while (offset < prefix.length) {
@@ -116,13 +155,11 @@ const readZipPrefix = async (reader: ReadableStreamDefaultReader<Uint8Array>): P
   return chunks;
 };
 
-const createZipChunkReader = (
-  reader: ReadableStreamDefaultReader<Uint8Array>,
-): {read: () => Promise<ReadableStreamReadResult<Uint8Array>>; clear: () => void} => {
-  let prefixChunks: Uint8Array[] | undefined;
+const createZipChunkReader = (reader: ZipSourceReader): {read: ZipSourceReader['read']; clear: () => void} => {
+  let prefixChunks: Uint8Array<ArrayBuffer>[] | undefined;
 
   return {
-    async read(): Promise<ReadableStreamReadResult<Uint8Array>> {
+    async read() {
       prefixChunks ??= await readZipPrefix(reader);
       const chunk = prefixChunks.shift();
       return chunk === undefined ? reader.read() : {done: false, value: chunk};
@@ -135,7 +172,7 @@ const createZipChunkReader = (
 
 /** Validates ordinary ZIP local-file and empty-archive signatures without draining the body. */
 const validateZipStream = (source: ReadableStream<Uint8Array>): ReadableStream<Uint8Array> => {
-  const reader = source.getReader();
+  const reader = getZipSourceReader(source);
   const chunks = createZipChunkReader(reader);
   let cancelled = false;
   let sourceCancellation: Promise<void> | undefined;
@@ -147,8 +184,9 @@ const validateZipStream = (source: ReadableStream<Uint8Array>): ReadableStream<U
     return sourceCancellation;
   };
 
-  return new ReadableStream<Uint8Array>(
+  return new ReadableStream(
     {
+      type: 'bytes',
       async pull(controller) {
         try {
           const {done, value} = await chunks.read();
@@ -157,7 +195,9 @@ const validateZipStream = (source: ReadableStream<Uint8Array>): ReadableStream<U
           }
           if (done) {
             reader.releaseLock();
+            const pendingRead = controller.byobRequest;
             controller.close();
+            pendingRead?.respond(0);
             return;
           }
           controller.enqueue(value);
