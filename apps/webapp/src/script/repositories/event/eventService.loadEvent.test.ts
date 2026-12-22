@@ -77,4 +77,24 @@ describe('EventService.loadEvent', () => {
 
     await expect(service.loadEvent(conversationId, 'original-id')).resolves.toBeUndefined();
   });
+
+  it('does not return a record with the same id from another conversation', async () => {
+    await db.table(StorageSchemata.OBJECT_STORE.EVENTS).add({conversation: 'other-conversation', id: 'shared-id'});
+
+    await expect(service.loadEvent(conversationId, 'shared-id')).resolves.toBeUndefined();
+  });
+
+  it('still finds the edit when the original id is replayed after the lookup cache was built', async () => {
+    const events = db.table(StorageSchemata.OBJECT_STORE.EVENTS);
+    const primaryKey = await events.add({conversation: conversationId, data: {content: 'original'}, id: 'original-id'});
+
+    // Warm the replacement lookup with an unknown id before the edit is stored.
+    await expect(service.loadEvent(conversationId, 'unknown-id')).resolves.toBeUndefined();
+
+    await events.update(primaryKey, {data: {content: 'edited', replacing_message_id: 'original-id'}, id: 'edit-id'});
+
+    const record = await service.loadEvent(conversationId, 'original-id');
+
+    expect(record?.id).toBe('edit-id');
+  });
 });
