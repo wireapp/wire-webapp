@@ -27,30 +27,10 @@ import {
   type BulkDownloadRejectionReason,
   type BulkDownloadSelection,
 } from './bulkDownloadOperation';
+import {streamArchiveToBrowser} from './streamArchiveToBrowser';
 
 import {CellsRepository} from '../../../../repositories/cells/cellsRepository';
 import type {Translate} from '../../../../util/localizerUtil/translationTypes';
-
-const readArchiveBlob = async (stream: ReadableStream<Uint8Array>): Promise<Blob> => {
-  const reader = stream.getReader();
-  const chunks: ArrayBuffer[] = [];
-
-  try {
-    while (true) {
-      const {done, value} = await reader.read();
-      if (done) {
-        break;
-      }
-      const chunk = new ArrayBuffer(value.byteLength);
-      new Uint8Array(chunk).set(value);
-      chunks.push(chunk);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-
-  return new Blob(chunks, {type: 'application/zip'});
-};
 
 type BulkDownloadViewState = BulkDownloadOperationState | {readonly kind: 'ready'};
 
@@ -96,7 +76,6 @@ interface UseBulkDownloadSelectionOptions {
   readonly isSelectionDisabled: boolean;
   readonly translate: Translate;
   readonly formatBytes: (bytes: number) => string;
-  readonly downloadBlob: (blob: Blob, filename: string, mimeType?: string) => number;
 }
 
 interface BulkDownloadSelectionControls {
@@ -119,7 +98,6 @@ export const useBulkDownloadSelection = ({
   isSelectionDisabled,
   translate,
   formatBytes,
-  downloadBlob,
 }: UseBulkDownloadSelectionOptions): BulkDownloadSelectionControls => {
   const operation = useMemo(() => {
     return createBulkDownloadOperation(request => {
@@ -156,29 +134,24 @@ export const useBulkDownloadSelection = ({
     isStartingRef.current = true;
     const abortController = new AbortController();
     abortControllerRef.current = abortController;
+    setState({kind: 'starting'});
+    const {signal} = abortController;
     try {
-      const {stream} = await operation.start({
-        selection,
-        archiveParentPath,
-        abortController,
+      await streamArchiveToBrowser({
+        signal,
+        openArchive: async () => {
+          const {stream} = await operation.start({selection, archiveParentPath, abortController});
+          return stream;
+        },
       });
-      if (abortController.signal.aborted) {
-        await stream.cancel();
-        return;
-      }
-
-      const archive = await readArchiveBlob(stream);
-      if (abortController.signal.aborted) {
-        return;
-      }
-      downloadBlob(archive, 'bulk-download.zip', 'application/zip');
-      if (isMountedRef.current) {
+      if (isMountedRef.current && !signal.aborted) {
         setState({kind: 'ready'});
       }
     } catch (error) {
-      if (isMountedRef.current) {
+      if (isMountedRef.current && !signal.aborted) {
         setState({kind: 'failed', error});
       }
+      abortController.abort();
     } finally {
       if (abortControllerRef.current === abortController) {
         abortControllerRef.current = null;
