@@ -81,7 +81,16 @@ function createMaintenanceDistributionFixture(
 
   const sourceFiles = new Map<string, string>([
     ['justfile', 'package-server-public: build-server-bundle\n'],
-    ['apps/server/Dockerfile', 'FROM scratch\n'],
+    [
+      'apps/server/Dockerfile',
+      'FROM node:22\nWORKDIR /app\nCOPY package.json package-lock.json .npmrc ./\nRUN npm clean-install --omit=dev --workspace=@wireapp/server --include-workspace-root=false --ignore-scripts\n',
+    ],
+    ['package.json', '{"name":"fixture","workspaces":["apps/server","libraries/config"]}\n'],
+    ['package-lock.json', '{"lockfileVersion":3,"packages":{}}\n'],
+    ['.npmrc', '\n'],
+    ['apps/server/package.json', '{"name":"@wireapp/server"}\n'],
+    ['libraries/config/package.json', '{"name":"@wireapp/config"}\n'],
+    ['libraries/config/lib/index.js', 'module.exports = {};\n'],
     ['apps/server/dist/index.js', 'server fixture\n'],
     ['apps/server/dist/index.js.map', '{}\n'],
     ['apps/server/dist/dbs/GeoLite2-Country.mmdb', 'fixture database\n'],
