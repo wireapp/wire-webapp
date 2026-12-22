@@ -11,7 +11,7 @@ The current release process is mostly driven by branch and tag pushes, with prod
 - A successful Production deployment operation alone is not sufficient evidence for an immutable Production tag; without live verification, the tag can represent intent rather than a verified runtime.
 - The process does not provide a clean and auditable promotion flow from beta validation to production deployment.
 
-We want a release process that is fully executable from GitHub Actions without manual release operations on local developer machines. We also want fewer long-lived branches, fewer synchronization steps, and clearer ownership for quality approval, production rollout, observability, rollback, and customer-specific maintenance releases.
+We want a release process that is fully executable from GitHub Actions without manual release operations on local developer machines. We also want fewer long-lived branches, fewer synchronization steps, and clearer ownership for quality approval, production rollout, observability, rollback, and releases from historical release lines.
 
 Today, `dev` and `master` both carry release meaning. That creates avoidable complexity: changes can need promotion from `dev` to `master`, hotfixes can need backports from `master` to `dev`, and it is not obvious which branch is the single source of truth. The new process should make the branch model easy to understand:
 
@@ -19,7 +19,7 @@ Today, `dev` and `master` both carry release meaning. That creates avoidable com
 - Edge is for immediate internal dogfooding from trunk.
 - Beta is for release-candidate validation from release branches.
 - Production is for customer traffic and only receives beta-tested artifacts.
-- On-premises maintenance releases are created only when needed for customer-managed deployments.
+- Create release lines only when customer-managed deployments need fixes to an older version.
 
 ```mermaid
 flowchart LR
@@ -43,8 +43,8 @@ flowchart LR
   webAppVersionSynchronization[Create WebApp version synchronization PR<br/>against current main]
   mergeWebAppVersionSynchronization[Merge through normal protected main flow]
   manualDistributionRepair[Manual distribution repair<br/>Validate confirmation, reason, and tag]
-  maintenanceBranch[Historical track release/X.Y]
-maintenanceTag[Distribution only vX.Y.Z or vX.Y.Z-rc.N]
+  releaseLine[Historical release line release/X.Y]
+  releaseLineTag[Distribution only vX.Y.Z or vX.Y.Z-rc.N]
 
   mainBranch -->|Every eligible delivery deploys| edgeEnvironment
   mainBranch -->|Every eligible delivery deploys| hostedDevEnvironment
@@ -64,11 +64,11 @@ maintenanceTag[Distribution only vX.Y.Z or vX.Y.Z-rc.N]
   githubReleaseHandoff --> webAppVersionSynchronization --> mergeWebAppVersionSynchronization
   mergeWebAppVersionSynchronization --> mainBranch
   manualDistributionRepair -->|Explicit reusable workflow| productionDistribution
-  productionTag -->|Create only when needed| maintenanceBranch
-  maintenanceBranch -->|Validated maintenance artifact creates| maintenanceTag
+  productionTag -->|Create only when needed| releaseLine
+  releaseLine -->|Validated release-line artifact creates| releaseLineTag
 
   hotfixCommit[Hotfix merged to main] -->|Cherry-pick through reviewed pull request| releaseBranch
-  hotfixCommit -->|Cherry-pick through reviewed pull request| maintenanceBranch
+  hotfixCommit -->|Cherry-pick through reviewed pull request| releaseLine
 ```
 
 ### Alternatives
@@ -77,7 +77,7 @@ maintenanceTag[Distribution only vX.Y.Z or vX.Y.Z-rc.N]
 - Keep release triggers primarily tag-driven for production deployments.
 - Require a manual GitHub Actions dispatch for beta deployments.
 - Gate Edge deployments with GitHub Environment approval.
-- Keep using the term "long-term-support release" for customer-specific maintenance releases.
+- Keep using the term "long-term-support release" for releases from historical release lines.
 - Handle hotfix propagation directly on local developer machines.
 
 ## Decision
@@ -105,9 +105,9 @@ The branch model is:
 - `main` is the only long-lived development branch, the single trunk branch, and the source for Edge and hosted Dev deployments.
 - `dev` and `master` are obsolete Git branches and are not normal development targets.
 - Normal WebApp releases use SemVer release branches named `release/X.Y.Z`.
-- On-premises maintenance branches are created only when a customer-managed release line needs maintenance after the original production release.
+- Create a release line when a customer-managed deployment needs fixes after the original Production release.
 
-The WebApp release process uses `release/X.Y.Z`, Beta tags `vX.Y.Z-beta.N`, and stable tags `vX.Y.Z` shared with historical release tracks. Version allocation follows merged PR release-impact labels. The annotated stable tag `v1.0.0` is the SemVer baseline. Release-appearance comments are informational and non-gating; stable tags and runtime verification remain authoritative.
+The WebApp release process uses `release/X.Y.Z`, Beta tags `vX.Y.Z-beta.N`, and stable tags `vX.Y.Z` shared with historical release lines. Version allocation follows merged PR release-impact labels. The annotated stable tag `v1.0.0` is the SemVer baseline. Release-appearance comments are informational and non-gating; stable tags and runtime verification remain authoritative.
 
 Each Beta candidate processes only its delta. Production reconstructs candidate history through the explicitly promoted Beta tag and repairs missing Beta metadata. Beta and Production first appearances may belong to different releases, and recorded first-appearance values are immutable.
 
@@ -124,17 +124,17 @@ Each Beta candidate processes only its delta. Production reconstructs candidate 
 - `publish-main.yml` owns delivery of every eligible `main` commit. It builds the internal application exactly once, then deploys that same internal artifact to Edge and hosted Dev. Edge remains the immediate trunk dogfooding environment.
 - The development distribution retains the external channel name `dev`: it publishes the Docker image and a matching prerelease Helm chart, then updates `wire-builds/dev`.
 - `wire-builds/dev` remains the development distribution consumed by downstream internal integration environments; it is separate from the hosted Dev frontend deployment.
-- The legacy tag-driven `publish-and-deploy-webapp.yml` workflow has been deleted. Its obsolete `dev`, `master`, staging-tag, Production-tag, and implicit maintenance triggers are not restored; customer maintenance publication runs through the explicit maintenance workflow described below.
-- The arbitrary manual release-artifact workflow and local staging and Production tag commands have been deleted. Hosted recovery remains available for eligible SemVer Production tags, and maintenance-release automation remains separate from the normal cloud release path.
+- The legacy tag-driven `publish-and-deploy-webapp.yml` workflow has been deleted. Its obsolete `dev`, `master`, staging-tag, Production-tag, and implicit publication triggers remain disabled. Operators publish from a release line through the workflows below.
+- The arbitrary manual release-artifact workflow and local staging and Production tag commands have been deleted. Hosted recovery remains available for eligible SemVer Production tags, and release-line automation remains separate from the normal cloud release path.
 - `wire-builds/main` remains Production-only and is never updated by an ordinary `main` push.
-- Development, Production, and maintenance distributions share the same Helm repository and prerelease version namespace. Their Docker, Helm, and `wire-builds` publications use one shared, non-cancellable distribution lock.
+- Development, Production, and release-line distributions share the same Helm repository and prerelease version namespace. Their Docker, Helm, and `wire-builds` publications use one shared, non-cancellable distribution lock.
 - Edge verifies that its artifact still belongs to the current `main` commit after acquiring the deployment slot; stale Edge builds skip instead of moving Edge backwards.
 - Hosted Dev verifies that its artifact still belongs to the current `main` commit after acquiring its deployment slot; stale Hosted Dev builds skip instead of moving Hosted Dev backwards.
 - Development and verified Production distributions share one non-cancellable queued publication group with `queue: max`.
 - Every merge to `main` deploys continuously to Edge without an approval gate. A newer `main` commit may supersede an in-progress Edge deployment.
 - A stale queued main publication checks the current `main` commit after acquiring the shared distribution lock and skips before external publication instead of regressing the shared `dev` channel.
 - `Release WebApp` deploys the exact prepared release commit and artifact to hosted Beta, creates a beta tag such as `vX.Y.Z-beta.1`, and deploys that same artifact to the dedicated E2E validation environment connected to Staging backend services.
-- Every E2E suite that tests a known application artifact is checked out at the same immutable commit used to build the artifact. Release orchestration remains sourced from `main`, while regular and maintenance release callers pass the validated artifact commit through the precommit workflow to test discovery, bootstrap, shard execution, and report generation.
+- Every E2E suite that tests a known application artifact is checked out at the same immutable commit used to build the artifact. Release orchestration remains sourced from `main`, while regular and release-line callers pass the validated artifact commit through the precommit workflow to test discovery, bootstrap, shard execution, and report generation.
 - E2E jobs check system dependencies with the Playwright CLI installed from the test commit and install missing packages only when the check fails. They install Chromium's headless shell with that same CLI. A matching shell baked into the pinned container is reused, while a different Playwright version downloads its required shell.
 - Beta tag numbers are derived from contiguous existing candidates for that exact SemVer version. If concurrent workflows try to create the same tag for different commits, the later workflow fails and must be retried after fetching tags.
 - The workflow runs E2E there and reports the result to Testiny.
@@ -167,7 +167,7 @@ Each Beta candidate processes only its delta. Production reconstructs candidate 
 - `wire-builds/main` is updated only after the immutable image and Helm chart have been published or reused and verified.
 - A Production tag represents verified hosted Production deployment. The release is fully distributed only after the `wire-builds/main` update succeeds.
 - A distribution failure does not move or delete the Production tag. The WebApp release run remains failed and identifies the release as incomplete for customer-managed distribution.
-- A dedicated reusable distribution workflow is called explicitly by `Release WebApp` after the immutable Production tag exists. A separate manual repair workflow validates confirmation, reason, and the existing annotated Production tag before calling the same reusable workflow for a partial distribution failure. Maintenance release and repair workflows use their own reusable publisher after the validated maintenance tag exists. Publication is not triggered by a tag listener.
+- A dedicated reusable distribution workflow is called explicitly by `Release WebApp` after the immutable Production tag exists. A separate manual repair workflow validates confirmation, reason, and the existing annotated Production tag before calling the same reusable workflow for a partial distribution failure. Release-line publication and repair workflows use their own reusable publisher after the validated release-line tag exists. Publication is not triggered by a tag listener.
 - Docker, Helm, and `wire-builds/main` publication is retry-safe and idempotent. Existing immutable image and chart identities are reused, and an exact `wire-builds` entry is a no-op.
 - The current WebApp distribution policy is preserved: when no matching chart exists, Helm publication uses the prerelease chart version sequence consumed by `wire-builds/main`.
 - A `wire-builds/main` update may change only the top-level `version` and `helmCharts.webapp`; every other field and chart entry must remain byte-for-byte equivalent after normalized JSON comparison.
@@ -197,7 +197,7 @@ Release workflows must be serialized:
 - Production deployments must not be cancelled automatically.
 - A successfully deployed, runtime-verified, and tagged Beta candidate is the one current promotable candidate. It implicitly supersedes older candidates, while historical Beta tags remain immutable.
 - Older workflow runs and pending approvals may remain visible. Immediately before Production mutation, the non-cancellable Production operation verifies that the live Beta still matches the exact artifact being promoted; a stale candidate therefore stops before Production is modified. No automatic cancellation of complete Release WebApp workflows is required.
-- Release WebApp's repository-wide orchestration lock serializes the full normal release workflow. The `deploy-webapp-production` lock also serializes hosted Production deployments across release, rollback, and redeploy workflows; the shared `publish-webapp-distribution` lock serializes Docker, Helm, and `wire-builds` publication across normal releases, maintenance releases, and repairs.
+- Release WebApp's repository-wide orchestration lock serializes the full normal release workflow. The `deploy-webapp-production` lock also serializes hosted Production deployments across release, rollback, and redeploy workflows; the shared `publish-webapp-distribution` lock serializes Docker, Helm, and `wire-builds` publication across normal releases, release-line distributions, and repairs.
 - The Production deployment and shared distribution locks are non-cancellable and use `queue: max` so pending operations are preserved rather than replaced. Distribution repair also has its own workflow-level lock while it validates and hands off repair requests.
 
 - Release workflow failures and stalled approvals are monitored by the engineering release captain and announced in Wire.
@@ -249,41 +249,41 @@ Hotfix handling will be pull-request based:
 
 - Hotfixes are merged to `main` first.
 - Fixes needed in an active release branch are cherry-picked into that release branch through a reviewed pull request.
-- Fixes needed in an on-premises maintenance branch are cherry-picked into that maintenance branch through a reviewed pull request.
+- Cherry-pick fixes into the affected release line through a reviewed pull request.
 - Automation may help create cherry-pick pull requests, but cherry-pick conflicts must stop the automation and require manual resolution in the pull request.
-- Direct pushes to release and maintenance branches are not part of the normal process.
+- Direct pushes to release lines and legacy maintenance branches are not part of the normal process.
 
-### Historical release tracks
+### Historical release lines
 
-Create one cumulative `release/X.Y` only when a historical series needs fixes. Start at its last hosted Production patch after a newer series has reached Production. Use reviewed backport pull requests against that track. Never merge current `main` into a historical track. A three-part `release/X.Y.Z` still reserves a regular release and does not identify a track.
+Create one cumulative `release/X.Y` only when a historical series needs fixes. Start at its last hosted Production patch after a newer series has reached Production. Use reviewed backport pull requests against that release line. Never merge current `main` into a historical release line. A three-part `release/X.Y.Z` still reserves a regular release and does not identify a release line.
 
-Keep `release-maintenance-webapp.yml` disabled in GitHub Actions through the rollout. Verify its workflow ID and disabled state before and after the merge. Enable it only after the [operator checks](../webapp-release-tracks.md) pass and a release owner approves activation.
+Use **Release WebApp from release line** from `main` and follow the [operator procedure](../webapp-release-lines.md) for workflow rename checks and distribution repair.
 
-Run `Release WebApp from release track` from `main` with the existing track as `source_branch`. The pinned Wire release-source and version actions resolve the commit and compute a patch from reachable releases. Select `prerelease` for an RC or leave it clear for GA, including a direct GA. For example, after `v1.2.1` the track can publish `v1.2.2-rc.1`, `v1.2.2-rc.2`, `v1.2.2`, then `v1.2.3-rc.1`. The application embeds the tag without the leading `v`, so SemVer orders each candidate below its corresponding patch.
+Run the release line workflow from `main` with the existing line as `source_branch`. The pinned Wire release-source and version actions resolve the commit and compute a patch from reachable releases. Select `prerelease` for an RC or leave it clear for GA, including a direct GA. For example, after `v1.2.1` the line can publish `v1.2.2-rc.1`, `v1.2.2-rc.2`, `v1.2.2`, then `v1.2.3-rc.1`. The application embeds the tag without the leading `v`, so SemVer orders each candidate below its corresponding patch.
 
-Requests queue per track. The selected head must include the source and previously released changes, including candidates. A GA may reuse its candidate commit because the embedded version changes. Any further candidate or patch requires a change. Each run builds once and validates that artifact in the dedicated `wire-webapp-precommit` environment. Recheck the version and head before creating the immutable annotated tag. The annotation binds the track, source, application version, commit, validation evidence, run and artifact checksums.
+Requests queue per release line. The selected head must include the source and previously released changes, including candidates. A GA may reuse its candidate commit because the embedded version changes. Any further candidate or patch requires a change. Each run builds once and validates that artifact in the dedicated `wire-webapp-precommit` environment. Recheck the version and head before creating the immutable annotated tag. The annotation binds the release line, source, application version, commit, validation evidence, run and artifact checksums.
 
-Publication and hosted deployment are separate. New annotated tags record `Release kind: maintenance` or `Release kind: production`. Only the latter, created after hosted runtime verification, and recognized historical Production annotations qualify for regular planning, release history, hosted recovery and package synchronization. Unknown or contradictory metadata stops processing. Maintenance never deploys to hosted Beta, Production, Edge or Dev, creates a GitHub Release, or updates `main` manifests. Docker, Helm and optional customer distribution share the regular distribution lock. Neither `wire-builds/main` nor `wire-builds/dev` is eligible.
+Publication and hosted deployment are separate. New annotated tags record `Release kind: maintenance` or `Release kind: production`. Only the latter, created after hosted runtime verification, and recognized historical Production annotations qualify for regular planning, release history, hosted recovery and package synchronization. Unknown or contradictory metadata stops processing. Release-line versions never deploy to hosted Beta, Production, Edge or Dev, create a GitHub Release, or update `main` manifests. Docker, Helm and optional customer distribution share the regular distribution lock. Neither `wire-builds/main` nor `wire-builds/dev` is eligible.
 
-Existing SemVer-based line-specific tags such as `v1.2.1-avs-maintenance.1` retain their original identities for repair. Do not rewrite them. See the [operator procedure](../webapp-release-tracks.md) for activation, migration and Release Manager prerequisites.
+Existing SemVer-based line-specific tags such as `v1.2.1-avs-maintenance.1` retain their original identities for repair. Do not rewrite them. See the [operator procedure](../webapp-release-lines.md) for migration and Release Manager prerequisites.
 
-The workflow checks out current orchestration tooling separately from the exact maintenance application source and executes only `tools/maintenance/build.sh` from that source. Each Node setup reads `.nvmrc` from the checkout whose tooling it will run. Since `actions/setup-node` changes `PATH` for later steps regardless of working directory, the current orchestration runtime and dependencies are installed only after the historical application build and before current artifact validation. The source script owns the source-era build commands and must set the supplied maintenance version and full source commit in the output metadata. Current and future source revisions use the npm/Just process. The SemVer bootstrap source, `v1.0.0` (Yarn/Nx), does not contain this script; a reviewed maintenance fix must backport a Yarn/Nx version of the same script before the first patched build. No build-tool detection or Yarn/Nx build fallback is kept on `main`. The existing `v1.1.0` tag also predates this entry point and contains npm/Nx without Just; although its SemVer identity is valid, its maintenance source must provide its own reviewed build script or the workflow will stop at the missing-script check. The workflow retains the validated EBS artifact and checksum-bound Docker context, then publishes or reuses the immutable Quay image and matching Helm chart without rebuilding the application.
+The workflow checks out current orchestration tooling separately from the exact release-line application source and executes only `tools/maintenance/build.sh` from that source. Each Node setup reads `.nvmrc` from the checkout whose tooling it will run. Since `actions/setup-node` changes `PATH` for later steps regardless of working directory, the current orchestration runtime and dependencies are installed only after the historical application build and before current artifact validation. The source script owns the source-era build commands and must set the supplied release-line version and full source commit in the output metadata. Current and future source revisions use the npm/Just process. The SemVer bootstrap source, `v1.0.0` (Yarn/Nx), does not contain this script; a reviewed release-line fix must backport a Yarn/Nx version of the same script before the first patched build. No build-tool detection or Yarn/Nx build fallback is kept on `main`. The existing `v1.1.0` tag also predates this entry point and contains npm/Nx without Just; although its SemVer identity is valid, its release-line source must provide its own reviewed build script or the workflow will stop at the missing-script check. The workflow retains the validated EBS artifact and checksum-bound Docker context, then publishes or reuses the immutable Quay image and matching Helm chart without rebuilding the application.
 
-Maintenance E2E uses the same immutable source commit as the application artifact. The reusable workflow checks out and verifies that full commit SHA independently in bootstrap, discovery, shard, and report jobs. Its source-owned `tools/endToEnd/continuous-integration.sh` contract declares a version, required source paths, dependency and workspace setup, local Playwright and test commands, report merging, and Testiny publication. The workflow owns release orchestration, secret injection, test discovery and shard calculation, browser installation, blob completeness checks, and report artifact handling. Keeping dependency installation, workspace preparation, Playwright, test paths, and reporting paths with the source prevents current npm, Just, Playwright, or directory conventions from being applied to an older artifact.
+Release-line E2E uses the same immutable source commit as the application artifact. The reusable workflow checks out and verifies that full commit SHA independently in bootstrap, discovery, shard, and report jobs. Its source-owned `tools/endToEnd/continuous-integration.sh` contract declares a version, required source paths, dependency and workspace setup, local Playwright and test commands, report merging, and Testiny publication. The workflow owns release orchestration, secret injection, test discovery and shard calculation, browser installation, blob completeness checks, and report artifact handling. Keeping dependency installation, workspace preparation, Playwright, test paths, and reporting paths with the source prevents current npm, Just, Playwright, or directory conventions from being applied to an older artifact.
 
-The current checkout action keeps one explicit compatibility adapter from the workflow revision available before it checks out historical test source. When a source does not provide the versioned E2E contract, the adapter selects behavior only from the already validated Production tag for maintenance releases or verified release branch for normal releases. The supported legacy identities are `v1.0.0` (Yarn/Nx and snake-case E2E paths), `v1.1.0` and `release/1.1.0` (npm/Nx), `v1.2.0`, `v1.2.1`, and their corresponding release branches (npm/Just with the required library build), `v1.3.0` and `release/1.3.0` (npm/Just and snake-case paths), and `v1.4.0` and `release/1.4.0` (npm/Just and camel-case paths). The adapter validates the paths expected by its selected profile. It does not inspect installed tools, retry a different command, or fall back to `main`. A source without the contract and without an explicitly supported identity fails with a message describing the required contract or compatibility update.
+The current checkout action keeps one explicit compatibility adapter from the workflow revision available before it checks out historical test source. When a source does not provide the versioned E2E contract, the adapter selects behavior only from the already validated Production tag for release-line releases or verified release branch for normal releases. The supported legacy identities are `v1.0.0` (Yarn/Nx and snake-case E2E paths), `v1.1.0` and `release/1.1.0` (npm/Nx), `v1.2.0`, `v1.2.1`, and their corresponding release branches (npm/Just with the required library build), `v1.3.0` and `release/1.3.0` (npm/Just and snake-case paths), and `v1.4.0` and `release/1.4.0` (npm/Just and camel-case paths). The adapter validates the paths expected by its selected profile. It does not inspect installed tools, retry a different command, or fall back to `main`. A source without the contract and without an explicitly supported identity fails with a message describing the required contract or compatibility update.
 
-Before a maintenance tag can be created, the workflow validates every source path used by the exact historical Dockerfile against the Docker context and validates the runtime files. The shared validator is used again during distribution repair after checksum verification and extraction. The context archive checksum binds those inputs and the already validated EBS artifact together; publication and repair reuse that archive and never rebuild the application.
+Before a release-line tag can be created, the workflow validates every source path used by the exact historical Dockerfile against the Docker context and validates the runtime files. The shared validator is used again during distribution repair after checksum verification and extraction. The context archive checksum binds those inputs and the already validated EBS artifact together; publication and repair reuse that archive and never rebuild the application.
 
-Maintenance distribution publishes the immutable Docker image and matching Helm chart independently of customer release composition. The operator may select a `wire-builds` branch when its existing `build.json` has a valid SemVer top-level version, a WebApp chart entry, the legacy S3 `charts-webapp` repository, and no digest metadata. The update changes only the top-level version and WebApp chart entry, preserves unrelated charts and metadata, and is idempotent. If no branch is selected, Docker and Helm publication still completes successfully. Incompatible chart formats are rejected before publication; the integration team handles those customer release formats through a separate handoff and remains responsible for composing and deploying customer releases.
+Release-line distribution publishes the immutable Docker image and matching Helm chart independently of customer release composition. The operator may select a `wire-builds` branch when its existing `build.json` has a valid SemVer top-level version, a WebApp chart entry, the legacy S3 `charts-webapp` repository, and no digest metadata. The update changes only the top-level version and WebApp chart entry, preserves unrelated charts and metadata, and is idempotent. If no branch is selected, Docker and Helm publication still completes successfully. Incompatible chart formats are rejected before publication; the integration team handles those customer release formats through a separate handoff and remains responsible for composing and deploying customer releases.
 
-If Docker, Helm, or an optional `wire-builds` update fails after tagging, the operator runs `Repair WebApp release track distribution` with the immutable tag and, when applicable, the same compatible customer branch. The repair workflow verifies the annotated tag, source commit, validation marker, source run, and artifact checksums, then calls the same publisher. It does not rebuild the app or change the release track or tag. Workflow artifacts are retained for 90 days, so repair must happen within that retention window.
+If Docker, Helm, or an optional `wire-builds` update fails after tagging, the operator runs **Repair WebApp release line distribution** with the immutable tag and, when applicable, the same compatible customer branch. The repair workflow verifies the annotated tag, source commit, validation marker, source run, and artifact checksums, then calls the same publisher. It does not rebuild the app or change the release line or tag. Workflow artifacts are retained for 90 days, so repair must happen within that retention window.
 
 Branch and tag cleanup follows these rules:
 
 - Three-part reservation branches may be deleted after the production tag exists and the agreed retention window has passed.
-- Keep each release track while its series is supported.
-- Release, beta, production, and maintenance tags are immutable and must not be deleted as part of routine cleanup.
+- Keep each release line while its series is supported.
+- Beta, Production and release line tags are immutable and must not be deleted as part of routine cleanup.
 
 Rollback will be first-class:
 
@@ -295,7 +295,7 @@ Rollback will be first-class:
 
 Feature flags are required for trunk-based development:
 
-- Startup feature toggles declare `previewDefaultEnabled` in their registry. Internal builds (Edge, Hosted Dev, and development distribution) and development builds (including local development) select `main/previewEntrypoint.tsx`; public builds (Beta, Production, public distribution, and maintenance distribution) select `main/releaseEntrypoint.tsx`. This selection happens at build time and does not depend on runtime environment configuration, preserving artifact promotion from Beta to Production.
+- Startup feature toggles declare `previewDefaultEnabled` in their registry. Internal builds (Edge, Hosted Dev, and development distribution) and development builds (including local development) select `main/previewEntrypoint.tsx`; public builds (Beta, Production, public distribution, and release-line distribution) select `main/releaseEntrypoint.tsx`. This selection happens at build time and does not depend on runtime environment configuration, preserving artifact promotion from Beta to Production.
 - Before authentication redirects or startup toggle resolution, the preview entrypoint's defaults initialize `enabled-features` only when that parameter is absent and defaults are nonempty. The release entrypoint supplies no defaults. Existing selections, including `enabled-features=`, remain authoritative. Developer settings and authentication navigation preserve an explicit empty selection so disabling the last feature does not restore preview defaults. Existing flags remain opted out until explicitly selected in the registry.
 - Incomplete or risky work must be hidden behind feature flags before it is merged to `main`.
 - Release branches validate the intended feature flag state for that release.
@@ -316,4 +316,4 @@ Quality assurance gains a clear quality gate without owning production operation
 
 The process depends more strongly on pull request discipline and feature flag usage because `main` continuously deploys to Edge.
 
-On-premises customers can receive controlled maintenance artifacts without making every production release a long-term-support line or constraining the WebApp release cadence.
+On-premises customers can receive validated artifacts from a release line without making every production release a long-term-support line or constraining the WebApp release cadence.
