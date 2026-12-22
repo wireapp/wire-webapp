@@ -158,7 +158,12 @@ const RootComponent: FunctionComponent<RootProps & ConnectedProps & DispatchProp
   }, [doGetSSOSettings, fireAndForgetInvoker]);
 
   const loadLanguage = (language: string): LanguageMessages => {
-    return require(`../../../i18n/${mapLanguage(language)}.json`);
+    const languageMessagesContext = import.meta.webpackContext('../../../i18n', {
+      recursive: false,
+      regExp: /\.json$/,
+      mode: 'sync',
+    });
+    return languageMessagesContext(`./${mapLanguage(language)}.json`) as LanguageMessages;
   };
 
   const navigate = (route: string): null => {

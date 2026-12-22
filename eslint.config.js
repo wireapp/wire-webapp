@@ -952,13 +952,6 @@ const config = [
     },
   },
   {
-    // Keep this computed require so the bundler includes the selected locale JSON module.
-    files: ['apps/webapp/src/script/auth/page/root.tsx'],
-    rules: {
-      'import/no-dynamic-require': 'off',
-    },
-  },
-  {
     files: ['**/*.{ts,tsx,mts,cts}'],
     rules: {
       'no-unused-vars': 'off',
