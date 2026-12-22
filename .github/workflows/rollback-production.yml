@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       production_tag:
-        description: 'Existing Production tag to roll back to, for example 2026-10-06.1-production, 2026-03-09-production.0, or v1.1.0'
+        description: 'Existing Production tag to roll back to, for example v1.1.0'
         required: true
         type: string
       reason:
@@ -202,7 +202,7 @@ jobs:
           BUILD_ARTIFACT_PATH: ${{ github.workspace }}/selected-release/${{ env.ARTIFACT_PATH }}
           EXPECTED_COMMIT: ${{ steps.git_metadata.outputs.rollback_commit_sha }}
           EXPECTED_VERSION: ${{ needs.validate_request.outputs.webapp_build_version }}
-        run: npx just validate-recovery-build-artifact
+        run: npx just validate-build-artifact
 
       - name: Compute artifact metadata
         id: artifact_metadata

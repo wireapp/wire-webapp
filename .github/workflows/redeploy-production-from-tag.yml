@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Existing production release tag to redeploy (for example 2026-10-06.1-production, 2026-03-09-production.0, or v1.1.0)'
+        description: 'Existing production release tag to redeploy (for example v1.1.0)'
         required: true
         type: string
       confirm_production_redeploy:
@@ -181,7 +181,7 @@ jobs:
           BUILD_ARTIFACT_PATH: ${{ github.workspace }}/selected-release/apps/server/dist/s3/ebs.zip
           EXPECTED_COMMIT: ${{ steps.git_metadata.outputs.commit_sha }}
           EXPECTED_VERSION: ${{ needs.validate_request.outputs.webapp_build_version }}
-        run: npx just validate-recovery-build-artifact
+        run: npx just validate-build-artifact
 
       - name: Upload build artifact
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
