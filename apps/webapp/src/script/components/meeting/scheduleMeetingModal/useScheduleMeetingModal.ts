@@ -208,7 +208,13 @@ export const useScheduleMeetingModal = create<ScheduleMeetingModalState>((set, g
 
         return {
           formState: nextFormState,
-          errors: {...state.errors, startInPast: undefined, endBeforeStart: undefined, missingTimes: undefined},
+          errors: {
+            ...state.errors,
+            startInPast: undefined,
+            endInPast: undefined,
+            endBeforeStart: undefined,
+            missingTimes: undefined,
+          },
         };
       });
     },
