@@ -107,7 +107,7 @@ jobs:
               exit 1
             fi
 
-            wire_builds_branch="$(node ./tools/releaseCli/maintenanceReleaseCli.mts validate-wire-builds-branch "${WIRE_BUILDS_BRANCH}")"
+            wire_builds_branch="$(node ./tools/releaseCli/maintenanceReleaseCli.ts validate-wire-builds-branch "${WIRE_BUILDS_BRANCH}")"
           fi
 
           echo "wire_builds_branch=${wire_builds_branch}" >> "$GITHUB_OUTPUT"
@@ -129,7 +129,7 @@ jobs:
         if: ${{ inputs.wire_builds_branch != '' }}
         env:
           BUILD_JSON_PATH: ${{ github.workspace }}/wire-builds/build.json
-        run: node ./tools/releaseCli/maintenanceReleaseCli.mts validate-wire-builds-build-json --build-json-path "${BUILD_JSON_PATH}"
+        run: node ./tools/releaseCli/maintenanceReleaseCli.ts validate-wire-builds-build-json --build-json-path "${BUILD_JSON_PATH}"
 
   prepare_maintenance_branch:
     name: Resolve release line and patch version
@@ -186,7 +186,7 @@ jobs:
             fi
 
             maintenance_tag_name="${remote_tag_reference#refs/tags/}"
-            validated_maintenance_tag_name="$(node workflow-source/tools/releaseCli/releaseMetadataCli.mts validate-maintenance-tag "${maintenance_tag_name}")" || {
+            validated_maintenance_tag_name="$(node workflow-source/tools/releaseCli/releaseMetadataCli.ts validate-maintenance-tag "${maintenance_tag_name}")" || {
               echo "Malformed legacy line-specific tag on origin: ${maintenance_tag_name}" >&2
               exit 1
             }
@@ -226,7 +226,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "${SOURCE_SHA}" == "${VERSION_SHA}" && "${TAG}" == "v${VERSION}" ]]
-          identity="$(node workflow-source/tools/releaseCli/maintenanceTrackCli.mts validate "${TRACK}" "${VERSION}" "${VERSION_KIND}" "${SOURCE_SHA}")"
+          identity="$(node workflow-source/tools/releaseCli/maintenanceTrackCli.ts validate "${TRACK}" "${VERSION}" "${VERSION_KIND}" "${SOURCE_SHA}")"
           {
             echo "maintenance_line_key=$(jq -er .maintenanceLineKey <<< "${identity}")"
             echo "source_production_tag=$(jq -er .sourceProductionTag <<< "${identity}")"
@@ -527,7 +527,7 @@ jobs:
         run: |
           set -euo pipefail
           [[ "${SOURCE_SHA}" == "${VERSION_SHA}" && "${TAG}" == "v${VERSION}" ]]
-          identity="$(node workflow-source/tools/releaseCli/maintenanceTrackCli.mts validate "${TRACK}" "${VERSION}" "${VERSION_KIND}" "${SOURCE_SHA}")"
+          identity="$(node workflow-source/tools/releaseCli/maintenanceTrackCli.ts validate "${TRACK}" "${VERSION}" "${VERSION_KIND}" "${SOURCE_SHA}")"
           [[ "${SOURCE_SHA}" == "${VALIDATED_SHA}" && "${VERSION}" == "${VALIDATED_VERSION}" && "${TAG}" == "${EXPECTED_TAG}" ]]
           [[ "$(jq -er .sourceProductionTag <<< "${identity}")" == "${EXPECTED_SOURCE}" ]]
           [[ "$(jq -er .sourceCommitSha <<< "${identity}")" == "${EXPECTED_SOURCE_SHA}" ]]
@@ -559,7 +559,7 @@ jobs:
 
           tag_ref="refs/tags/${TAG}"
           tag_object="$(git rev-parse --verify "${tag_ref}")"
-          node workflow-source/tools/releaseCli/maintenanceReleaseCli.mts classify-maintenance-tag \
+          node workflow-source/tools/releaseCli/maintenanceReleaseCli.ts classify-maintenance-tag \
             --tag-name "${TAG}" --tag-object-sha "${tag_object}" --commit-sha "${VALIDATED_SHA}" \
             --annotation "$(git for-each-ref --format='%(contents)' "${tag_ref}")" >/dev/null
 

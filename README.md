@@ -27,7 +27,7 @@ No license is granted to the Wire trademark and its associated logos, all of whi
 - `apps/webapp/src/script/core/`: communication core handling authentication, WebSocket connections, protocol messaging, and shared storage engines
 - This remains a monorepo with two applications. Root-level tooling (`justfile` and `tools/`) provides commands for both applications, and dependency management is centralized in the root npm project using a single `package.json` and `package-lock.json`. Runtime application dependencies live in `dependencies`; development-only types and tooling live in `devDependencies`. Production artifacts run without installed npm packages.
 
-The browser keeps Ky 1.x as `ky`; release tooling imports its existing Ky 2.x dependency as `ky-release` because its HTTP error handling uses `error.data`. Unifying those versions requires a separate compatibility migration. Commander remains on the root tooling's 15.x version; the former webapp 14.x declaration had no application or tooling imports.
+Browser and release clients use Ky 2.3.0 through the `ky` package. Release diagnostics read the parsed HTTP response from Ky's `HTTPError.data` property and redact credentials before exposing GitHub error details. Commander remains on the root tooling's 15.x version; the former webapp 14.x declaration had no application or tooling imports.
 
 Use `npx just --list` to discover repository tasks, including builds, development, type checks, unit tests, linting, E2E, and translation management.
 

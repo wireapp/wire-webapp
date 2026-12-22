@@ -19,8 +19,8 @@
 
 import nodeAssert from 'node:assert';
 
-import ky from 'ky-release';
-import type {KyInstance} from 'ky-release';
+import ky from 'ky';
+import type {KyInstance} from 'ky';
 import {Maybe} from 'true-myth';
 
 import {createKyHttpClient} from './githubHttpClient.ts';

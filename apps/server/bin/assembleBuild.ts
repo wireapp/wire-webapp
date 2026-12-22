@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-
 /*
  * Wire
  * Copyright (C) 2026 Wire Swiss GmbH
@@ -94,7 +93,7 @@ function run(): void {
   const [buildVariant, assemblyScope] = process.argv.slice(FIRST_USER_ARGUMENT_INDEX);
 
   if (!isBuildVariant(buildVariant) || !isAssemblyScope(assemblyScope)) {
-    console.error('Usage: assembleBuild.mts <development|internal|public> <artifact|webapp>');
+    console.error('Usage: assembleBuild.ts <development|internal|public> <artifact|webapp>');
     process.exitCode = 1;
     return;
   }

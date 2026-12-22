@@ -66,4 +66,4 @@ jobs:
         env:
           TARGET_BRANCH: ${{ steps.policy_input.outputs.target_branch }}
           PULL_REQUEST_LABELS_JSON: ${{ steps.policy_input.outputs.pull_request_labels_json }}
-        run: node ./tools/releaseCli/pullRequestSemverPolicy.mts
+        run: node ./tools/releaseCli/pullRequestSemverPolicy.ts

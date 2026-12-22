@@ -362,7 +362,7 @@ jobs:
           sparse-checkout: |
             .nvmrc
             .github/actions/verify-webapp-runtime
-            tools/runtimeVerification/validateRuntimeResponses.mts
+            tools/runtimeVerification/validateRuntimeResponsesCli.ts
             tools/runtimeVerification/validateRuntimeResponses.ts
           sparse-checkout-cone-mode: false
 

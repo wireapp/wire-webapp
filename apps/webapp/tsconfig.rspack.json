@@ -9,6 +9,6 @@
     "tsBuildInfoFile": "../../target/buildcache/webapp-rspack-type-check.tsbuildinfo",
     "types": ["node"]
   },
-  "include": ["rspack.config.mts", "rspack.config.dev.mts", "rspack.config.public.mts"],
+  "include": ["rspack.config.ts", "rspack.config.dev.ts", "rspack.config.public.ts"],
   "exclude": ["node_modules"]
 }

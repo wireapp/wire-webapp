@@ -72,7 +72,7 @@ describe('hosted recovery against annotated release tracks', () => {
       git('commit', '-q', '--allow-empty', '-m', 'backport');
       const commit = git('rev-parse', 'HEAD');
       const script = readVerificationStep(workflow).replaceAll(
-        './tools/releaseCli/releaseMetadataCli.mts',
+        './tools/releaseCli/releaseMetadataCli.ts',
         '"${RELEASE_METADATA_CLI}"',
       );
 
@@ -108,7 +108,7 @@ describe('hosted recovery against annotated release tracks', () => {
           encoding: 'utf8',
           env: {
             PATH: process.env.PATH,
-            RELEASE_METADATA_CLI: resolve('tools/releaseCli/releaseMetadataCli.mts'),
+            RELEASE_METADATA_CLI: resolve('tools/releaseCli/releaseMetadataCli.ts'),
             GITHUB_OUTPUT: output,
             GITHUB_TOKEN: 'fixture',
             PRODUCTION_TAG: tag,

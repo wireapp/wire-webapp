@@ -9,5 +9,5 @@
     "incremental": true,
     "tsBuildInfoFile": "../../../target/buildcache/server-bin-type-check.tsbuildinfo"
   },
-  "include": ["./*.mts"]
+  "include": ["./*.ts"]
 }

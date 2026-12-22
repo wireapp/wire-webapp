@@ -35,7 +35,7 @@ import {
   runProcess,
   selectWebAppConfigurationEntry,
   selectReleaseCommit,
-} from './pushDocker.mts';
+} from './pushDocker.ts';
 import {isDefined} from 'ts-extras';
 import {describe, expect, it} from 'vitest';
 
@@ -183,7 +183,7 @@ type ProcessEvent =
 
 describe('pushDocker metadata', () => {
   it('runs the native ESM command entry point outside the repository', () => {
-    const dockerPublicationScriptPath = path.join(process.cwd(), 'tools/dockerPublication/pushDocker.mts');
+    const dockerPublicationScriptPath = path.join(process.cwd(), 'tools/dockerPublication/pushDocker.ts');
     const configurationEntry = selectWebAppConfigurationEntry('dev', undefined);
     const configurationVersion = readConfigurationVersion({
       configurationEntry,
@@ -213,7 +213,7 @@ describe('pushDocker metadata', () => {
   });
 
   it('does not load dotenv or execute Docker publication when imported as a native ESM module', () => {
-    const dockerPublicationScriptPath = path.join(process.cwd(), 'tools/dockerPublication/pushDocker.mts');
+    const dockerPublicationScriptPath = path.join(process.cwd(), 'tools/dockerPublication/pushDocker.ts');
     const temporaryDirectory = mkdtempSync(path.join(tmpdir(), 'wire-webapp-docker-import-'));
     const importStatement = `
       import assert from 'node:assert/strict';

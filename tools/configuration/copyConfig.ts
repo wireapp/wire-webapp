@@ -30,8 +30,8 @@ import {
   execAsync,
   isFile,
   type DownloadArchive,
-} from './configurationFileOperations.mts';
-import type {CopyConfigOptions} from './copyConfigOptions.mts';
+} from './configurationFileOperations.ts';
+import type {CopyConfigOptions} from './copyConfigOptions.ts';
 
 const defaultOptions: Required<CopyConfigOptions> = {
   baseDir: 'config',

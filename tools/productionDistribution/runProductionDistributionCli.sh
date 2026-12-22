@@ -8,5 +8,5 @@ cd "${repository_root}"
 
 
 exec node \
-  "${repository_root}/tools/releaseCli/productionDistributionCli.mts" \
+  "${repository_root}/tools/releaseCli/productionDistributionCli.ts" \
   "$@"

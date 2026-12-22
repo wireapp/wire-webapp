@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-
 /*
  * Wire
  * Copyright (C) 2018 Wire Swiss GmbH
@@ -24,7 +23,7 @@ import fs from 'fs-extra';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-import {copyTelemetryAsset} from '../../../tools/serverPackaging/telemetryAssets.mts';
+import {copyTelemetryAsset} from '../../../tools/serverPackaging/telemetryAssets.ts';
 
 const sourceDirectory = path.resolve(import.meta.dirname, '..');
 const serverOutputDirectory = path.resolve(

@@ -33,7 +33,7 @@ type PolicyCommandResult = {
   readonly standardOutput: string;
 };
 
-const policyEntrypointPath = join(process.cwd(), 'tools/releaseCli/pullRequestSemverPolicy.mts');
+const policyEntrypointPath = join(process.cwd(), 'tools/releaseCli/pullRequestSemverPolicy.ts');
 
 function runPolicyCommand(environment: PolicyCommandEnvironment): PolicyCommandResult {
   const commandResult = spawnSync(

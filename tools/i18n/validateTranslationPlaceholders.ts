@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-
 /*
  * Wire
  * Copyright (C) 2026 Wire Swiss GmbH
@@ -66,7 +65,7 @@ function readLocaleFiles(
     .filter((fileName): boolean => {
       return fileName.endsWith('.json') && fileName !== 'en-US.json';
     })
-    .sort()
+    .toSorted()
     .map((fileName): TranslationLocaleFile => {
       const absoluteFilePath = join(translationDirectoryPath, fileName);
 

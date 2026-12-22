@@ -10,7 +10,7 @@ webapp_repository_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 wire_builds_target_branch="${WIRE_BUILDS_TARGET_BRANCH:-main}"
 
 validate_maintenance_wire_builds_metadata() {
-  node "${webapp_repository_root}/tools/releaseCli/maintenanceReleaseCli.mts" \
+  node "${webapp_repository_root}/tools/releaseCli/maintenanceReleaseCli.ts" \
     validate-wire-builds-build-json \
     --build-json-path build.json
 }
@@ -28,7 +28,7 @@ case "${wire_builds_target_branch}" in
       exit 1
     fi
 
-    validated_wire_builds_target_branch="$(node "${webapp_repository_root}/tools/releaseCli/maintenanceReleaseCli.mts" \
+    validated_wire_builds_target_branch="$(node "${webapp_repository_root}/tools/releaseCli/maintenanceReleaseCli.ts" \
       validate-wire-builds-branch "${wire_builds_target_branch}")"
 
     if [[ "${validated_wire_builds_target_branch}" != "${wire_builds_target_branch}" ]]; then

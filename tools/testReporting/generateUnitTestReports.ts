@@ -92,7 +92,7 @@ export function createReportFileName(projectName: string, commitSha: string): st
 export function createVitestProjectListCommand(): VitestCommand {
   return {
     command: 'npx',
-    commandArguments: ['vitest', 'list', '--config', './vitest.config.mts', '--filesOnly', '--json'],
+    commandArguments: ['vitest', 'list', '--config', './vitest.config.ts', '--filesOnly', '--json'],
   };
 }
 

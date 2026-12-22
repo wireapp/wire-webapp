@@ -17,7 +17,7 @@
  *
  */
 
-import {KyInstance} from 'ky';
+import type {KyInstance} from 'ky';
 import {result} from 'true-myth';
 
 import {upgradeRequiredHttpStatusCode, validateClientVersionCheckResponse} from './clientVersionCheckResponseSchema';

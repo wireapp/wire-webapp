@@ -51,7 +51,7 @@ jobs:
         run: |
           set -euo pipefail
           node \
-            tools/releaseCli/previewNextBetaCommand.mts \
+            tools/releaseCli/previewNextBetaCommand.ts \
             "${TARGET_MAIN_COMMIT}"
 
       - name: Confirm read-only permissions

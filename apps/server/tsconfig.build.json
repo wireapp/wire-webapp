@@ -5,5 +5,15 @@
     "rewriteRelativeImportExtensions": true,
     "types": ["node"]
   },
-  "exclude": ["node_modules", "dist", "build", "**/*.test.ts", "**/*.spec.ts", "**/__tests__/**", "**/__mocks__/**"]
+  "exclude": [
+    "node_modules",
+    "dist",
+    "build",
+    "bin",
+    "rspack.config.ts",
+    "**/*.test.ts",
+    "**/*.spec.ts",
+    "**/__tests__/**",
+    "**/__mocks__/**"
+  ]
 }

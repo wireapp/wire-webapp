@@ -296,7 +296,7 @@ class Server {
   }
 
   private async startRspackDevelopmentServer(): Promise<number> {
-    const rspackConfigurationPath = path.resolve(process.cwd(), 'apps/webapp/rspack.config.dev.mts');
+    const rspackConfigurationPath = path.resolve(process.cwd(), 'apps/webapp/rspack.config.dev.ts');
     const nativeRequire = createRequire(import.meta.url);
     type RspackCoreModule = {
       readonly rspack: (configuration: Configuration) => ConstructorParameters<typeof RspackDevServer>[1];

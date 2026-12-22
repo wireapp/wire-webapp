@@ -113,9 +113,9 @@ jobs:
           set -euo pipefail
 
           if [[ "${RELEASE_OPERATION}" == 'start' ]]; then
-            preparation_output="$(node ./tools/releaseCli/webappRelease.mts start "${GITHUB_SHA}")"
+            preparation_output="$(node ./tools/releaseCli/webappRelease.ts start "${GITHUB_SHA}")"
           elif [[ "${RELEASE_OPERATION}" == 'continue' ]]; then
-            preparation_output="$(node ./tools/releaseCli/webappRelease.mts continue)"
+            preparation_output="$(node ./tools/releaseCli/webappRelease.ts continue)"
           else
             echo "Unknown release operation: ${RELEASE_OPERATION}" >&2
             exit 1
@@ -359,13 +359,13 @@ jobs:
       beta_tag_name: ${{ steps.beta_tag.outputs.beta_tag_name }}
 
     steps:
-      - name: Checkout release commit
+      - name: Checkout workflow-owned release tools
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
           fetch-depth: 1
           fetch-tags: false
-          ref: ${{ needs.build_artifact.outputs.release_commit_sha }}
+          ref: ${{ github.sha }}
 
       - name: Setup Node.js
         uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f
@@ -403,7 +403,9 @@ jobs:
                 print $2;
               }'
           )
-          beta_tag_name="$(node ./tools/releaseCli/releaseMetadataCli.mts next-beta-tag "${RELEASE_VERSION}" "${existing_beta_tag_names[@]}")"
+          beta_tag_name="$(node ./tools/releaseCli/releaseMetadataCli.ts next-beta-tag "${RELEASE_VERSION}" "${existing_beta_tag_names[@]}")"
+
+          run_authenticated_git fetch --no-tags --depth=1 origin "$RELEASE_COMMIT_SHA"
 
           git config user.email "zebot@users.noreply.github.com"
           git config user.name "Zebot"
@@ -490,7 +492,7 @@ jobs:
           WORKFLOW_TOOLING_COMMIT_SHA: ${{ github.sha }}
         run: |
           node \
-            tools/releaseCli/releaseAppearanceCommand.mts \
+            tools/releaseCli/releaseAppearanceCommand.ts \
             beta \
             "${BETA_TAG}" \
             "${RELEASE_COMMIT_SHA}"
@@ -664,8 +666,8 @@ jobs:
           git fetch --tags origin
 
           production_tag_name="v${RELEASE_VERSION}"
-          node ./tools/releaseCli/releaseMetadataCli.mts validate-webapp-beta-tag "${BETA_TAG_NAME}" "${RELEASE_VERSION}" > /dev/null
-          node ./tools/releaseCli/releaseMetadataCli.mts validate-stable-webapp-tag "${production_tag_name}" > /dev/null
+          node ./tools/releaseCli/releaseMetadataCli.ts validate-webapp-beta-tag "${BETA_TAG_NAME}" "${RELEASE_VERSION}" > /dev/null
+          node ./tools/releaseCli/releaseMetadataCli.ts validate-stable-webapp-tag "${production_tag_name}" > /dev/null
 
           if [[ "$(git cat-file -t "refs/tags/${BETA_TAG_NAME}")" != 'tag' ]]; then
             echo "Beta tag ${BETA_TAG_NAME} must be annotated." >&2
@@ -685,7 +687,7 @@ jobs:
               exit 1
             fi
 
-            production_tag_commit_sha="$(node ./tools/releaseCli/releaseMetadataCli.mts validate-hosted-production-tag "${production_tag_name}")"
+            production_tag_commit_sha="$(node ./tools/releaseCli/releaseMetadataCli.ts validate-hosted-production-tag "${production_tag_name}")"
 
             if [[ "${production_tag_commit_sha}" != "${RELEASE_COMMIT_SHA}" ]]; then
               echo "Production tag ${production_tag_name} points to ${production_tag_commit_sha}, expected ${RELEASE_COMMIT_SHA}." >&2
@@ -889,7 +891,7 @@ jobs:
               exit 1
             fi
 
-            existing_production_tag_commit_sha="$(node ./tools/releaseCli/releaseMetadataCli.mts validate-hosted-production-tag "${PRODUCTION_TAG_NAME}")"
+            existing_production_tag_commit_sha="$(node ./tools/releaseCli/releaseMetadataCli.ts validate-hosted-production-tag "${PRODUCTION_TAG_NAME}")"
             if [[ "${existing_production_tag_commit_sha}" != "${RELEASE_COMMIT_SHA}" ]]; then
               echo "Production tag ${PRODUCTION_TAG_NAME} points to ${existing_production_tag_commit_sha}, expected ${RELEASE_COMMIT_SHA}." >&2
               exit 1
@@ -953,7 +955,7 @@ jobs:
           WORKFLOW_TOOLING_COMMIT_SHA: ${{ github.sha }}
         run: |
           node \
-            tools/releaseCli/releaseAppearanceCommand.mts \
+            tools/releaseCli/releaseAppearanceCommand.ts \
             production \
             "${PRODUCTION_TAG}" \
             "${RELEASE_COMMIT_SHA}" \
@@ -1025,7 +1027,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           PRODUCTION_TAG_NAME: ${{ needs.create_production_tag.outputs.production_tag_name || needs.production_preflight.outputs.production_tag_name }}
-        run: node ./tools/releaseCli/ensureProductionGitHubRelease.mts "${PRODUCTION_TAG_NAME}" >> "${GITHUB_OUTPUT}"
+        run: node ./tools/releaseCli/ensureProductionGitHubRelease.ts "${PRODUCTION_TAG_NAME}" >> "${GITHUB_OUTPUT}"
 
   synchronize_webapp_version:
     name: Synchronize WebApp version
@@ -1092,7 +1094,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          synchronization_output="$(node ./tools/releaseCli/webappVersionSynchronization.mts synchronize "${PRODUCTION_TAG_NAME}")"
+          synchronization_output="$(node ./tools/releaseCli/webappVersionSynchronization.ts synchronize "${PRODUCTION_TAG_NAME}")"
 
           jq -e '
             type == "object" and

@@ -82,7 +82,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          webapp_build_version="$(node ./tools/releaseCli/releaseMetadataCli.mts webapp-build-version "${PRODUCTION_TAG}" "${GITHUB_SHA}" production)"
+          webapp_build_version="$(node ./tools/releaseCli/releaseMetadataCli.ts webapp-build-version "${PRODUCTION_TAG}" "${GITHUB_SHA}" production)"
           {
             echo "production_tag=${PRODUCTION_TAG}"
             echo "webapp_build_version=${webapp_build_version}"
@@ -96,7 +96,7 @@ jobs:
           set -euo pipefail
 
           git fetch --no-tags origin "refs/tags/${PRODUCTION_TAG}:refs/tags/${PRODUCTION_TAG}"
-          validated_commit="$(node ./tools/releaseCli/releaseMetadataCli.mts validate-hosted-production-tag "${PRODUCTION_TAG}")"
+          validated_commit="$(node ./tools/releaseCli/releaseMetadataCli.ts validate-hosted-production-tag "${PRODUCTION_TAG}")"
           echo "validated_commit=${validated_commit}" >> "$GITHUB_OUTPUT"
 
   build_artifact:

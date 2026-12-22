@@ -42,11 +42,11 @@ describe('native ESM configuration loading', () => {
 
       process.chdir(${JSON.stringify(tmpdir())});
 
-      const prettierConfigurationModule = await import(${JSON.stringify(resolveModuleUrl('prettier.config.mjs'))});
-      const postcssConfigurationModule = await import(${JSON.stringify(resolveModuleUrl('apps/webapp/postcss.config.mjs'))});
-      const babelConfigurationModule = await import(${JSON.stringify(resolveModuleUrl('apps/webapp/babel.config.mjs'))});
+      const prettierConfigurationModule = await import(${JSON.stringify(resolveModuleUrl('prettier.config.js'))});
+      const postcssConfigurationModule = await import(${JSON.stringify(resolveModuleUrl('apps/webapp/postcss.config.js'))});
+      const babelConfigurationModule = await import(${JSON.stringify(resolveModuleUrl('apps/webapp/babel.config.js'))});
       const formatterModule = await import(
-        ${JSON.stringify(resolveModuleUrl('apps/webapp/bin/translationsExtractFormatter.mjs'))}
+        ${JSON.stringify(resolveModuleUrl('apps/webapp/bin/translationsExtractFormatter.js'))}
       );
       const copyConfig = await cosmiconfig('copyconfig').search(${JSON.stringify(applicationDirectory)});
       const postcssLoaderContext = {
@@ -65,11 +65,11 @@ describe('native ESM configuration loading', () => {
       assert.equal(prettierConfiguration.singleQuote, true);
       assert.equal(postcssConfiguration.parser, 'postcss-scss');
       assert.equal(loadedPostcssConfiguration.config.parser, 'postcss-scss');
-      assert.equal(loadedPostcssConfiguration.filepath, ${JSON.stringify(path.join(applicationDirectory, 'postcss.config.mjs'))});
+      assert.equal(loadedPostcssConfiguration.filepath, ${JSON.stringify(path.join(applicationDirectory, 'postcss.config.js'))});
       assert.equal(babelConfiguration.presets[0][0], '@babel/preset-typescript');
       assert.equal(babelConfiguration.presets[1][0], '@babel/preset-env');
       assert.equal(babelConfiguration.presets[1][1].modules, false);
-      assert.equal(copyConfig.filepath, ${JSON.stringify(path.join(applicationDirectory, '.copyconfigrc.mjs'))});
+      assert.equal(copyConfig.filepath, ${JSON.stringify(path.join(applicationDirectory, '.copyconfigrc.js'))});
       assert.equal(copyConfig.config.repositoryUrl, ${JSON.stringify(forcedConfigurationUrl)});
       assert.equal(copyConfig.config.files['wire-webapp/.env.defaults'], ${JSON.stringify(path.join(workspaceDirectory, '.env.defaults'))});
 

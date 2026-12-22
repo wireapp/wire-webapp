@@ -17,7 +17,7 @@
  *
  */
 
-import {convertSvgFileNameToReactComponentName, convertSvgMarkupToJsx} from './svgToJsx.mts';
+import {convertSvgFileNameToReactComponentName, convertSvgMarkupToJsx} from './svgToJsx.ts';
 import {describe, expect, it} from 'vitest';
 
 describe('convertSvgFileNameToReactComponentName', () => {

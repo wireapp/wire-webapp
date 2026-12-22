@@ -186,6 +186,6 @@ async function main(): Promise<void> {
 }
 
 const entrypointPath = process.argv[1];
-if (isNonEmptyString(entrypointPath) && entrypointPath.endsWith('webappVersionSynchronization.mts')) {
+if (isNonEmptyString(entrypointPath) && entrypointPath.endsWith('webappVersionSynchronization.ts')) {
   await main();
 }

@@ -9,7 +9,7 @@
     "rootDir": ".",
     "allowImportingTsExtensions": true
   },
-  "include": ["tools/**/*.ts", "tools/**/*.mts"],
+  "include": ["tools/**/*.ts"],
   "exclude": [
     "node_modules",
     "dist",

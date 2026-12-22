@@ -129,7 +129,7 @@ jobs:
         run: |
           set -euo pipefail
 
-          validated_branch="$(node ./tools/releaseCli/maintenanceReleaseCli.mts validate-wire-builds-branch "${WIRE_BUILDS_BRANCH}")"
+          validated_branch="$(node ./tools/releaseCli/maintenanceReleaseCli.ts validate-wire-builds-branch "${WIRE_BUILDS_BRANCH}")"
           echo "wire_builds_branch=${validated_branch}" >> "$GITHUB_OUTPUT"
 
       - name: Require wire-builds write access for selected branch
@@ -174,7 +174,7 @@ jobs:
         working-directory: workflow-source
         env:
           BUILD_JSON_PATH: ${{ github.workspace }}/wire-builds/build.json
-        run: node ./tools/releaseCli/maintenanceReleaseCli.mts validate-wire-builds-build-json --build-json-path "${BUILD_JSON_PATH}"
+        run: node ./tools/releaseCli/maintenanceReleaseCli.ts validate-wire-builds-build-json --build-json-path "${BUILD_JSON_PATH}"
 
       - name: Download validated release line distribution artifact
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
