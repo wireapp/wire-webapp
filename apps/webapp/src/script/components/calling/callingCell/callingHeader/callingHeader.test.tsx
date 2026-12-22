@@ -134,6 +134,15 @@ describe('CallingHeader', () => {
     expect(navigateSpy).not.toHaveBeenCalled();
   });
 
+  it('does not open the conversation of a call the self user is a guest of', () => {
+    const {getByRole} = renderHeader({isConversationLinkDisabled: true});
+
+    fireEvent.click(getByRole('button'));
+    fireEvent.keyDown(getByRole('button'), {key: 'Enter'});
+
+    expect(navigateSpy).not.toHaveBeenCalled();
+  });
+
   it('keeps meeting headers rendered and focusable', () => {
     const {getByRole} = renderHeader({isMeeting: true});
 

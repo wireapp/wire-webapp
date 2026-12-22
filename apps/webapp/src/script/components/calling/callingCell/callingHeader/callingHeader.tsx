@@ -62,6 +62,8 @@ interface CallingHeaderProps {
   toggleDetachedWindow: () => void;
   isDetachedWindow: boolean;
   conversationID: string;
+  /** A call guest is not a member of the conversation of the call, there is nothing to open */
+  isConversationLinkDisabled?: boolean;
 }
 
 export const CallingHeader: FunctionComponent<CallingHeaderProps> = ({
@@ -84,6 +86,7 @@ export const CallingHeader: FunctionComponent<CallingHeaderProps> = ({
   toggleDetachedWindow,
   isDetachedWindow,
   conversationID,
+  isConversationLinkDisabled = false,
 }: CallingHeaderProps) => {
   const {fireAndForgetInvoker, translate} = useApplicationContext();
 
@@ -119,13 +122,13 @@ export const CallingHeader: FunctionComponent<CallingHeaderProps> = ({
           }
         }}
         css={callingHeaderWrapper}
-        onClick={!isMeeting ? createNavigate(conversationUrl) : undefined}
+        onClick={!isMeeting && !isConversationLinkDisabled ? createNavigate(conversationUrl) : undefined}
         onBlur={() => {
           if (isGroupCall || isOngoing) {
             clearShowAlert();
           }
         }}
-        onKeyDown={!isMeeting ? createNavigateKeyboard(conversationUrl) : undefined}
+        onKeyDown={!isMeeting && !isConversationLinkDisabled ? createNavigateKeyboard(conversationUrl) : undefined}
         tabIndex={TabIndex.FOCUSABLE}
         role="button"
         aria-label={ariaLabel}

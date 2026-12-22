@@ -62,6 +62,7 @@ import {WebAppEvents} from '../../webAppEvents';
 import {AppLoader} from '../appLoader/appLoader';
 import {MeetingLinkConfirmationFeatureGuard} from '../meeting/meetingLink/meetingLinkConfirmationFeatureGuard';
 import {MeetingStoreRoot} from '../meeting/meetingStore/meetingStoreRoot';
+import {CallGuestsModal} from '../modals/callGuestsModal/callGuestsModal';
 import {LeaveGroupAdminModal} from '../modals/leaveGroupAdminModal/leaveGroupAdminModal';
 import {PrimaryModalComponent} from '../modals/primaryModal/primaryModal';
 import {QualityFeedbackModal} from '../modals/qualityFeedbackModal/qualityFeedbackModal';
@@ -267,6 +268,11 @@ export const AppContainer: FunctionComponent<AppProps> = (properties: AppProps) 
         <PrimaryModalComponent translate={translate} fireAndForgetInvoker={fireAndForgetInvoker} />
         <LeaveGroupAdminModal translate={translate} fireAndForgetInvoker={fireAndForgetInvoker} />
         <QualityFeedbackModal callingRepository={app.repository.calling} translate={translate} />
+        <CallGuestsModal
+          callingRepository={app.repository.calling}
+          userRepository={app.repository.user}
+          translate={translate}
+        />
       </StyledApp>
 
       {/* Wrapper which will hold the audio elements for playing e.g. the ringtone. The elements are created within AudioRepository.ts */}
