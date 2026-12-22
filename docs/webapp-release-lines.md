@@ -92,11 +92,11 @@ The compatibility boundary is the observed release history through `v1.6.0`. Rep
 | `v1.5.0` | `0.8.0-pre.4311` |
 | `v1.6.0` | `0.8.0-pre.4384` |
 
-The SemVer compatibility boundary starts at `v1.0.0`. Its original chart version `0.8.0-pre.3789` and archive digest remain pinned. Repair reuses this chart only when its verified `appVersion` matches the immutable Docker image tag produced for the validated release; otherwise publication fails. Existing SemVer artifact validation remains mandatory.
+The SemVer compatibility boundary starts at `v1.0.0`. Its original chart version `0.8.0-pre.3789`, `appVersion` `2026-10-06.1-production-v0.34.9-0-2dc009e`, and archive digest `22137b346446b1751585d98e921c0c65d3dd6e46048891959ec104c0c94058e5` remain pinned. Repair reuses this chart only when the verified immutable Docker image tag matches the archived `appVersion`; otherwise publication fails. Existing SemVer artifact validation remains mandatory, with no exception for the original artifact.
 
 Previously published legacy maintenance releases may be repaired only when the exact immutable image is already present in one existing chart. They do not receive a newly allocated chart version. Missing chart archives, a conflicting chart identity or content, duplicate chart identities, and changed historical digests fail without replacing the archive.
 
-The publisher creates a missing chart archive with an S3 conditional write, merges the S3 repository index against its observed ETag, and verifies the final chart metadata, relative archive URL, index digest and immutable image tag. A retry after the archive upload can reuse that archive and complete the index update. `wire-builds` receives the actual verified S3 chart version. When WebApp metadata changes, wire-builds independently bumps its top-level build version; an exact no-op leaves that top-level version unchanged. The chart version does not replace the build version, and unrelated component metadata is preserved.
+The publisher creates a new chart archive with an S3 conditional write. Pinned historical repairs verify the existing chart metadata and archive digest without packaging a replacement. It merges the repository index against the observed ETag and verifies the final metadata, relative archive URL, digest and immutable image tag. After a conditional index write failure, a retry reuses the archive and reads the current index ETag before merging. `wire-builds` receives the actual verified S3 chart version. When WebApp metadata changes, wire-builds independently bumps its top-level build version; an exact no-op leaves that top-level version unchanged. The chart version does not replace the build version, and unrelated component metadata is preserved.
 
 ## Release Manager boundary
 

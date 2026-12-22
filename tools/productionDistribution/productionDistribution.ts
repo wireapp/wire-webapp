@@ -77,10 +77,11 @@ export type WireBuildsWebappFields = {
 };
 
 const historicalReleaseCharts: Readonly<
-  Record<string, {readonly version: string; readonly appVersion?: string; readonly sha256: string}>
+  Record<string, {readonly version: string; readonly appVersion: string; readonly sha256: string}>
 > = {
   '1.0.0': {
     version: '0.8.0-pre.3789',
+    appVersion: '2026-10-06.1-production-v0.34.9-0-2dc009e',
     sha256: '22137b346446b1751585d98e921c0c65d3dd6e46048891959ec104c0c94058e5',
   },
   '1.1.0': {
@@ -247,11 +248,7 @@ export function validateHelmReleaseImageIdentity(
   }
 
   const historicalReleaseChart = historicalReleaseCharts[applicationVersion];
-  if (
-    historicalReleaseChart !== undefined &&
-    historicalReleaseChart.appVersion !== undefined &&
-    historicalReleaseChart.appVersion !== immutableImageTag
-  ) {
+  if (historicalReleaseChart !== undefined && historicalReleaseChart.appVersion !== immutableImageTag) {
     return Result.err(
       new Error(
         `Historical WebApp release ${applicationVersion} requires immutable image ${historicalReleaseChart.appVersion}`,

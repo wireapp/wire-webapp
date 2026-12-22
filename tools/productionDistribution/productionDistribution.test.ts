@@ -353,17 +353,25 @@ describe('production distribution decisions', () => {
   });
 
   it('reuses the pinned v1.0.0 chart only when its image matches the validated Docker image', () => {
-    const immutableImageTag = 'v1.0.0-v0.34.9-0-1234567';
-    const actualValidation = validateHelmReleaseImageIdentity({applicationVersion: '1.0.0', immutableImageTag});
-    const exactChartSelection = selectHelmChartVersion({
-      publishedCharts: [{version: '0.8.0-pre.3789', appVersion: immutableImageTag}],
+    const pinnedHistoricalImageTag = '2026-10-06.1-production-v0.34.9-0-2dc009e';
+    const actualValidation = validateHelmReleaseImageIdentity({
       applicationVersion: '1.0.0',
-      immutableImageTag,
+      immutableImageTag: pinnedHistoricalImageTag,
     });
-    const mismatchingChartSelection = selectHelmChartVersion({
+    const exactChartSelection = selectHelmChartVersion({
+      publishedCharts: [{version: '0.8.0-pre.3789', appVersion: pinnedHistoricalImageTag}],
+      applicationVersion: '1.0.0',
+      immutableImageTag: pinnedHistoricalImageTag,
+    });
+    const mismatchingImageTag = 'v1.0.0-v0.34.9-0-1234567';
+    const mismatchingImageValidation = validateHelmReleaseImageIdentity({
+      applicationVersion: '1.0.0',
+      immutableImageTag: mismatchingImageTag,
+    });
+    const mismatchingIndexedChartSelection = selectHelmChartVersion({
       publishedCharts: [{version: '0.8.0-pre.3789', appVersion: 'different-immutable-image'}],
       applicationVersion: '1.0.0',
-      immutableImageTag,
+      immutableImageTag: pinnedHistoricalImageTag,
     });
 
     expect(actualValidation.isOk).toBe(true);
@@ -373,7 +381,11 @@ describe('production distribution decisions', () => {
       version: '0.8.0-pre.3789',
       expectedArchiveSha256: '22137b346446b1751585d98e921c0c65d3dd6e46048891959ec104c0c94058e5',
     });
-    expect(mismatchingChartSelection.isErr).toBe(true);
+    expect(mismatchingImageValidation.isErr).toBe(true);
+    if (mismatchingImageValidation.isErr) {
+      expect(mismatchingImageValidation.error.message).toContain(pinnedHistoricalImageTag);
+    }
+    expect(mismatchingIndexedChartSelection.isErr).toBe(true);
   });
 
   it('reuses the verified legacy chart for an already published historical release', () => {

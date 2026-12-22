@@ -180,15 +180,19 @@ case "${helm_action}" in
     ;;
 esac
 
-chart_package_directory="${work_directory}/package"
-mkdir -p "${chart_package_directory}"
-chart_archive_path="${chart_package_directory}/webapp-${selected_chart_version}.tgz"
-helm package ./charts/webapp \
-  --version "${selected_chart_version}" \
-  --app-version "${DOCKER_IMAGE_TAG}" \
-  --destination "${chart_package_directory}"
-chart_package_sha256="$(sha256sum "${chart_archive_path}" | awk '{print $1}')"
-expected_published_archive_sha256="${chart_package_sha256}"
+chart_archive_path=''
+expected_published_archive_sha256=''
+if [[ -z "${expected_archive_sha256}" ]]; then
+  chart_package_directory="${work_directory}/package"
+  mkdir -p "${chart_package_directory}"
+  chart_archive_path="${chart_package_directory}/webapp-${selected_chart_version}.tgz"
+  helm package ./charts/webapp \
+    --version "${selected_chart_version}" \
+    --app-version "${DOCKER_IMAGE_TAG}" \
+    --destination "${chart_package_directory}"
+  chart_package_sha256="$(sha256sum "${chart_archive_path}" | awk '{print $1}')"
+  expected_published_archive_sha256="${chart_package_sha256}"
+fi
 
 chart_object_key="webapp-${selected_chart_version}.tgz"
 if [[ -n "${repository_prefix}" ]]; then
