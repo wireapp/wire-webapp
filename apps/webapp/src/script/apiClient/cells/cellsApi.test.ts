@@ -1125,6 +1125,65 @@ describe('CellsAPI', () => {
       expect(mockStorage.getObject).toHaveBeenCalledWith({path: `${archiveParentPath}/selection-id-selection.zip`});
     });
 
+    it('validates and streams ZIP bytes in bounded reads from storage', async () => {
+      const chunkSize = 256 * 1024;
+      const archive = new Uint8Array(2 * chunkSize);
+      archive.set([0x50, 0x4b, 0x03, 0x04]);
+      archive[archive.length - 1] = 42;
+      let offset = 0;
+      const body = new ReadableStream({
+        type: 'bytes',
+        pull(controller) {
+          const request = controller.byobRequest;
+          if (!request?.view) {
+            throw new Error('Expected a bounded byte read');
+          }
+
+          const view = new Uint8Array(request.view.buffer, request.view.byteOffset, request.view.byteLength);
+          const bytes = archive.subarray(offset, offset + view.byteLength);
+          view.set(bytes);
+          request.respond(bytes.length);
+          offset += bytes.length;
+          if (offset === archive.length) {
+            controller.close();
+          }
+        },
+      });
+      mockNodeServiceApi.createSelection.mockResolvedValueOnce(createMockResponse({Uuid: 'selection-id', Nodes: []}));
+      mockStorage.getObject.mockResolvedValueOnce({body, contentType: 'application/zip'});
+
+      const stream = await cellsAPI.downloadSelectionArchive({paths, archiveParentPath});
+      const reader = stream.getReader({mode: 'byob'});
+
+      expect(offset).toBe(0);
+      const first = await reader.read(new Uint8Array(chunkSize));
+      expect(first.value).toEqual(archive.subarray(0, chunkSize));
+      expect(offset).toBe(chunkSize);
+      const second = await reader.read(new Uint8Array(chunkSize));
+      expect(second.value).toEqual(archive.subarray(chunkSize));
+      await expect(reader.read(new Uint8Array(chunkSize))).resolves.toMatchObject({done: true});
+      expect(body.locked).toBe(false);
+    });
+
+    it('preserves ZIP chunks that share a buffer when storage provides a default reader', async () => {
+      const archive = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 42]);
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(archive.subarray(0, 2));
+          controller.enqueue(archive.subarray(2));
+          controller.close();
+        },
+      });
+      mockNodeServiceApi.createSelection.mockResolvedValueOnce(createMockResponse({Uuid: 'selection-id', Nodes: []}));
+      mockStorage.getObject.mockResolvedValueOnce({body, contentType: 'application/zip'});
+
+      const stream = await cellsAPI.downloadSelectionArchive({paths, archiveParentPath});
+      const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+
+      expect(bytes).toEqual(new Uint8Array([0x50, 0x4b, 0x03, 0x04, 42]));
+      expect(archive.byteLength).toBe(5);
+    });
+
     it('normalizes selected paths and the archive parent to NFC without changing the input', async () => {
       const selectedPaths = ['workspace/cafe\u0301/document.txt'];
       mockNodeServiceApi.createSelection.mockResolvedValueOnce(createMockResponse({Uuid: 'selection-id', Nodes: []}));
