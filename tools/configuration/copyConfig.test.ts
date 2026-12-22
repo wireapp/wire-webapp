@@ -30,7 +30,7 @@ import path from 'node:path';
 
 import {CopyConfig} from './copyConfig.ts';
 import {afterEach, beforeEach, describe, expect, it} from 'vitest';
-const LIB_ROOT = path.resolve(__dirname);
+const LIB_ROOT = import.meta.dirname;
 const SPEC_FIXTURES = './spec/fixtures';
 let temporaryDirectoryPath: string | undefined;
 

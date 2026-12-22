@@ -17,34 +17,27 @@
  *
  */
 
+import {APIClient} from '../../apiClient/apiClient';
+import {ClientType} from '../../apiClient/client/clientType';
+import {nodePlatform} from '../../apiClient/shims/node/platform';
+import {Account} from '../account';
 import {createExecutingFireAndForgetInvokerForTest} from '../../commons/util/testUtils';
 
-import {nodePlatform} from '../../apiClient/shims/node/platform';
-
-import type {Account as AccountType} from '../account';
-
-const {ClientType} = require('../../apiClient/client/clientType');
-
-const {APIClient} = require('../../apiClient/apiClient');
-const {Account} = require('../account');
-
-module.exports = {
-  getAccount: async function (email: string, password: string): Promise<AccountType> {
-    const login = {
-      clientType: ClientType.TEMPORARY,
-      email,
-      password,
-    };
-    const backend = APIClient.BACKEND.STAGING;
-    const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
-    const apiClient = new APIClient({platform: nodePlatform, urls: backend, fireAndForgetInvoker});
-    const account = new Account(apiClient, {
-      coreCryptoConfig: {enabled: false, wasmFilePath: ''},
-      fireAndForgetInvoker,
-      nbPrekeys: 100,
-    });
-    await account.login(login);
-    await account.listen();
-    return account;
-  },
-};
+export async function getAccount(email: string, password: string): Promise<Account> {
+  const login = {
+    clientType: ClientType.TEMPORARY,
+    email,
+    password,
+  };
+  const backend = APIClient.BACKEND.STAGING;
+  const fireAndForgetInvoker = createExecutingFireAndForgetInvokerForTest();
+  const apiClient = new APIClient({platform: nodePlatform, urls: backend, fireAndForgetInvoker});
+  const account = new Account(apiClient, {
+    coreCryptoConfig: {enabled: false, wasmFilePath: ''},
+    fireAndForgetInvoker,
+    nbPrekeys: 100,
+  });
+  await account.login(login);
+  await account.listen();
+  return account;
+}

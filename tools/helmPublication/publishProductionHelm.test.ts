@@ -52,9 +52,9 @@ function createFakePublicationFixture(): FakePublicationFixture {
   writeExecutableFile(
     path.join(fakeBinDirectoryPath, 'aws'),
     `#!/usr/bin/env node
-const fs = require('node:fs');
-const path = require('node:path');
-const {createHash} = require('node:crypto');
+import fs from 'node:fs';
+import path from 'node:path';
+import {createHash} from 'node:crypto';
 const argumentsList = process.argv.slice(2);
 const operation = argumentsList[1];
 const stateDirectoryPath = process.env.FAKE_S3_DIRECTORY;
@@ -126,10 +126,10 @@ process.exit(1);
   writeExecutableFile(
     path.join(fakeBinDirectoryPath, 'helm'),
     `#!/usr/bin/env node
-const fs = require('node:fs');
-const path = require('node:path');
-const {execFileSync} = require('node:child_process');
-const {createHash} = require('node:crypto');
+import fs from 'node:fs';
+import path from 'node:path';
+import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
 const operation = process.argv[2];
 const operationArguments = process.argv.slice(3);
 fs.appendFileSync(process.env.FAKE_HELM_OPERATION_LOG, operation + '\\n');
@@ -211,7 +211,7 @@ process.exit(1);
   writeExecutableFile(
     path.join(fakeBinDirectoryPath, 'yq'),
     `#!/usr/bin/env node
-const fs = require('node:fs');
+import fs from 'node:fs';
 const argumentsList = process.argv.slice(2);
 if (argumentsList[0] === '-r') {
   const fieldName = argumentsList[1].slice(1);
@@ -233,8 +233,8 @@ process.exit(1);
   writeExecutableFile(
     path.join(fakeBinDirectoryPath, 'sha256sum'),
     `#!/usr/bin/env node
-const fs = require('node:fs');
-const {createHash} = require('node:crypto');
+import fs from 'node:fs';
+import {createHash} from 'node:crypto';
 const archivePath = process.argv.at(-1);
 const digest = process.env.FAKE_SHA256_OVERRIDE || createHash('sha256').update(fs.readFileSync(archivePath)).digest('hex');
 process.stdout.write(digest + '  ' + archivePath + '\\n');

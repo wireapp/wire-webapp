@@ -24,13 +24,6 @@ export function getUUID(): string {
   return uuidv4();
 }
 
-export function getUrlParameter(url: string, parameter: string): string | string[] | null {
-  if (typeof window === 'undefined') {
-    return require('url').parse(url, true).query[parameter];
-  }
-  return new URL(url).searchParams.get(parameter);
-}
-
 export function mockUserPayload(userId: string): Object {
   return {
     accent_id: 3,

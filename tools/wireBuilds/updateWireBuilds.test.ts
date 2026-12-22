@@ -65,7 +65,7 @@ function createFakeWireBuildsCommands(workingDirectory: string): void {
   writeExecutableFixture({
     filePath: path.join(binaryDirectoryPath, 'set-chart-fields'),
     contents: `#!/usr/bin/env node
-const fs = require('node:fs');
+import fs from 'node:fs';
 const [componentName, ...fieldAssignments] = process.argv.slice(2);
 const buildMetadata = JSON.parse(fs.readFileSync(0, 'utf8'));
 buildMetadata.helmCharts ??= {};
@@ -88,7 +88,7 @@ process.stdout.write(JSON.stringify(buildMetadata, null, 2));
   writeExecutableFixture({
     filePath: path.join(binaryDirectoryPath, 'bump-prerelease'),
     contents: `#!/usr/bin/env node
-const fs = require('node:fs');
+import fs from 'node:fs';
 const buildMetadata = JSON.parse(fs.readFileSync(0, 'utf8'));
 const versionMatch = /^(\\d+\\.\\d+\\.\\d+)-(\\d+)$/.exec(buildMetadata.version);
 if (versionMatch === null) {

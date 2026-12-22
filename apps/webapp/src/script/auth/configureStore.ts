@@ -26,6 +26,7 @@ import {
   type Store,
   type StoreEnhancer,
 } from 'redux';
+import reduxLogdown from 'redux-logdown';
 import {withExtraArgument} from 'redux-thunk';
 
 import {reducers, type Api, type RootState} from './module/reducer';
@@ -43,26 +44,16 @@ type ConfigureStoreOptions = {
   readonly reduxLoggingEnabled: boolean;
 };
 
-type HotReloadCapableModule = NodeJS.Module & {
-  readonly hot?: {
-    accept(dependencyPath: string, callback: () => void): void;
-  };
-};
-
-const reduxLogdown = require('redux-logdown');
-
 const configureStore = (options?: ConfigureStoreOptions): AuthStore => {
   const store = createStore(
     combineReducers(reducers),
     undefined,
     createMiddleware(options?.thunkDependencies, options?.reduxLoggingEnabled ?? true),
   );
-  const hotReloadCapableModule = module as HotReloadCapableModule;
-
   if (process.env.NODE_ENV !== 'production') {
-    if (hotReloadCapableModule.hot !== undefined) {
-      hotReloadCapableModule.hot.accept('./module/reducer/index', () => {
-        store.replaceReducer(combineReducers(require('./module/reducer/index').default) as any);
+    if (import.meta.webpackHot !== undefined) {
+      import.meta.webpackHot.accept('./module/reducer', () => {
+        store.replaceReducer(combineReducers(reducers) as any);
       });
     }
   }

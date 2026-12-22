@@ -17,15 +17,14 @@
  *
  */
 
-import {HTMLAttributes, HTMLProps, ReactNode, useRef, type FunctionComponent} from 'react';
+import {HTMLAttributes, HTMLProps, ReactNode, useRef, type FunctionComponent, type RefObject} from 'react';
 
 import {ClassNames} from '@emotion/react';
 import type {CSSObject} from '@emotion/react';
+import {CSSTransition, TransitionGroup} from 'react-transition-group';
 import type {CSSTransitionProps} from 'react-transition-group/CSSTransition';
 
 import {DURATION, EASE} from '../motions/motions';
-
-const {CSSTransition, TransitionGroup} = require('react-transition-group');
 
 type TransitionOptions = Partial<
   Pick<
@@ -69,8 +68,16 @@ type TransitionContainerProps = HTMLProps<any> & {
   exit?: boolean;
 };
 
+type AnimatedDivTransitionProps = TransitionProps & {
+  classNames: string;
+  nodeRef: RefObject<HTMLDivElement | null>;
+};
+
+const TransitionGroupComponent = TransitionGroup as unknown as FunctionComponent<TransitionContainerProps>;
+const AnimatedDivTransition = CSSTransition as unknown as FunctionComponent<AnimatedDivTransitionProps>;
+
 export const TransitionContainer: FunctionComponent<TransitionContainerProps> = props => {
-  return <TransitionGroup {...props} />;
+  return <TransitionGroupComponent {...props} />;
 };
 
 export const Transition: FunctionComponent<TransitionProps> = ({animationStyle, timeout, children, ...props}) => {
@@ -80,9 +87,9 @@ export const Transition: FunctionComponent<TransitionProps> = ({animationStyle, 
     <ClassNames>
       {({css}) => {
         return (
-          <CSSTransition {...props} timeout={timeout} nodeRef={nodeRef} classNames={css(animationStyle)}>
+          <AnimatedDivTransition {...props} timeout={timeout} nodeRef={nodeRef} classNames={css(animationStyle)}>
             <div ref={nodeRef}>{children}</div>
-          </CSSTransition>
+          </AnimatedDivTransition>
         );
       }}
     </ClassNames>

@@ -131,7 +131,7 @@ describe('verifyPublicProductionBundle', (): void => {
 
       const cliResult = spawnSync(
         process.execPath,
-        [join(__dirname, 'verifyPublicProductionBundle.ts'), temporaryDirectory],
+        [join(import.meta.dirname, 'verifyPublicProductionBundle.ts'), temporaryDirectory],
         {encoding: 'utf8'},
       );
 
