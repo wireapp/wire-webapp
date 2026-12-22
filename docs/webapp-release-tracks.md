@@ -2,13 +2,26 @@
 
 ## Before activation
 
-Keep `WEBAPP_RELEASE_TRACKS_ENABLED` unset until release owners have verified all the following.
+Keep `WEBAPP_RELEASE_TRACKS_ENABLED` unset throughout the merge. The workflow reads this variable on dispatch from `main`. Clearing it stops new releases but does not cancel runs already in progress.
 
-- Deploy the readers and tag writers together on `main`. Finish older release runs first. The historical annotation list ends at `v1.6.0`. If the active `release/1.7.0` ships using the older writer, verify its tag and add its exact annotation and regression test before merging these readers. Alternatively, finish it through the updated workflow from `main`.
-- Restrict Production deployments and distribution, tag creation, and package synchronization credentials to reviewed workflows on trusted refs. An older workflow on `release/*` can accept a stable tag by name. Block older revisions and reruns, including previously approved jobs with access to those credentials. Verify the restrictions with a denied request before enabling tracks. An input check in the new workflow cannot protect an old revision.
-- Protect `v*` against unauthorized creation, updates and deletion. Require reviewed track changes and forbid history rewrites. Verify registry write restrictions, shared action access and the dedicated maintenance validation environment.
+### Hand off the active regular release
 
-An administrator can then set the repository variable `WEBAPP_RELEASE_TRACKS_ENABLED` to `true`. Clear it to stop new dispatches. This does not cancel runs already in progress.
+1. Pause regular dispatches and reruns. Drain the release queue, including jobs awaiting approval. Resolve any partial Production deployment before proceeding.
+2. Immediately before merging, check `rtk git ls-remote origin 'refs/heads/release/1.7.0' 'refs/tags/v1.7.0*'`. With only Beta tags, leave the reservation and Betas intact. Merge the readers and writer together. Dispatch a **new** Release WebApp run from updated `main` with `operation=continue` and confirmation. Let Beta, E2E and Production approval run normally. Verify the annotated GA tag names the release and says `Release kind: production`.
+3. If the old writer already published `v1.7.0`, stop before merging. Its `Release v1.7.0` message would block stable discovery because the historical inventory ends at `v1.6.0`. Verify the tag object, peeled commit and successful hosted deployment against that run. Add only the verified tag and exact annotation to the historical inventory with a regression test, rerun discovery and merge. Never retag or continue an already completed release.
+
+### Administrator checks before enabling tracks
+
+- In **Settings → Rules → Rulesets**, verify active ruleset 19042743 still covers `release/*` and `maintenance/*`. Reuse it. For tags matching `v*`, restrict creation to the approved release writer. Separately restrict updates and deletion without granting the creator bypass. Verify the actual writer can create tags and old workflows cannot. A shared write token or blanket Actions bypass cannot distinguish workflow revisions.
+- In **Settings → Environments → wire-webapp-prod**, allow only the `main` branch after checking dependent jobs. Remove `release/*`, retain required review and prevent self-review and administrator bypass. Deny pending approvals for old runs. Reruns can retain an old workflow SHA even on `main`. Require verification of the workflow path and reviewed SHA before granting credentials or approval. Ref filtering alone is insufficient.
+- Audit **Settings → Secrets and variables → Actions** and inherited organization secrets. Remove historical jobs' access to privileged AWS, Quay, chart, wire-builds and synchronization credentials. Rotate exposed long-lived credentials and scope replacements to approved jobs through protected environments or an external credential policy verifying workflow and revision. Check jobs outside the Production environment, including publication and synchronization. Moving secrets alone can break those jobs. Keep tracks disabled until the jobs can use scoped credentials and old revisions and reruns are demonstrably denied.
+- Verify registry write restrictions, shared action access and the dedicated maintenance validation environment. After verifying the controls, set the repository **Actions variable** `WEBAPP_RELEASE_TRACKS_ENABLED` to `true` under **Settings → Secrets and variables → Actions → Variables**.
+
+## Supported releases
+
+Release operations start at `v1.0.0`. Keep earlier tags in Git. Ignore them during planning and never use them for rollback, redeployment or distribution repair. The bootstrap annotation on `v1.0.0` references the previous date-based release and remains valid. Only verified hosted SemVer releases qualify for hosted recovery. SemVer maintenance tags retain their own repair path.
+
+Check the selected source's build commands before hosted recovery. The current jobs require npm and the `configure-webapp` and `package-server-public` just recipes. The original `v1.0.0` and `v1.1.0` trees lack those recipes. Both tags pass identity checks, but rebuilding them requires a separate source-compatible procedure.
 
 ## Create a track only when needed
 
