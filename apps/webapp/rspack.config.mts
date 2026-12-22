@@ -266,6 +266,13 @@ function createRspackConfiguration(mode: 'development' | 'production' = 'product
       new rspack.CopyRspackPlugin({
         patterns: [
           {
+            from: path.resolve(
+              configDirectoryPath,
+              'src/script/components/conversation/conversationCells/cellsTable/cellsDownloadWorker.js',
+            ),
+            to: 'worker/cells-download/worker.js',
+          },
+          {
             context: path.resolve(rootPath, 'node_modules/@mediapipe/tasks-vision/wasm'),
             from: '*',
             to: 'min/mediapipe/wasm',

@@ -41,7 +41,7 @@ import {CellsRepository} from '../../../repositories/cells/cellsRepository';
 import {CellNode} from '../../../types/cellNode';
 import {Button, ButtonVariant} from '../../../uiKit/inputs/button/button';
 import {Checkbox} from '../../../uiKit/inputs/checkbox/checkbox';
-import {downloadBlob, formatBytes} from '../../../util/fileDownload';
+import {formatBytes} from '../../../util/fileDownload';
 import {CellsSelectionBar} from '../../cells/common/cellsSelectionBar/cellsSelectionBar';
 import {
   selectionActionButtonStyles,
@@ -133,7 +133,6 @@ export const CellsTable: FunctionComponent<CellsTableProps> = ({
     isSelectionDisabled: false,
     translate,
     formatBytes,
-    downloadBlob,
   });
   const toggleSelection = (id: string, checked: boolean): void => {
     setSelectedIds(previous => {

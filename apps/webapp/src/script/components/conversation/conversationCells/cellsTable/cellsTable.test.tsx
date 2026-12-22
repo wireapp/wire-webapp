@@ -42,7 +42,7 @@ import {JobsTaskStatus, RestActionStatus} from 'cells-sdk-ts';
 import {Maybe} from 'true-myth';
 import {CellsRepository} from '../../../../repositories/cells/cellsRepository';
 import type {Conversation} from '../../../../repositories/entity/conversation';
-import * as fileDownload from '../../../../util/fileDownload';
+import * as archiveDownload from './streamArchiveToBrowser';
 
 import {
   createExecutingFireAndForgetInvokerForTest,
@@ -543,7 +543,17 @@ const renderCellsTable = ({
 };
 
 describe('CellsTable selection', () => {
-  afterEach(cleanupCellsTableAfterEachTest);
+  afterEach(() => {
+    cleanupCellsTableAfterEachTest();
+    vi.spyOn(archiveDownload, 'streamArchiveToBrowser').mockRestore();
+  });
+
+  beforeEach(() => {
+    vi.spyOn(archiveDownload, 'streamArchiveToBrowser').mockImplementation(async ({openArchive}) => {
+      const stream = await openArchive();
+      await stream.pipeTo(new WritableStream());
+    });
+  });
 
   beforeAll(() => {
     Object.defineProperty(globalThis, 'ReadableStream', {
@@ -579,7 +589,6 @@ describe('CellsTable selection', () => {
     const downloadSelectionArchive = vi.fn().mockImplementation(async () => {
       return createArchiveStream();
     });
-    const downloadBlob = vi.spyOn(fileDownload, 'downloadBlob').mockReturnValue(0);
     const cellsRepository = {downloadSelectionArchive} as unknown as CellsRepository;
     const nodes = [
       createNode({
@@ -610,13 +619,11 @@ describe('CellsTable selection', () => {
         });
       });
       await waitFor(() => {
-        expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'bulk-download.zip', 'application/zip');
+        expect(screen.getByRole('button', {name: 'Download'})).toBeEnabled();
       });
-      expect(screen.getByRole('button', {name: 'Download'})).toBeEnabled();
       expect(screen.getAllByRole('status')).toHaveLength(1);
       expect(screen.getByRole('status')).toHaveTextContent('2 selected');
     } finally {
-      downloadBlob.mockRestore();
       window.location.hash = originalHash;
     }
   });
@@ -663,7 +670,14 @@ describe('CellsTable selection', () => {
       {highWaterMark: 0},
     ) as unknown as ReadableStream<Uint8Array>;
     const downloadSelectionArchive = vi.fn().mockResolvedValue(stream);
-    const downloadBlob = vi.spyOn(fileDownload, 'downloadBlob').mockReturnValue(0);
+    let finishHandoff: (() => void) | undefined;
+    vi.spyOn(archiveDownload, 'streamArchiveToBrowser').mockImplementationOnce(async ({openArchive}) => {
+      const archive = await openArchive();
+      await archive.pipeTo(new WritableStream());
+      await new Promise<void>(resolve => {
+        finishHandoff = resolve;
+      });
+    });
 
     try {
       renderCellsTable({cellsRepository: {downloadSelectionArchive} as unknown as CellsRepository});
@@ -674,13 +688,16 @@ describe('CellsTable selection', () => {
       expect(screen.getByRole('button', {name: 'Download'})).toBeDisabled();
       closeSource?.();
       await waitFor(() => {
-        expect(downloadBlob).toHaveBeenCalledTimes(1);
+        expect(finishHandoff).toBeDefined();
       });
       expect(screen.queryByText('Downloading archive · 2 B received')).not.toBeInTheDocument();
-      expect(screen.getByRole('button', {name: 'Download'})).toBeEnabled();
+      expect(screen.getByRole('button', {name: 'Download'})).toBeDisabled();
+      finishHandoff?.();
+      await waitFor(() => {
+        expect(screen.getByRole('button', {name: 'Download'})).toBeEnabled();
+      });
       expect(downloadSelectionArchive).toHaveBeenCalledTimes(1);
     } finally {
-      downloadBlob.mockRestore();
       window.location.hash = originalHash;
     }
   });
@@ -695,7 +712,6 @@ describe('CellsTable selection', () => {
         resolveArchive = resolve;
       });
     });
-    const downloadBlob = vi.spyOn(fileDownload, 'downloadBlob').mockReturnValue(0);
     const table = renderCellsTable({cellsRepository: {downloadSelectionArchive} as unknown as CellsRepository});
 
     try {
@@ -720,11 +736,25 @@ describe('CellsTable selection', () => {
         resolveArchive?.(createArchiveStream());
         await Promise.resolve();
       });
-      expect(downloadBlob).not.toHaveBeenCalled();
+      expect(archiveDownload.streamArchiveToBrowser).toHaveBeenCalledOnce();
     } finally {
-      downloadBlob.mockRestore();
       window.location.hash = originalHash;
     }
+  });
+
+  it('leaves the selection intact when the browser handoff fails before opening an archive', async () => {
+    const user = userEvent.setup();
+    const downloadSelectionArchive = vi.fn();
+    vi.spyOn(archiveDownload, 'streamArchiveToBrowser').mockRejectedValueOnce(new Error('Worker unavailable'));
+    renderCellsTable({cellsRepository: {downloadSelectionArchive} as unknown as CellsRepository});
+    const selection = screen.getByRole('checkbox', {name: 'Select Marketing images'});
+    await user.click(selection);
+    await user.click(screen.getByRole('button', {name: 'Download'}));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not download the selected items.');
+    expect(selection).toBeChecked();
+    expect(screen.getByRole('button', {name: 'Download'})).toBeEnabled();
+    expect(downloadSelectionArchive).not.toHaveBeenCalled();
   });
 
   it('shows a failure and keeps the selection available for an explicit retry', async () => {
