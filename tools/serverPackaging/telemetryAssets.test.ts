@@ -24,7 +24,7 @@ import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {describe, expect, it} from 'vitest';
 
-const workspaceDirectory = path.resolve(__dirname, '../..');
+const workspaceDirectory = path.resolve(import.meta.dirname, '../..');
 const nativeCompilerPath = path.join(workspaceDirectory, 'node_modules/@typescript/native-compiler/bin/tsc');
 const upstreamSdkPath = path.join(workspaceDirectory, 'node_modules/countly-sdk-web/lib/countly.min.js');
 const telemetryModuleUrl = pathToFileURL(

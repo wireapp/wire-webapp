@@ -22,7 +22,7 @@ import {join, resolve} from 'node:path';
 import {describe, expect, it} from 'vitest';
 
 describe('Environment files', () => {
-  const rootPath = resolve(__dirname, '../../../');
+  const rootPath = resolve(import.meta.dirname, '../../../');
 
   describe('.env.defaults', () => {
     it('should exist in the repository root', () => {

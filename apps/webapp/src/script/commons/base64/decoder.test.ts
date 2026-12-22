@@ -28,7 +28,7 @@ import {
 import {Decoder} from './decoder';
 import {describe, expect, it} from 'vitest';
 
-const fixtures = require('./test/fixtures.json');
+import fixtures from './test/fixtures.json';
 
 describe('fromBase64', () => {
   it('decodes arrays', () => {
