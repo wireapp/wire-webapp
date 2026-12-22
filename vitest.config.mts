@@ -38,7 +38,13 @@ export default defineConfig({
     globals: false,
     env: {TZ: 'UTC'},
     pool: 'forks',
-    exclude: [...configDefaults.exclude, '**/{__mocks__,build,dist,fixtures}/**', 'apps/webapp/test/e2eTests/**'],
+    exclude: [
+      ...configDefaults.exclude,
+      '**/{__mocks__,build,dist,fixtures}/**',
+      'apps/webapp/test/e2eTests/**',
+      'apps/webapp/test/e2e_tests/**',
+      'apps/webapp/test/manual/**',
+    ],
     projects: [
       {
         test: {
