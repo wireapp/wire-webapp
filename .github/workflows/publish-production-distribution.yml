@@ -77,7 +77,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 1
-          ref: ${{ inputs.production_tag }}
+          ref: refs/tags/${{ inputs.production_tag }}
           path: selected-release
 
       - name: Checkout current distribution tooling
