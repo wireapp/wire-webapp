@@ -81,7 +81,7 @@ const ZIP_EMPTY_ARCHIVE_SIGNATURE = [
   ZIP_SIGNATURE_EMPTY_END,
 ] as const;
 const ZIP_SIGNATURES = [ZIP_LOCAL_FILE_HEADER_SIGNATURE, ZIP_EMPTY_ARCHIVE_SIGNATURE] as const;
-const ZIP_READ_BYTES = 256 * 1024;
+const ZIP_READ_BYTES = 262_144; // 256 KiB
 
 type ZipSourceReader = Pick<ReadableStreamDefaultReader<Uint8Array<ArrayBuffer>>, 'read' | 'cancel' | 'releaseLock'>;
 
