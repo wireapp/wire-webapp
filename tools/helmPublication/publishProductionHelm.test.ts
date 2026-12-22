@@ -384,8 +384,8 @@ describe('Production Helm publication against fake S3', () => {
 
   it('reuses an unindexed matching archive and completes its index update without replacing the archive', () => {
     const fixture = createFakePublicationFixture();
-    const releaseVersion = '1.2.2';
-    const immutableImageTag = 'v1.2.2-v0.34.9-0-1234567';
+    const releaseVersion = '1.2.3';
+    const immutableImageTag = 'v1.2.3-v0.34.9-0-1234567';
 
     try {
       const seedArchivePath = createFakeChartArchive({fixture, version: releaseVersion, appVersion: immutableImageTag});

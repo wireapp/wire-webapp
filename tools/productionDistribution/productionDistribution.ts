@@ -99,6 +99,11 @@ const historicalReleaseCharts: Readonly<
     appVersion: 'v1.2.1-v0.34.9-0-b87e158',
     sha256: 'c523f70aeba1d84661d4c17f5a58fc3cf3c9808a159cdd34d988ae038169c7d5',
   },
+  '1.2.2': {
+    version: '0.8.0-pre.4442',
+    appVersion: 'v1.2.2-v0.34.9-0-a2f5b78',
+    sha256: '7718ed7e04120d2a024bdb685a910a6ea09f23c55a4956688bb0677c74d674ba',
+  },
   '1.3.0': {
     version: '0.8.0-pre.4226',
     appVersion: 'v1.3.0-v0.34.9-0-46c578d',

@@ -301,6 +301,29 @@ describe('production distribution decisions', () => {
     expect(actualSelection.value).toEqual({kind: 'publish', version: '1.7.0'});
   });
 
+  it('reuses the verified release-line chart while aligning a new GA chart against the same inventory', () => {
+    const publishedCharts = [{version: '0.8.0-pre.4442', appVersion: 'v1.2.2-v0.34.9-0-a2f5b78'}];
+    const historicalReleaseSelection = selectHelmChartVersion({
+      publishedCharts,
+      applicationVersion: '1.2.2',
+      immutableImageTag: 'v1.2.2-v0.34.9-0-a2f5b78',
+    });
+    const newReleaseSelection = selectHelmChartVersion({
+      publishedCharts,
+      applicationVersion: '1.2.3',
+      immutableImageTag: 'v1.2.3-v0.34.9-0-1234567',
+    });
+
+    nodeAssert(historicalReleaseSelection.isOk);
+    expect(historicalReleaseSelection.value).toEqual({
+      kind: 'reuse',
+      version: '0.8.0-pre.4442',
+      expectedArchiveSha256: '7718ed7e04120d2a024bdb685a910a6ea09f23c55a4956688bb0677c74d674ba',
+    });
+    nodeAssert(newReleaseSelection.isOk);
+    expect(newReleaseSelection.value).toEqual({kind: 'publish', version: '1.2.3'});
+  });
+
   it('reuses the Helm chart whose appVersion matches the maintenance image identity', () => {
     const maintenanceImageTag = 'v1.2.1-airgap-a-maintenance.1-v0.34.9-0-1234567';
     const maintenanceChartVersion = '0.8.0-pre.3714';
