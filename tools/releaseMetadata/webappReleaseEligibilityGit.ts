@@ -112,7 +112,7 @@ export function readHostedProductionTagCommitFromGit(
 
   return readWebAppReleaseIdentityFromGit({executeGitCommand, tagName}).andThen(releaseIdentity => {
     if (releaseIdentity.kind !== 'production') {
-      return Task.reject(new Error(`Maintenance release ${tagName} is not eligible for hosted Production`));
+      return Task.reject(new Error(`Release line tag ${tagName} is not eligible for hosted Production`));
     }
 
     return Task.resolve(releaseIdentity.commitSha);

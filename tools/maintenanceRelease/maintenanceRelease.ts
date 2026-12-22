@@ -79,7 +79,7 @@ export function validateMaintenanceWireBuildsBranch(branchName: string): Result<
   }
 
   if (branchName === 'main' || branchName === 'dev') {
-    return Result.err(new Error(`Maintenance distribution cannot update wire-builds/${branchName}`));
+    return Result.err(new Error(`Release line distribution cannot update wire-builds/${branchName}`));
   }
 
   return Result.ok(branchName);
@@ -164,11 +164,11 @@ export function resolveExpectedMaintenanceDistributionIdentity(
     }
 
     if (isDefined(options.maintenanceLineKey) && options.maintenanceLineKey !== maintenanceLineKeyResult.value) {
-      return Result.err(new Error('Maintenance line key does not match the legacy maintenance tag'));
+      return Result.err(new Error('Release line key does not match the legacy tag'));
     }
 
     if (isDefined(options.applicationVersion) && options.applicationVersion !== legacyMaintenanceTagResult.value) {
-      return Result.err(new Error('Application version does not match the legacy maintenance tag'));
+      return Result.err(new Error('Application version does not match the legacy tag'));
     }
 
     return Result.ok({
@@ -187,9 +187,7 @@ export function resolveExpectedMaintenanceDistributionIdentity(
   }
 
   if (!isDefined(options.maintenanceLineKey) || !isDefined(options.sourceProductionTag)) {
-    return Result.err(
-      new Error('SemVer maintenance distribution requires an explicit maintenance line and source Production tag'),
-    );
+    return Result.err(new Error('Distribution requires an explicit release line and source Production tag'));
   }
 
   const maintenanceLineKeyResult = validateMaintenanceLineKey(options.maintenanceLineKey);
@@ -208,11 +206,11 @@ export function resolveExpectedMaintenanceDistributionIdentity(
   }
 
   if (maintenanceLineKeyResult.value !== `${options.sourceProductionTag}-track`) {
-    return Result.err(new Error('SemVer maintenance release requires the generated source track key'));
+    return Result.err(new Error('A release from a SemVer line requires the generated source line key'));
   }
 
   if (!sourceProductionTagResult.value.startsWith('v')) {
-    return Result.err(new Error('SemVer maintenance tags require a stable SemVer source Production tag'));
+    return Result.err(new Error('SemVer release line tags require a stable SemVer source Production tag'));
   }
 
   const sourceVersionComponents = sourceProductionTagResult.value.slice(1).split('.');
@@ -230,7 +228,7 @@ export function resolveExpectedMaintenanceDistributionIdentity(
     sourceMajorVersion !== targetMajorVersion ||
     sourceMinorVersion !== targetMinorVersion
   ) {
-    return Result.err(new Error('Maintenance application version must stay within the source release series'));
+    return Result.err(new Error('Application version must stay within the source release series'));
   }
 
   const applicationVersionComparisonResult = compareWebAppVersions(
@@ -243,13 +241,13 @@ export function resolveExpectedMaintenanceDistributionIdentity(
   }
 
   if (applicationVersionComparisonResult.value <= 0) {
-    return Result.err(new Error('Maintenance application version must be newer than its source Production release'));
+    return Result.err(new Error('Application version must be newer than its source Production release'));
   }
 
   const expectedReleaseTrack = `release/${sourceMajorVersion}.${sourceMinorVersion}`;
 
   if (options.releaseTrack !== expectedReleaseTrack) {
-    return Result.err(new Error(`Maintenance release track must be ${expectedReleaseTrack}`));
+    return Result.err(new Error(`Release line must be ${expectedReleaseTrack}`));
   }
 
   const applicationVersion = options.applicationVersion ?? applicationTagResult.value.applicationVersion;
@@ -260,7 +258,7 @@ export function resolveExpectedMaintenanceDistributionIdentity(
   }
 
   if (applicationVersionResult.value !== applicationTagResult.value.applicationVersion) {
-    return Result.err(new Error('Application version does not match the SemVer maintenance tag'));
+    return Result.err(new Error('Application version does not match the SemVer release line tag'));
   }
 
   return Result.ok({
@@ -282,20 +280,20 @@ export function validateMaintenanceDistributionArtifactName(
   const invalidMaintenanceTag = maintenanceTagResult.isErr && applicationTagResult.isErr;
 
   if (invalidMaintenanceTag) {
-    return Result.err(new Error(`Invalid maintenance tag name: ${maintenanceTag}`));
+    return Result.err(new Error(`Invalid release line tag name: ${maintenanceTag}`));
   }
 
   const expectedArtifactPrefix = `maintenance-distribution-${maintenanceTag}-`;
 
   if (!distributionArtifactName.startsWith(expectedArtifactPrefix)) {
-    return Result.err(new Error('Maintenance distribution artifact name does not match its immutable tag'));
+    return Result.err(new Error('Distribution artifact name does not match its immutable tag'));
   }
 
   const artifactAttempt = distributionArtifactName.slice(expectedArtifactPrefix.length);
   const artifactAttemptMatchesPattern = distributionArtifactAttemptPattern.test(artifactAttempt);
 
   if (!artifactAttemptMatchesPattern) {
-    return Result.err(new Error('Maintenance distribution artifact name must include a positive workflow attempt'));
+    return Result.err(new Error('Distribution artifact name must include a positive workflow attempt'));
   }
 
   return Result.ok(distributionArtifactName);
@@ -332,11 +330,11 @@ export function validateMaintenanceDistributionManifest(
   const expectedIdentity = expectedIdentityResult.value;
 
   if (!isPlainObject(options.manifest)) {
-    return Result.err(new Error('Maintenance distribution manifest must be a JSON object'));
+    return Result.err(new Error('Distribution manifest must be a JSON object'));
   }
 
   if (!isPlainObject(options.artifactMetadata)) {
-    return Result.err(new Error('Maintenance Docker context build metadata must be a JSON object'));
+    return Result.err(new Error('Release line Docker context build metadata must be a JSON object'));
   }
 
   const manifest = options.manifest;
@@ -362,11 +360,11 @@ export function validateMaintenanceDistributionManifest(
   const expectedSourceWorkflowRunIdIsValid = workflowRunIdPattern.test(options.expectedSourceWorkflowRunId);
 
   if (manifestMaintenanceTag !== expectedIdentity.maintenanceTag) {
-    return Result.err(new Error('Maintenance distribution manifest tag does not match the requested tag'));
+    return Result.err(new Error('Distribution manifest tag does not match the requested tag'));
   }
 
   if (manifestMaintenanceLineKey !== expectedIdentity.maintenanceLineKey) {
-    return Result.err(new Error('Maintenance distribution manifest line key does not match the validated line'));
+    return Result.err(new Error('Distribution manifest line key does not match the validated line'));
   }
 
   if (
@@ -374,15 +372,15 @@ export function validateMaintenanceDistributionManifest(
     isDefined(manifestSourceProductionTag) &&
     manifestSourceProductionTag !== expectedIdentity.sourceProductionTag
   ) {
-    return Result.err(new Error('Maintenance distribution manifest source Production tag does not match the tag'));
+    return Result.err(new Error('Distribution manifest source Production tag does not match the tag'));
   }
 
   if (expectedIdentity.isSemVerMaintenanceTag && manifestSourceProductionTag !== expectedIdentity.sourceProductionTag) {
-    return Result.err(new Error('SemVer maintenance distribution manifest must record its source Production tag'));
+    return Result.err(new Error('The distribution manifest must record its source Production tag'));
   }
 
   if (expectedIdentity.isSemVerMaintenanceTag && manifestReleaseTrack !== expectedIdentity.releaseTrack) {
-    return Result.err(new Error('SemVer maintenance distribution manifest must record its release track'));
+    return Result.err(new Error('The distribution manifest must record its release line'));
   }
 
   const validatedDistributionArtifactName = validateMaintenanceDistributionArtifactName(
@@ -395,31 +393,31 @@ export function validateMaintenanceDistributionManifest(
   }
 
   if (manifestDistributionArtifactName !== validatedDistributionArtifactName.value) {
-    return Result.err(new Error('Maintenance distribution manifest artifact name does not match its source run'));
+    return Result.err(new Error('Distribution manifest artifact name does not match its source run'));
   }
 
   if (!expectedMaintenanceCommitShaIsValid || maintenanceCommitSha !== options.expectedMaintenanceCommitSha) {
-    return Result.err(new Error('Maintenance distribution manifest commit does not match the immutable tag'));
+    return Result.err(new Error('Distribution manifest commit does not match the immutable tag'));
   }
 
   if (
     artifactVersion !== expectedIdentity.applicationVersion ||
     artifactMetadata.version !== expectedIdentity.applicationVersion
   ) {
-    return Result.err(new Error('Maintenance distribution artifact version does not match the application version'));
+    return Result.err(new Error('Distribution artifact version does not match the application version'));
   }
 
   if (
     artifactCommitSha !== options.expectedMaintenanceCommitSha ||
     artifactMetadata.commit !== options.expectedMaintenanceCommitSha
   ) {
-    return Result.err(new Error('Maintenance distribution artifact commit does not match the immutable tag'));
+    return Result.err(new Error('Distribution artifact commit does not match the immutable tag'));
   }
 
   const ebsArtifactChecksumIsValid = sha256Pattern.test(ebsArtifactChecksum ?? '');
 
   if (!ebsArtifactChecksumIsValid || ebsArtifactChecksum !== options.expectedEbsArtifactChecksum) {
-    return Result.err(new Error('Maintenance EBS artifact checksum does not match its validated identity'));
+    return Result.err(new Error('Release line EBS artifact checksum does not match its validated identity'));
   }
 
   const dockerContextArchiveChecksumIsValid = sha256Pattern.test(dockerContextArchiveChecksum ?? '');
@@ -428,11 +426,11 @@ export function validateMaintenanceDistributionManifest(
     !dockerContextArchiveChecksumIsValid ||
     dockerContextArchiveChecksum !== options.expectedDockerContextArchiveChecksum
   ) {
-    return Result.err(new Error('Maintenance Docker context checksum does not match its immutable tag metadata'));
+    return Result.err(new Error('Release line Docker context checksum does not match its immutable tag metadata'));
   }
 
   if (!expectedSourceWorkflowRunIdIsValid || sourceWorkflowRunId !== options.expectedSourceWorkflowRunId) {
-    return Result.err(new Error('Maintenance distribution artifact does not belong to the tagged source workflow run'));
+    return Result.err(new Error('Distribution artifact does not belong to the tagged source workflow run'));
   }
 
   return Result.ok({

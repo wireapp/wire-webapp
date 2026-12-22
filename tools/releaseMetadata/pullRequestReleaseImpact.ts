@@ -93,7 +93,7 @@ function validateReleaseBranchImpactRestrictions(
   if (isPatchOnlyTargetBranch(targetBranch) && (releaseImpact === 'major' || releaseImpact === 'minor')) {
     return Result.err(
       new Error(
-        `Pull request targeting ${targetBranch} cannot use ${pullRequestReleaseImpactLabels[releaseImpact]}. Release candidates and maintenance lines allow only ${pullRequestReleaseImpactLabels.patch} or ${pullRequestReleaseImpactLabels.none}; new functionality and breaking changes must target main.`,
+        `Pull request targeting ${targetBranch} cannot use ${pullRequestReleaseImpactLabels[releaseImpact]}. Release candidates and release lines allow only ${pullRequestReleaseImpactLabels.patch} or ${pullRequestReleaseImpactLabels.none}; new functionality and breaking changes must target main.`,
       ),
     );
   }

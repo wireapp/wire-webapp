@@ -106,7 +106,7 @@ function verify_historical_docker_inputs() {
     require_context_file libraries/config/package.json
     require_context_file libraries/config/lib/index.js
   else
-    echo "Historical Dockerfile for source ${source_commit_sha} uses an unsupported dependency installation recipe. Add an explicit validation profile before maintenance publication." >&2
+    echo "Historical Dockerfile for source ${source_commit_sha} uses an unsupported dependency installation recipe. Add an explicit validation profile before release line publication." >&2
     return 1
   fi
 }

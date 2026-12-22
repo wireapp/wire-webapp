@@ -200,7 +200,7 @@ describe('maintenance release decisions', () => {
     nodeAssert(actualLineKey.isErr);
     nodeAssert(actualArtifactName.isOk);
     nodeAssert(actualManifest.isErr);
-    expect(actualManifest.error.message).toContain('Invalid maintenance line key');
+    expect(actualManifest.error.message).toContain('Invalid release line key');
   });
 
   it('validates a SemVer maintenance distribution using its explicit line and application version', () => {

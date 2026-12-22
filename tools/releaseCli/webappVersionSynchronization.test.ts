@@ -30,7 +30,7 @@ describe('WebApp version synchronization Production eligibility', () => {
       {
         validateHostedProductionTag(tagName) {
           expect(tagName).toBe('v1.2.2');
-          throw new Error('Maintenance release v1.2.2 is not eligible for hosted Production');
+          throw new Error('Release line tag v1.2.2 is not eligible for hosted Production');
         },
         executeCommand() {
           synchronizationExecuted = true;
@@ -44,7 +44,7 @@ describe('WebApp version synchronization Production eligibility', () => {
 
     expect(actualExitCode).toBe(1);
     expect(synchronizationExecuted).toBe(false);
-    expect(actualErrorMessages).toEqual(['Maintenance release v1.2.2 is not eligible for hosted Production\n']);
+    expect(actualErrorMessages).toEqual(['Release line tag v1.2.2 is not eligible for hosted Production\n']);
   });
 
   it('continues synchronization after hosted Production validation succeeds', async () => {

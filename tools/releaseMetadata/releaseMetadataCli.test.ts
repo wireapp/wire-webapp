@@ -172,7 +172,7 @@ describe('releaseMetadataCli', () => {
     const actualResult = runCommand({kind: 'maintenance-branch', maintenanceLineKey: 'v1.02.1-airgap-a'});
 
     expect(actualResult).toEqual({
-      errors: ['Invalid maintenance line key: v1.02.1-airgap-a'],
+      errors: ['Invalid release line key: v1.02.1-airgap-a'],
       exitCode: 1,
       outputs: [],
     });
@@ -198,7 +198,7 @@ describe('releaseMetadataCli', () => {
     });
 
     expect(actualResult).toEqual({
-      errors: ['Invalid maintenance tag name: v1.2.1-airgap-a-maintenance.0'],
+      errors: ['Invalid legacy tag name: v1.2.1-airgap-a-maintenance.0'],
       exitCode: 1,
       outputs: [],
     });
@@ -254,7 +254,7 @@ describe('releaseMetadataCli', () => {
     });
 
     expect(actualResult).toEqual({
-      errors: ['Source production tag v1.2.2 does not belong to maintenance line v1.2.1-airgap-a'],
+      errors: ['Source production tag v1.2.2 does not belong to release line v1.2.1-airgap-a'],
       exitCode: 1,
       outputs: [],
     });

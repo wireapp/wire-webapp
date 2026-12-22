@@ -28,7 +28,7 @@ if node "${workflow_source_directory}/tools/releaseCli/releaseMetadataCli.mts" \
 fi
 
 if [[ "${validated_application_version}" != "${EXPECTED_APPLICATION_VERSION}" ]]; then
-  echo "Maintenance tag ${MAINTENANCE_TAG} does not identify application version ${EXPECTED_APPLICATION_VERSION}." >&2
+  echo "Release line tag ${MAINTENANCE_TAG} does not identify application version ${EXPECTED_APPLICATION_VERSION}." >&2
   exit 1
 fi
 
@@ -36,7 +36,7 @@ node "${workflow_source_directory}/tools/releaseCli/releaseMetadataCli.mts" \
   validate-maintenance-source "${MAINTENANCE_LINE_KEY}" "${SOURCE_PRODUCTION_TAG}" >/dev/null
 
 if [[ "$(git cat-file -t "${tag_ref}")" != 'tag' ]]; then
-  echo "Maintenance tag ${MAINTENANCE_TAG} is not annotated." >&2
+  echo "Release line tag ${MAINTENANCE_TAG} is not annotated." >&2
   exit 1
 fi
 
@@ -46,7 +46,7 @@ checked_out_commit_sha="$(git rev-parse --verify HEAD)"
 
 if [[ "${maintenance_tag_commit_sha}" != "${EXPECTED_MAINTENANCE_COMMIT_SHA}" ]] ||
   [[ "${checked_out_commit_sha}" != "${EXPECTED_MAINTENANCE_COMMIT_SHA}" ]]; then
-  echo "Maintenance tag ${MAINTENANCE_TAG} does not resolve to the expected source commit." >&2
+  echo "Release line tag ${MAINTENANCE_TAG} does not resolve to the expected source commit." >&2
   exit 1
 fi
 
@@ -79,7 +79,7 @@ if [[ "${tag_source_workflow_run_id}" != "${SOURCE_WORKFLOW_RUN_ID}" ]] ||
   [[ "${tag_distribution_artifact_name}" != "${DISTRIBUTION_ARTIFACT_NAME}" ]] ||
   [[ "${tag_source_production_tag}" != "${SOURCE_PRODUCTION_TAG}" ]] ||
   [[ "${tag_validation_status}" != 'passed' ]]; then
-  echo "Maintenance tag ${MAINTENANCE_TAG} does not record the validated source workflow and artifact." >&2
+  echo "Release line tag ${MAINTENANCE_TAG} does not record the validated source workflow and artifact." >&2
   exit 1
 fi
 
@@ -87,7 +87,7 @@ if [[ "${legacy_maintenance_tag}" == 'false' ]]; then
   if [[ "${tag_application_version}" != "${EXPECTED_APPLICATION_VERSION}" ]] ||
     [[ "${tag_maintenance_line_key}" != "${MAINTENANCE_LINE_KEY}" ]] ||
     [[ "${tag_release_track}" != "${EXPECTED_RELEASE_TRACK}" ]]; then
-    echo "Maintenance tag ${MAINTENANCE_TAG} has incomplete or inconsistent maintenance release metadata." >&2
+    echo "Release line tag ${MAINTENANCE_TAG} has incomplete or inconsistent release metadata." >&2
     exit 1
   fi
 fi
@@ -101,14 +101,14 @@ node "${workflow_source_directory}/tools/releaseCli/releaseMetadataCli.mts" \
   validate-maintenance-source "${MAINTENANCE_LINE_KEY}" "${tag_source_production_tag}" >/dev/null
 
 if [[ ! -f "${archive_path}" ]] || [[ ! -f "${manifest_path}" ]]; then
-  echo 'Maintenance distribution artifact is missing its context archive or identity manifest.' >&2
+  echo 'Distribution artifact is missing its context archive or identity manifest.' >&2
   exit 1
 fi
 
 actual_docker_context_checksum="$(sha256sum "${archive_path}" | awk '{print $1}')"
 
 if [[ "${actual_docker_context_checksum}" != "${tag_archive_checksum}" ]]; then
-  echo 'Maintenance Docker context checksum does not match the immutable tag metadata.' >&2
+  echo 'Release line Docker context checksum does not match the immutable tag metadata.' >&2
   exit 1
 fi
 
@@ -118,7 +118,7 @@ tar -xzf "${archive_path}" -C "${DISTRIBUTION_CONTEXT_PATH}"
 actual_ebs_artifact_checksum="$(sha256sum "${DISTRIBUTION_CONTEXT_PATH}/apps/server/dist/s3/ebs.zip" | awk '{print $1}')"
 
 if [[ "${actual_ebs_artifact_checksum}" != "${tag_ebs_artifact_checksum}" ]]; then
-  echo 'Maintenance EBS artifact checksum does not match the immutable tag metadata.' >&2
+  echo 'Release line EBS artifact checksum does not match the immutable tag metadata.' >&2
   exit 1
 fi
 

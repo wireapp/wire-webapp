@@ -63,7 +63,7 @@ export function parseMaintenanceReleaseTrack(releaseTrack: string): Result<Maint
   const minorVersionText = releaseTrackMatch?.at(minorVersionCaptureGroupIndex);
 
   if (!isDefined(majorVersionText) || !isDefined(minorVersionText)) {
-    return Result.err(new Error(`Invalid WebApp release track: ${releaseTrack}`));
+    return Result.err(new Error(`Invalid WebApp release line: ${releaseTrack}`));
   }
 
   return Result.ok({major: Number(majorVersionText), minor: Number(minorVersionText)});
@@ -253,7 +253,7 @@ export function validateMaintenanceTrackRelease(options: ValidateMaintenanceTrac
   }
 
   if (!isValidFullCommitSha(options.sourceCommitSha) || !isValidFullCommitSha(options.releaseCommitSha)) {
-    return Result.err(new Error('Release track source and release commits must be full hexadecimal SHAs'));
+    return Result.err(new Error('Source and release commits must be full hexadecimal SHAs'));
   }
 
   if (
@@ -299,9 +299,7 @@ export function validateMaintenanceTrackRelease(options: ValidateMaintenanceTrac
 
   if (candidateVersionAfterSourceResult.value <= 0) {
     return Result.err(
-      new Error(
-        `Maintenance application version ${options.applicationVersion} must follow ${sourceReleaseResult.value.version}`,
-      ),
+      new Error(`Application version ${options.applicationVersion} must follow ${sourceReleaseResult.value.version}`),
     );
   }
 
@@ -314,7 +312,7 @@ export function validateMaintenanceTrackRelease(options: ValidateMaintenanceTrac
 
   const latestProductionSeries = releaseSeriesForVersion(latestProductionReleaseResult.value.version);
   if (compareReleaseSeries(releaseSeriesResult.value, latestProductionSeries) >= 0) {
-    return Result.err(new Error(`Maintenance track ${options.releaseTrack} is not a historical major/minor series`));
+    return Result.err(new Error(`Release line ${options.releaseTrack} is not a historical major/minor series`));
   }
 
   for (const existingRelease of options.maintenanceTrackReleases) {
@@ -329,14 +327,14 @@ export function validateMaintenanceTrackRelease(options: ValidateMaintenanceTrac
     }
 
     if (existingRelease.releaseTrack !== options.releaseTrack) {
-      return Result.err(new Error(`A divergent maintenance release track already exists in ${options.releaseTrack}`));
+      return Result.err(new Error(`A divergent release line already exists in ${options.releaseTrack}`));
     }
 
     if (
       existingRelease.sourceProductionTag !== options.sourceProductionTag ||
       existingRelease.maintenanceLineKey !== `${options.sourceProductionTag}-track`
     ) {
-      return Result.err(new Error(`Maintenance release ${existingRelease.tagName} has inconsistent track identity`));
+      return Result.err(new Error(`Tag ${existingRelease.tagName} has inconsistent release line identity`));
     }
   }
 
@@ -356,17 +354,15 @@ export function validateMaintenanceTrackRelease(options: ValidateMaintenanceTrac
   }
 
   if (!hasCumulativeHistory(options)) {
-    return Result.err(
-      new Error('Release track does not contain its Production base and every previous maintenance release'),
-    );
+    return Result.err(new Error('Release line must include its Production base and all previous releases'));
   }
 
   if (options.sourceCommitSha.toLowerCase() === options.releaseCommitSha.toLowerCase()) {
-    return Result.err(new Error('Release track has no changes after its Production base'));
+    return Result.err(new Error('Release line has no changes after its Production base'));
   }
 
   if (hasAlreadyPublishedCommit(options)) {
-    return Result.err(new Error(`Release track commit ${options.releaseCommitSha} has already been published`));
+    return Result.err(new Error(`Release line commit ${options.releaseCommitSha} has already been published`));
   }
 
   return Result.ok(undefined);
