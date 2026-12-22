@@ -1089,12 +1089,12 @@ jobs:
         id: synchronize
         continue-on-error: true
         env:
-          OTTO_THE_BOT_GH_TOKEN: ${{ secrets.OTTO_THE_BOT_GH_TOKEN }}
+          GH_TOKEN: ${{ secrets.OTTO_THE_BOT_GH_TOKEN }}
           PRODUCTION_TAG_NAME: ${{ needs.create_production_tag.outputs.production_tag_name || needs.production_preflight.outputs.production_tag_name }}
         run: |
           set -euo pipefail
 
-          synchronization_output="$(node ./tools/releaseCli/webappVersionSynchronization.ts synchronize "${PRODUCTION_TAG_NAME}")"
+          synchronization_output="$(node ./tools/releaseCli/webappVersionSynchronization.ts "${PRODUCTION_TAG_NAME}")"
 
           jq -e '
             type == "object" and

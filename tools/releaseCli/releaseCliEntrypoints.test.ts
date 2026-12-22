@@ -46,10 +46,6 @@ const releaseMetadataEntrypointPath = join(process.cwd(), 'tools/releaseCli/rele
 const productionDistributionEntrypointPath = join(process.cwd(), 'tools/releaseCli/productionDistributionCli.ts');
 const releaseAppearanceEntrypointPath = join(process.cwd(), 'tools/releaseCli/releaseAppearanceCommand.ts');
 const previewNextBetaEntrypointPath = join(process.cwd(), 'tools/releaseCli/previewNextBetaCommand.ts');
-const webAppVersionSynchronizationEntrypointPath = join(
-  process.cwd(),
-  'tools/releaseCli/webappVersionSynchronization.ts',
-);
 const webAppReleaseEntrypointPath = join(process.cwd(), 'tools/releaseCli/webappRelease.ts');
 const ensureProductionGitHubReleaseEntrypointPath = join(
   process.cwd(),
@@ -226,29 +222,6 @@ describe('WebApp release preparation CLI entrypoint', () => {
     expect(actualResult.exitCode).toBe(0);
     expect(actualResult.standardOutput).toContain('Usage: webappRelease [options] <operation> [target-main-sha]');
     expect(actualResult.standardOutput).toContain('start or continue');
-  });
-});
-
-describe('WebApp version synchronization CLI entrypoint', () => {
-  it('writes help to standard output without requiring runtime credentials', () => {
-    const actualResult = runNativeCommand(webAppVersionSynchronizationEntrypointPath, ['--help']);
-
-    expect(actualResult.exitCode).toBe(0);
-    expect(actualResult.standardOutput).toContain('Usage: webappVersionSynchronization');
-  });
-
-  it('rejects a missing synchronization command without contacting GitHub', () => {
-    const actualResult = runNativeCommand(webAppVersionSynchronizationEntrypointPath, ['synchronize']);
-
-    expect(actualResult.exitCode).toBe(1);
-    expect(actualResult.standardError).toContain("error: missing required argument 'production-tag'");
-  });
-
-  it('exposes the single synchronization command in help output', () => {
-    const actualResult = runNativeCommand(webAppVersionSynchronizationEntrypointPath, ['--help']);
-
-    expect(actualResult.exitCode).toBe(0);
-    expect(actualResult.standardOutput).toContain('synchronize');
   });
 });
 

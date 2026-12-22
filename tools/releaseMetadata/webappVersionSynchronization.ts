@@ -17,8 +17,8 @@
  *
  */
 
-import {isNonEmptyArray, isNull, isString} from '@sindresorhus/is';
-import {Maybe, maybe, Result} from 'true-myth';
+import {isNull, isString, isUndefined} from '@sindresorhus/is';
+import {Maybe, Result} from 'true-myth';
 
 import {createStableWebAppTagName, parseStableWebAppTagName} from './webappReleaseIdentity.ts';
 import type {StableWebAppTagName} from './webappReleaseIdentity.ts';
@@ -104,11 +104,8 @@ type CreateWebAppVersionSynchronizationInspectionOptions = {
 const synchronizationBranchPrefix = 'webapp-version-';
 const synchronizationMarkerPrefix = '<!-- wire-webapp-version-sync:semver';
 const synchronizationMarkerPattern =
-  /<!-- wire-webapp-version-sync:semver production-tag=([^\s]+) version=([^\s]+) -->/;
-const synchronizationMarkerSearchPattern = new RegExp(synchronizationMarkerPattern.source, 'g');
+  /<!-- wire-webapp-version-sync:semver production-tag=(?<productionTag>\S+) version=(?<version>\S+) -->/;
 const synchronizationBranchPattern = /^webapp-version-((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))$/;
-const productionTagMarkerCaptureIndex = 1;
-const synchronizedVersionMarkerCaptureIndex = 2;
 
 export function createWebAppVersionSynchronizationRequest(
   productionTagName: string,
@@ -143,33 +140,13 @@ export function createWebAppVersionSynchronizationBranchName(
 export function validateWebAppVersionSynchronizationBranchName(
   branchName: string,
 ): Result<WebAppVersionSynchronizationBranch, Error> {
-  const branchNameMatch = synchronizationBranchPattern.exec(branchName);
-  const webAppVersionMaybe = Maybe.of(branchNameMatch).andThen(match => {
-    return Maybe.of(match.at(1));
-  });
-  if (webAppVersionMaybe.isNothing) {
+  const version = synchronizationBranchPattern.exec(branchName)?.at(1);
+  if (isUndefined(version)) {
     return Result.err(new Error(`Invalid WebApp version synchronization branch name: ${branchName}`));
   }
 
-  const webAppVersionResult = validateWebAppVersion(webAppVersionMaybe.value);
-  if (webAppVersionResult.isErr) {
-    return Result.err(new Error(`Invalid WebApp version synchronization branch name: ${branchName}`));
-  }
-
-  const expectedBranchNameResult = createWebAppVersionSynchronizationBranchName(webAppVersionResult.value);
-  if (expectedBranchNameResult.isErr || expectedBranchNameResult.value !== branchName) {
-    return Result.err(new Error(`Invalid WebApp version synchronization branch name: ${branchName}`));
-  }
-
-  const productionTagNameResult = createStableWebAppTagName(webAppVersionResult.value);
-  if (productionTagNameResult.isErr) {
-    return Result.err(productionTagNameResult.error);
-  }
-
-  return Result.ok({
-    branchName: expectedBranchNameResult.value,
-    productionTagName: productionTagNameResult.value,
-    webAppVersion: webAppVersionResult.value,
+  return createWebAppVersionSynchronizationRequest(`v${version}`).map(request => {
+    return {...request, branchName: branchName as WebAppVersionSynchronizationBranchName};
   });
 }
 
@@ -191,41 +168,23 @@ export function parseWebAppVersionSynchronizationMarker(
     return Result.err(new Error('WebApp version synchronization marker must be a string'));
   }
 
-  const markerPrefixes = value.match(/<!-- wire-webapp-version-sync:semver/g);
-  if (!isNonEmptyArray(markerPrefixes) || markerPrefixes.length !== 1) {
+  if (value.match(/<!-- wire-webapp-version-sync:semver/g)?.length !== 1) {
     return Result.err(new Error('WebApp version synchronization marker must occur exactly once'));
   }
 
-  const markerMatches = value.match(synchronizationMarkerSearchPattern);
-  if (!isNonEmptyArray(markerMatches) || markerMatches.length !== 1) {
+  const marker = synchronizationMarkerPattern.exec(value)?.groups;
+  const productionTagName = marker?.productionTag;
+  if (isUndefined(productionTagName)) {
     return Result.err(new Error('Malformed WebApp version synchronization marker'));
   }
 
-  const markerMatch = synchronizationMarkerPattern.exec(markerMatches.at(0) ?? '');
-  const productionTagName = Maybe.of(markerMatch).andThen(match => {
-    return Maybe.of(match.at(productionTagMarkerCaptureIndex));
+  return createWebAppVersionSynchronizationRequest(productionTagName).andThen(request => {
+    if (request.webAppVersion !== marker?.version) {
+      return Result.err(new Error(`Synchronization version does not match Production tag ${productionTagName}`));
+    }
+
+    return Result.ok(request);
   });
-  const webAppVersion = Maybe.of(markerMatch).andThen(match => {
-    return Maybe.of(match.at(synchronizedVersionMarkerCaptureIndex));
-  });
-  if (productionTagName.isNothing || webAppVersion.isNothing) {
-    return Result.err(new Error('Malformed WebApp version synchronization marker'));
-  }
-
-  const requestResult = createWebAppVersionSynchronizationRequest(productionTagName.value);
-  if (requestResult.isErr) {
-    return Result.err(new Error(`Malformed WebApp version synchronization marker: ${requestResult.error.message}`));
-  }
-
-  if (requestResult.value.webAppVersion !== webAppVersion.value) {
-    return Result.err(
-      new Error(
-        `WebApp version synchronization marker version ${webAppVersion.value} does not match Production tag ${productionTagName.value}`,
-      ),
-    );
-  }
-
-  return Result.ok(requestResult.value);
 }
 
 function isWebAppVersionSynchronizationPullRequest(pullRequest: WebAppVersionSynchronizationPullRequest): boolean {
@@ -304,77 +263,43 @@ export function resolveWebAppVersionSynchronizationState(
     }
   }
 
-  const matchingRecords = records.filter(record => {
-    return record.marker.productionTagName === request.productionTagName;
+  const matchingOrUnresolved = records.filter(record => {
+    return record.marker.productionTagName === request.productionTagName || isNull(record.pullRequest.mergedAt);
   });
-  if (matchingRecords.length > 1) {
+  if (matchingOrUnresolved.length > 1) {
     return Result.ok({
+      ...request,
       kind: 'conflict',
-      productionTagName: request.productionTagName,
-      webAppVersion: request.webAppVersion,
-      reason: 'Multiple synchronization records exist for the requested Production tag',
+      reason: 'Multiple matching or unresolved synchronization records exist',
     });
   }
 
-  const unresolvedRecords = records.filter(record => {
-    return record.pullRequest.state === 'open' || isNull(record.pullRequest.mergedAt);
-  });
-  if (unresolvedRecords.length > 1) {
-    return Result.ok({
-      kind: 'conflict',
-      productionTagName: request.productionTagName,
-      webAppVersion: request.webAppVersion,
-      reason: 'Multiple unresolved synchronization records exist',
-    });
+  const record = matchingOrUnresolved.at(0);
+  if (record === undefined) {
+    return Result.ok({...request, kind: 'available'});
   }
 
-  const matchingRecordMaybe = Maybe.of(matchingRecords.at(0));
-  if (matchingRecordMaybe.isJust) {
-    const matchingRecord = matchingRecordMaybe.value;
-    const differentUnresolvedRecordMaybe = maybe.find(record => {
-      return record.pullRequest.number !== matchingRecord.pullRequest.number;
-    }, unresolvedRecords);
-    if (differentUnresolvedRecordMaybe.isJust) {
-      return Result.ok({
-        kind: 'conflict',
-        productionTagName: request.productionTagName,
-        webAppVersion: request.webAppVersion,
-        reason: 'A synchronization record for the requested release coexists with an unresolved different release',
-      });
-    }
+  const {marker, pullRequest} = record;
+  if (marker.productionTagName === request.productionTagName) {
+    const closedState = isNull(pullRequest.mergedAt) ? 'closed-without-merge' : 'matching-merged';
 
-    if (matchingRecord.pullRequest.state === 'open') {
-      return Result.ok(createSynchronizationInspection({kind: 'matching-open', record: matchingRecord}));
-    }
-
-    if (isNull(matchingRecord.pullRequest.mergedAt)) {
-      return Result.ok(createSynchronizationInspection({kind: 'closed-without-merge', record: matchingRecord}));
-    }
-
-    return Result.ok(createSynchronizationInspection({kind: 'matching-merged', record: matchingRecord}));
-  }
-
-  const unresolvedRecordMaybe = Maybe.of(unresolvedRecords.at(0));
-  if (unresolvedRecordMaybe.isJust) {
-    const blockingRecord = unresolvedRecordMaybe.value;
-
-    return Result.ok({
-      kind: 'blocked-by-previous-unresolved',
-      productionTagName: request.productionTagName,
-      webAppVersion: request.webAppVersion,
-      blockingProductionTagName: blockingRecord.marker.productionTagName,
-      blockingWebAppVersion: blockingRecord.marker.webAppVersion,
-      blockingSynchronizationState: blockingRecord.pullRequest.state === 'open' ? 'open' : 'closed-without-merge',
-      pullRequestNumber: blockingRecord.pullRequest.number,
-      pullRequestUrl: blockingRecord.pullRequest.url,
-      branchName: blockingRecord.pullRequest.headBranch as WebAppVersionSynchronizationBranchName,
-    });
+    return Result.ok(
+      createSynchronizationInspection({
+        kind: pullRequest.state === 'open' ? 'matching-open' : closedState,
+        record,
+      }),
+    );
   }
 
   return Result.ok({
-    kind: 'available',
-    productionTagName: request.productionTagName,
-    webAppVersion: request.webAppVersion,
+    ...request,
+    kind: 'blocked-by-previous-unresolved',
+    blockingProductionTagName: marker.productionTagName,
+    blockingWebAppVersion: marker.webAppVersion,
+    blockingSynchronizationState: pullRequest.state === 'open' ? 'open' : 'closed-without-merge',
+    pullRequestNumber: pullRequest.number,
+    pullRequestUrl: pullRequest.url,
+    branchName: pullRequest.headBranch as WebAppVersionSynchronizationBranchName,
   });
 }
 

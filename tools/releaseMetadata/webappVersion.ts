@@ -17,7 +17,7 @@
  *
  */
 
-import {isNonEmptyArray, isNull, isPlainObject, isString, isUndefined} from '@sindresorhus/is';
+import {isNonEmptyArray, isNull, isString} from '@sindresorhus/is';
 import semver from 'semver';
 import {Result} from 'true-myth';
 
@@ -28,76 +28,6 @@ export type WebAppVersion = string & {readonly [webAppVersionBrand]: 'WebAppVers
 export type WebAppVersionBump = 'major' | 'minor' | 'patch';
 
 export type WebAppVersionComparison = -1 | 0 | 1;
-
-export type WebAppPackageDocument = Readonly<Record<string, unknown>>;
-
-export type WebAppPackageVersions = {
-  readonly rootVersion: WebAppVersion;
-};
-
-export type WebAppPackageDocuments = {
-  readonly rootPackageDocument: WebAppPackageDocument;
-};
-
-export type UpdateWebAppPackageDocumentsOptions = {
-  readonly rootPackageDocument: unknown;
-  readonly targetVersion: string;
-};
-
-type ValidatedWebAppPackageDocuments = WebAppPackageDocuments & WebAppPackageVersions;
-
-function validateWebAppPackageDocument(
-  packageDocument: unknown,
-  packagePath: string,
-): Result<WebAppPackageDocument, Error> {
-  if (!isPlainObject(packageDocument)) {
-    return Result.err(new Error(`WebApp package document is not an object: ${packagePath}`));
-  }
-
-  return Result.ok(packageDocument);
-}
-
-function validatePackageDocumentVersion(
-  packageDocument: WebAppPackageDocument,
-  packagePath: string,
-): Result<WebAppVersion, Error> {
-  const packageVersion = packageDocument.version;
-
-  if (isUndefined(packageVersion)) {
-    return Result.err(new Error(`Missing WebApp package version: ${packagePath}`));
-  }
-
-  const versionResult = validateWebAppVersion(packageVersion);
-
-  if (versionResult.isErr) {
-    return Result.err(new Error(`${versionResult.error.message} in ${packagePath}`));
-  }
-
-  return versionResult;
-}
-
-function validateWebAppPackageDocuments(rootPackageDocument: unknown): Result<ValidatedWebAppPackageDocuments, Error> {
-  const validatedRootPackageDocumentResult = validateWebAppPackageDocument(rootPackageDocument, 'package.json');
-
-  if (validatedRootPackageDocumentResult.isErr) {
-    return Result.err(new Error(validatedRootPackageDocumentResult.error.message));
-  }
-
-  const {value: validatedRootPackageDocument} = validatedRootPackageDocumentResult;
-
-  const rootVersionResult = validatePackageDocumentVersion(validatedRootPackageDocument, 'package.json');
-
-  if (rootVersionResult.isErr) {
-    return Result.err(new Error(rootVersionResult.error.message));
-  }
-
-  const {value: rootVersion} = rootVersionResult;
-
-  return Result.ok({
-    rootPackageDocument: validatedRootPackageDocument,
-    rootVersion,
-  });
-}
 
 function isInvalidStableWebAppVersion(version: string): boolean {
   const parsedVersion = semver.parse(version, {loose: false});
@@ -156,43 +86,4 @@ export function compareWebAppVersions(
   }
 
   return Result.ok(semver.compare(leftVersionResult.value, rightVersionResult.value));
-}
-
-export function validateWebAppPackageVersion(rootPackageDocument: unknown): Result<WebAppPackageVersions, Error> {
-  const validatedPackageDocumentsResult = validateWebAppPackageDocuments(rootPackageDocument);
-
-  if (validatedPackageDocumentsResult.isErr) {
-    return Result.err(new Error(validatedPackageDocumentsResult.error.message));
-  }
-
-  const {value: validatedPackageDocuments} = validatedPackageDocumentsResult;
-
-  return Result.ok({
-    rootVersion: validatedPackageDocuments.rootVersion,
-  });
-}
-
-export function updateWebAppPackageDocuments(
-  options: UpdateWebAppPackageDocumentsOptions,
-): Result<WebAppPackageDocuments, Error> {
-  const validatedPackageDocumentsResult = validateWebAppPackageDocuments(options.rootPackageDocument);
-
-  if (validatedPackageDocumentsResult.isErr) {
-    return Result.err(new Error(validatedPackageDocumentsResult.error.message));
-  }
-
-  const targetVersionResult = validateWebAppVersion(options.targetVersion);
-
-  if (targetVersionResult.isErr) {
-    return Result.err(new Error(targetVersionResult.error.message));
-  }
-
-  const {value: targetVersion} = targetVersionResult;
-
-  const {value: validatedPackageDocuments} = validatedPackageDocumentsResult;
-  const {rootPackageDocument} = validatedPackageDocuments;
-
-  return Result.ok({
-    rootPackageDocument: {...rootPackageDocument, version: targetVersion},
-  });
 }
