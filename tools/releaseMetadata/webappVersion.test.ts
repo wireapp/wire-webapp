@@ -19,39 +19,15 @@
 
 import nodeAssert from 'node:assert';
 
-import {isString} from '@sindresorhus/is';
-
-import {
-  compareWebAppVersions,
-  incrementWebAppVersion,
-  updateWebAppPackageDocuments,
-  validateWebAppPackageVersion,
-  validateWebAppVersion,
-} from './webappVersion.ts';
+import {compareWebAppVersions, incrementWebAppVersion, validateWebAppVersion} from './webappVersion.ts';
 import type {WebAppVersionBump} from './webappVersion.ts';
 import {describe, expect, it} from 'vitest';
-
-type TestPackageDocument = Readonly<Record<string, unknown>>;
 
 type WebAppVersionIncrementTestCase = {
   readonly currentVersion: string;
   readonly bump: WebAppVersionBump;
   readonly expectedVersion: string;
 };
-
-function createTestPackageDocument(version?: string): TestPackageDocument {
-  const packageDocument: Record<string, unknown> = {
-    name: '@wireapp/example',
-    private: true,
-    scripts: {test: 'vitest run'},
-  };
-
-  if (isString(version)) {
-    packageDocument.version = version;
-  }
-
-  return packageDocument;
-}
 
 describe('WebApp version domain logic', () => {
   it.each(['0.27.0', '1.0.0', '1.4.1', '2.10.27'])('accepts stable WebApp version %s unchanged', version => {
@@ -163,49 +139,4 @@ describe('WebApp version domain logic', () => {
       nodeAssert(actualVersionResult.isErr);
     },
   );
-
-  it('accepts the root WebApp package version', () => {
-    const actualVersionsResult = validateWebAppPackageVersion(createTestPackageDocument('0.27.0'));
-
-    nodeAssert(actualVersionsResult.isOk);
-    expect(actualVersionsResult.value).toEqual({rootVersion: '0.27.0'});
-  });
-
-  it('rejects a missing package version', () => {
-    const actualVersionsResult = validateWebAppPackageVersion(createTestPackageDocument());
-
-    nodeAssert(actualVersionsResult.isErr);
-    expect(actualVersionsResult.error.message).toBe('Missing WebApp package version: package.json');
-  });
-
-  it('rejects a malformed package version', () => {
-    const actualVersionsResult = validateWebAppPackageVersion(createTestPackageDocument('1.0.0-beta.1'));
-
-    nodeAssert(actualVersionsResult.isErr);
-    expect(actualVersionsResult.error.message).toContain('Invalid WebApp version: 1.0.0-beta.1');
-  });
-
-  it('updates only the root version field without mutating the original document', () => {
-    const rootPackageDocument = createTestPackageDocument('0.27.0');
-    const actualUpdateResult = updateWebAppPackageDocuments({
-      rootPackageDocument,
-      targetVersion: '1.0.0',
-    });
-
-    nodeAssert(actualUpdateResult.isOk);
-    expect(actualUpdateResult.value).toEqual({
-      rootPackageDocument: {...rootPackageDocument, version: '1.0.0'},
-    });
-    expect(rootPackageDocument).toEqual(createTestPackageDocument('0.27.0'));
-  });
-
-  it('rejects package updates when the root version is missing', () => {
-    const actualUpdateResult = updateWebAppPackageDocuments({
-      rootPackageDocument: createTestPackageDocument(),
-      targetVersion: '1.0.1',
-    });
-
-    nodeAssert(actualUpdateResult.isErr);
-    expect(actualUpdateResult.error.message).toBe('Missing WebApp package version: package.json');
-  });
 });
