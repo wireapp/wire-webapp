@@ -18,7 +18,8 @@
  */
 
 import {describe, expect, it, vi} from 'vitest';
-import {KyInstance} from 'ky';
+import ky from 'ky';
+import type {KyInstance} from 'ky';
 
 import {
   reloadClientVersionCheckAction,
@@ -28,6 +29,40 @@ import {
 import {runClientVersionCheck} from './runClientVersionCheck';
 
 describe('runClientVersionCheck', () => {
+  it.each([
+    {statusCode: successfulClientVersionCheckHttpStatusCode, body: undefined, expectedForceReload: false},
+    {
+      statusCode: upgradeRequiredHttpStatusCode,
+      body: JSON.stringify({action: reloadClientVersionCheckAction}),
+      expectedForceReload: true,
+    },
+  ])('sends the client asset version and reads the $statusCode response with Ky', async responseCase => {
+    let actualRequest: Request | undefined;
+    const setDoesApplicationNeedForceReload = vi.fn();
+    const kyInstance = ky.create({
+      baseUrl: 'https://wire.example',
+      retry: 0,
+      async fetch(request) {
+        actualRequest = request;
+        return new Response(responseCase.body, {
+          status: responseCase.statusCode,
+          headers: responseCase.body === undefined ? undefined : {'content-type': 'application/json'},
+        });
+      },
+    });
+
+    await runClientVersionCheck({
+      ky: kyInstance,
+      clientAssetVersion: 'main-aaaaaaa',
+      setDoesApplicationNeedForceReload,
+    });
+
+    expect(actualRequest?.method).toBe('GET');
+    expect(actualRequest?.url).toBe('https://wire.example/client-version-check');
+    expect(actualRequest?.headers.get('Wire-Client-Version')).toBe('main-aaaaaaa');
+    expect(setDoesApplicationNeedForceReload).toHaveBeenCalledExactlyOnceWith(responseCase.expectedForceReload);
+  });
+
   it('requests the client version check route', async () => {
     const clientAssetVersion = 'main-aaaaaaa';
     const setDoesApplicationNeedForceReload = vi.fn();
