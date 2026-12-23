@@ -26,6 +26,7 @@ import {Runtime} from '@wireapp/commons';
 import {getClientMLSConfig} from 'Repositories/client/clientMLSConfig';
 
 import {ClientActionCreator} from './creator/';
+import {LocalStorageKey} from './LocalStorageAction';
 
 import * as StringUtil from '../../util/stringUtil';
 import type {ThunkAction} from '../reducer';
@@ -64,7 +65,7 @@ export class ClientAction {
     verificationCode?: string,
     entropyData?: Uint8Array,
   ): ThunkAction => {
-    return async (dispatch, getState, {core, actions: {clientAction}}) => {
+    return async (dispatch, getState, {core, localStorage, actions: {clientAction}}) => {
       const localClient = await core.getLocalClient()?.catch((error): undefined => {
         if (error instanceof ClientRemovedError) {
           return undefined;
@@ -92,6 +93,7 @@ export class ClientAction {
           };
 
       await core.initClient(creationStatus.client, getClientMLSConfig(commonConfig));
+      localStorage.setItem(LocalStorageKey.AUTH.LOGIN_CLIENT_ID, creationStatus.client.id);
       dispatch(ClientActionCreator.successfulInitializeClient(creationStatus));
     };
   };

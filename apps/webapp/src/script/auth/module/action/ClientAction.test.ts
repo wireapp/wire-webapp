@@ -17,7 +17,10 @@
  *
  */
 
+import {ClientType} from '@wireapp/api-client/lib/client/';
 import {StatusCodes as HTTP_STATUS} from 'http-status-codes';
+
+import {LocalStorageKey} from './LocalStorageAction';
 
 import {mockStoreFactory} from '../../util/test/mockStoreFactory';
 import {ClientActionCreator} from '../action/creator/';
@@ -25,6 +28,26 @@ import {ClientActionCreator} from '../action/creator/';
 import {actionRoot} from '.';
 
 describe('ClientAction', () => {
+  describe('doInitializeClient', () => {
+    afterEach(() => {
+      localStorage.removeItem(LocalStorageKey.AUTH.LOGIN_CLIENT_ID);
+    });
+
+    it.each([true, false])('records the login client when an existing client is available: %s', async existing => {
+      const client = {id: 'login-client'};
+      const core = {
+        getLocalClient: jest.fn().mockResolvedValue(existing ? client : undefined),
+        registerClient: jest.fn().mockResolvedValue(client),
+        initClient: jest.fn().mockResolvedValue(undefined),
+      };
+      const store = mockStoreFactory({actions: actionRoot, core, localStorage})({});
+
+      await store.dispatch(actionRoot.clientAction.doInitializeClient(ClientType.PERMANENT));
+
+      expect(localStorage.getItem(LocalStorageKey.AUTH.LOGIN_CLIENT_ID)).toBe(client.id);
+    });
+  });
+
   it('fetches all self clients', async () => {
     const mockedActions = {};
     const mockedApiClient = {

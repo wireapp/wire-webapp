@@ -244,6 +244,22 @@ export class UserRepository extends TypedEventEmitter<Events> {
     // Save all new users to the database
     await Promise.all(usersWithAvailability.map(user => this.saveUserInDb(user)));
 
+    if (selfUser.teamId) {
+      const localIds = new Set([selfUser.id]);
+      for (const {id, domain} of usersToFetch) {
+        if (!domain || domain === selfUser.domain) {
+          localIds.add(id);
+        }
+      }
+
+      // Restore cached teammates outside the requested profiles without writing them back.
+      for (const user of dbUsers) {
+        if (!localIds.has(user.id) && this.isValidCachedTeammate(user, selfUser)) {
+          usersWithAvailability.push(user);
+        }
+      }
+    }
+
     const mappedUsers = this.mapUserResponse(usersWithAvailability, failed, dbUsers);
 
     // Assign connections to users
@@ -263,6 +279,21 @@ export class UserRepository extends TypedEventEmitter<Events> {
 
     this.userState.users([selfUser, ...mappedUsers]);
     return mappedUsers;
+  }
+
+  private isValidCachedTeammate(user: UserRecord, selfUser: User): boolean {
+    return (
+      user.team === selfUser.teamId &&
+      user.qualified_id?.domain === selfUser.domain &&
+      typeof user.id === 'string' &&
+      user.id.length > 0 &&
+      user.qualified_id.id === user.id &&
+      typeof user.name === 'string' &&
+      user.name.length > 0 &&
+      !user.service &&
+      (!('type' in user) || user.type === 'regular') &&
+      !user.deleted
+    );
   }
 
   /**

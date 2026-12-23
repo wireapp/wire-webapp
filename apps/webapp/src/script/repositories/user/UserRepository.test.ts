@@ -36,6 +36,7 @@ import {User} from 'Repositories/entity/User';
 import {EventRepository} from 'Repositories/event/EventRepository';
 import {PropertiesRepository} from 'Repositories/properties/PropertiesRepository';
 import {SelfService} from 'Repositories/self/SelfService';
+import type {UserRecord} from 'Repositories/storage';
 import {TeamState} from 'Repositories/team/TeamState';
 import {entities} from 'test/api/payloads';
 import {TestFactory} from 'test/helper/TestFactory';
@@ -59,7 +60,7 @@ async function buildUserRepository() {
   const clientRepository = new ClientRepository({} as any, {} as any);
   const propertyRepository = new PropertiesRepository({} as any, {} as any);
   const userState = new UserState();
-  const teamState = new TeamState();
+  const teamState = new TeamState(userState);
 
   const userRepository = new UserRepository(
     userService,
@@ -248,15 +249,66 @@ describe('UserRepository', () => {
       let userRepository: UserRepository;
       let userState: UserState;
       let userService: UserService;
+      let teamState: TeamState;
 
       beforeEach(async () => {
-        [userRepository, {userState, userService}] = await buildUserRepository();
+        [userRepository, {userState, userService, teamState}] = await buildUserRepository();
         jest.resetAllMocks();
         jest.spyOn(userService, 'loadUsersFromDb').mockResolvedValue(localUsers);
         const selfUser = new User('self');
         selfUser.isMe = true;
         userState.self(selfUser);
         userState.users([selfUser]);
+      });
+
+      it('restores only valid cached teammates on refresh without fetching or saving them', async () => {
+        const self = userState.self();
+        self.domain = 'test.wire.link';
+        self.teamId = 'team';
+        teamState.team().id = self.teamId;
+        const member = generateAPIUser(undefined, {team: self.teamId});
+        jest
+          .spyOn(userService, 'loadUsersFromDb')
+          .mockResolvedValue([
+            member,
+            generateAPIUser(self.qualifiedId, {team: self.teamId}),
+            generateAPIUser(undefined, {team: 'other'}),
+            generateAPIUser({id: 'remote', domain: 'other.test'}, {team: self.teamId}),
+            generateAPIUser(undefined, {team: self.teamId, deleted: true}),
+            {...member, id: 'app', qualified_id: {id: 'app', domain: self.domain}, type: 'app'} as UserRecord,
+            generateAPIUser(undefined, {team: self.teamId, service: {id: 'bot', provider: 'provider'}}),
+            generateAPIUser(undefined, {team: self.teamId, name: ''}),
+            {id: 'partial', team: self.teamId} as UserRecord,
+          ]);
+        const fetchUsers = jest.spyOn(userService, 'getUsers');
+        const saveUser = jest.spyOn(userService, 'saveUserInDb');
+
+        const users = await userRepository.loadUsers(self, [], [], []);
+
+        expect(users).toHaveLength(1);
+        expect(users[0].qualifiedId).toEqual(member.qualified_id);
+        expect(users[0].isTeamMember()).toBe(true);
+        expect(teamState.teamMembers()).toEqual(users);
+        expect(fetchUsers).not.toHaveBeenCalled();
+        expect(saveUser).not.toHaveBeenCalled();
+      });
+
+      it('keeps cached teammates outside the login page and prefers fresh profiles on that page', async () => {
+        const self = userState.self();
+        self.domain = 'test.wire.link';
+        self.teamId = 'team';
+        const cached = generateAPIUser(undefined, {team: self.teamId, name: 'Cached'});
+        const stale = generateAPIUser(undefined, {team: self.teamId, name: 'Old'});
+        jest.spyOn(userService, 'loadUsersFromDb').mockResolvedValue([cached, stale]);
+        const fetchUsers = jest.spyOn(userService, 'getUsers').mockResolvedValue({found: [{...stale, name: 'New'}]});
+
+        const users = await userRepository.loadUsers(self, [], [], [stale.qualified_id]);
+
+        expect(fetchUsers).toHaveBeenCalledTimes(1);
+        expect(fetchUsers).toHaveBeenCalledWith([stale.qualified_id]);
+        expect(users).toHaveLength(2);
+        expect(users[0].name()).toBe('New');
+        expect(users[1].name()).toBe('Cached');
       });
 
       it('loads all users from backend even when they are already known locally', async () => {

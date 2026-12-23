@@ -17,6 +17,7 @@
  *
  */
 
+import {Role} from '@wireapp/api-client/lib/team';
 import {FeatureList, FEATURE_STATUS, CONVERSATION_PROTOCOL} from '@wireapp/api-client/lib/team/feature/';
 
 import {randomUUID} from 'crypto';
@@ -86,6 +87,25 @@ describe('TeamRepository', () => {
   });
 
   describe('initTeam', () => {
+    it.each([false, true])('initializes the team with loadMembers set to %s', async loadMembers => {
+      const [teamRepo, {teamService, teamState, userState}] = buildConnectionRepository();
+      jest.spyOn(teamService, 'getTeamById').mockResolvedValue(team_metadata);
+      jest.spyOn(teamRepo, 'getSelfMember').mockResolvedValue(new TeamMemberEntity(randomUUID()));
+      userState.self().teamRole(ROLE.ADMIN);
+      jest.spyOn(teamService, 'getAllTeamFeatures').mockResolvedValue({});
+      const getMembers = jest.spyOn(teamService, 'getAllTeamMembers').mockResolvedValue({
+        members: [{user: 'teammate', permissions: {copy: 0, self: 0}}],
+        hasMore: false,
+      });
+      jest.spyOn(teamRepo as any, 'scheduleTeamRefresh').mockResolvedValue(undefined);
+
+      const result = await teamRepo.initTeam(team_metadata.id, loadMembers);
+
+      expect(getMembers).toHaveBeenCalledTimes(loadMembers ? 1 : 0);
+      expect(result.members).toEqual(loadMembers ? [{id: 'teammate', domain: 'self-domain'}] : []);
+      expect(teamState.selfRole()).toBe(Role.ADMIN);
+    });
+
     it('updates team feature config from backend', async () => {
       const [teamRepo, {teamService, teamState}] = buildConnectionRepository();
       jest.spyOn(teamService, 'getTeamById').mockResolvedValue(team_metadata);

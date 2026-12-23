@@ -130,12 +130,13 @@ export class TeamRepository extends TypedEventEmitter<Events> {
   }
 
   /**
-   * Will init the team configuration and all the team members from the contact list.
+   * Initialize team configuration and optionally fetch the first page of members.
    * @param teamId the Id of the team to init
-   * @param contacts all the contacts the self user has, team members will be deduced from it.
+   * @param loadMembers whether to fetch members on login or missed notification recovery
    */
   async initTeam(
     teamId?: string,
+    loadMembers = false,
   ): Promise<{team: TeamEntity | undefined; features: FeatureList; members: QualifiedId[]}> {
     const team = await this.getTeam();
     // get the fresh feature config from backend
@@ -168,7 +169,7 @@ export class TeamRepository extends TypedEventEmitter<Events> {
       });
     });
 
-    const members = await this.loadInitialTeamMembers(teamId);
+    const members = loadMembers ? await this.loadInitialTeamMembers(teamId) : [];
     await this.scheduleTeamRefresh();
     return {team, features: newFeatureList, members};
   }
