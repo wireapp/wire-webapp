@@ -24,7 +24,7 @@ import {ClientClassification, ClientType} from '@wireapp/api-client/lib/client/'
 import {BackendError} from '@wireapp/api-client/lib/http';
 import {FEATURE_KEY, FEATURE_STATUS, FeatureList} from '@wireapp/api-client/lib/team';
 import {QualifiedId} from '@wireapp/api-client/lib/user';
-import {EVENTS as CoreEvents} from '@wireapp/core/lib/Account';
+import {EVENTS as CoreEvents, hasMissingNotification} from '@wireapp/core/lib/Account';
 import {ClientRemovedError} from '@wireapp/core/lib/client';
 import {MLSServiceEvents} from '@wireapp/core/lib/messagingProtocols/mls';
 import {LowDiskSpaceError} from '@wireapp/store-engine/lib/engine/error';
@@ -98,6 +98,7 @@ import {isAxiosError} from 'Util/TypePredicateUtil';
 import {AppInitializationStep, checkIndexedDb, InitializationEventLogger} from 'Util/util';
 
 import '../../style/default.less';
+import {LocalStorageKey} from '../auth/module/action/LocalStorageAction';
 import {SIGN_OUT_REASON} from '../auth/SignOutReason';
 import {Config, Configuration} from '../Config';
 import {E2EIHandler} from '../E2EIdentity';
@@ -449,12 +450,16 @@ export class App {
       await this.initiateSelfUser(selfUser);
       eventLogger.log(AppInitializationStep.UserInitialize);
       const localClient = await this.loadLocalClient();
+      const isLogin = localStorage.getItem(LocalStorageKey.AUTH.LOGIN_CLIENT_ID) === localClient.id;
+      if (isLogin) {
+        localStorage.removeItem(LocalStorageKey.AUTH.LOGIN_CLIENT_ID);
+      }
 
       let teamFeatures: FeatureList = {};
       let teamMembers: QualifiedId[] = [];
 
       if (selfUser.teamId) {
-        const {features, members} = await teamRepository.initTeam(selfUser.teamId);
+        const {features, members} = await teamRepository.initTeam(selfUser.teamId, isLogin || hasMissingNotification());
         teamFeatures = features;
         teamMembers = members;
       } else {
