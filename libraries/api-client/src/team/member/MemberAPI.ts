@@ -98,7 +98,7 @@ export class MemberAPI {
    * If the queried team is a large team the `hasMore` flag will switch to `true`.
    * Supplying the paging state from the last response will return the next page of results.
    */
-  public async getAllMembers(teamId: string, maxResults = 2000, pagingState?: string): Promise<Members> {
+  public async getAllMembers(teamId: string, maxResults = 100, pagingState?: string): Promise<Members> {
     const config: AxiosRequestConfig = {
       method: 'get',
       url: `${TeamAPI.URL.TEAMS}/${teamId}/${MemberAPI.URL.MEMBERS}`,
