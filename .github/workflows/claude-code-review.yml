@@ -29,7 +29,6 @@ jobs:
         github.event.comment.author_association == 'MEMBER'
       )
 
-
     concurrency:
       group: claude-review-${{ github.event.pull_request.number || github.event.issue.number }}
       cancel-in-progress: true
