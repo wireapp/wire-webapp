@@ -3,25 +3,41 @@ name: Claude Code Review
 on:
   pull_request:
     types: [opened, ready_for_review]
+  issue_comment:
+    types: [created]
 
 jobs:
   claude-review:
-    if: |
-      github.event.pull_request.draft == false &&
-      github.event.pull_request.author_association == 'MEMBER' &&
-      github.event.pull_request.head.repo.full_name == github.repository
+    # Automatically review non-draft PRs from organization members (no bots).
+    # Allow to request re-reviews by creating a PR comment with "@claude"
+    if: >-
+      (
+        github.event_name == 'pull_request' &&
+        github.event.pull_request.draft == false &&
+        github.event.pull_request.user.type != 'Bot' &&
+        github.event.pull_request.author_association == 'MEMBER' &&
+        github.event.pull_request.head.repo.full_name == github.repository
+      ) ||
+      (
+        github.event_name == 'issue_comment' &&
+        contains(github.event.comment.body, '@claude') &&
+        github.event.issue.pull_request &&
+        github.event.comment.user.type != 'Bot' &&
+        github.event.comment.author_association == 'MEMBER'
+      )
 
     timeout-minutes: 10
     runs-on: ubuntu-26.04
     permissions:
       contents: read
-      pull-requests: read
+      pull-requests: write
       issues: read
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event_name == 'issue_comment' && format('refs/pull/{0}/head', github.event.issue.number) || github.ref }}
           fetch-depth: 1
           persist-credentials: false
 
@@ -33,7 +49,7 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           prompt: |
             REPO: ${{ github.repository }}
-            PR NUMBER: ${{ github.event.pull_request.number }}
+            PR NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
 
             Please review this pull request and provide feedback on:
             - Code quality and best practices
@@ -41,19 +57,10 @@ jobs:
             - Performance considerations
             - Security concerns
             - Test coverage
-
-            Use inline comments where appropriate, provide a summary or top level feedback in PR comments.
+            Focus on concrete, actionable findings and avoid speculative or purely stylistic feedback. If there are no actionable findings that should also be a valid review result.
+            Use `gh pr comment` for top-level feedback.
+            Use `mcp__github_inline_comment__create_inline_comment` (with `confirmed: true`) to highlight specific code issues.
 
           # See https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md
           # or https://docs.claude.com/en/docs/claude-code/sdk#command-line for available options
-          claude_args: '--allowed-tools "Bash(gh issue view:*),Bash(gh issue list:*),Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*),Bash(gh pr list:*). mcp__github_inline_comment__create_inline_comment,mcp__github_pr_comment__create_pr_comment,mcp__github_pr_review__create_pr_review"'
-
-      - name: Show Claude failure details
-        if: failure() && steps.claude-review.outcome == 'failure'
-        run: |
-          execution_file="$RUNNER_TEMP/claude-execution-output.json"
-          if [ -f "$execution_file" ]; then
-            # The action hides the final error along with the conversation transcript.
-            jq -c '.[] | select(.type == "result" and .is_error == true)
-              | {subtype, result, errors}' "$execution_file"
-          fi
+          claude_args: '--allowed-tools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"'
