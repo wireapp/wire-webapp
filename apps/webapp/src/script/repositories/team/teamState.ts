@@ -74,6 +74,10 @@ export class TeamState {
   readonly isCellsEnabled: ko.PureComputed<boolean>;
   readonly isMeetingsEnabled: ko.PureComputed<boolean>;
   readonly isMeetingsPremiumEnabled: ko.PureComputed<boolean>;
+  /** whether call guests (users invited into a 1:1 call only) can be managed */
+  readonly isCallInvitationsEnabled: ko.PureComputed<boolean>;
+  /** maximum number of call guests that can be invited into a single 1:1 call */
+  readonly maxCallGuests: ko.PureComputed<number>;
   readonly isAuditLogEnabled: ko.PureComputed<boolean>;
   readonly isAppsEnabled: ko.PureComputed<boolean>;
 
@@ -191,6 +195,15 @@ export class TeamState {
 
     this.isMeetingsPremiumEnabled = ko.pureComputed(() => {
       return this.teamFeatures()?.meetingsPremium?.status === FEATURE_STATUS.ENABLED;
+    });
+
+    this.isCallInvitationsEnabled = ko.pureComputed(() => {
+      return this.teamFeatures()?.callInvitations?.status === FEATURE_STATUS.ENABLED;
+    });
+
+    this.maxCallGuests = ko.pureComputed(() => {
+      const maxGuests = this.teamFeatures()?.callInvitations?.config.maxGuests;
+      return typeof maxGuests === 'number' && Number.isInteger(maxGuests) && maxGuests > 0 ? maxGuests : 0;
     });
 
     this.isAppsEnabled = ko.pureComputed(() => {

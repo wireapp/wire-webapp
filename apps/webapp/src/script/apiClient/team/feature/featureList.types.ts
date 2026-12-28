@@ -22,6 +22,7 @@ import {
   FeatureAppLock,
   FeatureApps,
   FeatureAssetAuditLog,
+  FeatureCallInvitations,
   FeatureCells,
   FeatureChannels,
   FeatureChatBubbles,
@@ -62,6 +63,7 @@ export enum FEATURE_KEY {
   ALLOWED_GLOBAL_OPERATIONS = 'allowedGlobalOperations',
   APPS = 'apps',
   ASSET_AUDIT_LOG = 'assetAuditLog',
+  CALL_INVITATIONS = 'callInvitations',
   CELLS = 'cells',
   CHANNELS = 'channels',
   CHAT_BUBBLES = 'chatBubbles',
@@ -145,6 +147,7 @@ export type FeatureList = {
   [FEATURE_KEY.ALLOWED_GLOBAL_OPERATIONS]?: FeatureAllowedGlobalOperations;
   [FEATURE_KEY.APPS]?: FeatureApps;
   [FEATURE_KEY.ASSET_AUDIT_LOG]?: FeatureAssetAuditLog;
+  [FEATURE_KEY.CALL_INVITATIONS]?: FeatureCallInvitations;
   [FEATURE_KEY.CELLS]?: FeatureCells;
   [FEATURE_KEY.CHANNELS]?: FeatureChannels;
   [FEATURE_KEY.CHAT_BUBBLES]?: FeatureChatBubbles;

@@ -56,11 +56,20 @@ const CONFERENCE_JOIN_RETRY_DELAYS = [0, SECOND_RETRY_DELAY, SECOND_RETRY_DELAY 
 const CONFERENCE_JOIN_MIN_JITTER = 0.8;
 const CONFERENCE_JOIN_JITTER_RANGE = 0.4;
 
+/** Whether a member of an MLS group belongs to one of the users (a user without domain matches any domain) */
+const isAmongUsers = (users: readonly QualifiedId[], userId: string, domain: string): boolean => {
+  return users.some(user => {
+    return user.id === userId && (user.domain === '' || user.domain === domain);
+  });
+};
+
 export class SubconversationService extends TypedEventEmitter<Events> {
   private readonly logger = getLogger('@wireapp/core/SubconversationService');
   private readonly fireAndForgetInvoker: FireAndForgetInvoker;
   private readonly pendingConferenceJoins = new Map<string, PendingConferenceJoin>();
   private readonly pendingConferenceLeaves = new Map<string, Promise<void>>();
+  /** Users invited into the call of a 1:1 conversation (call guests), keyed by conference subconversation */
+  private readonly conferenceCallGuests = new Map<string, QualifiedId[]>();
 
   constructor(
     private readonly apiClient: APIClient,
@@ -82,13 +91,42 @@ export class SubconversationService extends TypedEventEmitter<Events> {
   }
 
   /**
+   * Registers the users invited into the call of a 1:1 conversation (call guests).
+   * Guests only are members of the conference subconversation, never of the parent conversation.
+   * Their clients are reported in the epoch info only while they are registered here.
+   *
+   * @param conversationId Id of the parent conversation in which the call happens
+   * @param guests The current call guests
+   */
+  public setConferenceCallGuests(conversationId: QualifiedId, guests: QualifiedId[]): void {
+    const key = generateSubconversationStoreKey(conversationId, SUBCONVERSATION_ID.CONFERENCE);
+    if (guests.length === 0) {
+      this.conferenceCallGuests.delete(key);
+      return;
+    }
+    this.conferenceCallGuests.set(key, [...guests]);
+  }
+
+  private getConferenceCallGuests(conversationId: QualifiedId): QualifiedId[] {
+    return (
+      this.conferenceCallGuests.get(generateSubconversationStoreKey(conversationId, SUBCONVERSATION_ID.CONFERENCE)) ??
+      []
+    );
+  }
+
+  /**
    * Will join or register an mls subconversation for conference calls.
    * Will return the secret key derived from the subconversation
    *
    * @param conversationId Id of the parent conversation in which the call should happen
-   * @param groupId groupId of the parent conversation in which the call should happen
+   * @param groupId groupId of the parent conversation in which the call should happen,
+   * `undefined` when joining as a call guest (the parent conversation is not known locally and the
+   * subconversation must already be established)
    */
-  public joinConferenceSubconversation(conversationId: QualifiedId, groupId: string): Promise<ConferenceJoinResult> {
+  public joinConferenceSubconversation(
+    conversationId: QualifiedId,
+    groupId: string | undefined,
+  ): Promise<ConferenceJoinResult> {
     const key = generateSubconversationStoreKey(conversationId, SUBCONVERSATION_ID.CONFERENCE);
     const pending = this.pendingConferenceJoins.get(key);
     if (!isUndefined(pending) && !pending.controller.signal.aborted) {
@@ -115,7 +153,7 @@ export class SubconversationService extends TypedEventEmitter<Events> {
 
   private async joinConferenceSubconversationAttempt(
     conversationId: QualifiedId,
-    groupId: string,
+    groupId: string | undefined,
     signal: AbortSignal,
     retryCount = 0,
   ): Promise<{groupId: string; epoch: number}> {
@@ -134,7 +172,13 @@ export class SubconversationService extends TypedEventEmitter<Events> {
       await this.saveSubconversationGroupId(conversationId, subconversationId, subconversationGroupId);
       signal.throwIfAborted();
 
-      if (subconversationEpoch === 0) {
+      if (isUndefined(groupId)) {
+        // A call guest cannot create the subconversation, it can only join an ongoing call.
+        if (subconversationEpoch === 0) {
+          throw new Error('Conference subconversation is not established, there is no call to join');
+        }
+        await this.joinSubconversationByExternalCommit(conversationId, SUBCONVERSATION_ID.CONFERENCE);
+      } else if (subconversationEpoch === 0) {
         const doesConversationExistsLocally = await this.mlsService.conversationExists(subconversationGroupId);
         signal.throwIfAborted();
         if (doesConversationExistsLocally) {
@@ -180,7 +224,7 @@ export class SubconversationService extends TypedEventEmitter<Events> {
 
   private async retryConferenceSubconversationJoin(
     conversationId: QualifiedId,
-    groupId: string,
+    groupId: string | undefined,
     signal: AbortSignal,
     retryCount: number,
     error: unknown,
@@ -308,9 +352,15 @@ export class SubconversationService extends TypedEventEmitter<Events> {
     }
   }
 
+  /**
+   * @param parentConversationId Id of the parent conversation in which the call happens
+   * @param parentConversationGroupId groupId of the parent conversation, `undefined` for a call guest
+   * that is not a member of the parent conversation
+   * @param shouldAdvanceEpoch whether the epoch should be advanced before reading it
+   */
   public async getSubconversationEpochInfo(
     parentConversationId: QualifiedId,
-    parentConversationGroupId: string,
+    parentConversationGroupId: string | undefined,
     shouldAdvanceEpoch = false,
   ): Promise<{
     members: SubconversationEpochInfoMember[];
@@ -348,7 +398,11 @@ export class SubconversationService extends TypedEventEmitter<Events> {
       return null;
     }
 
-    const members = await this.generateSubconversationMembers(subconversationGroupId, parentConversationGroupId);
+    const members = await this.generateSubconversationMembers(
+      subconversationGroupId,
+      parentConversationGroupId,
+      this.getConferenceCallGuests(parentConversationId),
+    );
 
     if (shouldAdvanceEpoch) {
       this.logger.info('Advancing epoch and renewing key material for subconversation', {subconversationGroupId});
@@ -370,9 +424,17 @@ export class SubconversationService extends TypedEventEmitter<Events> {
     return {members, epoch, keyLength: MLS_CONVERSATION_KEY_LENGTH, secretKey};
   }
 
+  /**
+   * Joins the conference subconversation and forwards its epoch updates.
+   *
+   * @param parentConversationId Id of the parent conversation in which the call happens
+   * @param parentConversationGroupId groupId of the parent conversation, `undefined` when joining as a call guest
+   * @param findConversationByGroupId maps a group to its parent conversation
+   * @param onEpochUpdate called with the epoch info after every epoch change
+   */
   public async subscribeToEpochUpdates(
     parentConversationId: QualifiedId,
-    parentConversationGroupId: string,
+    parentConversationGroupId: string | undefined,
     findConversationByGroupId: (groupId: string) => QualifiedId | undefined,
     onEpochUpdate: (info: {
       members: SubconversationEpochInfoMember[];
@@ -512,6 +574,107 @@ export class SubconversationService extends TypedEventEmitter<Events> {
     }
   }
 
+  /**
+   * Removes all the clients of the given users from the conference subconversation (e.g. call guests that were
+   * uninvited), so that they cannot derive the keys of the following epochs.
+   * Does nothing if the subconversation is not joined locally.
+   *
+   * @param conversationId Id of the parent conversation in which the call happens
+   * @param users The users to remove
+   */
+  public async removeUsersFromConferenceSubconversation(
+    conversationId: QualifiedId,
+    users: QualifiedId[],
+  ): Promise<void> {
+    const subconversationGroupId = await this.getSubconversationGroupId(conversationId, SUBCONVERSATION_ID.CONFERENCE);
+    if (subconversationGroupId === undefined || subconversationGroupId.length === 0) {
+      return;
+    }
+
+    const doesMLSGroupExist = await this.mlsService.conversationExists(subconversationGroupId);
+    if (!doesMLSGroupExist) {
+      return;
+    }
+
+    const subconversationMembers = await this.mlsService.getClientIds(subconversationGroupId);
+    const clientsToRemove = subconversationMembers
+      .filter(({userId, domain}) => {
+        return isAmongUsers(users, userId, domain);
+      })
+      .map(({userId, clientId, domain}) => {
+        return constructFullyQualifiedClientId(userId, clientId, domain);
+      });
+
+    if (clientsToRemove.length === 0) {
+      return;
+    }
+
+    this.logger.info('Removing users from conference subconversation', {
+      conversationId,
+      subconversationGroupId,
+      clientsCount: clientsToRemove.length,
+    });
+    await this.mlsService.removeClientsFromConversation(subconversationGroupId, clientsToRemove);
+  }
+
+  /**
+   * Removes from the conference subconversation of a 1:1 conversation the clients that must no longer take part in
+   * the call: clients of users that are neither members of the parent conversation nor current call guests
+   * (e.g. guests whose invitation expired, or who were removed while no member was online).
+   * Clients of the members of the parent conversation, the self user included, are never removed.
+   * Does nothing if the subconversation or the parent conversation is not known locally.
+   *
+   * @param conversationId Id of the parent conversation in which the call happens
+   * @param parentGroupId groupId of the parent conversation
+   */
+  public async removeStrangersFromConferenceSubconversation(
+    conversationId: QualifiedId,
+    parentGroupId: string,
+  ): Promise<void> {
+    const subconversationGroupId = await this.getSubconversationGroupId(conversationId, SUBCONVERSATION_ID.CONFERENCE);
+    if (subconversationGroupId === undefined || subconversationGroupId.length === 0) {
+      return;
+    }
+    const [doesSubconversationExist, doesParentExist] = await Promise.all([
+      this.mlsService.conversationExists(subconversationGroupId),
+      this.mlsService.conversationExists(parentGroupId),
+    ]);
+    if (!doesSubconversationExist || !doesParentExist) {
+      return;
+    }
+
+    const [subconversationMembers, parentMembers] = await Promise.all([
+      this.mlsService.getClientIds(subconversationGroupId),
+      this.mlsService.getClientIds(parentGroupId),
+    ]);
+    if (parentMembers.length === 0) {
+      return;
+    }
+    const callGuests = this.getConferenceCallGuests(conversationId);
+    const clientsToRemove = subconversationMembers
+      .filter(({userId, domain}) => {
+        return (
+          !parentMembers.some(parentMember => {
+            return parentMember.userId === userId && parentMember.domain === domain;
+          }) && !isAmongUsers(callGuests, userId, domain)
+        );
+      })
+      .map(({userId, clientId, domain}) => {
+        return constructFullyQualifiedClientId(userId, clientId, domain);
+      });
+
+    if (clientsToRemove.length === 0) {
+      return;
+    }
+
+    this.logger.info('Removing clients that are no longer allowed from conference subconversation', {
+      conversationId,
+      subconversationGroupId,
+      clientsCount: clientsToRemove.length,
+    });
+    await this.mlsService.removeClientsFromConversation(subconversationGroupId, clientsToRemove);
+  }
+
   private async joinSubconversationByExternalCommit(
     conversationId: QualifiedId,
     subconversation: SUBCONVERSATION_ID,
@@ -558,18 +721,28 @@ export class SubconversationService extends TypedEventEmitter<Events> {
     }
   }
 
+  /**
+   * Lists the clients allowed in the call: the clients of the parent conversation (flagged whether they joined the
+   * subconversation) and the clients of call guests that joined the subconversation.
+   * A call guest has no parent group, it then lists the subconversation members only.
+   */
   private async generateSubconversationMembers(
     subconversationGroupId: string,
-    parentGroupId: string,
+    parentGroupId: string | undefined,
+    callGuests: QualifiedId[],
   ): Promise<SubconversationEpochInfoMember[]> {
     this.logger.debug('Generating subconversation members info', {
       subconversationGroupId,
       parentGroupId,
+      callGuestsCount: callGuests.length,
     });
     const subconversationMemberIds = await this.mlsService.getClientIds(subconversationGroupId);
-    const parentMemberIds = await this.mlsService.getClientIds(parentGroupId);
+    const parentMemberIds = isUndefined(parentGroupId) ? [] : await this.mlsService.getClientIds(parentGroupId);
+    const toUserId = (member: {userId: string; domain: string}): string => {
+      return this.apiClient.backendFeatures.isFederated ? `${member.userId}@${member.domain}` : member.userId;
+    };
 
-    const members = parentMemberIds.map(parentMember => {
+    const parentMembers = parentMemberIds.map(parentMember => {
       const isSubconversationMember = subconversationMemberIds.some(({userId, clientId, domain}) => {
         return (
           constructFullyQualifiedClientId(userId, clientId, domain) ===
@@ -578,13 +751,32 @@ export class SubconversationService extends TypedEventEmitter<Events> {
       });
 
       return {
-        userid: this.apiClient.backendFeatures.isFederated
-          ? `${parentMember.userId}@${parentMember.domain}`
-          : parentMember.userId,
+        userid: toUserId(parentMember),
         clientid: parentMember.clientId,
         in_subconv: isSubconversationMember,
       };
     });
+
+    const parentClientIds = new Set(
+      parentMemberIds.map(({userId, clientId, domain}) => {
+        return constructFullyQualifiedClientId(userId, clientId, domain);
+      }),
+    );
+    const isAllowedSubconversationOnlyMember = ({userId, domain}: {userId: string; domain: string}): boolean => {
+      // Without a parent group (call guest) every subconversation member is a call participant.
+      // Otherwise only invited call guests may be in the subconversation without being in the parent conversation.
+      return isUndefined(parentGroupId) || isAmongUsers(callGuests, userId, domain);
+    };
+    const subconversationOnlyMembers = subconversationMemberIds
+      .filter(({userId, clientId, domain}) => {
+        return !parentClientIds.has(constructFullyQualifiedClientId(userId, clientId, domain));
+      })
+      .filter(isAllowedSubconversationOnlyMember)
+      .map(member => {
+        return {userid: toUserId(member), clientid: member.clientId, in_subconv: true};
+      });
+
+    const members = [...parentMembers, ...subconversationOnlyMembers];
     this.logger.debug('Generated subconversation members info', {
       subconversationGroupId,
       parentGroupId,

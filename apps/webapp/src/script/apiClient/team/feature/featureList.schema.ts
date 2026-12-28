@@ -93,6 +93,10 @@ const classifiedDomainsConfigSchema = z.object({
   domains: z.array(z.string()),
 });
 
+const callInvitationsConfigSchema = z.object({
+  maxGuests: z.number().int().nonnegative(),
+});
+
 const conferenceCallingConfigSchema = z.object({
   useSFTForOneToOneCalls: z.boolean().optional(),
 });
@@ -142,6 +146,7 @@ const appLockFeatureSchema = createFeatureSchemaWithConfig(appLockConfigSchema).
 const allowedGlobalOperationsFeatureSchema = createFeatureSchemaWithConfig(
   allowedGlobalOperationsConfigSchema,
 ).optional();
+const callInvitationsFeatureSchema = createFeatureSchemaWithConfig(callInvitationsConfigSchema).optional();
 const channelsFeatureSchema = createFeatureSchemaWithConfig(channelsConfigSchema).optional();
 const classifiedDomainsFeatureSchema = createFeatureSchemaWithConfig(classifiedDomainsConfigSchema).optional();
 const conferenceCallingFeatureSchema = createFeatureSchemaWithConfig(conferenceCallingConfigSchema).optional();
@@ -180,6 +185,7 @@ export const allFeaturesResponseSchema = z
     [FEATURE_KEY.ALLOWED_GLOBAL_OPERATIONS]: allowedGlobalOperationsFeatureSchema,
     [FEATURE_KEY.APPS]: baseFeatureWithoutConfigSchema.optional(),
     [FEATURE_KEY.ASSET_AUDIT_LOG]: baseFeatureWithoutConfigSchema.optional(),
+    [FEATURE_KEY.CALL_INVITATIONS]: callInvitationsFeatureSchema,
     [FEATURE_KEY.CELLS]: baseFeatureWithoutConfigSchema.optional(),
     [FEATURE_KEY.CHANNELS]: channelsFeatureSchema,
     [FEATURE_KEY.CHAT_BUBBLES]: baseFeatureWithoutConfigSchema.optional(),
@@ -229,6 +235,7 @@ export type ValidatedFeatureList = z.infer<typeof allFeaturesResponseSchema>;
  */
 export type FeatureAppLock = z.infer<typeof appLockFeatureSchema>;
 export type FeatureAllowedGlobalOperations = z.infer<typeof allowedGlobalOperationsFeatureSchema>;
+export type FeatureCallInvitations = z.infer<typeof callInvitationsFeatureSchema>;
 export type FeatureChannels = z.infer<typeof channelsFeatureSchema>;
 export type FeatureClassifiedDomains = z.infer<typeof classifiedDomainsFeatureSchema>;
 export type FeatureConferenceCalling = z.infer<typeof conferenceCallingFeatureSchema>;

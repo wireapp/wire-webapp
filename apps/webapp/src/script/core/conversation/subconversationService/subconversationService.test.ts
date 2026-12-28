@@ -661,6 +661,232 @@ describe('SubconversationService', () => {
     });
   });
 
+  describe('getSubconversationEpochInfo with call guests', () => {
+    const parentConversationId = {id: 'parentConversationId', domain: 'domain'};
+    const parentConversationGroupId = 'parentConversationGroupId';
+    const subconversationGroupId = 'subconversationGroupId';
+    const parentMembers = [
+      {userId: 'alice', clientId: 'aliceClient', domain: 'domain'},
+      {userId: 'bob', clientId: 'bobClient', domain: 'domain'},
+    ];
+    const subconversationMembers = [
+      {userId: 'alice', clientId: 'aliceClient', domain: 'domain'},
+      {userId: 'charlie', clientId: 'charlieClient', domain: 'domain'},
+      {userId: 'mallory', clientId: 'malloryClient', domain: 'domain'},
+    ];
+
+    const prepare = async (): Promise<SubconversationServiceTestSetup> => {
+      const setup = await buildSubconversationService();
+      const [subconversationService, {mlsService}] = setup;
+      vi.spyOn(mlsService, 'conversationExists').mockResolvedValue(true);
+      vi.spyOn(mlsService, 'getEpoch').mockResolvedValue(3n);
+      vi.spyOn(mlsService, 'exportSecretKey').mockResolvedValue('secret');
+      vi.spyOn(mlsService, 'getClientIds').mockImplementation(async groupId => {
+        return groupId === parentConversationGroupId ? parentMembers : subconversationMembers;
+      });
+      await subconversationService.saveSubconversationGroupId(
+        parentConversationId,
+        SUBCONVERSATION_ID.CONFERENCE,
+        subconversationGroupId,
+      );
+      return setup;
+    };
+
+    it('adds the clients of invited call guests that joined the subconversation', async () => {
+      const [subconversationService] = await prepare();
+      subconversationService.setConferenceCallGuests(parentConversationId, [{id: 'charlie', domain: 'domain'}]);
+
+      const response = await subconversationService.getSubconversationEpochInfo(
+        parentConversationId,
+        parentConversationGroupId,
+      );
+
+      expect(response?.members).toEqual([
+        {userid: 'alice', clientid: 'aliceClient', in_subconv: true},
+        {userid: 'bob', clientid: 'bobClient', in_subconv: false},
+        {userid: 'charlie', clientid: 'charlieClient', in_subconv: true},
+      ]);
+    });
+
+    it('does not report subconversation members that are neither parent members nor call guests', async () => {
+      const [subconversationService] = await prepare();
+
+      const response = await subconversationService.getSubconversationEpochInfo(
+        parentConversationId,
+        parentConversationGroupId,
+      );
+
+      expect(
+        response?.members.map(({userid}) => {
+          return userid;
+        }),
+      ).toEqual(['alice', 'bob']);
+    });
+
+    it('stops reporting a call guest once removed', async () => {
+      const [subconversationService] = await prepare();
+      subconversationService.setConferenceCallGuests(parentConversationId, [{id: 'charlie', domain: 'domain'}]);
+      subconversationService.setConferenceCallGuests(parentConversationId, []);
+
+      const response = await subconversationService.getSubconversationEpochInfo(
+        parentConversationId,
+        parentConversationGroupId,
+      );
+
+      expect(
+        response?.members.map(({userid}) => {
+          return userid;
+        }),
+      ).toEqual(['alice', 'bob']);
+    });
+
+    it('lists only the subconversation members for a call guest without parent group', async () => {
+      const [subconversationService, {mlsService}] = await prepare();
+
+      const response = await subconversationService.getSubconversationEpochInfo(parentConversationId, undefined);
+
+      expect(response?.members).toEqual([
+        {userid: 'alice', clientid: 'aliceClient', in_subconv: true},
+        {userid: 'charlie', clientid: 'charlieClient', in_subconv: true},
+        {userid: 'mallory', clientid: 'malloryClient', in_subconv: true},
+      ]);
+      expect(mlsService.getClientIds).not.toHaveBeenCalledWith(parentConversationGroupId);
+    });
+
+    it('removes the clients of users that are neither parent members nor call guests', async () => {
+      const [subconversationService, {mlsService}] = await prepare();
+      const removeClients = vi.spyOn(mlsService, 'removeClientsFromConversation').mockResolvedValue(undefined);
+      subconversationService.setConferenceCallGuests(parentConversationId, [{id: 'charlie', domain: 'domain'}]);
+
+      await subconversationService.removeStrangersFromConferenceSubconversation(
+        parentConversationId,
+        parentConversationGroupId,
+      );
+
+      expect(removeClients).toHaveBeenCalledWith(subconversationGroupId, ['mallory:malloryClient@domain']);
+    });
+
+    it('removes former call guests but never the members of the parent conversation', async () => {
+      const [subconversationService, {mlsService}] = await prepare();
+      const removeClients = vi.spyOn(mlsService, 'removeClientsFromConversation').mockResolvedValue(undefined);
+
+      await subconversationService.removeStrangersFromConferenceSubconversation(
+        parentConversationId,
+        parentConversationGroupId,
+      );
+
+      expect(removeClients).toHaveBeenCalledWith(subconversationGroupId, [
+        'charlie:charlieClient@domain',
+        'mallory:malloryClient@domain',
+      ]);
+    });
+
+    it('removes nothing when every client of the subconversation is allowed', async () => {
+      const [subconversationService, {mlsService}] = await prepare();
+      const removeClients = vi.spyOn(mlsService, 'removeClientsFromConversation').mockResolvedValue(undefined);
+      subconversationService.setConferenceCallGuests(parentConversationId, [
+        {id: 'charlie', domain: 'domain'},
+        {id: 'mallory', domain: 'domain'},
+      ]);
+
+      await subconversationService.removeStrangersFromConferenceSubconversation(
+        parentConversationId,
+        parentConversationGroupId,
+      );
+
+      expect(removeClients).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('joinConferenceSubconversation as call guest', () => {
+    const parentConversationId = {id: 'parentConversationId', domain: 'domain'};
+    const subconversationGroupId = 'subconversationGroupId';
+
+    it('joins an established subconversation by external commit and stores its group', async () => {
+      const [subconversationService, {apiClient, mlsService}] = await buildSubconversationService();
+      vi.spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValueOnce(
+        getSubconversationResponse({
+          epoch: 2,
+          epochTimestamp: new Date(0).toISOString(),
+          parentConversationId,
+          groupId: subconversationGroupId,
+        }),
+      );
+      vi.spyOn(mlsService, 'getEpoch').mockResolvedValueOnce(3n);
+
+      const result = await subconversationService.joinConferenceSubconversation(parentConversationId, undefined);
+
+      expect(result).toEqual({groupId: subconversationGroupId, epoch: 3});
+      expect(mlsService.joinByExternalCommit).toHaveBeenCalled();
+      expect(mlsService.registerConversation).not.toHaveBeenCalled();
+      expect(
+        await subconversationService.getSubconversationGroupId(parentConversationId, SUBCONVERSATION_ID.CONFERENCE),
+      ).toBe(subconversationGroupId);
+    });
+
+    it('refuses to create the subconversation when there is no ongoing call', async () => {
+      const [subconversationService, {apiClient, mlsService}] = await buildSubconversationService();
+      vi.spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValue(
+        getSubconversationResponse({
+          epoch: 0,
+          epochTimestamp: '',
+          parentConversationId,
+          groupId: subconversationGroupId,
+        }),
+      );
+
+      await expect(
+        subconversationService.joinConferenceSubconversation(parentConversationId, undefined),
+      ).rejects.toThrow();
+      expect(mlsService.registerConversation).not.toHaveBeenCalled();
+      expect(mlsService.joinByExternalCommit).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('removeUsersFromConferenceSubconversation', () => {
+    const parentConversationId = {id: 'parentConversationId', domain: 'domain'};
+    const subconversationGroupId = 'subconversationGroupId';
+
+    it('removes all the clients of the given users only', async () => {
+      const [subconversationService, {apiClient, mlsService}] = await buildSubconversationService();
+      vi.spyOn(apiClient.api.conversation, 'getSubconversation').mockResolvedValueOnce(
+        getSubconversationResponse({
+          epoch: 2,
+          epochTimestamp: new Date(0).toISOString(),
+          parentConversationId,
+          groupId: subconversationGroupId,
+        }),
+      );
+      vi.spyOn(mlsService, 'getEpoch').mockResolvedValueOnce(3n);
+      await subconversationService.joinConferenceSubconversation(parentConversationId, undefined);
+      vi.spyOn(mlsService, 'conversationExists').mockResolvedValueOnce(true);
+      vi.spyOn(mlsService, 'getClientIds').mockResolvedValueOnce([
+        {userId: 'guest', clientId: 'guest-client-1', domain: 'domain'},
+        {userId: 'guest', clientId: 'guest-client-2', domain: 'domain'},
+        {userId: 'member', clientId: 'member-client', domain: 'domain'},
+      ]);
+
+      await subconversationService.removeUsersFromConferenceSubconversation(parentConversationId, [
+        {id: 'guest', domain: 'domain'},
+      ]);
+
+      expect(mlsService.removeClientsFromConversation).toHaveBeenCalledWith(subconversationGroupId, [
+        'guest:guest-client-1@domain',
+        'guest:guest-client-2@domain',
+      ]);
+    });
+
+    it('does nothing when the subconversation is not joined', async () => {
+      const [subconversationService, {mlsService}] = await buildSubconversationService();
+
+      await subconversationService.removeUsersFromConferenceSubconversation(parentConversationId, [
+        {id: 'guest', domain: 'domain'},
+      ]);
+
+      expect(mlsService.removeClientsFromConversation).not.toHaveBeenCalled();
+    });
+  });
+
   describe('subscribeToEpochUpdates', () => {
     it('should subscribe to newEpoch event', async () => {
       const [subconversationService, {mlsService}] = await buildSubconversationService();

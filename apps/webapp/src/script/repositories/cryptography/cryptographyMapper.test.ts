@@ -39,6 +39,8 @@ import {
   Ephemeral,
   External,
   GenericMessage,
+  InCallEmoji,
+  InCallHandRaise,
   Knock,
   LastRead,
   LegalHoldStatus,
@@ -931,6 +933,81 @@ describe('CryptographyMapper', () => {
         expect(event_json.time).toBe(event.time);
         expect(event_json.id).toBe(generic_message.messageId);
         expect(event_json.content).toEqual(content_message);
+      });
+    });
+
+    describe('messages sent in a subconversation', () => {
+      const subconversationEvent = (): Record<string, unknown> => {
+        return {
+          ...event,
+          senderClientId: 'client',
+          subconv: 'conference',
+          type: CONVERSATION_EVENT.MLS_MESSAGE_ADD,
+        };
+      };
+
+      it('keeps calling messages and tells which subconversation they come from', async () => {
+        const calling = new Calling({content: JSON.stringify({type: 'CONFSTART', version: '3.0'})});
+        const genericMessage = new GenericMessage({[GenericMessageType.CALLING]: calling, messageId: createUuid()});
+
+        const mappedEvent = await mapper.mapGenericMessage(genericMessage, subconversationEvent() as any);
+
+        expect(mappedEvent).toMatchObject({type: ClientEvent.CALL.E_CALL, subconv: 'conference'});
+      });
+
+      it('keeps in-call reactions and raised hands and tells which subconversation they come from', async () => {
+        const emojiMessage = new GenericMessage({
+          [GenericMessageType.IN_CALL_EMOJI]: new InCallEmoji({emojis: {[emojiReaction]: 1}}),
+          messageId: createUuid(),
+        });
+        const handRaiseMessage = new GenericMessage({
+          [GenericMessageType.IN_CALL_HAND_RAISE]: new InCallHandRaise({isHandUp: true}),
+          messageId: createUuid(),
+        });
+
+        await expect(mapper.mapGenericMessage(emojiMessage, subconversationEvent() as any)).resolves.toMatchObject({
+          type: ClientEvent.CALL.IN_CALL_EMOJI,
+          subconv: 'conference',
+        });
+        await expect(mapper.mapGenericMessage(handRaiseMessage, subconversationEvent() as any)).resolves.toMatchObject({
+          type: ClientEvent.CALL.IN_CALL_HAND_RAISE,
+          subconv: 'conference',
+        });
+      });
+
+      it('keeps a few short in-call reactions only, whatever count the sender asks for', async () => {
+        const emojiMessage = new GenericMessage({
+          [GenericMessageType.IN_CALL_EMOJI]: new InCallEmoji({
+            emojis: {[emojiReaction]: 2_000_000_000, ['x'.repeat(17)]: 1, b: 1, c: 1, d: 1, e: 1, f: 1},
+          }),
+          messageId: createUuid(),
+        });
+
+        const mappedEvent = await mapper.mapGenericMessage(emojiMessage, subconversationEvent() as any);
+
+        expect(mappedEvent).toMatchObject({content: {emojis: {[emojiReaction]: 5, b: 1, c: 1, d: 1, e: 1}}});
+        expect(Object.keys((mappedEvent as {content: {emojis: object}}).content.emojis)).toHaveLength(5);
+      });
+
+      it('drops anything that is not about the call, a call guest must not write in the conversation', async () => {
+        const textMessage = new GenericMessage({
+          [GenericMessageType.TEXT]: new Text({content: 'not for the conversation'}),
+          messageId: createUuid(),
+        });
+
+        await expect(mapper.mapGenericMessage(textMessage, subconversationEvent() as any)).resolves.toBeUndefined();
+      });
+
+      it('still maps messages of the conversation itself', async () => {
+        const textMessage = new GenericMessage({
+          [GenericMessageType.TEXT]: new Text({content: 'hello'}),
+          messageId: createUuid(),
+        });
+        const conversationEvent = {...subconversationEvent(), subconv: undefined};
+
+        await expect(mapper.mapGenericMessage(textMessage, conversationEvent as any)).resolves.toMatchObject({
+          type: ClientEvent.CONVERSATION.MESSAGE_ADD,
+        });
       });
     });
   });

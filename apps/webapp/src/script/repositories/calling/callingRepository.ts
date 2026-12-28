@@ -49,8 +49,19 @@ import {
   WcallMember,
 } from '@wireapp/avs';
 import {AvsDebugger} from '@wireapp/avs-debugger';
+import type {GenericMessage} from '@wireapp/protocol-messaging';
 
 import {Call, SerializedConversationId} from './call';
+import {
+  getCallingMessageType,
+  isCallGuestForwarder,
+  isCallGuestsApiSupported,
+  isConferenceSetupMessageType,
+  isInvitationOfCall,
+  isMessageTypeAcceptedFromCallGuest,
+  isMessageTypeForCallGuests,
+} from './callGuestRules';
+import {appCallGuestState, type CallGuestState} from './callGuestState';
 import {NetworkQualityInfo, NetworkQualityInfoSchema, UNKNOWN_NETWORK_QUALITY} from './calling.schema';
 import {CallingEpochData} from './callingEpochCache';
 import {callingSubscriptions} from './callingSubscriptionsHandler';
@@ -58,6 +69,7 @@ import type {CallMediaChoice} from './callMediaChoice';
 import {CallingViewMode, CallState, MuteState} from './callState';
 import {CALL_MESSAGE_TYPE} from './enum/callMessageType';
 import {LEAVE_CALL_REASON} from './enum/leaveCallReason';
+import {sanitizeInCallEmojis} from './inCallEmojis';
 import {isIncomingSetupOffer, shouldRejectStaleIncomingRing} from './incomingCallInvite';
 import {
   readStoredNetworkQualityInterval,
@@ -70,8 +82,20 @@ import {updateParticipantNetworkStats} from './participantNetworkStats';
 import {getAllowedSftOrigins, isAllowedSftUrl} from './sftUrl';
 
 import type {CallConfigData} from '../../apiClient/account/callConfigData';
+import {
+  type CallGuest,
+  conversationCallGuestAddDataSchema,
+  conversationCallGuestRemoveDataSchema,
+} from '../../apiClient/conversation/callGuest';
+import {CONVERSATION_TYPE} from '../../apiClient/conversation/conversation';
 import {QualifiedUserClients} from '../../apiClient/conversation/qualifiedUserClients';
-import {FEATURE_KEY} from '../../apiClient/team/feature/featureList.types';
+import {SUBCONVERSATION_ID} from '../../apiClient/conversation/subconversation';
+import {
+  CONVERSATION_EVENT,
+  type ConversationCallGuestAddEvent,
+  type ConversationCallGuestRemoveEvent,
+} from '../../apiClient/event/conversationEvent';
+import {CONVERSATION_PROTOCOL, FEATURE_KEY} from '../../apiClient/team/feature/featureList.types';
 import type {WebappProperties} from '../../apiClient/user/data/userPropertiesSetData';
 import type {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {Runtime} from '../../commons/util/runtime';
@@ -82,6 +106,7 @@ import {CALL_QUALITY_FEEDBACK_KEY} from '../../components/modals/qualityFeedback
 import {RatingListLabel} from '../../components/modals/qualityFeedbackModal/typings';
 import {Config} from '../../config';
 import {MessageSendingState} from '../../core/conversation/message/message.types';
+import * as MessageBuilder from '../../core/conversation/message/messageBuilder';
 import {flattenUserMap} from '../../core/conversation/message/userClientsUtil';
 import {
   SubconversationEpochInfoMember,
@@ -162,6 +187,14 @@ const callParticipantTimeoutInMinutes = 3;
 const screenShareDurationBucketInSeconds = 5;
 const screenShareDurationBucketInMilliseconds = TIME_IN_MILLIS.SECOND * screenShareDurationBucketInSeconds;
 const conversationStatisticsRoundingFactor = 6;
+/** How long an invitation into a call (as call guest) rings before it is dropped */
+const callGuestRingTimeoutInSeconds = 45;
+/** How long a call guest waits for the call to be announced in the subconversation after joining it */
+const callGuestJoinTimeoutInSeconds = 30;
+/** Longest delay a browser timer supports */
+const maxTimerDelayInMilliseconds = 2_147_483_647;
+/** Margin after the expiry of an invitation before the guests are synced again */
+const callGuestExpiryMarginInMilliseconds = TIME_IN_MILLIS.SECOND;
 
 const avsLogger = getLogger('avs');
 const AVS_BROWSER_SLEEP_MODE_DETECTION_TIME = 3000;
@@ -202,6 +235,24 @@ type SubconversationData = {
   epoch: number;
   secretKey: string;
   members: SubconversationEpochInfoMember[];
+};
+
+/**
+ * A call the self user was invited into as call guest.
+ * - ringing: the invitation rings, nothing was joined yet
+ * - joining: accepted, the conference subconversation is being joined
+ * - awaitingCall: joined, waiting for a member to announce the call in the subconversation
+ * - joined: the call is known by AVS and was answered
+ */
+type CallGuestSession = {
+  readonly call: Call;
+  phase: 'ringing' | 'joining' | 'awaitingCall' | 'joined';
+  callType: CALL_TYPE;
+  /** AVS reported the call while the subconversation was still being joined */
+  hasIncomingCall: boolean;
+  /** Whether the backend should be told that the self user is no longer a guest when the call ends */
+  shouldLeaveGuestList: boolean;
+  timeout?: number;
 };
 
 export const setupDetachedWindowExternalLinksClick = (
@@ -358,6 +409,18 @@ export class CallingRepository {
   private isOnAvsStagingSft = false;
   private allowedSftOrigins: ReadonlySet<string> = new Set();
   private readonly incomingSetupReceivedAtByConversation = new Map<SerializedConversationId, number>();
+  /** Calls the self user was invited into as call guest, by serialized conversation id */
+  private readonly callGuestSessions = new Map<string, CallGuestSession>();
+  /** Latest CONFSTART/CONFCHECK seen in a 1:1 conference the self user takes part in, relayed to new call guests */
+  private readonly lastConferenceSetupPayloads = new Map<string, string>();
+  /** Clients of call guests that are in the conference subconversation of a 1:1 call */
+  private readonly callGuestClientsInSubconversation = new Map<string, ReadonlySet<string>>();
+  /** Among the clients of call guests in the subconversation, those the conference announcement was relayed to */
+  private readonly callGuestClientsWithConferenceSetup = new Map<string, ReadonlySet<string>>();
+  /** Server time at which the current 1:1 call started, when this client knows it (it started the call) */
+  private readonly callStartTimes = new Map<string, number>();
+  /** Timers syncing the call guests again once the next invitation expires */
+  private readonly callGuestExpiryTimers = new Map<string, number>();
 
   static EMOJI_TIME_OUT_DURATION = TIME_IN_MILLIS.SECOND * emojiTimeoutInSeconds;
 
@@ -393,6 +456,7 @@ export class CallingRepository {
     private readonly core = container.resolve(Core),
     private readonly sftHttpClient: Pick<typeof axios, 'post'> = axios,
     private readonly clock: Clock = apiClient.clock ?? createClock(),
+    private readonly callGuestState: CallGuestState = appCallGuestState,
   ) {
     this.logger = getLogger('CallingRepository');
     this.incomingCallCallback = noop;
@@ -681,6 +745,7 @@ export class CallingRepository {
   async initAvs(selfUser: User, clientId: ClientId): Promise<AvsInstances> {
     this.selfUser = selfUser;
     this.selfClientId = clientId;
+    this.callGuestState.isSupportedByBackend(isCallGuestsApiSupported(this.core.backendFeatures.version));
     const callingInstance = await getAvsInstance();
     this.logger.info('AVS loaded', {version: Config.getConfig().AVS_VERSION});
 
@@ -848,7 +913,16 @@ export class CallingRepository {
   };
 
   private readonly isMLSConference = (conversation: Conversation): conversation is MLSConversation => {
-    return isMLSConversation(conversation) && this.getConversationType(conversation) === CONV_TYPE.CONFERENCE_MLS;
+    const call = this.findCall(conversation.qualifiedId);
+    // A 1:1 call may be direct or a conference whatever the own settings are, the call knows which one it is
+    if (conversation.is1to1() && !isUndefined(call)) {
+      return isMLSConversation(conversation) && call.conversationType === CONV_TYPE.CONFERENCE_MLS;
+    }
+    return (
+      isMLSConversation(conversation) &&
+      (this.getConversationType(conversation) === CONV_TYPE.CONFERENCE_MLS ||
+        call?.conversationType === CONV_TYPE.CONFERENCE_MLS)
+    );
   };
 
   public async pushClients(
@@ -1192,6 +1266,20 @@ export class CallingRepository {
       this.toggleCbrEncoding(settings.call.enable_vbr_encoding);
     });
     amplify.subscribe(WebAppEvents.EVENT.NOTIFICATION_HANDLING_STATE, this.setNotificationHandlingState);
+    amplify.subscribe(
+      WebAppEvents.CONVERSATION.EVENT_FROM_BACKEND,
+      (event: {type: string}, source: EventSource | undefined) => {
+        if (event.type !== CONVERSATION_EVENT.CALL_GUEST_ADD && event.type !== CONVERSATION_EVENT.CALL_GUEST_REMOVE) {
+          return;
+        }
+        this.fireAndForgetInvoker.fireAndForget(async () => {
+          await this.handleCallGuestEvent(
+            event as ConversationCallGuestAddEvent | ConversationCallGuestRemoveEvent,
+            source,
+          );
+        });
+      },
+    );
   }
 
   /**
@@ -1270,20 +1358,34 @@ export class CallingRepository {
     );
   }
 
+  private getDeliveringConversationId({qualified_conversation, conversation}: CallingEvent): QualifiedId {
+    return qualified_conversation ?? {domain: '', id: conversation};
+  }
+
+  /**
+   * Whether the self user sent the message to its own other clients, through its self conversation.
+   * Only such a message may concern another conversation than the one it was delivered in.
+   */
+  private isFromOwnSelfConversation(event: CallingEvent, senderId: QualifiedId): boolean {
+    return (
+      isUndefined(event.subconv) &&
+      this.isSelf(senderId) &&
+      this.conversationState.isSelfConversation(this.getDeliveringConversationId(event))
+    );
+  }
+
   /**
    * Will extract the conversation that is referred to by the calling event.
-   * It could happen that messages relative to a particular conversation was sent in a different conversation (most likely the self conversation).
-   * We need to find the correct conversation in order for AVS to know which call is concerned
+   * The self user tells its own other clients about a call through its self conversation (e.g. the call was answered
+   * or rejected on another device): only then the message names the conversation of the call itself. Any other
+   * message concerns the conversation it was delivered in, whatever conversation it names: a user could otherwise act
+   * on the calls of conversations it is not a member of.
    */
-  private extractTargetedConversationId(event: CallingEvent): QualifiedId {
-    const {targetConversation, conversation, qualified_conversation} = event;
-    const targetedConversationId = targetConversation ?? qualified_conversation;
-    const conversationId = targetedConversationId ?? {
-      domain: '',
-      id: conversation,
-    };
-
-    return conversationId;
+  private extractTargetedConversationId(event: CallingEvent, senderId: QualifiedId): QualifiedId {
+    const {targetConversation} = event;
+    return !isUndefined(targetConversation) && this.isFromOwnSelfConversation(event, senderId)
+      ? targetConversation
+      : this.getDeliveringConversationId(event);
   }
 
   /**
@@ -1300,11 +1402,31 @@ export class CallingRepository {
       !isNullOrUndefined(qualified_conversation) &&
       !isNullOrUndefined(qualified_from);
     const userId = isFederated ? qualified_from : {domain: '', id: from};
-    const conversationId = this.extractTargetedConversationId(event);
-    const conversation = this.getConversationById(conversationId);
+    const callGuestsConversation = this.getCallGuestsConversationOfSubconversationMessage(event);
+    const conversationId = callGuestsConversation?.qualifiedId ?? this.extractTargetedConversationId(event, userId);
+    const conversation = callGuestsConversation ?? this.getConversationById(conversationId);
 
     if (isUndefined(conversation)) {
       this.logger.warn(`Unable to find a conversation with id of ${conversationId.id}@${conversationId.domain}`);
+      return;
+    }
+
+    const callGuestSession = this.getCallGuestSession(conversation.qualifiedId);
+    if (!isUndefined(callGuestSession) && isUndefined(callGuestsConversation)) {
+      // A call guest only hears about its call through the conference subconversation,
+      // or from its own other clients telling that one of them joined it
+      if (this.isFromOwnSelfConversation(event, userId)) {
+        this.onCallGuestJoinedOnOtherClient(callGuestSession, conversationId);
+      } else {
+        this.logger.warn('Ignoring a calling message for a call guest that was not sent in the call');
+      }
+      return;
+    }
+
+    if (
+      !isUndefined(callGuestsConversation) &&
+      !this.isAcceptedCallGuestsMessage(callGuestsConversation, userId, content.type)
+    ) {
       return;
     }
 
@@ -1374,92 +1496,12 @@ export class CallingRepository {
       }
 
       case CALL_MESSAGE_TYPE.EMOJIS: {
-        const currentCall = this.callState.joinedCall();
-        if (
-          isUndefined(currentCall) ||
-          !matchQualifiedIds(currentCall.conversation.qualifiedId, conversationId) ||
-          isNullOrUndefined(this.selfUser)
-        ) {
-          return;
-        }
-
-        const senderParticipant = currentCall.participants().find(participant => {
-          return matchQualifiedIds(participant.user.qualifiedId, userId);
-        });
-
-        const emojis: string[] = Object.entries(content.emojis).flatMap(([key, value]) => {
-          return Array(value).fill(key);
-        });
-
-        const isSelf = matchQualifiedIds(this.selfUser.qualifiedId, userId);
-
-        const newEmojis = emojis.map(emoji => {
-          const id = createUuid();
-
-          return {
-            id: `${Date.now()}-${id}`,
-            emoji,
-            left: Math.random() * emojiHorizontalRangeInPixels,
-            from: isSelf ? this.translate('conversationYouAccusative') : (senderParticipant?.user.name() ?? ''),
-          };
-        });
-
-        this.callState.emojis([...this.callState.emojis(), ...newEmojis]);
-
-        setTimeout(() => {
-          const remainingEmojis = this.callState.emojis().filter(item => {
-            return !newEmojis.some(newItem => {
-              return newItem.id === item.id;
-            });
-          });
-          this.callState.emojis(remainingEmojis);
-        }, CallingRepository.EMOJI_TIME_OUT_DURATION);
+        this.showInCallEmojis(conversationId, userId, content.emojis);
         break;
       }
 
       case CALL_MESSAGE_TYPE.HAND_RAISED: {
-        const currentCall = this.callState.joinedCall();
-        if (
-          isUndefined(currentCall) ||
-          !matchQualifiedIds(currentCall.conversation.qualifiedId, conversationId) ||
-          isNullOrUndefined(this.selfUser)
-        ) {
-          this.logger.info('Ignored hand raise event because no active call was found');
-          return;
-        }
-
-        const participant = currentCall.participants().find(participant => {
-          return matchQualifiedIds(participant.user.qualifiedId, userId);
-        });
-
-        if (isUndefined(participant)) {
-          this.logger.info('Ignored hand raise event because no active participant was found');
-          return;
-        }
-
-        const isSelf = matchQualifiedIds(this.selfUser.qualifiedId, userId);
-
-        const {isHandUp} = content;
-        const handRaisedAt = isNonEmptyString(time) ? new Date(time).getTime() : new Date().getTime();
-        participant.handRaisedAt(isHandUp ? handRaisedAt : null);
-
-        if (!isHandUp) {
-          break;
-        }
-
-        const name = participant.user.name();
-        const handUpMessage = isSelf
-          ? this.translate('videoCallParticipantRaisedSelfHandUp')
-          : this.translate('videoCallParticipantRaisedTheirHandUp', {name});
-
-        window.dispatchEvent(
-          new CustomEvent(WebAppEvents.CALL.HAND_RAISED, {
-            detail: {
-              notificationMessage: handUpMessage,
-            },
-          }),
-        );
-
+        this.updateRaisedHand(conversationId, userId, content.isHandUp, time);
         break;
       }
 
@@ -1495,7 +1537,7 @@ export class CallingRepository {
       !isNullOrUndefined(qualified_conversation) &&
       !isNullOrUndefined(qualified_from);
     const userId = isFederated ? qualified_from : {domain: '', id: from};
-    const isFromSelf = !isNullOrUndefined(this.selfUser) && matchQualifiedIds(this.selfUser.qualifiedId, userId);
+    const isFromSelf = this.isSelf(userId);
     const incomingSetupReceivedAtMs = new Date(time).getTime();
 
     if (isIncomingSetupOffer(content) && !isFromSelf && Number.isFinite(incomingSetupReceivedAtMs)) {
@@ -1510,6 +1552,19 @@ export class CallingRepository {
       senderClientId = this.parseQualifiedId(senderFullyQualifiedClientId).id.split(':')[1];
     }
 
+    const conversationType = this.getConversationTypeForIncomingMessage(conversation, content.type);
+    // Only the announcements the members of the conversation sent in the conversation itself are relayed to guests
+    const isConferenceAnnouncementOfMember =
+      conversationType === CONV_TYPE.CONFERENCE_MLS &&
+      isConferenceSetupMessageType(content.type) &&
+      isUndefined(event.subconv) &&
+      matchQualifiedIds(this.getDeliveringConversationId(event), conversation.qualifiedId) &&
+      (isFromSelf || this.isConversationMember(conversation, userId));
+    if (isConferenceAnnouncementOfMember) {
+      this.rememberConferenceSetupPayload(conversation, contentStr);
+      this.forwardMemberConferenceSetupToCallGuests(conversation, userId, contentStr, content.type);
+    }
+
     const res = this.wCall?.recvMsg(
       this.wUser,
       contentStr,
@@ -1518,8 +1573,8 @@ export class CallingRepository {
       toSecond(new Date(time).getTime()),
       this.serializeQualifiedId(conversation.qualifiedId),
       this.serializeQualifiedId(userId),
-      isMLSConversation(conversation) ? senderClientId : clientId,
-      this.getConversationType(conversation),
+      isMLSConversation(conversation) || this.isCallGuestConversation(conversation) ? senderClientId : clientId,
+      conversationType,
       this.getMeetingCallFlag(conversation),
     );
 
@@ -1545,11 +1600,29 @@ export class CallingRepository {
     return conversation.isMeeting() ? 1 : 0;
   }
 
-  private getConversationType(conversation: Conversation): CONV_TYPE {
+  /**
+   * @param useConferenceForCallGuests whether 1:1 MLS calls go through the SFT so that guests can be invited.
+   * It only applies to the calls the self user places: an incoming call has the type its caller chose.
+   */
+  private getConversationType(
+    conversation: Conversation,
+    useConferenceForCallGuests: boolean = this.canUseCallGuests(),
+  ): CONV_TYPE {
+    if (this.isCallGuestConversation(conversation)) {
+      return CONV_TYPE.CONFERENCE_MLS;
+    }
+
     const useSFTForOneToOneCalls =
       this.teamState.teamFeatures()?.[FEATURE_KEY.CONFERENCE_CALLING]?.config?.useSFTForOneToOneCalls;
+    // Guests can only be invited into conferences, so 1:1 MLS calls go through the SFT when invitations are enabled
+    const useConferenceForMLSOneToOneCalls = isMLSConversation(conversation) && useConferenceForCallGuests;
 
-    if (conversation.isGroupOrChannel() || conversation.isMeeting() || useSFTForOneToOneCalls === true) {
+    if (
+      conversation.isGroupOrChannel() ||
+      conversation.isMeeting() ||
+      useSFTForOneToOneCalls === true ||
+      useConferenceForMLSOneToOneCalls
+    ) {
       if (isMLSConversation(conversation)) {
         return CONV_TYPE.CONFERENCE_MLS;
       }
@@ -1558,6 +1631,30 @@ export class CallingRepository {
     }
 
     return CONV_TYPE.ONEONONE;
+  }
+
+  /**
+   * The type of an incoming 1:1 MLS call is told by the message: a call announced as conference (or an ongoing
+   * conference) is joined as such even when the own team settings would place a direct call, and a direct call
+   * (e.g. placed by a client or a team without call invitations) rings as direct call even when the own team would
+   * place conferences.
+   */
+  private getConversationTypeForIncomingMessage(conversation: Conversation, messageType: string): CONV_TYPE {
+    if (isMLSConversation(conversation) && conversation.is1to1()) {
+      const isConferenceAnnouncement = isConferenceSetupMessageType(messageType);
+      const isOngoingConference =
+        this.findCall(conversation.qualifiedId)?.conversationType === CONV_TYPE.CONFERENCE_MLS;
+      if (isConferenceAnnouncement || isOngoingConference) {
+        return CONV_TYPE.CONFERENCE_MLS;
+      }
+    }
+
+    return this.getConversationType(conversation, false);
+  }
+
+  /** Whether guests can be invited into the 1:1 calls of the self user */
+  private canUseCallGuests(): boolean {
+    return this.teamState.isCallInvitationsEnabled() && this.callGuestState.isSupportedByBackend();
   }
 
   async startCall(conversation: Conversation, media?: CallMediaChoice): Promise<void | Call> {
@@ -1600,6 +1697,7 @@ export class CallingRepository {
         callType,
         this.mediaDevicesHandler,
       );
+      this.callStartTimes.set(this.serializeQualifiedId(conversationId), this.serverTimeHandler.toServerTimestamp());
       this.storeCall(call);
       this.pendingCallSetups.add(call);
 
@@ -2010,6 +2108,10 @@ export class CallingRepository {
 
   async answerCall(call: Call, callType?: CALL_TYPE, media?: CallMediaChoice): Promise<void> {
     this.setViewModeMinimized();
+    if (this.isCallGuestConversation(call.conversation)) {
+      await this.answerCallAsGuest(call, callType, media);
+      return;
+    }
     if (
       this.findCall(call.conversation.qualifiedId) === call &&
       call.state() === CALL_STATE.INCOMING &&
@@ -2030,11 +2132,7 @@ export class CallingRepository {
         await this.cleanupPendingCall(call);
         return;
       }
-      if (!isUndefined(media)) {
-        callType = media.cameraEnabled ? CALL_TYPE.VIDEO : CALL_TYPE.NORMAL;
-      } else {
-        callType ??= call.getSelfParticipant().sharesCamera() ? call.initialType : CALL_TYPE.NORMAL;
-      }
+      callType = this.resolveAnswerCallType(call, callType, media);
 
       const isVideoCall = callType === CALL_TYPE.VIDEO;
       if (!isVideoCall) {
@@ -2131,8 +2229,18 @@ export class CallingRepository {
     }
   }
 
+  private resolveAnswerCallType(call: Call, callType?: CALL_TYPE, media?: CallMediaChoice): CALL_TYPE {
+    if (!isUndefined(media)) {
+      return media.cameraEnabled ? CALL_TYPE.VIDEO : CALL_TYPE.NORMAL;
+    }
+    return callType ?? (call.getSelfParticipant().sharesCamera() ? call.initialType : CALL_TYPE.NORMAL);
+  }
+
   private getConversationById(conversationId: QualifiedId): Conversation | undefined {
-    return this.conversationState.findConversation(conversationId);
+    return (
+      this.getCallGuestSession(conversationId)?.call.conversation ??
+      this.conversationState.findConversation(conversationId)
+    );
   }
 
   private readonly leave1on1MLSConference = async (conversationId: QualifiedId): Promise<void> => {
@@ -2177,7 +2285,9 @@ export class CallingRepository {
         this.logger.info(
           `Call Epoch Info: _update_subscription_trigger, user: ${serializeSelfUser}, conversation: ${serializeConversationId}`,
         );
-        return this.setEpochInfo(qualifiedId, data);
+        const result = this.setEpochInfo(qualifiedId, data);
+        this.onConferenceMembersUpdated(qualifiedId, data.members);
+        return result;
       },
     );
 
@@ -2187,12 +2297,28 @@ export class CallingRepository {
     }
 
     callingSubscriptions.addCall(qualifiedId, unsubscribe);
+    // Guests can be invited by the other member even when the own team does not allow inviting
+    if (
+      call.conversation.is1to1() &&
+      call.conversationType === CONV_TYPE.CONFERENCE_MLS &&
+      this.callGuestState.isSupportedByBackend()
+    ) {
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.refreshCallGuests(qualifiedId);
+      });
+    }
     this.logger.info(`Call Epoch Info: _join, user: ${serializeSelfUser}, conversation: ${serializeConversationId}`);
   };
 
-  private readonly updateConferenceSubconversationEpoch = async (conversationId: QualifiedId): Promise<void> => {
-    const conversation = this.getConversationById(conversationId);
-    if (isUndefined(conversation) || !this.isMLSConference(conversation)) {
+  private readonly updateConferenceSubconversationEpoch = async (targetConversationId: QualifiedId): Promise<void> => {
+    const conversation = this.getConversationById(targetConversationId);
+    if (isUndefined(conversation)) {
+      return;
+    }
+    // Without federation, AVS names the conversation without its domain
+    const conversationId = conversation.qualifiedId;
+    const epochSource = this.getConferenceEpochSource(conversation);
+    if (isUndefined(epochSource)) {
       return;
     }
 
@@ -2200,7 +2326,7 @@ export class CallingRepository {
 
     const subconversationEpochInfo = await this.subconversationService.getSubconversationEpochInfo(
       conversationId,
-      conversation.groupId,
+      epochSource.parentGroupId,
     );
 
     if (isNullOrUndefined(subconversationEpochInfo)) {
@@ -2211,6 +2337,7 @@ export class CallingRepository {
       `Call Epoch Info: _update, epoch: ${subconversationEpochInfo} user: ${serializeSelfUser}, conversation: ${conversationId}`,
     );
     this.setEpochInfo(conversationId, subconversationEpochInfo);
+    this.onConferenceMembersUpdated(conversationId, subconversationEpochInfo.members);
   };
 
   private readonly handleCallParticipantChange = (
@@ -2218,7 +2345,12 @@ export class CallingRepository {
     members: QualifiedWcallMember[],
   ): void => {
     const conversation = this.getConversationById(conversationId);
-    if (isUndefined(conversation) || !this.isMLSConference(conversation)) {
+    // Removing stale clients is up to the members: the backend refuses removals of other clients by call guests
+    if (
+      isUndefined(conversation) ||
+      !this.isMLSConference(conversation) ||
+      this.isCallGuestConversation(conversation)
+    ) {
       return;
     }
 
@@ -2321,6 +2453,11 @@ export class CallingRepository {
   };
 
   rejectCall(conversationId: QualifiedId): void {
+    if (this.endPendingCallGuestSession(conversationId)) {
+      return;
+    }
+    // Nothing is relayed to the guests of a call the self user does not take part in
+    this.forgetConferenceSetup(conversationId);
     this.wCall?.reject(this.wUser, this.serializeQualifiedId(conversationId));
   }
 
@@ -2420,6 +2557,12 @@ export class CallingRepository {
    * @param reason
    */
   readonly leaveCall = (conversationId: QualifiedId, reason: LEAVE_CALL_REASON): void => {
+    // AVS does not know the call of a call guest that did not join yet, there is nothing to end there
+    if (this.endPendingCallGuestSession(conversationId)) {
+      this.logger.info(`Left call as call guest with reason ${reason}`);
+      return;
+    }
+
     const call = this.findCall(conversationId);
     if (!isUndefined(call)) {
       call.endedAt(Date.now());
@@ -2754,8 +2897,9 @@ export class CallingRepository {
     _trans: number,
     myClientsOnly: number,
   ): number => {
-    const conversationId = this.parseQualifiedId(convId);
-    const call = this.findCall(conversationId);
+    // Without federation, AVS names the conversation without its domain
+    const call = this.findCall(this.parseQualifiedId(convId));
+    const conversationId = call?.conversation.qualifiedId ?? this.parseQualifiedId(convId);
     if (call?.blockMessages === true) {
       return 0;
     }
@@ -2774,6 +2918,10 @@ export class CallingRepository {
       this.logger.warn('Failed to send calling message, aborting call', {error});
       this.abortCall(conversationId, LEAVE_CALL_REASON.ABORTED_BECAUSE_FAILED_TO_SEND_CALLING_MESSAGE);
     });
+    // Messages for some clients only are not copied to the call guests, they are not meant for them
+    if (myClientsOnly !== 1 && targets === null) {
+      this.mirrorCallingMessageToCallGuests(conversationId, payload);
+    }
     return 0;
   };
 
@@ -2789,6 +2937,15 @@ export class CallingRepository {
       return;
     }
     const content = typeof payload === 'string' ? payload : JSON.stringify(payload);
+
+    if (this.isCallGuestConversation(conversation)) {
+      // A call guest only is a member of the conference subconversation. Its other clients do not know the call,
+      // so there is nothing to tell them.
+      if (!myClientsOnly) {
+        await this.sendCallingMessageToConferenceSubconversation(conversationId, content);
+      }
+      return;
+    }
 
     /**
      * @note If myClientsOnly option is true, the message should be sent via the mls self-conversation.
@@ -2821,16 +2978,37 @@ export class CallingRepository {
   };
 
   readonly sendInCallEmoji = async (emojis: string, call: Call): Promise<void> => {
+    const reactions = {[emojis]: 1};
+    const conversationId = call.conversation.qualifiedId;
     this.fireAndForgetInvoker.fireAndForget(async () => {
-      await this.messageRepository.sendInCallEmoji(call.conversation, {
-        [emojis]: 1,
-      });
+      const message = MessageBuilder.buildInCallEmojiMessage({emojis: reactions});
+      if (this.isCallGuestConversation(call.conversation)) {
+        // A call guest only writes in the conference subconversation, nothing injects its own reactions
+        if (!isNullOrUndefined(this.selfUser)) {
+          this.showInCallEmojis(conversationId, this.selfUser.qualifiedId, reactions);
+        }
+        await this.sendToConferenceSubconversation(conversationId, message);
+        return;
+      }
+      await this.messageRepository.sendInCallEmoji(call.conversation, reactions);
+      await this.copyToCallGuests(conversationId, message);
     });
   };
 
   readonly sendInCallHandRaised = async (isHandUp: boolean, call: Call): Promise<void> => {
+    const conversationId = call.conversation.qualifiedId;
     this.fireAndForgetInvoker.fireAndForget(async () => {
+      const message = MessageBuilder.buildInCallHandRaiseMessage({isHandUp});
+      if (this.isCallGuestConversation(call.conversation)) {
+        // A call guest only writes in the conference subconversation, nothing injects its own raised hand
+        if (!isNullOrUndefined(this.selfUser)) {
+          this.updateRaisedHand(conversationId, this.selfUser.qualifiedId, isHandUp, new Date().toISOString());
+        }
+        await this.sendToConferenceSubconversation(conversationId, message);
+        return;
+      }
       await this.messageRepository.sendInCallHandRaised(call.conversation, isHandUp);
+      await this.copyToCallGuests(conversationId, message);
     });
   };
 
@@ -2914,9 +3092,12 @@ export class CallingRepository {
     const conversationId = this.parseQualifiedId(convId);
     const call = this.findCall(conversationId);
     const conversation = this.getConversationById(conversationId);
+    const callGuestSession = this.getCallGuestSession(conversationId);
     if (isUndefined(call)) {
       return;
     }
+    this.forgetConferenceSetup(conversationId);
+    this.callStartTimes.delete(this.serializeQualifiedId(conversationId));
 
     if (
       matchQualifiedIds(
@@ -2928,6 +3109,17 @@ export class CallingRepository {
       )
     ) {
       this.setViewModeMinimized();
+    }
+
+    if (!isUndefined(callGuestSession)) {
+      // A call guest only knows the call itself: none of the teardown of the members applies, nothing is kept
+      callingSubscriptions.removeCall(conversationId);
+      // AVS already closed the call
+      await this.cleanupCallAsGuest(callGuestSession, callGuestSession.call.conversation.qualifiedId, false);
+      return;
+    }
+    if (call.conversationType === CONV_TYPE.CONFERENCE_MLS && conversation?.is1to1() === true) {
+      this.forgetCallGuests(call.conversation.qualifiedId);
     }
 
     // There's nothing we need to do for non-mls calls
@@ -3081,6 +3273,11 @@ export class CallingRepository {
   ): void => {
     const qualifiedUserId = this.parseQualifiedId(userId);
     const conversationId = this.parseQualifiedId(convId);
+    const callGuestSession = this.getCallGuestSession(conversationId);
+    if (!isUndefined(callGuestSession)) {
+      this.onCallAnnouncedToGuest(callGuestSession, callGuestSession.call.conversation.qualifiedId);
+      return;
+    }
     const conversation = this.getConversationById(conversationId);
     if (isUndefined(conversation) || isNullOrUndefined(this.selfUser) || !isNonEmptyString(this.selfClientId)) {
       this.logger.warn('Unable to process incoming call', {
@@ -3151,6 +3348,8 @@ export class CallingRepository {
       // an incoming call that should not ring is an ongoing group call
       call.reason(REASON.STILL_ONGOING);
     }
+    // How long an incoming call was going on is not known for sure: no invitation is discarded for it
+    this.callStartTimes.delete(this.serializeQualifiedId(conversationId));
     call.state(CALL_STATE.INCOMING);
     if (canRing && isVideoCall) {
       this.fireAndForgetInvoker.fireAndForget(async () => {
@@ -3300,8 +3499,12 @@ export class CallingRepository {
 
     const selfParticipant = call.getSelfParticipant();
 
+    // Call guests come and go, only the other member of the conversation ends the call
     const nextOtherParticipant = members.find(participant => {
-      return !matchQualifiedIds(participant.userId, selfParticipant.user.qualifiedId);
+      return (
+        !matchQualifiedIds(participant.userId, selfParticipant.user.qualifiedId) &&
+        !this.callGuestState.isGuest(conversationId, participant.userId)
+      );
     });
 
     if (isUndefined(nextOtherParticipant)) {
@@ -3336,15 +3539,17 @@ export class CallingRepository {
     }
 
     const {conversation} = call;
+    const epochSource = this.getConferenceEpochSource(conversation);
 
-    if (this.isMLSConference(conversation)) {
+    if (!isUndefined(epochSource)) {
       const subconversationEpochInfo = await this.subconversationService.getSubconversationEpochInfo(
         conversation.qualifiedId,
-        conversation.groupId,
+        epochSource.parentGroupId,
       );
 
       if (!isNullOrUndefined(subconversationEpochInfo)) {
         this.setEpochInfo(conversation.qualifiedId, subconversationEpochInfo);
+        this.onConferenceMembersUpdated(conversation.qualifiedId, subconversationEpochInfo.members);
       }
 
       return;
@@ -3598,6 +3803,1098 @@ export class CallingRepository {
     amplify.publish(WebAppEvents.ANALYTICS.EVENT, eventName, segmentations);
   };
 
+  //##############################################################################
+  // Call guests
+  //##############################################################################
+
+  private isSelf(userId: QualifiedId): boolean {
+    return !isNullOrUndefined(this.selfUser) && matchQualifiedIds(this.selfUser.qualifiedId, userId);
+  }
+
+  /** Whether the user is a member of the conversation other than the self user */
+  private isConversationMember(conversation: Conversation, userId: QualifiedId): boolean {
+    return conversation.participating_user_ids().some(participantId => {
+      return matchQualifiedIds(participantId, userId);
+    });
+  }
+
+  private getCallGuestSession(conversationId: QualifiedId): CallGuestSession | undefined {
+    return this.callGuestSessions.get(this.serializeQualifiedId(conversationId));
+  }
+
+  /** Whether the session was not ended (or replaced) while an asynchronous step was running */
+  private isCurrentCallGuestSession(session: CallGuestSession): boolean {
+    return this.getCallGuestSession(session.call.conversation.qualifiedId) === session;
+  }
+
+  private isCallGuestConversation(conversation: Conversation): boolean {
+    return !isUndefined(this.getCallGuestSession(conversation.qualifiedId));
+  }
+
+  /**
+   * Ends the call guest session of a call AVS does not know yet, returns whether there was one.
+   * Declining a ringing invitation keeps it: the self user may be in the call on another device, and the members
+   * would otherwise remove all its clients from the call. Hanging up a call this client joined leaves the guests.
+   */
+  private endPendingCallGuestSession(conversationId: QualifiedId): boolean {
+    const session = this.getCallGuestSession(conversationId);
+    if (isUndefined(session) || session.phase === 'joined') {
+      return false;
+    }
+    const shouldLeaveGuestList = session.phase !== 'ringing';
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.endCallAsGuest(conversationId, shouldLeaveGuestList);
+    });
+    return true;
+  }
+
+  /**
+   * Where the epoch info of a conference comes from: the conversation's own group for its members,
+   * no parent group for a call guest (it only is a member of the subconversation).
+   * `undefined` if the conversation does not host an MLS conference.
+   */
+  private getConferenceEpochSource(conversation: Conversation): {parentGroupId: string | undefined} | undefined {
+    if (this.isCallGuestConversation(conversation)) {
+      return {parentGroupId: undefined};
+    }
+    return this.isMLSConference(conversation) ? {parentGroupId: conversation.groupId} : undefined;
+  }
+
+  /**
+   * Calling messages sent in the conference subconversation of a 1:1 conversation come from, or go to, call guests.
+   * Call guests can only write there, so such a message always concerns the conversation of that subconversation:
+   * the conversation it names itself is ignored, a guest could otherwise act on any other call.
+   * Returns `undefined` for messages that are not sent in the subconversation of a 1:1 conversation.
+   */
+  private getCallGuestsConversationOfSubconversationMessage(event: CallingEvent): Conversation | undefined {
+    const {subconv, qualified_conversation: deliveringConversationId} = event;
+    if (isUndefined(subconv) || isUndefined(deliveringConversationId)) {
+      return undefined;
+    }
+    const deliveringConversation = this.getConversationById(deliveringConversationId);
+    if (isUndefined(deliveringConversation)) {
+      return undefined;
+    }
+    return this.isCallGuestConversation(deliveringConversation) || deliveringConversation.is1to1()
+      ? deliveringConversation
+      : undefined;
+  }
+
+  /** Whether a calling message received through the conference subconversation of a 1:1 conversation is processed */
+  private isAcceptedCallGuestsMessage(conversation: Conversation, senderId: QualifiedId, messageType: string): boolean {
+    if (this.isCallGuestConversation(conversation)) {
+      // A guest takes part in the call, nobody moderates it nor sets up another call with it
+      if (!isMessageTypeForCallGuests(messageType)) {
+        this.logger.warn('Ignoring a calling message not meant for call guests', {messageType});
+        return false;
+      }
+      return true;
+    }
+
+    if (this.isSelf(senderId) || this.isConversationMember(conversation, senderId)) {
+      // Members copy their messages to the subconversation for the call guests only,
+      // the other members already got them through the conversation itself.
+      return false;
+    }
+
+    if (!isMessageTypeAcceptedFromCallGuest(messageType)) {
+      this.logger.warn('Ignoring a calling message not accepted from call guests', {messageType});
+      return false;
+    }
+    const isFromCallGuest = this.callGuestState.isGuest(
+      conversation.qualifiedId,
+      senderId,
+      this.serverTimeHandler.toServerTimestamp(),
+    );
+    // A guest takes part in a call the self user is in: it can never make the self user ring
+    const joinedCall = this.callState.joinedCall();
+    const hasJoinedCall =
+      joinedCall?.conversationType === CONV_TYPE.CONFERENCE_MLS &&
+      matchQualifiedIds(joinedCall.conversation.qualifiedId, conversation.qualifiedId);
+    if (!isFromCallGuest || !hasJoinedCall) {
+      this.logger.warn('Ignoring a calling message of a user that is not a guest of the joined call');
+      return false;
+    }
+    return true;
+  }
+
+  /** Whether the self user takes part in the 1:1 conference of the conversation (it started or answered it) */
+  private isTakingPartInConference(conversationId: QualifiedId): boolean {
+    const call = this.findCall(conversationId);
+    return call?.conversationType === CONV_TYPE.CONFERENCE_MLS && call.isActive();
+  }
+
+  /** Keeps the latest announcement of a 1:1 conference the self user takes part in, to relay it to new guests */
+  private rememberConferenceSetupPayload(conversation: Conversation, payload: string): void {
+    if (
+      this.isCallGuestConversation(conversation) ||
+      !conversation.is1to1() ||
+      !this.isTakingPartInConference(conversation.qualifiedId)
+    ) {
+      return;
+    }
+    this.lastConferenceSetupPayloads.set(this.serializeQualifiedId(conversation.qualifiedId), payload);
+  }
+
+  /** Guests are invited into one call: they are loaded again when the next call is joined */
+  private forgetCallGuests(conversationId: QualifiedId): void {
+    this.callGuestState.setGuests(conversationId, []);
+    this.subconversationService.setConferenceCallGuests(conversationId, []);
+    this.clearCallGuestExpiryTimer(conversationId);
+  }
+
+  private forgetConferenceSetup(conversationId: QualifiedId): void {
+    const key = this.serializeQualifiedId(conversationId);
+    this.lastConferenceSetupPayloads.delete(key);
+    this.callGuestClientsInSubconversation.delete(key);
+    this.callGuestClientsWithConferenceSetup.delete(key);
+  }
+
+  /** The invitations meant for the current call: invitations outlive a call and the next call is another one */
+  private getInvitationsOfCurrentCall(conversationId: QualifiedId, guests: readonly CallGuest[]): CallGuest[] {
+    const callStartedAt = this.callStartTimes.get(this.serializeQualifiedId(conversationId));
+    return guests.filter(guest => {
+      return isInvitationOfCall(guest, callStartedAt);
+    });
+  }
+
+  private getActiveCallGuests(conversationId: QualifiedId): readonly CallGuest[] {
+    return this.callGuestState.getActiveGuests(conversationId, this.serverTimeHandler.toServerTimestamp());
+  }
+
+  /** Shows the reactions sent by a participant of the joined call */
+  private showInCallEmojis(conversationId: QualifiedId, userId: QualifiedId, reactions: Record<string, number>): void {
+    const currentCall = this.callState.joinedCall();
+    if (
+      isUndefined(currentCall) ||
+      !matchQualifiedIds(currentCall.conversation.qualifiedId, conversationId) ||
+      isNullOrUndefined(this.selfUser)
+    ) {
+      return;
+    }
+
+    const senderParticipant = currentCall.participants().find(participant => {
+      return matchQualifiedIds(participant.user.qualifiedId, userId);
+    });
+
+    // Reactions come from other users: only a few are shown, whatever they ask for
+    const emojis: string[] = Object.entries(sanitizeInCallEmojis(reactions)).flatMap(([key, value]) => {
+      return Array<string>(value).fill(key);
+    });
+
+    const isSelf = this.isSelf(userId);
+
+    const newEmojis = emojis.map(emoji => {
+      const id = createUuid();
+
+      return {
+        id: `${Date.now()}-${id}`,
+        emoji,
+        left: Math.random() * emojiHorizontalRangeInPixels,
+        from: isSelf ? this.translate('conversationYouAccusative') : (senderParticipant?.user.name() ?? ''),
+      };
+    });
+
+    this.callState.emojis([...this.callState.emojis(), ...newEmojis]);
+
+    setTimeout(() => {
+      const remainingEmojis = this.callState.emojis().filter(item => {
+        return !newEmojis.some(newItem => {
+          return newItem.id === item.id;
+        });
+      });
+      this.callState.emojis(remainingEmojis);
+    }, CallingRepository.EMOJI_TIME_OUT_DURATION);
+  }
+
+  /** Updates the raised hand of a participant of the joined call */
+  private updateRaisedHand(
+    conversationId: QualifiedId,
+    userId: QualifiedId,
+    isHandUp: boolean,
+    time: string | undefined,
+  ): void {
+    const currentCall = this.callState.joinedCall();
+    if (
+      isUndefined(currentCall) ||
+      !matchQualifiedIds(currentCall.conversation.qualifiedId, conversationId) ||
+      isNullOrUndefined(this.selfUser)
+    ) {
+      this.logger.info('Ignored hand raise event because no active call was found');
+      return;
+    }
+
+    const participant = currentCall.participants().find(participant => {
+      return matchQualifiedIds(participant.user.qualifiedId, userId);
+    });
+
+    if (isUndefined(participant)) {
+      this.logger.info('Ignored hand raise event because no active participant was found');
+      return;
+    }
+
+    const isSelf = this.isSelf(userId);
+
+    const handRaisedAt = isNonEmptyString(time) ? new Date(time).getTime() : new Date().getTime();
+    participant.handRaisedAt(isHandUp ? handRaisedAt : null);
+
+    if (!isHandUp) {
+      return;
+    }
+
+    const name = participant.user.name();
+    const handUpMessage = isSelf
+      ? this.translate('videoCallParticipantRaisedSelfHandUp')
+      : this.translate('videoCallParticipantRaisedTheirHandUp', {name});
+
+    window.dispatchEvent(
+      new CustomEvent(WebAppEvents.CALL.HAND_RAISED, {
+        detail: {
+          notificationMessage: handUpMessage,
+        },
+      }),
+    );
+  }
+
+  /**
+   * Whether this client is the one member client copying the calling messages to the call guests, and removing the
+   * clients that must no longer take part in the call
+   */
+  private isSelfCallGuestForwarder(conversationId: QualifiedId): boolean {
+    const call = this.findCall(conversationId);
+    const selfUser = this.selfUser;
+    const selfClientId = this.selfClientId;
+    if (isUndefined(call) || isNullOrUndefined(selfUser) || !isNonEmptyString(selfClientId)) {
+      return false;
+    }
+    const memberClientsInCall = call
+      .participants()
+      .filter(participant => {
+        const userId = participant.user.qualifiedId;
+        return this.isSelf(userId) || this.isConversationMember(call.conversation, userId);
+      })
+      .map(participant => {
+        return {userId: participant.user.qualifiedId, clientId: participant.clientId};
+      });
+    return isCallGuestForwarder({
+      self: {userId: selfUser.qualifiedId, clientId: selfClientId},
+      guests: this.getActiveCallGuests(conversationId),
+      memberClientsInCall,
+    });
+  }
+
+  /** Whether clients of call guests are in the conference subconversation */
+  private hasCallGuestClients(conversationId: QualifiedId): boolean {
+    return (this.callGuestClientsInSubconversation.get(this.serializeQualifiedId(conversationId))?.size ?? 0) > 0;
+  }
+
+  /**
+   * Sends a calling message of the conversation to the call guests, when some are in the call and this client is the
+   * forwarding one. Once an announcement got through, the guests in the call know about the call.
+   */
+  private relayToCallGuests(
+    conversationId: QualifiedId,
+    payload: string,
+    messageType: string | undefined,
+    what: string,
+  ): void {
+    if (!this.hasCallGuestClients(conversationId) || !this.isSelfCallGuestForwarder(conversationId)) {
+      return;
+    }
+    const key = this.serializeQualifiedId(conversationId);
+    // The clients in the subconversation get the announcement: they are not sent it again while it is on its way
+    const recipients = isConferenceSetupMessageType(messageType)
+      ? [...(this.callGuestClientsInSubconversation.get(key) ?? [])].filter(client => {
+          return !(this.callGuestClientsWithConferenceSetup.get(key)?.has(client) ?? false);
+        })
+      : [];
+    if (recipients.length > 0) {
+      this.callGuestClientsWithConferenceSetup.set(
+        key,
+        new Set([...(this.callGuestClientsWithConferenceSetup.get(key) ?? []), ...recipients]),
+      );
+    }
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      try {
+        await this.sendCallingMessageToConferenceSubconversation(conversationId, payload);
+      } catch (error: unknown) {
+        this.logger.warn(`Failed to ${what}`, {error});
+        // They get the announcement again with the next epoch, or the next announcement
+        const clientsWithSetup = [...(this.callGuestClientsWithConferenceSetup.get(key) ?? [])].filter(client => {
+          return !recipients.includes(client);
+        });
+        this.callGuestClientsWithConferenceSetup.set(key, new Set(clientsWithSetup));
+      }
+    });
+  }
+
+  /**
+   * Call guests only receive the messages of the conference subconversation.
+   * While some of them are in the call, the calling messages meant for them are copied there.
+   */
+  private mirrorCallingMessageToCallGuests(conversationId: QualifiedId, payload: string): void {
+    const messageType = getCallingMessageType(payload);
+    if (!isMessageTypeForCallGuests(messageType)) {
+      return;
+    }
+    const conversation = this.getConversationById(conversationId);
+    if (
+      isUndefined(conversation) ||
+      !conversation.is1to1() ||
+      this.isCallGuestConversation(conversation) ||
+      this.findCall(conversationId)?.conversationType !== CONV_TYPE.CONFERENCE_MLS
+    ) {
+      return;
+    }
+    if (isConferenceSetupMessageType(messageType)) {
+      this.rememberConferenceSetupPayload(conversation, payload);
+    }
+    this.relayToCallGuests(conversationId, payload, messageType, 'copy a calling message to the call guests');
+  }
+
+  /**
+   * The announcements of the call (CONFSTART, CONFCHECK) are sent by whichever client AVS picks, which may be the
+   * other member rather than the forwarding one. The forwarding client copies them to the call guests too, so they
+   * keep hearing about the call whoever announces it. Its own announcements are copied when they are sent.
+   */
+  private forwardMemberConferenceSetupToCallGuests(
+    conversation: Conversation,
+    senderId: QualifiedId,
+    payload: string,
+    messageType: string,
+  ): void {
+    if (this.isCallGuestConversation(conversation) || !conversation.is1to1() || this.isSelf(senderId)) {
+      return;
+    }
+    const conversationId = conversation.qualifiedId;
+    if (this.findCall(conversationId)?.conversationType !== CONV_TYPE.CONFERENCE_MLS) {
+      return;
+    }
+    this.relayToCallGuests(
+      conversationId,
+      payload,
+      messageType,
+      'forward a conference announcement to the call guests',
+    );
+  }
+
+  /** The clients of the conference subconversation changed (new epoch) */
+  private onConferenceMembersUpdated(conversationId: QualifiedId, members: SubconversationEpochInfoMember[]): void {
+    this.relayConferenceSetupToNewCallGuests(conversationId, members);
+    this.removeClientsNoLongerInCall(conversationId);
+  }
+
+  /**
+   * A call guest joining the subconversation does not know about the call yet.
+   * Once its clients show up in the subconversation, the latest conference announcement is sent to them.
+   * The message gets a fresh timestamp, so AVS considers the call as current and lets the guest join it.
+   * Without any announcement yet, they get the next one.
+   */
+  private relayConferenceSetupToNewCallGuests(
+    conversationId: QualifiedId,
+    members: SubconversationEpochInfoMember[],
+  ): void {
+    const key = this.serializeQualifiedId(conversationId);
+    const guests = this.getActiveCallGuests(conversationId);
+    const toClientKey = ({userid, clientid}: SubconversationEpochInfoMember): string => {
+      return `${userid}:${clientid}`;
+    };
+    const guestClients = new Set(
+      members
+        .filter(member => {
+          const memberId = this.parseQualifiedId(member.userid);
+          return (
+            member.in_subconv &&
+            guests.some(guest => {
+              return matchQualifiedIds(guest.qualified_id, memberId);
+            })
+          );
+        })
+        .map(toClientKey),
+    );
+    if (guestClients.size === 0) {
+      this.callGuestClientsInSubconversation.delete(key);
+      this.callGuestClientsWithConferenceSetup.delete(key);
+      return;
+    }
+
+    // Clients that left are forgotten, so that they get the announcement again when they come back
+    const clientsWithSetup = [...(this.callGuestClientsWithConferenceSetup.get(key) ?? [])].filter(client => {
+      return guestClients.has(client);
+    });
+    this.callGuestClientsInSubconversation.set(key, guestClients);
+    this.callGuestClientsWithConferenceSetup.set(key, new Set(clientsWithSetup));
+    if (clientsWithSetup.length === guestClients.size) {
+      return;
+    }
+
+    const payload = this.lastConferenceSetupPayloads.get(key);
+    if (isUndefined(payload)) {
+      this.logger.info('No conference announcement known yet, the call guests get the next one');
+      return;
+    }
+    this.relayToCallGuests(
+      conversationId,
+      payload,
+      getCallingMessageType(payload),
+      'relay the conference announcement to the call guests',
+    );
+  }
+
+  /** Forgets the clients of users that are no longer guests of the call */
+  private forgetCallGuestClients(conversationId: QualifiedId, userIds: readonly QualifiedId[]): void {
+    const key = this.serializeQualifiedId(conversationId);
+    const isOfRemainingGuest = (client: string): boolean => {
+      const [userid = ''] = client.split(':');
+      const clientUserId = this.parseQualifiedId(userid);
+      return !userIds.some(userId => {
+        return matchQualifiedIds(userId, clientUserId);
+      });
+    };
+    [this.callGuestClientsInSubconversation, this.callGuestClientsWithConferenceSetup].forEach(clientsByCall => {
+      const remainingClients = [...(clientsByCall.get(key) ?? [])].filter(isOfRemainingGuest);
+      if (remainingClients.length === 0) {
+        clientsByCall.delete(key);
+      } else {
+        clientsByCall.set(key, new Set(remainingClients));
+      }
+    });
+  }
+
+  /**
+   * Clients of users that are neither members of the conversation nor current guests of the call (e.g. guests whose
+   * invitation expired, or who were removed while no member was online) must not derive the keys of the call anymore.
+   * The forwarding client removes them from the subconversation.
+   */
+  private removeClientsNoLongerInCall(conversationId: QualifiedId): void {
+    const conversation = this.conversationState.findConversation(conversationId);
+    if (
+      isUndefined(conversation) ||
+      !isMLSConversation(conversation) ||
+      !conversation.is1to1() ||
+      !this.callGuestState.isSupportedByBackend() ||
+      !this.isTakingPartInConference(conversationId) ||
+      !this.isSelfCallGuestForwarder(conversationId)
+    ) {
+      return;
+    }
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.subconversationService
+        .removeStrangersFromConferenceSubconversation(conversationId, conversation.groupId)
+        .catch((error: unknown) => {
+          this.logger.warn('Failed to remove the clients no longer in the call from the subconversation', {error});
+        });
+    });
+  }
+
+  private async sendCallingMessageToConferenceSubconversation(
+    conversationId: QualifiedId,
+    content: string,
+  ): Promise<void> {
+    await this.sendToConferenceSubconversation(
+      conversationId,
+      MessageBuilder.buildCallMessage({content, qualifiedConversationId: conversationId}),
+    );
+  }
+
+  /**
+   * Sends a message of their own (reaction, raised hand) to the call guests: they are not members of the
+   * conversation, the other members already got it there. Every sender copies its own messages, so there is no
+   * duplicate.
+   */
+  private async copyToCallGuests(conversationId: QualifiedId, payload: GenericMessage): Promise<void> {
+    if (!this.hasCallGuestClients(conversationId)) {
+      return;
+    }
+    await this.sendToConferenceSubconversation(conversationId, payload).catch((error: unknown) => {
+      this.logger.warn('Failed to copy a message to the call guests', {error});
+    });
+  }
+
+  private async sendToConferenceSubconversation(conversationId: QualifiedId, payload: GenericMessage): Promise<void> {
+    const coreServices = this.core.service;
+    if (isUndefined(coreServices)) {
+      throw new Error('Core services are not initialized');
+    }
+    const groupId = await this.subconversationService.getSubconversationGroupId(
+      conversationId,
+      SUBCONVERSATION_ID.CONFERENCE,
+    );
+    if (!isNonEmptyString(groupId)) {
+      throw new Error('The conference subconversation is not joined');
+    }
+
+    await coreServices.conversation.send({
+      protocol: CONVERSATION_PROTOCOL.MLS,
+      groupId,
+      conversationId,
+      payload,
+    });
+  }
+
+  /** Handles the backend events announcing that call guests were added to or removed from a 1:1 call */
+  async handleCallGuestEvent(
+    event: ConversationCallGuestAddEvent | ConversationCallGuestRemoveEvent,
+    source?: EventSource,
+  ): Promise<void> {
+    if (this.isSoftLock) {
+      return;
+    }
+    const conversationId = event.qualified_conversation;
+    if (isUndefined(conversationId)) {
+      // Call guests come with API versions that always qualify conversation ids
+      this.logger.warn('Ignoring call guest event without qualified conversation', {type: event.type});
+      return;
+    }
+
+    if (event.type === CONVERSATION_EVENT.CALL_GUEST_ADD) {
+      const parsedData = conversationCallGuestAddDataSchema.safeParse(event.data);
+      if (!parsedData.success) {
+        this.logger.warn('Ignoring malformed call guest event', {type: event.type});
+        return;
+      }
+      await this.onCallGuestsAdded(conversationId, parsedData.data.guests, event.time, source);
+      return;
+    }
+
+    const parsedData = conversationCallGuestRemoveDataSchema.safeParse(event.data);
+    if (!parsedData.success) {
+      this.logger.warn('Ignoring malformed call guest event', {type: event.type});
+      return;
+    }
+    await this.onCallGuestsRemoved(conversationId, parsedData.data.qualified_users);
+  }
+
+  private async onCallGuestsAdded(
+    conversationId: QualifiedId,
+    guests: CallGuest[],
+    time: string,
+    source?: EventSource,
+  ): Promise<void> {
+    const conversation = this.conversationState.findConversation(conversationId);
+    if (!isUndefined(conversation)) {
+      if (isUndefined(this.findCall(conversationId))) {
+        // Guests are invited into a call: they are loaded when the call is joined
+        return;
+      }
+      // Only guests invited by a member of the conversation take part in its calls
+      const invitedGuests = guests.filter(guest => {
+        return this.isSelf(guest.inviter) || this.isConversationMember(conversation, guest.inviter);
+      });
+      this.callGuestState.addGuests(conversationId, this.getInvitationsOfCurrentCall(conversationId, invitedGuests));
+      await this.syncCallGuests(conversationId);
+      return;
+    }
+
+    const selfUser = this.selfUser;
+    const invitation = isNullOrUndefined(selfUser)
+      ? undefined
+      : guests.find(guest => {
+          return matchQualifiedIds(guest.qualified_id, selfUser.qualifiedId);
+        });
+    if (isUndefined(invitation)) {
+      this.logger.info('Ignoring call guest event of an unknown conversation');
+      return;
+    }
+    await this.receiveCallInvitation(conversationId, invitation, time, source);
+  }
+
+  private async onCallGuestsRemoved(conversationId: QualifiedId, userIds: QualifiedId[]): Promise<void> {
+    const callGuestSession = this.getCallGuestSession(conversationId);
+    if (!isUndefined(callGuestSession)) {
+      if (
+        userIds.some(userId => {
+          return this.isSelf(userId);
+        })
+      ) {
+        this.logger.info('The self user was removed from the call guests');
+        await this.endCallAsGuest(conversationId, false);
+      }
+      return;
+    }
+
+    const conversation = this.conversationState.findConversation(conversationId);
+    if (isUndefined(conversation)) {
+      return;
+    }
+    // Members and the self user are never removed from the call, whatever the event says
+    const removedGuestIds = userIds.filter(userId => {
+      return (
+        this.callGuestState.isGuest(conversationId, userId) &&
+        !this.isSelf(userId) &&
+        !this.isConversationMember(conversation, userId)
+      );
+    });
+    this.callGuestState.removeGuests(conversationId, userIds);
+    this.forgetCallGuestClients(conversationId, userIds);
+    await this.syncCallGuests(conversationId);
+
+    // Guests already forgotten were removed by this client when it withdrew their invitation.
+    // One member client only removes their clients, the others would send concurrent commits.
+    if (removedGuestIds.length === 0 || !this.isSelfCallGuestForwarder(conversationId)) {
+      return;
+    }
+    await this.subconversationService
+      .removeUsersFromConferenceSubconversation(conversationId, removedGuestIds)
+      .catch((error: unknown) => {
+        this.logger.warn('Failed to remove call guests from the conference subconversation', {error});
+      });
+  }
+
+  /**
+   * Makes the current guests part of the call: their clients are reported to AVS from now on.
+   * Their profiles are loaded so that they can be shown in the call.
+   */
+  private async syncCallGuests(conversationId: QualifiedId): Promise<void> {
+    const activeGuests = this.getActiveCallGuests(conversationId);
+    const guestIds = activeGuests.map(guest => {
+      return guest.qualified_id;
+    });
+    this.subconversationService.setConferenceCallGuests(conversationId, guestIds);
+
+    const call = this.findCall(conversationId);
+    this.scheduleCallGuestsExpiry(conversationId, isUndefined(call) ? [] : activeGuests);
+    if (call?.conversationType === CONV_TYPE.CONFERENCE_MLS && call.state() !== CALL_STATE.INCOMING) {
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.updateConferenceSubconversationEpoch(conversationId);
+      });
+    }
+    await this.prefetchUsers(guestIds);
+  }
+
+  private clearCallGuestExpiryTimer(conversationId: QualifiedId): void {
+    const key = this.serializeQualifiedId(conversationId);
+    window.clearTimeout(this.callGuestExpiryTimers.get(key));
+    this.callGuestExpiryTimers.delete(key);
+  }
+
+  /** The guests are synced again once the next invitation expires, which drops its clients from the call */
+  private scheduleCallGuestsExpiry(conversationId: QualifiedId, activeGuests: readonly CallGuest[]): void {
+    this.clearCallGuestExpiryTimer(conversationId);
+    const expiryTimes = activeGuests.map(guest => {
+      return Date.parse(guest.expires_at);
+    });
+    if (expiryTimes.length === 0) {
+      return;
+    }
+    const delay = Math.min(
+      maxTimerDelayInMilliseconds,
+      Math.max(0, Math.min(...expiryTimes) - this.serverTimeHandler.toServerTimestamp()) +
+        callGuestExpiryMarginInMilliseconds,
+    );
+    const key = this.serializeQualifiedId(conversationId);
+    const timer = window.setTimeout(() => {
+      if (this.callGuestExpiryTimers.get(key) !== timer) {
+        return;
+      }
+      this.callGuestExpiryTimers.delete(key);
+      this.fireAndForgetInvoker.fireAndForget(async () => {
+        await this.syncCallGuests(conversationId);
+      });
+    }, delay);
+    this.callGuestExpiryTimers.set(key, timer);
+  }
+
+  private async prefetchUsers(userIds: QualifiedId[]): Promise<void> {
+    const unknownUserIds = userIds.filter(userId => {
+      return isUndefined(this.userRepository.findUserById(userId));
+    });
+    if (unknownUserIds.length === 0) {
+      return;
+    }
+    try {
+      await this.userRepository.getUsersById(unknownUserIds);
+    } catch (error: unknown) {
+      this.logger.warn('Failed to load the users of a call', {error});
+    }
+  }
+
+  /**
+   * Loads the guests of a 1:1 call, e.g. when joining a call that already has guests.
+   * They are merged with the known ones: guests announced by events meanwhile are kept, and so are the known ones
+   * when the guests cannot be loaded.
+   */
+  private async refreshCallGuests(conversationId: QualifiedId): Promise<void> {
+    try {
+      const {guests} = await this.apiClient.api.conversation.getSubconversationGuests(
+        conversationId,
+        SUBCONVERSATION_ID.CONFERENCE,
+      );
+      this.callGuestState.addGuests(conversationId, this.getInvitationsOfCurrentCall(conversationId, guests));
+    } catch (error: unknown) {
+      this.logger.info('Could not load the call guests', {error});
+    }
+    await this.syncCallGuests(conversationId);
+  }
+
+  /** Invites users into the call of a 1:1 conversation (they do not join the conversation itself) */
+  async addCallGuests(conversationId: QualifiedId, userIds: QualifiedId[]): Promise<void> {
+    const {guests} = await this.apiClient.api.conversation.postSubconversationGuests(
+      conversationId,
+      SUBCONVERSATION_ID.CONFERENCE,
+      {qualified_users: userIds},
+    );
+    this.callGuestState.addGuests(conversationId, this.getInvitationsOfCurrentCall(conversationId, guests));
+    await this.syncCallGuests(conversationId);
+  }
+
+  /** Removes a guest from the call of a 1:1 conversation */
+  async removeCallGuest(conversationId: QualifiedId, userId: QualifiedId): Promise<void> {
+    await this.apiClient.api.conversation.deleteSubconversationGuest(
+      conversationId,
+      SUBCONVERSATION_ID.CONFERENCE,
+      userId,
+    );
+    await this.onCallGuestsRemoved(conversationId, [userId]);
+  }
+
+  /** The self user was invited into the call of a 1:1 conversation it is not a member of: it rings */
+  private async receiveCallInvitation(
+    conversationId: QualifiedId,
+    invitation: CallGuest,
+    time: string,
+    source?: EventSource,
+  ): Promise<void> {
+    const selfUser = this.selfUser;
+    const selfClientId = this.selfClientId;
+    if (isNullOrUndefined(selfUser) || !isNonEmptyString(selfClientId)) {
+      return;
+    }
+    if (!isUndefined(this.getCallGuestSession(conversationId))) {
+      return;
+    }
+    if (!isUndefined(this.findCall(conversationId))) {
+      return;
+    }
+
+    const now = this.serverTimeHandler.toServerTimestamp();
+    const expiresAt = new Date(invitation.expires_at).getTime();
+    const invitedAt = new Date(time).getTime();
+    // Unreadable times are considered outdated
+    const isExpired = !Number.isFinite(expiresAt) || expiresAt <= now;
+    const isStale = !Number.isFinite(invitedAt) || now - invitedAt > EventRepository.CONFIG.E_CALL_EVENT_LIFETIME;
+    if (isExpired || isStale) {
+      this.logger.info('Ignoring an outdated call invitation', {source});
+      return;
+    }
+
+    const inviter = await this.userRepository.getUserById(invitation.inviter).catch((error: unknown) => {
+      this.logger.warn('Failed to load the user inviting into a call', {error});
+      return undefined;
+    });
+    if (isUndefined(inviter) || inviter.isBlocked()) {
+      this.logger.info('Ignoring a call invitation of an unknown or blocked user');
+      return;
+    }
+    if (!isUndefined(this.getCallGuestSession(conversationId))) {
+      return;
+    }
+
+    const conversation = this.createCallGuestConversation(conversationId, selfUser, inviter);
+
+    const isMuted = Config.getConfig().FEATURE.CONFERENCE_AUTO_MUTE;
+    const call = new Call(
+      invitation.inviter,
+      conversation,
+      CONV_TYPE.CONFERENCE_MLS,
+      new Participant(selfUser, selfClientId, this.clock),
+      CALL_TYPE.NORMAL,
+      this.mediaDevicesHandler,
+      isMuted,
+      true,
+    );
+    call.state(CALL_STATE.INCOMING);
+
+    const session: CallGuestSession = {
+      call,
+      phase: 'ringing',
+      callType: CALL_TYPE.NORMAL,
+      hasIncomingCall: false,
+      // Set when the call is ended: only hanging up leaves the guests
+      shouldLeaveGuestList: false,
+    };
+    session.timeout = window.setTimeout(() => {
+      if (this.isCurrentCallGuestSession(session)) {
+        this.logger.info('Call invitation was not answered in time');
+        this.fireAndForgetInvoker.fireAndForget(async () => {
+          await this.endCallAsGuest(conversationId, false);
+        });
+      }
+    }, TIME_IN_MILLIS.SECOND * callGuestRingTimeoutInSeconds);
+    this.callGuestSessions.set(this.serializeQualifiedId(conversationId), session);
+
+    this.storeCall(call);
+    this.incomingCallCallback(call);
+  }
+
+  /**
+   * Builds the conversation a call guest sees for the call: a 1:1 with the inviter.
+   * It lives only as long as the call and is never stored nor listed.
+   */
+  private createCallGuestConversation(conversationId: QualifiedId, selfUser: User, inviter?: User): Conversation {
+    const conversation = new Conversation(
+      conversationId.id,
+      conversationId.domain,
+      CONVERSATION_PROTOCOL.MLS,
+      this.translate,
+    );
+    conversation.type(CONVERSATION_TYPE.ONE_TO_ONE);
+    conversation.selfUser(selfUser);
+    if (!isUndefined(inviter)) {
+      conversation.participating_user_ids([inviter.qualifiedId]);
+      conversation.participating_user_ets([inviter]);
+    }
+    return conversation;
+  }
+
+  private async answerCallAsGuest(call: Call, callType?: CALL_TYPE, media?: CallMediaChoice): Promise<void> {
+    const conversationId = call.conversation.qualifiedId;
+    const session = this.getCallGuestSession(conversationId);
+    if (isUndefined(session) || session.call !== call || session.phase !== 'ringing') {
+      return;
+    }
+    window.clearTimeout(session.timeout);
+    session.phase = 'joining';
+    this.pendingCallSetups.add(call);
+    this.setSetupSftConfig(call);
+
+    this.tellOwnClientsCallGuestJoined(conversationId);
+
+    try {
+      const answerCallType = this.resolveAnswerCallType(call, callType, media);
+      const isVideoCall = answerCallType === CALL_TYPE.VIDEO;
+      if (!isVideoCall) {
+        call.getSelfParticipant().releaseVideoStream(true);
+      }
+      await this.warmupMediaStreams(call, true, isVideoCall);
+      if (!this.isCurrentCallGuestSession(session)) {
+        // Hung up while the media were prepared: nothing was joined yet
+        return;
+      }
+      if (!isUndefined(media)) {
+        this.applyChosenMicrophone(call, media.microphoneEnabled);
+      } else {
+        this.setMute(call.muteState() !== MuteState.NOT_MUTED);
+      }
+      session.callType = answerCallType;
+      call.state(CALL_STATE.ANSWERED);
+
+      // Epoch infos are kept until AVS knows the call, then given to it at once
+      call.epochCache.enable();
+      const unsubscribe = await this.subconversationService.subscribeToEpochUpdates(
+        conversationId,
+        undefined,
+        () => {
+          return undefined;
+        },
+        data => {
+          this.fireAndForgetInvoker.fireAndForget(async () => {
+            await this.prefetchUsers(
+              data.members.map(({userid}) => {
+                return this.parseQualifiedId(userid);
+              }),
+            );
+          });
+          return this.setEpochInfo(conversationId, data);
+        },
+      );
+      if (!this.isCurrentCallGuestSession(session)) {
+        // Hung up while the subconversation was joined: the cleanup may have run before the join completed
+        unsubscribe();
+        await this.subconversationService.leaveConferenceSubconversation(conversationId).catch((error: unknown) => {
+          this.logger.warn('Failed to leave the conference subconversation as call guest', {error});
+        });
+        return;
+      }
+      callingSubscriptions.addCall(conversationId, unsubscribe);
+
+      if (session.hasIncomingCall) {
+        this.answerAnnouncedCallAsGuest(session, conversationId);
+        return;
+      }
+      session.phase = 'awaitingCall';
+      session.timeout = window.setTimeout(() => {
+        if (this.isCurrentCallGuestSession(session) && session.phase === 'awaitingCall') {
+          this.logger.warn('The call was not announced to the call guest in time');
+          call.reason(REASON.ERROR);
+          this.showCallGuestJoinFailedModal();
+          // The invitation is kept: the self user did not hang up
+          this.fireAndForgetInvoker.fireAndForget(async () => {
+            await this.endCallAsGuest(conversationId, false);
+          });
+        }
+      }, TIME_IN_MILLIS.SECOND * callGuestJoinTimeoutInSeconds);
+    } catch (error: unknown) {
+      if (!this.isCurrentCallGuestSession(session)) {
+        // The self user hung up while joining, which aborted the join
+        this.logger.info('Joining the call as call guest was aborted', {error});
+        return;
+      }
+      if (error instanceof NoAudioInputError) {
+        this.showNoAudioInputModal();
+      } else {
+        this.logger.error('Failed to join a call as call guest', {error});
+        this.showCallGuestJoinFailedModal();
+      }
+      call.reason(REASON.ERROR);
+      await this.endCallAsGuest(conversationId, false);
+    }
+  }
+
+  /**
+   * Every client of a call guest rings for the invitation. Once one of them accepts, the others stop ringing:
+   * the guest is a member of its own self conversation, which carries the message to its other clients only.
+   */
+  private tellOwnClientsCallGuestJoined(conversationId: QualifiedId): void {
+    const payload = JSON.stringify({type: CALL_MESSAGE_TYPE.REJECT, version: '3.0'});
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      try {
+        await this.messageRepository.sendCallingMessageToSelfMLSConversation(payload, conversationId);
+      } catch (error: unknown) {
+        this.logger.info('Could not tell the other clients that the call was accepted as call guest', {error});
+      }
+    });
+  }
+
+  /** Another client of the self user accepted the invitation: this one stops ringing, the invitation is kept */
+  private onCallGuestJoinedOnOtherClient(session: CallGuestSession, conversationId: QualifiedId): void {
+    if (session.phase !== 'ringing') {
+      return;
+    }
+    this.logger.info('The call invitation was accepted on another client');
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      await this.endCallAsGuest(conversationId, false);
+    });
+  }
+
+  private showCallGuestJoinFailedModal(): void {
+    const {container, restoreFocusCallback} = this.getModalContainerAndRestoreFocusCallback();
+    PrimaryModal.show(
+      PrimaryModal.type.ACKNOWLEDGE,
+      {
+        close: restoreFocusCallback(),
+        text: {
+          message: this.translate('callGuestsJoinFailedMessage'),
+          title: this.translate('callGuestsJoinFailedTitle'),
+        },
+        container,
+      },
+      'call-guest-join-failed',
+      this.translate,
+    );
+  }
+
+  /** AVS got the conference announcement relayed by a member: the call guest joins it */
+  private onCallAnnouncedToGuest(session: CallGuestSession, conversationId: QualifiedId): void {
+    switch (session.phase) {
+      case 'joining': {
+        session.hasIncomingCall = true;
+        return;
+      }
+      case 'awaitingCall': {
+        window.clearTimeout(session.timeout);
+        this.answerAnnouncedCallAsGuest(session, conversationId);
+        return;
+      }
+      default: {
+        this.logger.info('Ignoring a call announcement for a call guest that did not accept or already joined');
+      }
+    }
+  }
+
+  private answerAnnouncedCallAsGuest(session: CallGuestSession, conversationId: QualifiedId): void {
+    session.phase = 'joined';
+    // AVS announces the call from within the received message, it is answered once that is done
+    window.setTimeout(() => {
+      if (!this.isCurrentCallGuestSession(session)) {
+        return;
+      }
+      const answerResult = this.wCall?.answer(
+        this.wUser,
+        this.serializeQualifiedId(conversationId),
+        session.callType,
+        this.callState.cbrEncoding(),
+      );
+      if (answerResult !== 0) {
+        this.logger.warn('AVS refused to join the call as call guest', {answerResult});
+        session.call.reason(REASON.ERROR);
+        // The invitation is kept: the self user did not hang up
+        session.shouldLeaveGuestList = false;
+        this.showCallGuestJoinFailedModal();
+        this.fireAndForgetInvoker.fireAndForget(async () => {
+          await this.cleanupCallAsGuest(session, conversationId);
+        });
+        return;
+      }
+      this.pendingCallSetups.delete(session.call);
+      this.setCachedEpochInfos(session.call);
+    }, 0);
+  }
+
+  /**
+   * Ends the call the self user was invited into.
+   * @param shouldLeaveGuestList whether the backend should be told that the self user is no longer a guest
+   */
+  private async endCallAsGuest(conversationId: QualifiedId, shouldLeaveGuestList: boolean): Promise<void> {
+    const session = this.getCallGuestSession(conversationId);
+    if (isUndefined(session)) {
+      return;
+    }
+    session.shouldLeaveGuestList = shouldLeaveGuestList;
+    if (session.phase === 'joined') {
+      // AVS closes the call, which then cleans everything up
+      this.wCall?.end(this.wUser, this.serializeQualifiedId(conversationId));
+      return;
+    }
+    await this.cleanupCallAsGuest(session, conversationId);
+  }
+
+  /**
+   * @param shouldEndAvsCall whether AVS may still know the call: it is ended, so that no call is left dangling there
+   */
+  private async cleanupCallAsGuest(
+    session: CallGuestSession,
+    conversationId: QualifiedId,
+    shouldEndAvsCall: boolean = true,
+  ): Promise<void> {
+    const key = this.serializeQualifiedId(conversationId);
+    if (!this.isCurrentCallGuestSession(session)) {
+      return;
+    }
+    this.callGuestSessions.delete(key);
+    window.clearTimeout(session.timeout);
+
+    const {call} = session;
+    const hasJoined = session.phase !== 'ringing';
+    call.endedAt(Date.now());
+    // Stops the ringing
+    call.state(CALL_STATE.NONE);
+    call.epochCache.clean();
+    call.epochCache.disable();
+    callingSubscriptions.removeCall(conversationId);
+    this.pendingCallSetups.delete(call);
+    this.removeCall(call);
+    // Once the call is removed, AVS closing it has nothing left to clean up
+    if (hasJoined && shouldEndAvsCall) {
+      this.wCall?.end(this.wUser, this.serializeQualifiedId(conversationId));
+    }
+
+    if (hasJoined) {
+      await this.subconversationService.leaveConferenceSubconversation(conversationId).catch((error: unknown) => {
+        this.logger.warn('Failed to leave the conference subconversation as call guest', {error});
+      });
+    }
+
+    const selfUser = this.selfUser;
+    if (session.shouldLeaveGuestList && !isNullOrUndefined(selfUser)) {
+      await this.apiClient.api.conversation
+        .deleteSubconversationGuest(conversationId, SUBCONVERSATION_ID.CONFERENCE, selfUser.qualifiedId)
+        .catch((error: unknown) => {
+          this.logger.info('Could not leave the call guests', {error});
+        });
+    }
+  }
+
   /**
    * Leave a call we joined immediately in case the browser window is closed.
    * @note Should only used by "window.onbeforeunload".
@@ -3642,7 +4939,7 @@ export class CallingRepository {
    * Prefer the currently focused window so detached calls still show modals in the window the user interacted with.
    * @returns Object containing container and focus restoration callback
    */
-  private getModalContainerAndRestoreFocusCallback(): ModalContainerAndRestoreFocus {
+  getModalContainerAndRestoreFocusCallback(): ModalContainerAndRestoreFocus {
     const detachedWindow = this.callState.detachedWindow();
     const isDetachedWindow = this.callState.viewMode() === CallingViewMode.DETACHED_WINDOW;
     const activeWindow = useActiveWindowState.getState().activeWindow;

@@ -78,6 +78,7 @@ import {handleKeyDown, isEscapeKey, KEY} from '../../../util/keyboardUtil';
 import {CallViewTab} from '../../../viewModel/callingViewModel';
 import {WebAppEvents} from '../../../webAppEvents';
 import * as Icon from '../../icon';
+import {useCallGuestsControl} from '../callGuests/useCallGuestsControl';
 
 type BackgroundOptionValue = 'none' | 'blur-high' | 'blur-low' | 'virtual' | 'settings';
 
@@ -243,6 +244,7 @@ export const VideoControls: FunctionComponent<VideoControlsProps> = ({
     viewMode === CallingViewMode.DETACHED_WINDOW && !isNullOrUndefined(detachedWindow) ? detachedWindow : window;
 
   const {isVideoCallingEnabled} = useKoSubscribableChildren(teamState, ['isVideoCallingEnabled']);
+  const callGuests = useCallGuestsControl(call, teamState);
 
   const {
     currentCameraDevice,
@@ -948,6 +950,29 @@ export const VideoControls: FunctionComponent<VideoControlsProps> = ({
             )}
           </button>
         </li>
+        {callGuests.isVisible && (
+          <li className="video-controls__item">
+            <button
+              className="video-controls__button"
+              css={callGuests.hasGuests ? videoControlActiveStyles : videoControlInActiveStyles}
+              onClick={callGuests.openCallGuests}
+              onKeyDown={event => {
+                return handleKeyDown({
+                  event,
+                  callback: callGuests.openCallGuests,
+                  keys: [KEY.ENTER, KEY.SPACE],
+                });
+              }}
+              type="button"
+              data-uie-name="do-call-controls-call-guests"
+              data-uie-value={callGuests.hasGuests ? 'active' : 'inactive'}
+              title={translate('callGuestsButtonLabel')}
+              aria-label={translate('callGuestsButtonLabel')}
+            >
+              <Icon.AddParticipantsIcon width={16} height={16} />
+            </button>
+          </li>
+        )}
         {!isMobile && (
           <li className="video-controls__item">
             <VideoCallCancelButton

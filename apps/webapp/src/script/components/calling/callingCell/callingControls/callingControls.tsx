@@ -32,6 +32,7 @@ import {TeamState} from '../../../../repositories/team/teamState';
 import {useKoSubscribableChildren} from '../../../../util/componentUtil';
 import {CallActions} from '../../../../viewModel/callingViewModel';
 import * as Icon from '../../../icon';
+import {useCallGuestsControl} from '../../callGuests/useCallGuestsControl';
 import {useCallAlertState} from '../../useCallAlertState';
 
 interface CallingControlsProps {
@@ -82,6 +83,7 @@ export const CallingControls: FunctionComponent<CallingControlsProps> = ({
   ]);
 
   const {showAlert, clearShowAlert} = useCallAlertState();
+  const callGuests = useCallGuestsControl(call, teamState);
   const isFullUiEnabled = isFullUi === true;
   const isMutedEnabled = isMuted === true;
   const isConnectingEnabled = isConnecting === true;
@@ -167,6 +169,22 @@ export const CallingControls: FunctionComponent<CallingControlsProps> = ({
                   ) : (
                     <Icon.ScreenshareOffIcon className="small-icon" />
                   )}
+                </button>
+              </li>
+            )}
+
+            {isOngoing && callGuests.isVisible && (
+              <li>
+                <button
+                  className={cx('call-ui__button', {'call-ui__button--active': callGuests.hasGuests})}
+                  onClick={callGuests.openCallGuests}
+                  type="button"
+                  data-uie-name="do-call-controls-call-guests"
+                  data-uie-value={callGuests.hasGuests ? 'active' : 'inactive'}
+                  title={translate('callGuestsButtonLabel')}
+                  aria-label={translate('callGuestsButtonLabel')}
+                >
+                  <Icon.AddParticipantsIcon className="small-icon" />
                 </button>
               </li>
             )}

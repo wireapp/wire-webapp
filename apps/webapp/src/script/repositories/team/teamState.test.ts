@@ -21,6 +21,7 @@ import 'core-js/full/reflect';
 
 import '../../util/test/mock/wireEnvMock';
 
+import {FEATURE_STATUS} from '../../apiClient/team/feature/featureList.types';
 import {UserType} from '../../apiClient/user/user';
 
 import {randomUUID} from 'crypto';
@@ -89,6 +90,42 @@ describe('TeamState', () => {
 
       expect(teamState.teamApps()).toEqual([app]);
       expect(teamState.teamCollaborators()).toEqual([collaborator]);
+    });
+  });
+  describe('call invitations', () => {
+    function createTeamState(): TeamState {
+      const userState = new UserState();
+      userState.self(createTeamMember('self-id', 'example.com', randomUUID()));
+      return new TeamState(userState);
+    }
+
+    it('is disabled with no guests allowed when the feature is missing', () => {
+      const teamState = createTeamState();
+
+      expect(teamState.isCallInvitationsEnabled()).toBe(false);
+      expect(teamState.maxCallGuests()).toBe(0);
+    });
+
+    it('exposes the enabled status and the configured guest cap', () => {
+      const teamState = createTeamState();
+      teamState.teamFeatures({callInvitations: {status: FEATURE_STATUS.ENABLED, config: {maxGuests: 3}}});
+
+      expect(teamState.isCallInvitationsEnabled()).toBe(true);
+      expect(teamState.maxCallGuests()).toBe(3);
+    });
+
+    it('is disabled when the backend reports the feature as disabled', () => {
+      const teamState = createTeamState();
+      teamState.teamFeatures({callInvitations: {status: FEATURE_STATUS.DISABLED, config: {maxGuests: 3}}});
+
+      expect(teamState.isCallInvitationsEnabled()).toBe(false);
+    });
+
+    it('treats an invalid guest cap as zero', () => {
+      const teamState = createTeamState();
+      teamState.teamFeatures({callInvitations: {status: FEATURE_STATUS.ENABLED, config: {maxGuests: -1}}});
+
+      expect(teamState.maxCallGuests()).toBe(0);
     });
   });
 });
