@@ -88,7 +88,7 @@ import {CloseIcon} from '../../../../uiKit/dataDisplay/icon/closeIcon';
 import {TrashIcon} from '../../../../uiKit/dataDisplay/icon/trashIcon';
 import {UploadIcon} from '../../../../uiKit/dataDisplay/icon/uploadIcon';
 import {Button, ButtonVariant} from '../../../../uiKit/inputs/button/button';
-import {downloadBlob, formatBytes} from '../../../../util/fileDownload';
+import {formatBytes} from '../../../../util/fileDownload';
 import {
   bulkActionButtonStyles,
   clearSelectionButtonStyles,
@@ -1036,7 +1036,6 @@ export const CellsTable = ({
     isSelectionDisabled,
     translate,
     formatBytes,
-    downloadBlob,
   });
   const selectedFilesTotalSize =
     selectedNodes.length === selectedNodeIds.size ? getSelectedFilesTotalSize(selectedNodes) : Maybe.nothing();
