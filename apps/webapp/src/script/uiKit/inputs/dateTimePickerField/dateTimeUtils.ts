@@ -51,7 +51,8 @@ export const combineDateAndTime = (date: DateValue | null, time: Option | null):
 
   const {hour24, minutes} = parseTimeLabel(time.value);
   const datePart = date.toDate(getLocalTimeZone());
-  return new Date(datePart.getFullYear(), datePart.getMonth(), datePart.getDate(), hour24, minutes, 0, 0);
+  datePart.setHours(hour24, minutes, 0, 0);
+  return datePart;
 };
 
 export const splitDateTime = (dateTime: Date): DateTimeSelection => {

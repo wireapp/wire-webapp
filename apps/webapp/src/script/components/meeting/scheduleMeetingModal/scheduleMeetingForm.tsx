@@ -207,13 +207,7 @@ export const ScheduleMeetingForm: FunctionComponent<ScheduleMeetingFormProps> = 
       new Date(clock.currentUnixEpochMilliseconds + TIME_INTERVAL_MINUTES * secondsPerMinute * millisecondsPerSecond),
     );
     const nextStart = combineDateAndTime(date, nearestTimeOptionFromDate(currentStart, regionalLocale));
-    const adjustedStart =
-      mode === scheduleMeetingModes.create &&
-      nextStart !== null &&
-      nextStart.getTime() <= clock.currentUnixEpochMilliseconds
-        ? null
-        : nextStart;
-    onStartChange(Maybe.of(adjustedStart));
+    onStartChange(Maybe.of(nextStart));
   };
 
   const handleTimeChange = (value: Parameters<ComponentProps<typeof TimePickerField>['onChange']>[0]): void => {

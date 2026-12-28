@@ -338,9 +338,20 @@ export const preventFocusOutside = (
   }
   event.preventDefault();
   const parent = targetDocument.getElementById(parentId);
-  const focusableContent = parent !== null ? [...parent.querySelectorAll(focusableElementsSelector)] : [];
+  const focusableContent =
+    parent !== null
+      ? [...parent.querySelectorAll<HTMLElement>(focusableElementsSelector)].filter(element => {
+          return (
+            element.closest('[hidden]') === null &&
+            !element.matches('input[type="hidden"], :disabled') &&
+            element.tabIndex >= 0
+          );
+        })
+      : [];
   const activeElement = targetDocument.activeElement;
-  const focusedItemIndex = activeElement !== null ? focusableContent.indexOf(activeElement) : -1;
+  const focusedItemIndex = focusableContent.findIndex(element => {
+    return element === activeElement;
+  });
   if (event.shiftKey && focusedItemIndex != 0) {
     (focusableContent[focusedItemIndex - 1] as HTMLElement)?.focus();
     return;

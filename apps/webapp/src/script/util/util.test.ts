@@ -38,6 +38,7 @@ import {
   zeroPadding,
   getFileNameWithExtension,
   sanitizeFilename,
+  preventFocusOutside,
 } from './util';
 
 import {createUuid} from './uuid';
@@ -358,5 +359,45 @@ describe('sanitizeFilename', () => {
 
   it('handles filenames with both control characters and special characters', () => {
     expect(sanitizeFilename('file\x00: name\x01, test\x7F.txt')).toBe('file-name-test.txt');
+  });
+});
+
+describe('preventFocusOutside', () => {
+  it('skips hidden, disabled and negative tabindex controls in both directions and wraps focus in another document', () => {
+    const iframe = document.createElement('iframe');
+    document.body.appendChild(iframe);
+    try {
+      const targetDocument = iframe.contentDocument;
+      if (targetDocument === null) {
+        throw new Error('Missing iframe document');
+      }
+      const parent = targetDocument.createElement('div');
+      parent.id = 'focus-trap-test';
+      parent.innerHTML = `<button id="first">First</button>
+        <input type="hidden" tabindex="0">
+        <input type="date" tabindex="-1">
+        <input type="text" hidden>
+        <button disabled tabindex="0">Disabled</button>
+        <div hidden><button>Hidden descendant</button></div>
+        <button id="last">Last</button>`;
+      targetDocument.body.appendChild(parent);
+      const first = parent.querySelector<HTMLButtonElement>('#first');
+      const last = parent.querySelector<HTMLButtonElement>('#last');
+      if (first === null || last === null) {
+        throw new Error('Missing fixture buttons');
+      }
+      first.focus();
+      for (const [shiftKey, expected] of [
+        [false, last],
+        [false, first],
+        [true, last],
+        [true, first],
+      ] as const) {
+        preventFocusOutside(new KeyboardEvent('keydown', {key: 'Tab', shiftKey}), parent.id, targetDocument);
+        expect(targetDocument.activeElement).toBe(expected);
+      }
+    } finally {
+      iframe.remove();
+    }
   });
 });
