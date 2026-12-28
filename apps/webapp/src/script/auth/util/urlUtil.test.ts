@@ -21,6 +21,7 @@ import {createAuthRedirectPath} from './urlUtil';
 
 import {
   forTestsOnlyFeatureToggleName,
+  minimizeSelfViewFeatureToggleName,
   markAsUnreadFeatureToggleName,
 } from '../../featureToggles/startupFeatureToggleNames';
 import {initializeStartupFeatureToggleUrl} from '../../featureToggles/initializeStartupFeatureToggleUrl';
@@ -123,7 +124,7 @@ describe('createAuthRedirectPath', () => {
   });
 
   const startupFeatureToggleQueryString = new URLSearchParams({
-    [startupFeatureToggleQueryParameterName]: forTestsOnlyFeatureToggleName,
+    [startupFeatureToggleQueryParameterName]: minimizeSelfViewFeatureToggleName,
   }).toString();
 
   it(

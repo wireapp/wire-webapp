@@ -47,7 +47,10 @@ import {VideoControls} from './videoControls/videoControls';
 
 import {DefaultConversationRoleName} from '../../apiClient/conversation/conversationRole';
 import {Config} from '../../config';
-import {connectionQualityFeatureToggleName} from '../../featureToggles/startupFeatureToggleNames';
+import {
+  connectionQualityFeatureToggleName,
+  minimizeSelfViewFeatureToggleName,
+} from '../../featureToggles/startupFeatureToggleNames';
 import {useActiveWindowMatchMedia} from '../../hooks/useActiveWindowMatchMedia';
 import {useToggleState} from '../../hooks/useToggleState';
 import {useApplicationContext} from '../../page/rootProvider';
@@ -145,7 +148,7 @@ const FullscreenVideoCallContent: FunctionComponent<FullscreenVideoCallProps> = 
   teamState = container.resolve(TeamState),
   callState = container.resolve(CallState),
 }: FullscreenVideoCallProps) => {
-  const {translate} = useApplicationContext();
+  const {translate, isFeatureToggleEnabled} = useApplicationContext();
   const [isConfirmCloseModalOpen, setIsConfirmCloseModalOpen] = useState<boolean>(false);
   const [closeMeetingLinkSignal, setCloseMeetingLinkSignal] = useState(0);
   const [closeSecurityExplainerSignal, setCloseSecurityExplainerSignal] = useState(0);
@@ -181,6 +184,7 @@ const FullscreenVideoCallContent: FunctionComponent<FullscreenVideoCallProps> = 
   const {display_name: conversationName} = useKoSubscribableChildren(conversation, ['display_name']);
   const {classifiedDomains} = useKoSubscribableChildren(teamState, ['classifiedDomains']);
   const {BRAND_NAME: brandName, URL: configUrls} = Config.getConfig();
+  const isSelfViewMinimizationEnabled = isFeatureToggleEnabled(minimizeSelfViewFeatureToggleName);
   const callEncryptionSupportUrl = configUrls.SUPPORT.CALL_ENCRYPTION;
 
   const {selfUser, roles} = useKoSubscribableChildren(conversation, ['selfUser', 'roles']);
@@ -523,6 +527,7 @@ const FullscreenVideoCallContent: FunctionComponent<FullscreenVideoCallProps> = 
                 : videoGrid
             }
             call={call}
+            allowSelfVideoMinimize={isSelfViewMinimizationEnabled}
             setMaximizedParticipant={participant => {
               return setMaximizedParticipant(call, participant);
             }}
