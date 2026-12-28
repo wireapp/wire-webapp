@@ -38,6 +38,7 @@ import type {ClientConfig} from './configuration/client.config.ts';
 import type {ServerConfig} from './configuration/server.config.ts';
 import {createResponseCompression} from './http/responseCompression.ts';
 import {AppleAssociationRoute} from './routes/appleassociation/appleAssociationRoute.ts';
+import {createCellsDownloadFallbackRoute} from './routes/cellsDownloadFallbackRoute.ts';
 import {createClientVersionCheckRoute} from './routes/clientVersionCheck/clientVersionCheckRoute.ts';
 import {ConfigRoute} from './routes/config/configRoute.ts';
 import {InternalErrorRoute, NotFoundRoute} from './routes/error/errorRoutes.ts';
@@ -207,6 +208,7 @@ class Server {
 
   private initStaticRoutes(application: express.Express): void {
     application.use(RedirectRoutes(this.config, this.buildMetadata));
+    application.use(createCellsDownloadFallbackRoute());
 
     const staticRoutes = ['audio', 'ext', 'font', 'image', 'min', 'proto', 'style', 'worker', 'assets'];
 
