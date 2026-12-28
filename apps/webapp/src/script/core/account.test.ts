@@ -22,7 +22,7 @@ import {nodePlatform} from '../apiClient/shims/node/platform';
 import {afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, type Mock, vi} from 'vitest';
 import {AuthAPI} from '../apiClient/auth/authApi';
 import {isNullOrUndefined, isPlainObject} from '@sindresorhus/is';
-import {deleteDB} from 'idb';
+import {deleteDB, openDB} from 'idb';
 import {ClientAPI} from '../apiClient/client/clientApi';
 import {ClientCapability} from '../apiClient/client/clientCapability';
 import {ClientClassification} from '../apiClient/client/clientClassification';
@@ -418,6 +418,56 @@ describe('Account', () => {
       });
 
       expect(message.content).toBe('text');
+    });
+  });
+
+  describe('logout', () => {
+    async function seedDeviceAndHistory(account: Account): Promise<{readonly secretsDbName: string}> {
+      const storeEngine = account['storeEngine'];
+      const encryptedStore = account['encryptedDb'];
+      if (isNullOrUndefined(storeEngine) || isNullOrUndefined(encryptedStore)) {
+        throw new Error('Expected account storage to be initialized');
+      }
+
+      await storeEngine.create('clients', 'local_identity', {id: CLIENT_ID});
+      await storeEngine.create('sessions', 'session-id', {session: 'serialised'});
+      await storeEngine.create('conversations', 'conversation-id', {id: 'conversation-id'});
+
+      return {secretsDbName: encryptedStore['db'].name};
+    }
+
+    async function readStoredSecretIds(secretsDbName: string): Promise<IDBValidKey[]> {
+      const secretsDb = await openDB(secretsDbName);
+      try {
+        if (!secretsDb.objectStoreNames.contains('secrets')) {
+          return [];
+        }
+        return await secretsDb.getAllKeys('secrets');
+      } finally {
+        secretsDb.close();
+      }
+    }
+
+    it('deletes the device identity but keeps the history and the history key when clearing crypto data', async () => {
+      const {account} = await createAccount();
+      const storeEngine = account['storeEngine'];
+      const {secretsDbName} = await seedDeviceAndHistory(account);
+
+      await account.logout({clearCryptoData: true});
+
+      await expect(storeEngine?.readAll('clients')).resolves.toEqual([]);
+      await expect(storeEngine?.readAll('sessions')).resolves.toEqual([]);
+      await expect(storeEngine?.readAll('conversations')).resolves.toEqual([{id: 'conversation-id'}]);
+      await expect(readStoredSecretIds(secretsDbName)).resolves.toContain('db-key');
+    });
+
+    it('deletes the history key when clearing all data', async () => {
+      const {account} = await createAccount();
+      const {secretsDbName} = await seedDeviceAndHistory(account);
+
+      await account.logout({clearAllData: true});
+
+      await expect(readStoredSecretIds(secretsDbName)).resolves.not.toContain('db-key');
     });
   });
 

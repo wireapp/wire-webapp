@@ -335,9 +335,8 @@ export class LifeCycleRepository {
   private readonly shouldWipeLocalStorage = (signOutReason: SIGN_OUT_REASON, shouldClearAllData: boolean): boolean => {
     this.logger.debug('Evaluating if a complete localStorage wipe is required.');
     const isClientRemoved = signOutReason === SIGN_OUT_REASON.CLIENT_REMOVED;
-    const isCryptoIssue = signOutReason === SIGN_OUT_REASON.MLS_CLIENT_MISMATCH;
 
-    return shouldClearAllData || isClientRemoved || isCryptoIssue;
+    return shouldClearAllData || isClientRemoved;
   };
 
   /**
