@@ -17,9 +17,9 @@
  *
  */
 
-import {afterEach, beforeEach, describe, expect, it, type Mocked, vi} from 'vitest';
+import {afterEach, assert, beforeEach, describe, expect, it, type Mocked, type MockInstance, vi} from 'vitest';
 
-import {asyncNoop} from 'noop-esm';
+import {asyncNoop, noop} from 'noop-esm';
 
 import {nodePlatform} from '../../../../apiClient/shims/node/platform';
 
@@ -76,6 +76,8 @@ import {
   pauseProposalProcessing,
   resumeProposalProcessing,
 } from '../eventHandler/events/messageAdd/incomingProposalsQueue/incomingProposalsQueue';
+
+import {E2EIServiceInternal} from '../e2eIdentityService/e2eiServiceInternal';
 
 import {MlsBufferedMessageRecoveryRequiredError} from '../recovery/mlsBufferedMessageRecoveryRequiredError';
 
@@ -887,12 +889,15 @@ describe('MLSService', () => {
         vi.spyOn(apiClient.api.client, 'putClient').mockImplementationOnce(async () => {
           publicKeyRegistered = true;
         });
-        const generateKeyPackagesSpy = vi
-          .spyOn(mlsService, 'generateKeyPackages')
-          .mockResolvedValueOnce([new Uint8Array([1, 2, 3])]);
-        vi.spyOn(apiClient.api.client, 'uploadMLSKeyPackages').mockImplementationOnce(async () => {
+        const generateKeyPackagesSpy = vi.spyOn(mlsService, 'generateKeyPackages').mockImplementation(async size => {
+          return Array.from({length: size}, () => {
+            return new Uint8Array([1, 2, 3]);
+          });
+        });
+        vi.spyOn(apiClient.api.client, 'uploadMLSKeyPackages').mockImplementation(async () => {
           expect(publicKeyRegistered).toBe(true);
         });
+        vi.spyOn(apiClient.api.client, 'getMLSKeyPackageCount').mockResolvedValue(0);
         vi.spyOn(coreCrypto, 'publicKey').mockResolvedValue(new Uint8Array());
 
         await mlsService.initClient(mockUserId, mockClient, {
@@ -904,8 +909,10 @@ describe('MLSService', () => {
 
         expect(transactionContext.mlsInit).toHaveBeenCalled();
         expect(apiClient.api.client.putClient).toHaveBeenCalledWith(mockClientId, expect.anything());
-        expect(generateKeyPackagesSpy).toHaveBeenCalledWith(amount);
-        expect(apiClient.api.client.uploadMLSKeyPackages).toHaveBeenCalledWith(mockClientId, ['AQID']);
+        expect(generateKeyPackagesSpy).toHaveBeenCalledTimes(amount / 100);
+        expect(generateKeyPackagesSpy).toHaveBeenCalledWith(100);
+        expect(apiClient.api.client.uploadMLSKeyPackages).toHaveBeenCalledTimes(amount / 100);
+        expect(apiClient.api.client.uploadMLSKeyPackages).toHaveBeenCalledWith(mockClientId, Array(100).fill('AQID'));
         expect(await mlsService.isMLSConversationRecoveryRequired()).toBe(false);
         expect(onRecoveryRequired).not.toHaveBeenCalled();
       },
@@ -1001,10 +1008,13 @@ describe('MLSService', () => {
   describe('migration key package allowance', () => {
     it.each([
       [true, 999, true],
+      [false, 999, true],
+      [false, 1000, false],
+      [false, 1100, false],
       [true, 1000, false],
       [false, 499, true],
-      [false, 500, false],
-      [false, 501, false],
+      [false, 500, true],
+      [false, 501, true],
     ])('startup=%s, backend count=%s, uploads=%s', async (startup, count, uploads) => {
       const [mlsService, {apiClient, coreCrypto}] = await createMLSService();
       mlsService.config.getNbKeyPackages = () => {
@@ -1026,10 +1036,389 @@ describe('MLSService', () => {
         await mlsService['verifyRemoteMLSKeyPackagesAmount']('client-1');
       }
 
-      expect(upload).toHaveBeenCalledTimes(uploads ? 1 : 0);
+      expect(upload).toHaveBeenCalledTimes(uploads ? Math.ceil((1000 - count) / 100) : 0);
       if (uploads) {
-        expect(generateKeyPackagesSpy).toHaveBeenCalledWith(1000);
+        const sizes = generateKeyPackagesSpy.mock.calls.map(([size]) => {
+          return size;
+        });
+        expect(
+          sizes.reduce((total, size) => {
+            return total + size;
+          }, 0),
+        ).toBe(1000 - count);
+        expect(
+          sizes.every(size => {
+            return size <= 100;
+          }),
+        ).toBe(true);
       }
+    });
+
+    async function setupBatchUpload(initialCount: number): Promise<{
+      service: MLSService;
+      setup: MLSServiceTestSetup[1];
+      count: MockInstance<APIClient['api']['client']['getMLSKeyPackageCount']>;
+      upload: MockInstance<APIClient['api']['client']['uploadMLSKeyPackages']>;
+      replace: MockInstance<APIClient['api']['client']['replaceMLSKeyPackages']>;
+      accept: (clientId: string, packages: string[]) => Promise<void>;
+      claim: (amount: number) => void;
+      getCount: () => number;
+    }> {
+      const [service, setup] = await createMLSService();
+      service.config.getNbKeyPackages = () => {
+        return 1000;
+      };
+      let backendCount = initialCount;
+      const count = vi.spyOn(setup.apiClient.api.client, 'getMLSKeyPackageCount').mockImplementation(async () => {
+        return backendCount;
+      });
+      vi.spyOn(service, 'generateKeyPackages').mockImplementation(async size => {
+        return Array.from({length: size}, () => {
+          return new Uint8Array([1]);
+        });
+      });
+      const accept = async (_clientId: string, packages: string[]): Promise<void> => {
+        backendCount += packages.length;
+      };
+      const upload = vi.spyOn(setup.apiClient.api.client, 'uploadMLSKeyPackages').mockImplementation(accept);
+      const replace = vi
+        .spyOn(setup.apiClient.api.client, 'replaceMLSKeyPackages')
+        .mockImplementation(async (_clientId, packages) => {
+          backendCount = packages.length;
+        });
+      return {
+        service,
+        setup,
+        count,
+        upload,
+        replace,
+        accept,
+        claim: amount => {
+          backendCount -= amount;
+        },
+        getCount: () => {
+          return backendCount;
+        },
+      };
+    }
+
+    it.each([
+      [0, Array(10).fill(100)],
+      [400, Array(6).fill(100)],
+      [755, [100, 100, 45]],
+      [1000, []],
+      [1100, []],
+    ])('refills backend count %s with only the shortfall in batches', async (initialCount, expectedSizes) => {
+      const {service, upload, getCount} = await setupBatchUpload(initialCount);
+      await service.refreshKeyPackages('client-1');
+      expect(
+        upload.mock.calls.map(([, packages]) => {
+          return packages.length;
+        }),
+      ).toEqual(expectedSizes);
+      expect(getCount()).toBe(Math.max(1000, initialCount));
+    });
+
+    it.each([false, true])('resumes on startup after a failed batch (accepted=%s)', async accepted => {
+      const {service, setup, upload, accept, getCount, count} = await setupBatchUpload(0);
+      await setup.coreDatabase.clear('mlsConversationRecovery');
+      let requests = 0;
+      upload.mockImplementation(async (clientId, packages) => {
+        requests++;
+        if (requests === 5) {
+          if (accepted) {
+            await accept(clientId, packages);
+          }
+          return Promise.reject(new Error('Connection lost'));
+        }
+        await accept(clientId, packages);
+      });
+      await expect(service.refreshKeyPackages('0000000000000001')).rejects.toThrow('Connection lost');
+      expect(getCount()).toBe(accepted ? 500 : 400);
+      expect(upload).toHaveBeenCalledTimes(5);
+      // Recovery must survive even if later batches fail after refilling an exhausted pool.
+      expect(await service.isMLSConversationRecoveryRequired()).toBe(true);
+      upload.mockImplementation(accept);
+      upload.mockClear();
+      vi.spyOn(setup.coreCrypto, 'publicKey').mockResolvedValue(registeredClientPublicKey);
+      await service.initClient(createUserId(), createRegisteredMLSClient('0000000000000001'), {
+        ...defaultMLSInitConfig,
+        getNbKeyPackages: () => {
+          return 1000;
+        },
+      });
+      expect(count).toHaveBeenCalledTimes(2);
+      expect(upload).toHaveBeenCalledTimes(accepted ? 5 : 6);
+      expect(getCount()).toBe(1000);
+    });
+
+    it('serializes batches and checks the backend again for a concurrent trigger', async () => {
+      const {service, upload, accept, count, getCount} = await setupBatchUpload(0);
+      let releaseFirstBatch: () => void = noop;
+      const firstBatchGate = new Promise<void>(resolve => {
+        releaseFirstBatch = resolve;
+      });
+      let firstBatchStarted: () => void = noop;
+      const started = new Promise<void>(resolve => {
+        firstBatchStarted = resolve;
+      });
+      upload.mockImplementationOnce(async (clientId, packages) => {
+        firstBatchStarted();
+        await firstBatchGate;
+        await accept(clientId, packages);
+      });
+      const firstCheck = service.refreshKeyPackages('client-1');
+      await started;
+      const overlappingCheck = service.refreshKeyPackages('client-1');
+      expect(upload).toHaveBeenCalledTimes(1);
+      releaseFirstBatch();
+      await Promise.all([firstCheck, overlappingCheck]);
+      expect(count).toHaveBeenCalledTimes(2);
+      expect(upload).toHaveBeenCalledTimes(10);
+      expect(getCount()).toBe(1000);
+    });
+
+    it('rechecks the backend when a Welcome consumes a package during a refill', async () => {
+      const {service, setup, upload, accept, claim, count, getCount} = await setupBatchUpload(900);
+      const started = Promise.withResolvers<void>();
+      const gate = Promise.withResolvers<void>();
+      upload.mockImplementationOnce(async (clientId, packages) => {
+        started.resolve();
+        await gate.promise;
+        await accept(clientId, packages);
+      });
+      setup.transactionContext.processWelcomeMessage.mockResolvedValue(new ConversationId(new Uint8Array()));
+      vi.spyOn(service, 'scheduleKeyMaterialRenewal').mockImplementation(asyncNoop);
+      const refill = service.refreshKeyPackages('client-1');
+      await started.promise;
+      claim(1);
+      const welcome = service.handleMLSWelcomeMessageEvent(
+        {
+          type: CONVERSATION_EVENT.MLS_WELCOME_MESSAGE,
+          conversation: '',
+          data: mockedMLSWelcomeEventData,
+          from: '',
+          time: '',
+        },
+        'client-1',
+      );
+      gate.resolve();
+      await Promise.all([refill, welcome]);
+      expect(getCount()).toBe(1000);
+      expect(count).toHaveBeenCalledTimes(2);
+      expect(
+        upload.mock.calls.map(([, packages]) => {
+          return packages.length;
+        }),
+      ).toEqual([100, 1]);
+    });
+
+    it('waits for a running refill before replacing the E2EI pool', async () => {
+      const {service, upload, replace, accept, count, getCount} = await setupBatchUpload(900);
+      const started = Promise.withResolvers<void>();
+      const gate = Promise.withResolvers<void>();
+      const enrollmentReady = Promise.withResolvers<void>();
+      upload.mockImplementationOnce(async (clientId, packages) => {
+        started.resolve();
+        await gate.promise;
+        await accept(clientId, packages);
+      });
+      vi.spyOn(E2EIServiceInternal.prototype, 'generateCertificate').mockResolvedValue({
+        keyPackages: Array.from({length: 100}, () => {
+          return new Uint8Array([1]);
+        }),
+      });
+      vi.spyOn(service, 'isInitializedMLSClient').mockImplementation(() => {
+        enrollmentReady.resolve();
+        return true;
+      });
+      const refill = service.refreshKeyPackages('client-1');
+      await started.promise;
+      const enrollment = service.enrollE2EI(
+        'https://example.com/discovery',
+        {id: 'self', domain: 'example.com', displayName: 'Self', handle: 'self', teamId: 'team'},
+        createRegisteredMLSClient('client-1'),
+        100,
+        86400,
+        async () => {
+          return [];
+        },
+      );
+      await enrollmentReady.promise;
+      const replacementsWhileUploading = replace.mock.calls.length;
+      gate.resolve();
+      await Promise.all([refill, enrollment]);
+      expect(getCount()).toBe(1000);
+      expect(replacementsWhileUploading).toBe(0);
+      expect(replace).toHaveBeenCalledTimes(1);
+      expect(count).toHaveBeenCalledTimes(2);
+      expect(upload).toHaveBeenCalledTimes(10);
+    });
+
+    it('queues runtime checks behind an E2EI replacement already in progress', async () => {
+      const {service, upload, replace, accept, count, getCount} = await setupBatchUpload(900);
+      const started = Promise.withResolvers<void>();
+      const gate = Promise.withResolvers<void>();
+      const events: string[] = [];
+      const replaceBackendPool = replace.getMockImplementation();
+      assert(replaceBackendPool);
+      replace.mockImplementationOnce(async (...args) => {
+        events.push('replacement started');
+        started.resolve();
+        await gate.promise;
+        await replaceBackendPool(...args);
+        events.push('replacement finished');
+      });
+      upload.mockImplementation(async (clientId, packages) => {
+        events.push('upload');
+        await accept(clientId, packages);
+      });
+      vi.spyOn(E2EIServiceInternal.prototype, 'generateCertificate').mockResolvedValue({
+        keyPackages: Array.from({length: 100}, () => {
+          return new Uint8Array([1]);
+        }),
+      });
+      const enrollment = service.enrollE2EI(
+        'https://example.com/discovery',
+        {id: 'self', domain: 'example.com', displayName: 'Self', handle: 'self', teamId: 'team'},
+        createRegisteredMLSClient('client-1'),
+        100,
+        86400,
+        async () => {
+          return [];
+        },
+      );
+      await started.promise;
+      const firstCheck = service.refreshKeyPackages('client-1');
+      const secondCheck = service.refreshKeyPackages('client-1');
+      gate.resolve();
+      await Promise.all([enrollment, firstCheck, secondCheck]);
+      expect(events).toEqual(['replacement started', 'replacement finished', ...Array(9).fill('upload')]);
+      expect(count).toHaveBeenCalledTimes(3);
+      expect(getCount()).toBe(1000);
+    });
+
+    it('resumes through the scheduled backend sync after a failed upload', async () => {
+      const {service, setup, upload, count, getCount} = await setupBatchUpload(0);
+      const register = vi.spyOn(setup.recurringTaskScheduler, 'registerTask').mockResolvedValue(undefined);
+      await service.schedulePeriodicKeyPackagesBackendSync('client-1');
+      const scheduledSync = register.mock.calls[0][0];
+      expect(scheduledSync.every).toBe(TimeInMillis.DAY);
+      expect(scheduledSync.addTaskOnWindowFocusEvent).toBe(true);
+      upload.mockRejectedValueOnce(new Error('Connection lost'));
+      await expect(scheduledSync.task()).rejects.toThrow('Connection lost');
+      await scheduledSync.task();
+      expect(count).toHaveBeenCalledTimes(2);
+      expect(upload).toHaveBeenCalledTimes(11);
+      expect(getCount()).toBe(1000);
+    });
+
+    it('reports a failed operation while preserving the next queued check', async () => {
+      const {service, upload, count, getCount} = await setupBatchUpload(0);
+      let releaseBatch: () => void = noop;
+      const gate = new Promise<void>(resolve => {
+        releaseBatch = resolve;
+      });
+      let batchStarted: () => void = noop;
+      const started = new Promise<void>(resolve => {
+        batchStarted = resolve;
+      });
+      const failure = new Error('Connection lost');
+      upload.mockImplementationOnce(async () => {
+        batchStarted();
+        await gate;
+        return Promise.reject(failure);
+      });
+      const firstCheck = service.refreshKeyPackages('client-1');
+      await started;
+      const overlappingCheck = service.refreshKeyPackages('client-1');
+      releaseBatch();
+      await Promise.all([expect(firstCheck).rejects.toBe(failure), expect(overlappingCheck).resolves.toBeUndefined()]);
+      expect(count).toHaveBeenCalledTimes(2);
+      await service.refreshKeyPackages('client-1');
+      expect(count).toHaveBeenCalledTimes(3);
+      expect(getCount()).toBe(1000);
+    });
+
+    it('stops migration batches when the policy returns to the regular allowance', async () => {
+      const {service, upload, accept, getCount} = await setupBatchUpload(100);
+      upload.mockImplementationOnce(async (clientId, packages) => {
+        await accept(clientId, packages);
+        service.config.getNbKeyPackages = () => {
+          return 100;
+        };
+      });
+      await service.refreshKeyPackages('client-1');
+      expect(upload).toHaveBeenCalledTimes(1);
+      expect(getCount()).toBe(200);
+    });
+
+    it.each([0, 900])(
+      'replaces an E2EI pool of %s packages and refills the migration shortfall',
+      async initialCount => {
+        const {service, upload, getCount, replace} = await setupBatchUpload(initialCount);
+        vi.spyOn(E2EIServiceInternal.prototype, 'generateCertificate').mockImplementation(async function (
+          this: E2EIServiceInternal,
+        ) {
+          const amount = this['keyPackagesAmount'];
+          expect(amount).toBe(100);
+          return {
+            keyPackages: Array.from({length: amount}, () => {
+              return new Uint8Array([1]);
+            }),
+          };
+        });
+        await service.enrollE2EI(
+          'https://example.com/discovery',
+          {id: 'self', domain: 'example.com', displayName: 'Self', handle: 'self', teamId: 'team'},
+          createRegisteredMLSClient('client-1'),
+          100,
+          86400,
+          async () => {
+            return [];
+          },
+        );
+        expect(replace).toHaveBeenCalledTimes(1);
+        expect(replace.mock.calls[0][1]).toHaveLength(100);
+        expect(upload).toHaveBeenCalledTimes(9);
+        expect(
+          upload.mock.calls.every(([, packages]) => {
+            return packages.length === 100;
+          }),
+        ).toBe(true);
+        expect(getCount()).toBe(1000);
+      },
+    );
+
+    it('rechecks the migration target if activation overlaps a regular refill', async () => {
+      const {service, upload, accept, getCount, count} = await setupBatchUpload(49);
+      service.config.getNbKeyPackages = () => {
+        return 100;
+      };
+      let activateMigration: () => void = noop;
+      const regularBatchStarted = new Promise<void>(resolve => {
+        activateMigration = resolve;
+      });
+      let releaseBatch: () => void = noop;
+      const gate = new Promise<void>(resolve => {
+        releaseBatch = resolve;
+      });
+      upload.mockImplementationOnce(async (clientId, packages) => {
+        activateMigration();
+        await gate;
+        await accept(clientId, packages);
+      });
+      const regularCheck = service.refreshKeyPackages('client-1');
+      await regularBatchStarted;
+      service.config.getNbKeyPackages = () => {
+        return 1000;
+      };
+      const migrationCheck = service.refreshKeyPackages('client-1');
+      releaseBatch();
+      await Promise.all([regularCheck, migrationCheck]);
+      expect(count).toHaveBeenCalledTimes(2);
+      expect(getCount()).toBe(1000);
+      expect(upload.mock.calls.at(-1)?.[1]).toHaveLength(51);
     });
 
     it('uses the latest allowance on subsequent checks', async () => {
@@ -1048,7 +1437,7 @@ describe('MLSService', () => {
         generateKeyPackagesSpy.mock.calls.map(call => {
           return call[0];
         }),
-      ).toEqual([1000, 100]);
+      ).toEqual([1, 100]);
     });
 
     it('checks enrolled E2EI clients at startup even when identity initialization is skipped', async () => {
@@ -1072,7 +1461,7 @@ describe('MLSService', () => {
       });
 
       expect(upload).toHaveBeenCalledTimes(1);
-      expect(generateKeyPackagesSpy).toHaveBeenCalledWith(1000);
+      expect(generateKeyPackagesSpy).toHaveBeenCalledWith(1);
     });
 
     it('defers policy-change uploads until identity enrollment completes', async () => {
@@ -1666,8 +2055,8 @@ describe('MLSService', () => {
   describe('handleMLSWelcomeMessageEvent', () => {
     it.each([
       [499, true, true],
-      [500, true, false],
-      [501, false, false],
+      [500, true, true],
+      [501, true, true],
     ])(
       'checks the migration allowance on welcome: local=%s, checks backend=%s, uploads=%s',
       async (count, checksBackend, uploads) => {
@@ -1696,9 +2085,9 @@ describe('MLSService', () => {
         );
 
         expect(getRemoteCount).toHaveBeenCalledTimes(checksBackend ? 1 : 0);
-        expect(upload).toHaveBeenCalledTimes(uploads ? 1 : 0);
+        expect(upload).toHaveBeenCalledTimes(uploads ? Math.ceil((1000 - count) / 100) : 0);
         if (uploads) {
-          expect(generateKeyPackagesSpy).toHaveBeenCalledWith(1000);
+          expect(generateKeyPackagesSpy).toHaveBeenCalledWith(100);
         }
         expect(transactionContext.processWelcomeMessage).toHaveBeenCalled();
       },
@@ -1729,11 +2118,11 @@ describe('MLSService', () => {
       allowance = 1000;
       await mlsService.handleMLSWelcomeMessageEvent(event, 'client-1');
       expect(getRemoteCount).toHaveBeenCalledTimes(1);
-      expect(upload).toHaveBeenCalledTimes(1);
+      expect(upload).toHaveBeenCalledTimes(8);
       allowance = 100;
       await mlsService.handleMLSWelcomeMessageEvent(event, 'client-1');
       expect(getRemoteCount).toHaveBeenCalledTimes(1);
-      expect(upload).toHaveBeenCalledTimes(1);
+      expect(upload).toHaveBeenCalledTimes(8);
     });
 
     it("before processing welcome it verifies that there's enough key packages locally", async () => {
