@@ -38,6 +38,7 @@ import {
   videoTopBarStyles,
 } from './fullscreenVideoCall.styles';
 import {GroupVideoGrid} from './groupVideoGrid';
+import {LiveCaptionsBanner} from './liveCaptions/liveCaptionsBanner';
 import {Pagination} from './pagination/pagination';
 import {ParticipantNetworkStatsProvider} from './participantNetworkStats';
 import {useCallAlertState} from './useCallAlertState';
@@ -343,6 +344,8 @@ const FullscreenVideoCallContent: FunctionComponent<FullscreenVideoCallProps> = 
   const isModerator = !isNullOrUndefined(selfUser) && roles[selfUser.id] === DefaultConversationRoleName.WIRE_ADMIN;
   const backgroundEffectsHandler = callingRepository.getBackgroundEffectsHandler();
   const isWebGLAvailable = detectCapabilities().webgl2;
+  const liveCaptions =
+    !isMobile && Config.getConfig().FEATURE.ENABLE_LIVE_CAPTIONS ? callingRepository.liveCaptions : undefined;
 
   const selectedBackgroundEffect = useBackgroundEffectsStore(state => {
     return state.preferredEffect;
@@ -577,6 +580,8 @@ const FullscreenVideoCallContent: FunctionComponent<FullscreenVideoCallProps> = 
           </div>
         )}
 
+        {liveCaptions !== undefined && <LiveCaptionsBanner liveCaptions={liveCaptions} translate={translate} />}
+
         {!isChoosingScreen && (
           <>
             {emojis.map(({id, emoji, left, from}) => {
@@ -625,6 +630,7 @@ const FullscreenVideoCallContent: FunctionComponent<FullscreenVideoCallProps> = 
                 return backgroundSidebarHandler(true);
               }}
               isWebGLAvailable={isWebGLAvailable}
+              liveCaptions={liveCaptions}
             />
           </>
         )}

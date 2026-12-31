@@ -107,6 +107,7 @@ Notes:
 | `FEATURE_ENABLE_EXTRA_CLIENT_ENTROPY` | `false` | Extra entropy during client creation | May apply (effective on Windows, or when FORCE_EXTRA_CLIENT_ENTROPY is enabled) |
 | `FEATURE_ENABLE_IN_CALL_HAND_RAISE` | `false` | In-call hand raise feature | May apply (visible in calls, except 1:1 conversations) |
 | `FEATURE_ENABLE_IN_CALL_REACTIONS` | `false` | In-call reactions feature | N/A |
+| `FEATURE_ENABLE_LIVE_CAPTIONS` | `false` | On-device live captions in calls | May apply (requires the engine files from `just fetch-live-captions-engine`) |
 | `FEATURE_ENABLE_MEDIA_EMBEDS` | `true` | Media embeds (YouTube/Vimeo/Spotify/etc.) | May apply (also requires user preview setting enabled) |
 | `FEATURE_ENABLE_MESSAGE_FORMAT_BUTTONS` | `false` | Rich text formatting controls | May apply (format button also depends on markdown-preview preference) |
 | `FEATURE_PENDING_OFFLINE_MESSAGES_TOGGLE_OVERRIDE` | unset | Overrides the `pending-offline-messages` startup toggle for everyone: `enabled` or `disabled`. When unset, the startup toggle (`?enabled-features=`) decides | N/A |

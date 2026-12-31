@@ -22,6 +22,7 @@ import React, {useCallback, useEffect, useMemo, useRef, useState, type FunctionC
 import {isNan, isNullOrUndefined} from '@sindresorhus/is';
 import classNames from 'classnames';
 import {container} from 'tsyringe';
+import {useStore} from 'zustand';
 
 import {CALL_TYPE} from '@wireapp/avs';
 
@@ -48,6 +49,11 @@ import {useUserPropertyValue} from '../../../hooks/useUserProperty';
 import {useApplicationContext} from '../../../page/rootProvider';
 import {Call} from '../../../repositories/calling/call';
 import {CallingViewMode, CallState} from '../../../repositories/calling/callState';
+import type {LiveCaptionsController} from '../../../repositories/calling/liveCaptions/liveCaptionsController';
+import {
+  findLiveCaptionsLanguage,
+  liveCaptionsLanguages,
+} from '../../../repositories/calling/liveCaptions/liveCaptionsLanguage';
 import {Participant} from '../../../repositories/calling/participant';
 import {Conversation} from '../../../repositories/entity/conversation';
 import type {ElectronDesktopCapturerSource} from '../../../repositories/media/desktopCapturerSource';
@@ -69,6 +75,7 @@ import {CircleIcon} from '../../../uiKit/dataDisplay/icon/circleIcon';
 import {EmojiIcon} from '../../../uiKit/dataDisplay/icon/emojiIcon';
 import {GridIcon} from '../../../uiKit/dataDisplay/icon/gridIcon';
 import {ImageIcon} from '../../../uiKit/dataDisplay/icon/imageIcon';
+import {LiveCaptionsIcon} from '../../../uiKit/dataDisplay/icon/liveCaptionsIcon';
 import {MoreIcon} from '../../../uiKit/dataDisplay/icon/moreIcon';
 import {RaiseHandIcon} from '../../../uiKit/dataDisplay/icon/raiseHandIcon';
 import {TabIndex} from '../../../uiKit/utils/enums';
@@ -179,7 +186,103 @@ interface VideoControlsProps {
   sendEmoji: (emoji: string, call: Call) => void;
   onOpenBackgroundSettings?: () => void;
   isWebGLAvailable: boolean;
+  liveCaptions?: LiveCaptionsController;
 }
+
+type LiveCaptionsControlProps = {
+  readonly call: Call;
+  readonly liveCaptions: LiveCaptionsController;
+};
+
+export const LiveCaptionsControl: FunctionComponent<LiveCaptionsControlProps> = ({call, liveCaptions}) => {
+  const {translate} = useApplicationContext();
+  const {status, language} = useStore(liveCaptions.store);
+  const [isLanguageMenuOpen, setIsLanguageMenuOpen] = useState(false);
+  const languageButtonRef = useRef<HTMLButtonElement>(null);
+  const languageMenuRef = useRef<HTMLSpanElement>(null);
+  const isEnabled = status !== 'off';
+
+  const languageOptions = [
+    {
+      label: translate('liveCaptionsSpokenLanguage'),
+      options: liveCaptionsLanguages.map(({code, label}) => {
+        return {label, value: code};
+      }),
+    },
+  ];
+
+  return (
+    <li className="video-controls__item">
+      <button
+        className="video-controls__button"
+        css={isEnabled ? videoControlActiveStyles : videoControlInActiveStyles}
+        onClick={() => {
+          liveCaptions.toggle(call);
+        }}
+        type="button"
+        data-uie-name="do-toggle-live-captions"
+        data-uie-value={isEnabled ? 'active' : 'inactive'}
+        role="switch"
+        aria-checked={isEnabled}
+        title={translate('liveCaptionsTitle')}
+      >
+        <LiveCaptionsIcon width={16} height={16} />
+      </button>
+      <button
+        className="device-toggle-button"
+        ref={languageButtonRef}
+        css={isLanguageMenuOpen ? videoControlActiveStyles : videoControlInActiveStyles}
+        onClick={event => {
+          if (
+            event.target !== event.currentTarget &&
+            languageMenuRef.current?.contains(event.target as Node) === true
+          ) {
+            return;
+          }
+          setIsLanguageMenuOpen(isOpen => {
+            return !isOpen;
+          });
+        }}
+        onBlur={event => {
+          if (!event.currentTarget.contains(event.relatedTarget)) {
+            setIsLanguageMenuOpen(false);
+          }
+        }}
+        type="button"
+        data-uie-name="do-open-live-captions-language"
+        aria-label={translate('liveCaptionsSelectLanguage')}
+        aria-expanded={isLanguageMenuOpen}
+      >
+        {isLanguageMenuOpen && (
+          <span ref={languageMenuRef}>
+            <VideoControlsSelect
+              value={{label: language.label, value: language.code}}
+              id="select-live-captions-language"
+              dataUieName="select-live-captions-language"
+              options={languageOptions}
+              onChange={option => {
+                const selectedLanguage = findLiveCaptionsLanguage(String(option?.value));
+                if (selectedLanguage !== undefined) {
+                  liveCaptions.selectLanguage(call, selectedLanguage);
+                }
+                languageButtonRef.current?.focus();
+                setIsLanguageMenuOpen(false);
+              }}
+              onKeyDown={event => {
+                if (isEscapeKey(event)) {
+                  setIsLanguageMenuOpen(false);
+                }
+              }}
+              menuIsOpen
+              wrapperCSS={{marginBottom: 0}}
+            />
+          </span>
+        )}
+        <Icon.ChevronIcon css={{height: '16px', ...(!isLanguageMenuOpen && {rotate: '180deg'})}} />
+      </button>
+    </li>
+  );
+};
 
 export const VideoControls: FunctionComponent<VideoControlsProps> = ({
   activeCallViewTab,
@@ -205,6 +308,7 @@ export const VideoControls: FunctionComponent<VideoControlsProps> = ({
   sendEmoji,
   onOpenBackgroundSettings,
   isWebGLAvailable = true,
+  liveCaptions,
   teamState = container.resolve(TeamState),
   callState = container.resolve(CallState),
 }: VideoControlsProps) => {
@@ -948,6 +1052,7 @@ export const VideoControls: FunctionComponent<VideoControlsProps> = ({
             )}
           </button>
         </li>
+        {liveCaptions !== undefined && <LiveCaptionsControl call={call} liveCaptions={liveCaptions} />}
         {!isMobile && (
           <li className="video-controls__item">
             <VideoCallCancelButton

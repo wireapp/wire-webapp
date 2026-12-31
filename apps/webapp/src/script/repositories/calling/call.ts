@@ -27,6 +27,7 @@ import {AudioSpeakerFactory} from './audioSpeakerFactory';
 import {CallingEpochCache} from './callingEpochCache';
 import {MuteState} from './callState';
 import type {ClientId, Participant} from './participant';
+import {isSameAudioSource, type RemoteAudio, type RemoteAudioSource} from './remoteAudio';
 
 import {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {Config} from '../../config';
@@ -76,6 +77,7 @@ export class Call {
   public readonly maximizedParticipant: ko.Observable<Participant | null>;
   public readonly isActive: ko.PureComputed<boolean>;
   public readonly epochCache = new CallingEpochCache();
+  public readonly remoteAudios: ko.Observable<readonly RemoteAudio[]> = ko.observable<readonly RemoteAudio[]>([]);
   private readonly audios: Record<string, {audioElement: HTMLAudioElement | null; stream: MediaStream}> = {};
   /**
    * set to `true` if anyone has enabled their video during a call (used for analytics)
@@ -141,8 +143,23 @@ export class Call {
     return selfParticipant ?? this.selfParticipant;
   }
 
-  addAudio(audioId: string, stream: MediaStream): void {
-    this.audios[audioId] = {audioElement: null, stream};
+  addAudio(audioId: string, stream: MediaStream, source?: RemoteAudioSource): void {
+    if (this.audios[audioId]?.stream !== stream) {
+      this.audios[audioId] = {audioElement: null, stream};
+    }
+    const known = this.remoteAudios().find(({id}) => {
+      return id === audioId;
+    });
+    if (known?.stream === stream && (source === undefined || isSameAudioSource(known.source, source))) {
+      return;
+    }
+    this.remoteAudios([...this.getRemoteAudiosExcept(audioId), {id: audioId, stream, source}]);
+  }
+
+  private getRemoteAudiosExcept(audioId: string): readonly RemoteAudio[] {
+    return this.remoteAudios().filter(({id}) => {
+      return id !== audioId;
+    });
   }
 
   removeAudio(audioId: string): void {
@@ -153,6 +170,7 @@ export class Call {
       audioElement.srcObject = null;
     }
     delete this.audios[audioId];
+    this.remoteAudios(this.getRemoteAudiosExcept(audioId));
   }
 
   removeAllAudio(): void {
@@ -174,7 +192,7 @@ export class Call {
 
   playAudioStreams(): void {
     Object.values(this.audios).forEach(audio => {
-      if ((audio.audioElement?.srcObject as MediaStream)?.active) {
+      if ((audio.audioElement?.srcObject as MediaStream)?.active && audio.audioElement?.paused === false) {
         return;
       }
       if (!isNullOrUndefined(audio.audioElement?.srcObject)) {
