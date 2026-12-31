@@ -32,6 +32,7 @@ import {TeamState} from '../../../../repositories/team/teamState';
 import {useKoSubscribableChildren} from '../../../../util/componentUtil';
 import {CallActions} from '../../../../viewModel/callingViewModel';
 import * as Icon from '../../../icon';
+import {MeetingChatButton} from '../../meetingChatButton/meetingChatButton';
 import {useCallAlertState} from '../../useCallAlertState';
 
 interface CallingControlsProps {
@@ -75,6 +76,7 @@ export const CallingControls: FunctionComponent<CallingControlsProps> = ({
   isAnswerButtonDisabled = false,
 }: CallingControlsProps) => {
   const {translate} = useApplicationContext();
+  const {isMeeting} = useKoSubscribableChildren(call.conversation, ['isMeeting']);
   const {isVideoCallingEnabled} = useKoSubscribableChildren(teamState, ['isVideoCallingEnabled']);
   const {sharesScreen: selfSharesScreen, sharesCamera: selfSharesCamera} = useKoSubscribableChildren(selfParticipant, [
     'sharesScreen',
@@ -138,6 +140,12 @@ export const CallingControls: FunctionComponent<CallingControlsProps> = ({
                     <Icon.CameraOffIcon className="small-icon" />
                   )}
                 </button>
+              </li>
+            )}
+
+            {isOngoing && isMeeting && (
+              <li>
+                <MeetingChatButton className="call-ui__button" conversation={call.conversation} />
               </li>
             )}
 

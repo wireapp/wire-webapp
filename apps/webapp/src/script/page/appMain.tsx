@@ -78,7 +78,7 @@ import {TeamState} from '../repositories/team/teamState';
 import {AppLockRepository} from '../repositories/user/appLockRepository';
 import {showInitialModal} from '../repositories/user/availabilityModal';
 import {UserState} from '../repositories/user/userState';
-import {generateConversationUrl} from '../router/routeGenerator';
+import {generateConversationUrl, isDomainRouteParameter} from '../router/routeGenerator';
 import {configureRouterClock, configureRoutes, navigate} from '../router/router';
 import {Core} from '../service/coreSingleton';
 import {THEME_ID} from '../uiKit/identity/theme/theme';
@@ -263,6 +263,20 @@ export const AppMain: FunctionComponent<AppMainProps> = (properties: AppMainProp
       });
     };
 
+    const showMeetingConversation = (conversationId: string, domain = apiContext.domain ?? ''): void => {
+      if (!canViewMeetings(core.backendFeatures.version)) {
+        navigate('/');
+        return;
+      }
+      if (!isUUID(conversationId) || !isDomainRouteParameter(domain)) {
+        navigate('/meetings');
+        return;
+      }
+      fireAndForgetInvoker.fireAndForget(async () => {
+        await mainView.content.showMeetingConversation({id: conversationId, domain});
+      });
+    };
+
     const showConversationFiles = async (
       conversationId: string,
       domain = apiContext.domain ?? '',
@@ -356,6 +370,8 @@ export const AppMain: FunctionComponent<AppMainProps> = (properties: AppMainProp
       '/meetings': () => {
         return canViewMeetings(core.backendFeatures.version) ? mainView.list.openMeetingsList() : navigate('/');
       },
+      '/meetings/conversation/:conversationId/:domain': showMeetingConversation,
+      '/meetings/conversation/:conversationId': showMeetingConversation,
       '/user/:userId/:domain': showUserProfile,
       '/user/:domain/:userId': showUserProfile,
       '/user/:userId': showUserProfile,

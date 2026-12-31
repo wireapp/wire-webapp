@@ -37,16 +37,17 @@ import {
   useSidebarStore,
 } from '../page/leftSidebar/panels/conversations/useSidebarStore';
 import {PanelState} from '../page/rightSidebar/rightSidebar';
-import {useAppMainState} from '../page/state';
+import {useAppMainState, ViewType} from '../page/state';
 import {ContentState, useAppState} from '../page/useAppState';
 import type {ConversationRepository} from '../repositories/conversation/conversationRepository';
+import {isMLSCapableConversation} from '../repositories/conversation/conversationSelectors';
 import {ConversationState} from '../repositories/conversation/conversationState';
 import {MessageRepository} from '../repositories/conversation/messageRepository';
 import {Conversation, isConversationEntity} from '../repositories/entity/conversation';
 import type {Message} from '../repositories/entity/message/message';
 import type {UserRepository} from '../repositories/user/userRepository';
 import {UserState} from '../repositories/user/userState';
-import {generateConversationUrl} from '../router/routeGenerator';
+import {generateConversationUrl, generateMeetingConversationUrl} from '../router/routeGenerator';
 import {navigate, setHistoryParam} from '../router/router';
 import type {Translate} from '../util/localizerUtil/translationTypes';
 import {getLogger} from '../util/logger';
@@ -79,6 +80,8 @@ export class ContentViewModel {
   get isFederated(): boolean {
     return this.mainViewModel.isFederated;
   }
+
+  private navigationCount = 0;
 
   constructor(
     mainViewModel: MainViewModel,
@@ -269,6 +272,8 @@ export class ContentViewModel {
       filePath,
     } = options ?? {};
 
+    this.navigationCount += 1;
+
     if (isUndefined(conversation)) {
       return this.handleMissingConversation();
     }
@@ -282,6 +287,11 @@ export class ContentViewModel {
           ConversationError.TYPE.CONVERSATION_NOT_FOUND,
           ConversationError.MESSAGE.CONVERSATION_NOT_FOUND,
         );
+      }
+
+      if (conversationEntity.isMeeting()) {
+        this.openMeetingConversation(conversationEntity, exposeMessageEntity);
+        return;
       }
 
       const isActiveConversation = this.conversationState.isActiveConversation(conversationEntity);
@@ -331,11 +341,84 @@ export class ContentViewModel {
     }
   };
 
+  /**
+   * Opens the conversation of a meeting without leaving the meetings section.
+   *
+   * @param conversation Conversation entity or conversation ID
+   */
+  readonly showMeetingConversation = async (conversation: Conversation | QualifiedId): Promise<void> => {
+    this.navigationCount += 1;
+    const navigation = this.navigationCount;
+    const conversationEntity = await this.findMeetingConversation(conversation);
+
+    if (navigation !== this.navigationCount) {
+      return;
+    }
+
+    if (conversationEntity === undefined) {
+      setHistoryParam('/meetings');
+      this.mainViewModel.list.openMeetingsList();
+      this.showConversationNotFoundErrorModal();
+      return;
+    }
+
+    this.openMeetingConversation(conversationEntity);
+  };
+
+  private async findMeetingConversation(conversation: Conversation | QualifiedId): Promise<Conversation | undefined> {
+    try {
+      const conversationEntity = await this.getConversationEntity(conversation);
+      return conversationEntity?.isMeeting() === true ? conversationEntity : undefined;
+    } catch (error: unknown) {
+      if (this.isConversationNotFoundError(error)) {
+        return undefined;
+      }
+      throw error;
+    }
+  }
+
+  private openMeetingConversation(conversationEntity: Conversation, messageEntity?: Message): void {
+    const isActiveConversation = this.conversationState.isActiveConversation(conversationEntity);
+    const isAlreadyOpen =
+      isActiveConversation && useAppState.getState().contentState === ContentState.MEETING_CONVERSATION;
+
+    useAppMainState.getState().responsiveView.setCurrentView(ViewType.MOBILE_CENTRAL_COLUMN);
+    if (isAlreadyOpen && messageEntity === undefined) {
+      return;
+    }
+
+    if (!isActiveConversation) {
+      this.closeRightSidebar();
+      this.prepareMeetingConversation(conversationEntity);
+    }
+
+    this.mainViewModel.list.openMeetingsSidebar();
+    this.showContent(ContentState.MEETING_CONVERSATION);
+    this.changeConversation(conversationEntity, messageEntity);
+    setHistoryParam(generateMeetingConversationUrl(conversationEntity.qualifiedId));
+  }
+
+  private prepareMeetingConversation(conversationEntity: Conversation): void {
+    this.fireAndForgetInvoker.fireAndForget(async () => {
+      if (isMLSCapableConversation(conversationEntity) && !conversationEntity.isSelfUserRemoved()) {
+        const result = await this.conversationRepository.safeEnsureConversationExists({
+          conversationId: conversationEntity.qualifiedId,
+          groupId: conversationEntity.groupId,
+        });
+        if (result.isErr) {
+          this.logger.warn('Failed to establish the MLS group of a meeting conversation', {error: result.error});
+        }
+      }
+      await this.conversationRepository.refreshMLSConversationVerificationState(conversationEntity);
+    });
+  }
+
   readonly switchContent = (newContentState: ContentState): void => {
     const {contentState} = useAppState.getState();
     const isStateChange = newContentState !== contentState;
 
     if (isStateChange) {
+      this.navigationCount += 1;
       this.showContent(this.checkContentAvailability(newContentState));
     }
   };

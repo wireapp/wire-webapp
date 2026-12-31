@@ -84,7 +84,7 @@ import {WebAppEvents} from '../../../../webAppEvents';
 import {ANIMATED_PAGE_TRANSITION_DURATION} from '../../../mainContent/mainContent';
 import {useApplicationContext} from '../../../rootProvider';
 import {useAppMainState, ViewType} from '../../../state';
-import {ContentState, ListState, useAppState} from '../../../useAppState';
+import {ContentState, ListState, useAppState, isMeetingsContentState} from '../../../useAppState';
 import {ListWrapper} from '../listWrapper';
 import {Preferences} from '../preferences';
 import {StartUI} from '../startUi/startUi';
@@ -421,7 +421,11 @@ export const Conversations: FunctionComponent<ConversationsProps> = ({
   }, [currentTab, currentTabConversations, setCurrentTab]);
 
   useEffect(() => {
-    if (!isNullOrUndefined(activeConversation) && !conversationState.isVisible(activeConversation)) {
+    if (
+      !isNullOrUndefined(activeConversation) &&
+      !activeConversation.isMeeting() &&
+      !conversationState.isVisible(activeConversation)
+    ) {
       // If the active conversation is not visible, switch to the recent view
       listViewModel.contentViewModel.loadPreviousContent();
     }
@@ -501,8 +505,15 @@ export const Conversations: FunctionComponent<ConversationsProps> = ({
     [setCurrentView, switchList, switchContent],
   );
 
+  const closeMeetingConversation = useCallback((): void => {
+    if (conversationState.activeConversation()?.isMeeting() === true) {
+      conversationState.activeConversation(undefined);
+    }
+  }, [conversationState]);
+
   const closeTemporaryGuestPreferences = useCallback(() => {
-    if (useAppState.getState().preferencesReturnContentState === ContentState.MEETINGS) {
+    const {preferencesReturnContentState} = useAppState.getState();
+    if (isMeetingsContentState(preferencesReturnContentState)) {
       listViewModel.openMeetingsList();
       return;
     }
@@ -524,6 +535,10 @@ export const Conversations: FunctionComponent<ConversationsProps> = ({
 
       if (nextTab === SidebarTabs.MEETINGS && !canViewMeetings) {
         return;
+      }
+
+      if (nextTab !== SidebarTabs.MEETINGS) {
+        closeMeetingConversation();
       }
 
       clearConversationFilter();
@@ -557,6 +572,7 @@ export const Conversations: FunctionComponent<ConversationsProps> = ({
       switchContent,
       canViewMeetings,
       clearConversationFilter,
+      closeMeetingConversation,
       setCurrentTab,
       listViewModel,
       fireAndForgetInvoker,
@@ -583,12 +599,13 @@ export const Conversations: FunctionComponent<ConversationsProps> = ({
 
   useEffect(() => {
     if (!canViewMeetings && currentTab === SidebarTabs.MEETINGS) {
+      closeMeetingConversation();
       setCurrentTab(SidebarTabs.RECENT);
       switchList(ListState.CONVERSATIONS);
       switchContent(ContentState.CONVERSATION);
       setHistoryParam('/');
     }
-  }, [currentTab, canViewMeetings, setCurrentTab, switchContent, switchList]);
+  }, [currentTab, canViewMeetings, closeMeetingConversation, setCurrentTab, switchContent, switchList]);
 
   const onClickPreferences = useCallback(
     (itemId: ContentState) => {

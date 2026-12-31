@@ -124,17 +124,27 @@ function ConversationDetailsOptionsContent({
   isParticipantBlocked,
 }: ConversationDetailsOptionsContentProps): ReactElement {
   const {fireAndForgetInvoker, translate} = useApplicationContext();
-  const {isMutable, receiptMode, is1to1, isRequest, isSelfUserRemoved, isChannel, isGroupOrChannel, cellsState} =
-    useKoSubscribableChildren(activeConversation, [
-      'isMutable',
-      'receiptMode',
-      'is1to1',
-      'isRequest',
-      'isSelfUserRemoved',
-      'isChannel',
-      'isGroupOrChannel',
-      'cellsState',
-    ]);
+  const {
+    isMutable,
+    receiptMode,
+    is1to1,
+    isRequest,
+    isSelfUserRemoved,
+    isChannel,
+    isGroupOrChannel,
+    isMeeting,
+    cellsState,
+  } = useKoSubscribableChildren(activeConversation, [
+    'isMutable',
+    'receiptMode',
+    'is1to1',
+    'isRequest',
+    'isSelfUserRemoved',
+    'isChannel',
+    'isGroupOrChannel',
+    'isMeeting',
+    'cellsState',
+  ]);
   const {isCellsEnabled, isSelfDeletingMessagesEnabled, isTeam} = useKoSubscribableChildren(teamState, [
     'isCellsEnabled',
     'isSelfDeletingMessagesEnabled',
@@ -179,7 +189,7 @@ function ConversationDetailsOptionsContent({
   const showOptionNotificationsGroup = isMutable && isGroupOrChannel;
   const showOptionTimedMessages = isActiveGroupParticipant && isSelfDeletingMessagesEnabled;
   const showOptionServices = isActiveGroupParticipant && isTeamConversation;
-  const showOptionNotifications1To1 = isMutable && !isGroupOrChannel;
+  const showOptionNotifications1To1 = isMutable && !isGroupOrChannel && !isMeeting;
   const showOptionReadReceipts = isTeamConversation && supportsReadReceipts(activeConversation);
   const showChannelOptions = isChannel && isChannelsEnabled;
 

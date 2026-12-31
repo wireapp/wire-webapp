@@ -162,7 +162,8 @@ export const MessagesList: FC<MessagesListParams> = ({
 
   const [messagesContainer, setMessagesContainer] = useState<HTMLDivElement | null>(null);
 
-  const shouldShowInvitePeople = isActiveParticipant && inTeam && (isGuestRoom || isGuestAndServicesRoom);
+  const shouldShowInvitePeople =
+    !conversation.isMeeting() && isActiveParticipant && inTeam && (isGuestRoom || isGuestAndServicesRoom);
 
   const loadConversation = async (conversation: Conversation, message?: MessageEntity): Promise<MessageEntity[]> => {
     await conversationRepository.updateParticipatingUserEntities(conversation, false, true);

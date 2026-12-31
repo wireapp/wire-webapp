@@ -35,6 +35,15 @@ export const meetingCallingViewStyles = (hasNotifications: boolean): CSSObject =
   };
 };
 
+export const dockedMeetingCallingViewStyles: CSSObject = {
+  boxSizing: 'border-box',
+  width: '320px',
+  padding: '16px',
+  '@media (max-width: 640px)': {
+    width: '100%',
+  },
+};
+
 export const meetingsContentWrapperStyles: CSSObject = {
   display: 'flex',
   flexDirection: 'column',

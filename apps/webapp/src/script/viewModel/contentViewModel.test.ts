@@ -25,9 +25,13 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import ko from 'knockout';
 import {container} from 'tsyringe';
 
+import {CONVERSATION_TYPE, GROUP_CONVERSATION_TYPE} from '../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../apiClient/team/feature/featureList.types';
 
+import {PrimaryModal} from '../components/modals/primaryModal';
+import {ConversationError} from '../error/conversationError';
 import type {ConversationRepository} from '../repositories/conversation/conversationRepository';
+import {ConversationState} from '../repositories/conversation/conversationState';
 import type {MessageRepository} from '../repositories/conversation/messageRepository';
 import {Conversation} from '../repositories/entity/conversation';
 import {UserState} from '../repositories/user/userState';
@@ -46,15 +50,24 @@ const buildConversation = (): Conversation => {
   });
 };
 
-const buildContentViewModel = (): ContentViewModel => {
+const buildMeetingConversation = (): Conversation => {
+  const conversation = buildConversation();
+  conversation.type(CONVERSATION_TYPE.REGULAR);
+  conversation.groupConversationType(GROUP_CONVERSATION_TYPE.MEETING);
+  return conversation;
+};
+
+const buildContentViewModel = (
+  getConversationById: () => Promise<Conversation> = vi.fn().mockResolvedValue(buildConversation()),
+): ContentViewModel => {
   const conversationRepository = {
-    getConversationById: vi.fn().mockResolvedValue(buildConversation()),
+    getConversationById,
     init1to1Conversation: vi.fn(),
     refreshMLSConversationVerificationState: vi.fn().mockResolvedValue(undefined),
   } as unknown as ConversationRepository;
 
   const mainViewModel = {
-    list: {openConversations: vi.fn()},
+    list: {openConversations: vi.fn(), openMeetingsList: vi.fn(), openMeetingsSidebar: vi.fn()},
   } as unknown as MainViewModel;
 
   const repositories = {
@@ -97,6 +110,102 @@ describe('ContentViewModel', () => {
 
     expect(useAppState.getState().contentState).toBe(ContentState.CONVERSATION);
     expect(useSidebarStore.getState().currentTab).toBe(SidebarTabs.ARCHIVES);
+  });
+
+  describe('meeting conversations', () => {
+    beforeEach(() => {
+      useAppState.getState().setContentState(ContentState.MEETINGS);
+      vi.spyOn(PrimaryModal, 'show').mockReturnValue(undefined);
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    it('opens the conversation of a meeting inside the meetings section', async () => {
+      const conversation = buildMeetingConversation();
+      const contentViewModel = buildContentViewModel(async () => {
+        return conversation;
+      });
+
+      await contentViewModel.showMeetingConversation(conversation.qualifiedId);
+
+      expect(useAppState.getState().contentState).toBe(ContentState.MEETING_CONVERSATION);
+      expect(container.resolve(ConversationState).activeConversation()).toBe(conversation);
+      expect(contentViewModel.mainViewModel.list.openMeetingsSidebar).toHaveBeenCalled();
+      expect(contentViewModel.mainViewModel.list.openConversations).not.toHaveBeenCalled();
+      expect(window.location.hash).toBe('#/meetings/conversation/conversation-id/example.com');
+    });
+
+    it('ignores a meeting that finishes loading after another navigation', async () => {
+      const lateConversation = Promise.withResolvers<Conversation>();
+      const contentViewModel = buildContentViewModel(() => {
+        return lateConversation.promise;
+      });
+      const currentConversation = buildMeetingConversation();
+
+      const lateNavigation = contentViewModel.showMeetingConversation({id: 'late', domain: 'example.com'});
+      await contentViewModel.showMeetingConversation(currentConversation);
+      lateConversation.resolve(buildMeetingConversation());
+      await lateNavigation;
+
+      expect(container.resolve(ConversationState).activeConversation()).toBe(currentConversation);
+    });
+
+    it('does not return to the meeting list when a meeting is not found after leaving', async () => {
+      const lateConversation = Promise.withResolvers<Conversation>();
+      const contentViewModel = buildContentViewModel(() => {
+        return lateConversation.promise;
+      });
+
+      const lateNavigation = contentViewModel.showMeetingConversation({id: 'late', domain: 'example.com'});
+      contentViewModel.switchContent(ContentState.PREFERENCES_ABOUT);
+      lateConversation.reject(
+        new ConversationError(
+          ConversationError.TYPE.CONVERSATION_NOT_FOUND,
+          ConversationError.MESSAGE.CONVERSATION_NOT_FOUND,
+        ),
+      );
+      await lateNavigation;
+
+      expect(contentViewModel.mainViewModel.list.openMeetingsList).not.toHaveBeenCalled();
+      expect(PrimaryModal.show).not.toHaveBeenCalled();
+    });
+
+    it('keeps the meetings section when a meeting is opened as a regular conversation', async () => {
+      const contentViewModel = buildContentViewModel();
+
+      await contentViewModel.showConversation(buildMeetingConversation());
+
+      expect(useAppState.getState().contentState).toBe(ContentState.MEETING_CONVERSATION);
+      expect(contentViewModel.mainViewModel.list.openConversations).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [
+        'missing',
+        async (): Promise<Conversation> => {
+          throw new ConversationError(
+            ConversationError.TYPE.CONVERSATION_NOT_FOUND,
+            ConversationError.MESSAGE.CONVERSATION_NOT_FOUND,
+          );
+        },
+      ],
+      [
+        'not a meeting',
+        async (): Promise<Conversation> => {
+          return buildConversation();
+        },
+      ],
+    ])('returns to the meeting list when the conversation is %s', async (_reason, getConversationById) => {
+      const contentViewModel = buildContentViewModel(getConversationById);
+
+      await contentViewModel.showMeetingConversation({id: 'conversation-id', domain: 'example.com'});
+
+      expect(contentViewModel.mainViewModel.list.openMeetingsList).toHaveBeenCalled();
+      expect(PrimaryModal.show).toHaveBeenCalled();
+      expect(useAppState.getState().contentState).not.toBe(ContentState.MEETING_CONVERSATION);
+    });
   });
 
   describe('connectRequests subscription', () => {

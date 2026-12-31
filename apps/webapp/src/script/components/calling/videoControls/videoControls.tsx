@@ -78,6 +78,7 @@ import {handleKeyDown, isEscapeKey, KEY} from '../../../util/keyboardUtil';
 import {CallViewTab} from '../../../viewModel/callingViewModel';
 import {WebAppEvents} from '../../../webAppEvents';
 import * as Icon from '../../icon';
+import {MeetingChatButton} from '../meetingChatButton/meetingChatButton';
 
 type BackgroundOptionValue = 'none' | 'blur-high' | 'blur-low' | 'virtual' | 'settings';
 
@@ -223,7 +224,7 @@ export const VideoControls: FunctionComponent<VideoControlsProps> = ({
 
   const isSelfHandRaised = !isNullOrUndefined(selfHandRaisedAt) && selfHandRaisedAt !== 0 && !isNan(selfHandRaisedAt);
 
-  const {is1to1: is1to1Conversation} = useKoSubscribableChildren(conversation, ['is1to1']);
+  const {is1to1: is1to1Conversation, isMeeting} = useKoSubscribableChildren(conversation, ['is1to1', 'isMeeting']);
 
   const selectedBackgroundEffect =
     useBackgroundEffectsStore(state => {
@@ -913,6 +914,21 @@ export const VideoControls: FunctionComponent<VideoControlsProps> = ({
                 )}
               </div>
             )}
+          </li>
+        )}
+
+        {isMeeting && (
+          <li className="video-controls__item">
+            <MeetingChatButton
+              className="video-controls__button"
+              css={videoControlInActiveStyles}
+              conversation={conversation}
+              onOpen={() => {
+                if (viewMode === CallingViewMode.FULL_SCREEN) {
+                  minimize();
+                }
+              }}
+            />
           </li>
         )}
 

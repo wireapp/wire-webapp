@@ -53,7 +53,7 @@ const getConversationActions = ({
   translate,
   fireAndForgetInvoker,
 }: GetConversationActionsParams): MenuItem[] => {
-  if (isNullOrUndefined(conversationEntity)) {
+  if (isNullOrUndefined(conversationEntity) || conversationEntity.isMeeting()) {
     return [];
   }
 

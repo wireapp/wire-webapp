@@ -148,6 +148,9 @@ export class ListViewModel {
 
   private readonly _initSubscriptions = (): void => {
     amplify.subscribe(WebAppEvents.CONVERSATION.SHOW, (conversation?: Conversation) => {
+      if (conversation?.isMeeting() === true) {
+        return;
+      }
       this.openConversations(conversation?.archivedState());
     });
     amplify.subscribe(WebAppEvents.PREFERENCES.MANAGE_ACCOUNT, this.openPreferencesAccount);
@@ -329,13 +332,18 @@ export class ListViewModel {
       return;
     }
 
+    useAppMainState.getState().rightSidebar.close();
     setHistoryParam('/meetings');
+    this.openMeetingsSidebar();
+    this.contentViewModel.switchContent(ContentState.MEETINGS);
+  };
+
+  readonly openMeetingsSidebar = (): void => {
     if (this.selfUser().isTemporaryGuest()) {
       this.switchList(ListState.TEMPORARY_GUEST, false);
-    } else {
-      this.switchListAndSetTab(ListState.MEETINGS, SidebarTabs.MEETINGS);
+      return;
     }
-    this.contentViewModel.switchContent(ContentState.MEETINGS);
+    this.switchListAndSetTab(ListState.MEETINGS, SidebarTabs.MEETINGS);
   };
 
   readonly switchList = (newListState: ListState, loadPreviousContent = true): void => {
@@ -563,7 +571,7 @@ export class ListViewModel {
   };
 
   readonly clickToArchive = (conversationEntity = this.conversationState.activeConversation()): void => {
-    if (this.isActivatedAccount() && conversationEntity !== undefined) {
+    if (this.isActivatedAccount() && conversationEntity !== undefined && !conversationEntity.isMeeting()) {
       this.fireAndForgetInvoker.fireAndForget(async () => {
         await this.actionsViewModel.archiveConversation(conversationEntity);
       });
@@ -602,7 +610,7 @@ export class ListViewModel {
   };
 
   readonly clickToClear = (conversationEntity = this.conversationState.activeConversation()): void => {
-    if (conversationEntity !== undefined) {
+    if (conversationEntity !== undefined && !conversationEntity.isMeeting()) {
       this.actionsViewModel.clearConversation(conversationEntity);
     }
   };

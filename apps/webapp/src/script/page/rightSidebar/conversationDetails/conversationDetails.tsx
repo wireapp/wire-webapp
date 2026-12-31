@@ -157,6 +157,7 @@ const ConversationDetails = forwardRef<HTMLDivElement, ConversationDetailsProps>
       participating_user_ets: participatingUserEts,
       firstUserEntity: firstParticipant,
       isGroupOrChannel,
+      isMeeting,
       cellsState,
     } = useKoSubscribableChildren(activeConversation, [
       'isMutable',
@@ -175,6 +176,7 @@ const ConversationDetails = forwardRef<HTMLDivElement, ConversationDetailsProps>
       'participating_user_ets',
       'firstUserEntity',
       'isGroupOrChannel',
+      'isMeeting',
       'cellsState',
     ]);
 
@@ -228,7 +230,7 @@ const ConversationDetails = forwardRef<HTMLDivElement, ConversationDetailsProps>
     const showActionMute = isMutable && !isTeam;
     const isVerified = verificationState === ConversationVerificationState.VERIFIED;
 
-    const canRenameGroup = roleRepository.canRenameGroup(activeConversation);
+    const canRenameGroup = !isMeeting && roleRepository.canRenameGroup(activeConversation);
 
     const userParticipants = useMemo(() => {
       const filteredUsers: User[] = participatingUserEts.flatMap(user => {
@@ -382,7 +384,7 @@ const ConversationDetails = forwardRef<HTMLDivElement, ConversationDetailsProps>
           {!isSingleUserMode && (
             <>
               <ConversationDetailsHeader
-                isActiveGroupParticipant={isActiveGroupParticipant}
+                isActiveGroupParticipant={isActiveGroupParticipant || (isMeeting && !isSelfUserRemoved)}
                 canRenameGroup={canRenameGroup}
                 updateConversationName={updateConversationName}
                 userParticipants={userParticipants}
@@ -416,19 +418,20 @@ const ConversationDetails = forwardRef<HTMLDivElement, ConversationDetailsProps>
                 </div>
               )}
 
-              {isGroupOrChannel && (isNonEmptyArray(userParticipants) || isNonEmptyArray(serviceParticipants)) && (
-                <ConversationDetailsParticipants
-                  activeConversation={activeConversation}
-                  allUsersCount={allUsersCount}
-                  conversationRepository={conversationRepository}
-                  selfUser={selfUser}
-                  serviceParticipants={serviceParticipants}
-                  showAllParticipants={showAllParticipants}
-                  showService={showService}
-                  showUser={showUser}
-                  userParticipants={userParticipants}
-                />
-              )}
+              {(isGroupOrChannel || isMeeting) &&
+                (isNonEmptyArray(userParticipants) || isNonEmptyArray(serviceParticipants)) && (
+                  <ConversationDetailsParticipants
+                    activeConversation={activeConversation}
+                    allUsersCount={allUsersCount}
+                    conversationRepository={conversationRepository}
+                    selfUser={selfUser}
+                    serviceParticipants={serviceParticipants}
+                    showAllParticipants={showAllParticipants}
+                    showService={showService}
+                    showUser={showUser}
+                    userParticipants={userParticipants}
+                  />
+                )}
             </>
           )}
 

@@ -38,6 +38,7 @@ import {Conversation} from '../../components/conversation/conversation';
 import {HistoryExport} from '../../components/historyExport/historyExport';
 import {HistoryImport} from '../../components/historyImport/historyImport';
 import * as Icon from '../../components/icon';
+import {MeetingConversationLayout} from '../../components/meeting/meetingConversationLayout/meetingConversationLayout';
 import {Meetings} from '../../components/meeting/meetings';
 import {useLegalHoldModalState} from '../../components/modals/legalHoldModal/legalHoldModal.state';
 import {ClientState} from '../../repositories/client/clientState';
@@ -163,6 +164,7 @@ const MainContent: FunctionComponent<MainContentProps> = ({
   const statesTitle: Partial<Record<ContentState, string>> = {
     [ContentState.CONNECTION_REQUESTS]: translate('accessibility.headings.connectionRequests'),
     [ContentState.CONVERSATION]: translate('accessibility.headings.conversation'),
+    [ContentState.MEETING_CONVERSATION]: translate('accessibility.headings.conversation'),
     [ContentState.HISTORY_EXPORT]: translate('accessibility.headings.historyExport'),
     [ContentState.HISTORY_IMPORT]: translate('accessibility.headings.historyImport'),
     [ContentState.COLLECTION]: translate('accessibility.headings.collection'),
@@ -182,6 +184,26 @@ const MainContent: FunctionComponent<MainContentProps> = ({
     setUploadedFile(file);
   };
 
+  const collection = isNullOrUndefined(activeConversation) ? undefined : (
+    <Collection
+      conversation={activeConversation}
+      conversationRepository={repositories.conversation}
+      assetRepository={repositories.asset}
+      messageRepository={repositories.message}
+      selfUser={selfUser}
+    />
+  );
+
+  const conversationContent = (
+    <Conversation
+      teamState={teamState}
+      selfUser={selfUser}
+      isRightSidebarOpen={isRightSidebarOpen}
+      openRightSidebar={openRightSidebar}
+      reloadApp={reloadApp}
+    />
+  );
+
   return (
     <section id="center-column" className="center-column">
       <h1 className="visually-hidden">{title}</h1>
@@ -190,16 +212,10 @@ const MainContent: FunctionComponent<MainContentProps> = ({
         <Animated key={contentState}>
           <>
             {contentState === ContentState.COLLECTION &&
-              (isNullOrUndefined(activeConversation) ? (
-                activeConversation
+              (activeConversation?.isMeeting() === true ? (
+                <MeetingConversationLayout>{collection}</MeetingConversationLayout>
               ) : (
-                <Collection
-                  conversation={activeConversation}
-                  conversationRepository={repositories.conversation}
-                  assetRepository={repositories.asset}
-                  messageRepository={repositories.message}
-                  selfUser={selfUser}
-                />
+                collection
               ))}
 
             {contentState === ContentState.PREFERENCES_ABOUT && (
@@ -304,15 +320,7 @@ const MainContent: FunctionComponent<MainContentProps> = ({
               <ConnectRequests teamState={teamState} userState={userState} />
             )}
 
-            {contentState === ContentState.CONVERSATION && (
-              <Conversation
-                teamState={teamState}
-                selfUser={selfUser}
-                isRightSidebarOpen={isRightSidebarOpen}
-                openRightSidebar={openRightSidebar}
-                reloadApp={reloadApp}
-              />
-            )}
+            {contentState === ContentState.CONVERSATION && conversationContent}
 
             {contentState === ContentState.HISTORY_EXPORT && (
               <HistoryExport user={selfUser} switchContent={switchContent} />
@@ -339,6 +347,12 @@ const MainContent: FunctionComponent<MainContentProps> = ({
             )}
 
             {contentState === ContentState.MEETINGS && canViewMeetings && <Meetings />}
+
+            {contentState === ContentState.MEETING_CONVERSATION && canViewMeetings && (
+              <MeetingConversationLayout contentShowsCallsOnSmallScreens>
+                {conversationContent}
+              </MeetingConversationLayout>
+            )}
           </>
         </Animated>
       </SwitchTransition>

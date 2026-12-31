@@ -34,3 +34,12 @@ export const generateConversationUrl = ({id, domain, filePath}: QualifiedId & {f
 
   return baseUrl;
 };
+
+export const generateMeetingConversationUrl = ({id, domain}: QualifiedId): string => {
+  const baseUrl = `/meetings/conversation/${id}`;
+  return isNonEmptyString(domain) ? `${baseUrl}/${domain}` : baseUrl;
+};
+
+export const isDomainRouteParameter = (domain: string): boolean => {
+  return domain === '' || /^[\w-]+(?:\.[\w-]+)*(?::\d+)?$/.test(domain);
+};

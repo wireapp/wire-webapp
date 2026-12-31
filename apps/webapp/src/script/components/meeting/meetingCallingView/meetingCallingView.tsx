@@ -21,7 +21,7 @@ import type {FunctionComponent} from 'react';
 
 import {container} from 'tsyringe';
 
-import {meetingCallingViewStyles} from './meetingCallingView.styles';
+import {dockedMeetingCallingViewStyles, meetingCallingViewStyles} from './meetingCallingView.styles';
 
 import {useApplicationContext, useMainViewModel} from '../../../page/rootProvider';
 import {CallState} from '../../../repositories/calling/callState';
@@ -30,7 +30,13 @@ import {useKoSubscribableChildren} from '../../../util/componentUtil';
 import {CallingCell} from '../../calling/callingCell/callingCell';
 import {useMeetingNotificationStore} from '../meetingNotificationStore/meetingNotificationStore';
 
-export const MeetingCallingView: FunctionComponent = () => {
+type MeetingCallingViewProps = {
+  readonly isDocked?: boolean;
+};
+
+export const MeetingCallingView: FunctionComponent<MeetingCallingViewProps> = ({
+  isDocked = false,
+}: MeetingCallingViewProps) => {
   const {mainViewModel} = useApplicationContext();
   const {calling: callingViewModel} = useMainViewModel();
   const {properties: propertiesRepository} = mainViewModel.content.repositories;
@@ -48,7 +54,10 @@ export const MeetingCallingView: FunctionComponent = () => {
   }
 
   return (
-    <div css={meetingCallingViewStyles(hasMeetingNotifications)} data-uie-name="meeting-calling-view">
+    <div
+      css={isDocked ? dockedMeetingCallingViewStyles : meetingCallingViewStyles(hasMeetingNotifications)}
+      data-uie-name="meeting-calling-view"
+    >
       {activeCalls.map(call => {
         return (
           <CallingCell

@@ -40,6 +40,7 @@ import {
 
 import '../../../../test/runnerFixtures/fullscreenVideoCall.mocks';
 import '../../../../test/runnerFixtures/titleBar.mocks';
+import {CONVERSATION_TYPE, GROUP_CONVERSATION_TYPE} from '../../apiClient/conversation/conversation';
 import {QualifiedId} from '../../apiClient/user/qualifiedId';
 import {amplify} from 'amplify';
 import ko from 'knockout';
@@ -221,6 +222,23 @@ describe('TitleBar', () => {
     );
     expect(amplify.subscribe).toHaveBeenCalledWith(WebAppEvents.SHORTCUT.PEOPLE, expect.anything());
     expect(amplify.subscribe).toHaveBeenCalledWith(WebAppEvents.SHORTCUT.ADD_PEOPLE, expect.anything());
+  });
+
+  it('returns to the meeting list from the chat of a meeting', () => {
+    const conversation = new Conversation('', '', CONVERSATION_PROTOCOL.MLS, translateForTest);
+    conversation.type(CONVERSATION_TYPE.REGULAR);
+    conversation.groupConversationType(GROUP_CONVERSATION_TYPE.MEETING);
+    const {getByTestId} = render(
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: <TitleBar {...getDefaultProps(callingRepository, conversation)} />,
+        })}
+      </ThemeProvider>,
+    );
+
+    fireEvent.click(getByTestId('do-close-meeting-chat'));
+
+    expect(window.location.hash).toBe('#/meetings');
   });
 
   it("doesn't show conversation search button for user with activated account", async () => {

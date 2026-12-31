@@ -17,7 +17,7 @@
  *
  */
 
-import {generateConversationUrl} from './routeGenerator';
+import {generateConversationUrl, generateMeetingConversationUrl, isDomainRouteParameter} from './routeGenerator';
 import {describe, expect, it} from 'vitest';
 
 describe('generateConversationUrl', () => {
@@ -60,5 +60,24 @@ describe('generateConversationUrl', () => {
     expect(url).toContain('/conversation');
     expect(url).toContain(domain);
     expect(url).toContain(filePath);
+  });
+});
+
+describe('generateMeetingConversationUrl', () => {
+  it.each([
+    ['example.com', '/meetings/conversation/conversation-id/example.com'],
+    ['', '/meetings/conversation/conversation-id'],
+  ])('generates the meeting chat URL for domain "%s"', (domain, expectedUrl) => {
+    expect(generateMeetingConversationUrl({id: 'conversation-id', domain})).toBe(expectedUrl);
+  });
+});
+
+describe('isDomainRouteParameter', () => {
+  it.each(['', 'example.com', 'b.example.com', 'localhost:8080'])('accepts "%s"', domain => {
+    expect(isDomainRouteParameter(domain)).toBe(true);
+  });
+
+  it.each(['..', '../self', 'example.com/x', 'example.com?x=1', '.example.com'])('rejects "%s"', domain => {
+    expect(isDomainRouteParameter(domain)).toBe(false);
   });
 });

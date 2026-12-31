@@ -374,13 +374,13 @@ export class Conversation {
       const hasGuestUser = this.participating_user_ets().some(userEntity => {
         return userEntity.isDirectGuest();
       });
-      return hasGuestUser && this.isGroupOrChannel();
+      return hasGuestUser && (this.isGroupOrChannel() || this.isMeeting());
     });
     this.hasGuest = ko.pureComputed(() => {
       const hasGuestUser = this.participating_user_ets().some(userEntity => {
         return userEntity.isGuest();
       });
-      return hasGuestUser && this.isGroupOrChannel();
+      return hasGuestUser && (this.isGroupOrChannel() || this.isMeeting());
     });
     this.hasService = ko.pureComputed(() => {
       return this.participating_user_ets().some(userEntity => {

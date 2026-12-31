@@ -37,7 +37,7 @@ import {observable} from 'knockout';
 
 import {createDeterministicClock} from '@enormora/clock/deterministic-clock';
 
-import {CONVERSATION_TYPE} from '../../../../apiClient/conversation/conversation';
+import {CONVERSATION_TYPE, GROUP_CONVERSATION_TYPE} from '../../../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../../../../apiClient/team/feature/featureList.types';
 import {amplify} from 'amplify';
 import {WebAppEvents} from '../../../../webAppEvents';
@@ -249,6 +249,74 @@ describe('Conversations', () => {
       vi.useRealTimers();
       navigate.mockRestore();
     }
+  });
+
+  it.each([
+    ['keeps the open chat of a meeting', GROUP_CONVERSATION_TYPE.MEETING, 0],
+    ['leaves an archived group', GROUP_CONVERSATION_TYPE.GROUP_CONVERSATION, 1],
+  ])('%s when it is not part of the conversation list', (_description, groupConversationType, expectedCalls) => {
+    const conversation = new Conversation('hidden', 'domain', CONVERSATION_PROTOCOL.MLS, translateForTest);
+    conversation.type(CONVERSATION_TYPE.REGULAR);
+    conversation.groupConversationType(groupConversationType);
+    conversation.archivedState(true);
+    const conversationState = new ConversationState();
+    conversationState.conversations([conversation]);
+    conversationState.activeConversation(conversation);
+    const callState = {activeCalls: observable([]), joinableCalls: observable([])} as unknown as CallState;
+    const loadPreviousContent = vi.fn();
+    const listViewModel = {
+      ...defaultParams.listViewModel,
+      contentViewModel: {loadPreviousContent, switchContent: vi.fn()},
+    } as unknown as ConversationsProps['listViewModel'];
+
+    render(
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: (
+            <Conversations
+              {...defaultParams}
+              listViewModel={listViewModel}
+              callState={callState}
+              conversationState={conversationState}
+              searchRepository={searchRepository}
+              conversationRepository={conversationRepository}
+            />
+          ),
+        })}
+      </ThemeProvider>,
+    );
+
+    expect(loadPreviousContent).toHaveBeenCalledTimes(expectedCalls);
+  });
+
+  it.each(['go-people', 'go-recent-view'])('closes the chat of a meeting when leaving through %s', async tab => {
+    const conversation = new Conversation('meeting', 'domain', CONVERSATION_PROTOCOL.MLS, translateForTest);
+    conversation.type(CONVERSATION_TYPE.REGULAR);
+    conversation.groupConversationType(GROUP_CONVERSATION_TYPE.MEETING);
+    const conversationState = new ConversationState();
+    conversationState.conversations([conversation]);
+    conversationState.activeConversation(conversation);
+    useAppState.setState({listState: ListState.MEETINGS, contentState: ContentState.MEETING_CONVERSATION});
+    const callState = {activeCalls: observable([]), joinableCalls: observable([])} as unknown as CallState;
+
+    const {container} = render(
+      <ThemeProvider>
+        {defaultTranslateRootProviderWrapper({
+          children: (
+            <Conversations
+              {...defaultParams}
+              callState={callState}
+              conversationState={conversationState}
+              searchRepository={searchRepository}
+              conversationRepository={conversationRepository}
+            />
+          ),
+        })}
+      </ThemeProvider>,
+    );
+    await userEvent.click(requireValueForTest(container.querySelector(`[data-uie-name="${tab}"]`) ?? undefined));
+
+    expect(conversationState.activeConversation()).toBeUndefined();
   });
 
   it('keeps search focus when the query changes to another value with the same result', async () => {

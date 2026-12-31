@@ -147,6 +147,7 @@ import {SystemMessageType} from '../../message/systemMessageType';
 import {ensureMLSGroupIsEstablished} from '../../mls/mlsConversations';
 import {replaceBrowserLocation} from '../../navigation/browserLocation';
 import {meetingJoinPath} from '../../navigation/meetingJoin';
+import {navigate} from '../../router/router';
 import {Core} from '../../service/coreSingleton';
 import {ServerTimeHandler} from '../../time/serverTimeHandler';
 import {getNextItem} from '../../util/arrayUtil';
@@ -1527,8 +1528,12 @@ export class ConversationRepository {
     );
 
     if (this.conversationState.isActiveConversation(conversationEntity)) {
-      const nextConversation = this.getNextConversation(conversationEntity);
-      amplify.publish(WebAppEvents.CONVERSATION.SHOW, nextConversation, {});
+      if (conversationEntity.isMeeting()) {
+        navigate('/meetings');
+      } else {
+        const nextConversation = this.getNextConversation(conversationEntity);
+        amplify.publish(WebAppEvents.CONVERSATION.SHOW, nextConversation, {});
+      }
     }
     if (!skipNotification) {
       const deletionMessage = new DeleteConversationMessage(conversationEntity, this.translate);
@@ -5324,9 +5329,10 @@ export class ConversationRepository {
             throw new Error('Self user is not available');
           }
 
-          const userIds = conversationEntity.isGroupOrChannel()
-            ? [selfUser.qualifiedId, {domain: messageEntity.fromDomain ?? '', id: messageEntity.from}]
-            : undefined;
+          const userIds =
+            conversationEntity.isGroupOrChannel() || conversationEntity.isMeeting()
+              ? [selfUser.qualifiedId, {domain: messageEntity.fromDomain ?? '', id: messageEntity.from}]
+              : undefined;
           return this.messageRepository.deleteMessageForEveryone(conversationEntity, messageEntity, {
             optimisticRemoval: true,
             targetedUsers: userIds,

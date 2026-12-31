@@ -24,7 +24,7 @@ import {isNullOrUndefined} from '@sindresorhus/is';
 import {getMeetingActionEntries} from './getMeetingActionEntries';
 import {iconContainerStyle, iconStyles} from './meetingAction.styles';
 
-import {useApplicationContext} from '../../../../../../page/rootProvider';
+import {useApplicationContext, useMainViewModel} from '../../../../../../page/rootProvider';
 import type {User} from '../../../../../../repositories/entity/user/user';
 import {showContextMenu} from '../../../../../../ui/contextMenu';
 import {MoreIcon} from '../../../../../../uiKit/dataDisplay/icon/moreIcon';
@@ -55,6 +55,7 @@ export const MeetingAction: FunctionComponent<MeetingActionProps> = ({
 }: MeetingActionProps) => {
   const {translate, clock, fireAndForgetInvoker} = useApplicationContext();
   const isMeetingsPremiumEnabled = useMeetingsPremiumFeatureFlag();
+  const {content: contentViewModel} = useMainViewModel();
   const {editMeeting} = useEditMeeting();
   const {openDeleteMeetingModal} = useDeleteMeeting();
 
@@ -93,6 +94,11 @@ export const MeetingAction: FunctionComponent<MeetingActionProps> = ({
               translate,
             });
           }
+        },
+        onOpenChat: () => {
+          fireAndForgetInvoker.fireAndForget(() => {
+            return contentViewModel.showMeetingConversation(meetingInstance.meetingSeries.qualified_conversation);
+          });
         },
         onRotateMeetingLink: () => {
           if (canRotateMeetingLink(meetingInstance, selfUser, clock.currentUnixEpochMilliseconds)) {

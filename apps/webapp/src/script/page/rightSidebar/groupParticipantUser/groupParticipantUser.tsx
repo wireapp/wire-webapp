@@ -78,7 +78,11 @@ const GroupParticipantUser: FC<GroupParticipantUserProps> = ({
   isFederated = false,
 }) => {
   const {fireAndForgetInvoker, translate} = useApplicationContext();
-  const {isGroupOrChannel, roles} = useKoSubscribableChildren(activeConversation, ['isGroupOrChannel', 'roles']);
+  const {isGroupOrChannel, isMeeting, roles} = useKoSubscribableChildren(activeConversation, [
+    'isGroupOrChannel',
+    'isMeeting',
+    'roles',
+  ]);
   const {isTemporaryGuest, isAvailable} = useKoSubscribableChildren(currentUser, ['isTemporaryGuest', 'isAvailable']);
   const {classifiedDomains, team, isTeam} = useKoSubscribableChildren(teamState, [
     'classifiedDomains',
@@ -88,7 +92,10 @@ const GroupParticipantUser: FC<GroupParticipantUserProps> = ({
   const {isActivatedAccount} = useKoSubscribableChildren(selfUser, ['isActivatedAccount']);
 
   const canChangeRole =
-    conversationRoleRepository.canChangeParticipantRoles(activeConversation) && !currentUser.isMe && !isTemporaryGuest;
+    !isMeeting &&
+    conversationRoleRepository.canChangeParticipantRoles(activeConversation) &&
+    !currentUser.isMe &&
+    !isTemporaryGuest;
 
   const isAdmin = isGroupOrChannel && conversationRoleRepository.isUserGroupAdmin(activeConversation, currentUser);
 
