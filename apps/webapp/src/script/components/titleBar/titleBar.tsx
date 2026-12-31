@@ -38,6 +38,7 @@ import {ConversationFilter} from '../../repositories/conversation/conversationFi
 import {Conversation} from '../../repositories/entity/conversation';
 import {User} from '../../repositories/entity/user/user';
 import {TeamState} from '../../repositories/team/teamState';
+import {createNavigate} from '../../router/routerBindings';
 import {CallIcon} from '../../uiKit/dataDisplay/icon/callIcon';
 import {ariaDisabledStyle} from '../../uiKit/inputs/ariaDisabled.styles';
 import {IconButton, IconButtonVariant} from '../../uiKit/inputs/iconButton/iconButton';
@@ -92,6 +93,7 @@ export const TitleBar: FunctionComponent<TitleBarProps> = ({
     isRequest,
     isActiveParticipant,
     isGroupOrChannel,
+    isMeeting,
     hasExternal,
     hasDirectGuest,
     hasService,
@@ -105,6 +107,7 @@ export const TitleBar: FunctionComponent<TitleBarProps> = ({
     'isRequest',
     'isActiveParticipant',
     'isGroupOrChannel',
+    'isMeeting',
     'hasExternal',
     'hasDirectGuest',
     'hasService',
@@ -203,7 +206,7 @@ export const TitleBar: FunctionComponent<TitleBarProps> = ({
   );
 
   const showAddParticipant = useCallback(() => {
-    if (is1to1) {
+    if (is1to1 || isMeeting) {
       return;
     }
 
@@ -216,7 +219,7 @@ export const TitleBar: FunctionComponent<TitleBarProps> = ({
     } else {
       amplify.publish(WebAppEvents.CONVERSATION.CREATE_GROUP, 'conversation_details', firstUserEntity);
     }
-  }, [firstUserEntity, isActiveParticipant, isGroupOrChannel, showDetails, is1to1]);
+  }, [firstUserEntity, isActiveParticipant, isGroupOrChannel, isMeeting, showDetails, is1to1]);
 
   useEffect(() => {
     // TODO remove the titlebar for now to ensure that buttons are clickable in macOS wrappers
@@ -292,7 +295,19 @@ export const TitleBar: FunctionComponent<TitleBarProps> = ({
       })}
     >
       <li className="conversation-title-bar-library">
-        {smBreakpoint && (
+        {isMeeting && (
+          <IconButton
+            variant={IconButtonVariant.SECONDARY}
+            className="conversation-title-bar-icon icon-back"
+            css={{marginBottom: 0}}
+            onClick={createNavigate('/meetings')}
+            title={translate('meetings.chat.back')}
+            aria-label={translate('meetings.chat.back')}
+            data-uie-name="do-close-meeting-chat"
+          />
+        )}
+
+        {smBreakpoint && !isMeeting && (
           <IconButton
             variant={IconButtonVariant.SECONDARY}
             className="conversation-title-bar-icon icon-back"

@@ -205,6 +205,15 @@ describe('ListViewModel', () => {
     expect(useSidebarStore.getState().currentTab).toBe(SidebarTabs.MEETINGS);
   });
 
+  it('returns to the meeting list from a meeting conversation', () => {
+    const {listViewModel} = createListViewModel();
+    useAppState.setState({listState: ListState.MEETINGS, contentState: ContentState.MEETING_CONVERSATION});
+
+    listViewModel.openMeetingsList();
+
+    expect(useAppState.getState().contentState).toBe(ContentState.MEETINGS);
+  });
+
   it('does not repeat navigation when opening the active meetings list', () => {
     const {listViewModel} = createListViewModel();
     const setHistoryParam = vi.spyOn(Router, 'setHistoryParam');

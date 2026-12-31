@@ -177,7 +177,8 @@ export const VirtualizedMessagesList: FunctionComponent<Props> = ({
     }),
   );
 
-  const shouldShowInvitePeople = isActiveParticipant && inTeam && (isGuestRoom || isGuestAndServicesRoom);
+  const shouldShowInvitePeople =
+    !conversation.isMeeting() && isActiveParticipant && inTeam && (isGuestRoom || isGuestAndServicesRoom);
 
   const getItemKey = useCallback(
     (index: number) => {

@@ -32,6 +32,7 @@ import type {ContextMenuEntry} from '../../../../../../ui/contextMenu';
 import {CallIcon} from '../../../../../../uiKit/dataDisplay/icon/callIcon';
 import {EditIcon} from '../../../../../../uiKit/dataDisplay/icon/editIcon';
 import {LinkIcon} from '../../../../../../uiKit/dataDisplay/icon/linkIcon';
+import {MessageIcon} from '../../../../../../uiKit/dataDisplay/icon/messageIcon';
 import {TrashIcon} from '../../../../../../uiKit/dataDisplay/icon/trashIcon';
 import type {Translate} from '../../../../../../util/localizerUtil/translationTypes';
 import type {MeetingInstance} from '../../../../types/meetingInstance';
@@ -51,6 +52,7 @@ type GetMeetingActionEntriesParams = {
   onShowMeetingLink: () => void;
   onRotateMeetingLink: () => void;
   meetingLink?: string;
+  onOpenChat: () => void;
   onDeleteForAll: () => void;
   onDeleteForMe: () => void;
 };
@@ -68,6 +70,7 @@ export const getMeetingActionEntries = ({
   onShowMeetingLink,
   onRotateMeetingLink,
   meetingLink,
+  onOpenChat,
   onDeleteForAll,
   onDeleteForMe,
 }: GetMeetingActionEntriesParams): ContextMenuEntry[] => {
@@ -80,8 +83,16 @@ export const getMeetingActionEntries = ({
     click: onJoin,
   };
 
+  const openChatEntry: ContextMenuEntry = {
+    icon: () => {
+      return <MessageIcon />;
+    },
+    label: translate(MEETING_ACTION_TRANSLATION_KEYS.openChat),
+    click: onOpenChat,
+  };
+
   if (!canManageMeetings && selfUser.isTemporaryGuest()) {
-    return [joinEntry];
+    return [joinEntry, openChatEntry];
   }
 
   const editEntry: ContextMenuEntry = {
@@ -133,6 +144,7 @@ export const getMeetingActionEntries = ({
     joinEntry,
     ...(canManageMeetings && canEditMeeting(meetingInstance, selfUser, nowMilliseconds) ? [editEntry] : []),
     ...(canManageMeetings && isMeetingsPremiumEnabled && !isNullOrUndefined(meetingLink) ? [copyMeetingLinkEntry] : []),
+    openChatEntry,
     ...(canManageMeetings &&
     isMeetingsPremiumEnabled &&
     canRotateMeetingLink(meetingInstance, selfUser, nowMilliseconds)

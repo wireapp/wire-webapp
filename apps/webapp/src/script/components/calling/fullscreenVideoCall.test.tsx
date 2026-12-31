@@ -67,6 +67,9 @@ import {MeetingStoreProvider} from '../meeting/meetingStore/meetingStoreProvider
 import {FullscreenVideoCall, FullscreenVideoCallProps} from './fullscreenVideoCall';
 import {CallingViewMode, CallState} from '../../repositories/calling/callState';
 import {KEY} from '../../util/keyboardUtil';
+import {container} from 'tsyringe';
+
+import {CONVERSATION_TYPE, GROUP_CONVERSATION_TYPE} from '../../apiClient/conversation/conversation';
 import {CONVERSATION_PROTOCOL} from '../../apiClient/team/feature/featureList.types';
 import {registerCallCanvasContextForTest} from '../../util/test/mock/callCanvas.mock';
 
@@ -231,6 +234,41 @@ describe('connection statistics integration', () => {
       );
 
       expect(getByTestId('video-timer').contains(getByTestId('call-security-line'))).toBe(true);
+    });
+
+    it.each([
+      ['minimizes', CallingViewMode.FULL_SCREEN, CallingViewMode.MINIMIZED],
+      ['keeps', CallingViewMode.DETACHED_WINDOW, CallingViewMode.DETACHED_WINDOW],
+    ])('opens the meeting chat left of screen sharing and %s the call in %s', (_effect, viewMode, expectedViewMode) => {
+      vi.spyOn(window, 'focus').mockReturnValue(undefined);
+      const props = createProps();
+      const callState = new CallState();
+      container.registerInstance(CallState, callState);
+      props.callState = callState;
+      callState.detachedWindow(window);
+      callState.viewMode(viewMode);
+      props.callingRepository.setViewModeMinimized = vi.fn(() => {
+        callState.viewMode(CallingViewMode.MINIMIZED);
+      });
+      props.conversation.type(CONVERSATION_TYPE.REGULAR);
+      props.conversation.groupConversationType(GROUP_CONVERSATION_TYPE.MEETING);
+      const view = render(<ThemeProvider>{<FullscreenVideoCallWithMeetingStore {...props} />}</ThemeProvider>, {
+        wrapper: rootProviderWrapper,
+      });
+
+      const chatButton = view.getByTestId('do-open-meeting-chat');
+      expect(chatButton.closest('li')?.nextElementSibling).toContainElement(view.getByTestId('do-toggle-screen'));
+      fireEvent.click(chatButton);
+      expect(callState.viewMode()).toBe(expectedViewMode);
+      container.clearInstances();
+    });
+
+    it('has no chat button outside of meetings', () => {
+      const view = render(<ThemeProvider>{<FullscreenVideoCallWithMeetingStore {...createProps()} />}</ThemeProvider>, {
+        wrapper: rootProviderWrapper,
+      });
+
+      expect(view.queryByTestId('do-open-meeting-chat')).toBeNull();
     });
 
     it('has no active speaker toggle for calls with more less than 3 participants', () => {

@@ -55,6 +55,7 @@ export enum ContentState {
   WATERMARK = 'ContentState.WATERMARK',
   CELLS = 'ContentState.CELLS',
   MEETINGS = 'ContentState.MEETINGS',
+  MEETING_CONVERSATION = 'ContentState.MEETING_CONVERSATION',
 }
 
 export enum ListState {
@@ -83,7 +84,12 @@ type AppState = {
   isShowingConversation: () => boolean;
 };
 
-const STATE_WITH_CONVERSATION = [ContentState.WATERMARK, ContentState.COLLECTION, ContentState.CONVERSATION];
+const STATE_WITH_CONVERSATION = [
+  ContentState.WATERMARK,
+  ContentState.COLLECTION,
+  ContentState.CONVERSATION,
+  ContentState.MEETING_CONVERSATION,
+];
 
 const useAppState = create<AppState>((set, get) => {
   return {
@@ -128,3 +134,7 @@ const useAppState = create<AppState>((set, get) => {
 });
 
 export {useAppState};
+
+export const isMeetingsContentState = (contentState: ContentState): boolean => {
+  return contentState === ContentState.MEETINGS || contentState === ContentState.MEETING_CONVERSATION;
+};

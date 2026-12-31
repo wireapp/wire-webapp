@@ -724,6 +724,27 @@ describe('ConversationRepository', () => {
     );
   });
 
+  describe('deleteConversationLocally', () => {
+    it('returns to the meeting list when the open meeting chat is deleted', async () => {
+      const repository = requireValueForTest(testFactory.conversation_repository);
+      const conversation = _generateConversation({
+        protocol: CONVERSATION_PROTOCOL.MLS,
+        overwites: {group_conv_type: GROUP_CONVERSATION_TYPE.MEETING},
+      });
+      await repository['saveConversation'](conversation);
+      repository['conversationState'].activeConversation(conversation);
+      vi.spyOn(repository['conversationService'], 'deleteConversationFromDb').mockResolvedValue(conversation.id);
+      vi.spyOn(repository['conversationService'], 'wipeMLSCapableConversation').mockResolvedValue(undefined);
+      vi.spyOn(repository['callingRepository'], 'leaveCall').mockImplementation(noop);
+      const publish = vi.spyOn(amplify, 'publish');
+
+      await repository.deleteConversationLocally(conversation.qualifiedId, true);
+
+      expect(window.location.hash).toBe('#/meetings');
+      expect(publish).not.toHaveBeenCalledWith(WebAppEvents.CONVERSATION.SHOW, expect.anything(), expect.anything());
+    });
+  });
+
   describe('saveMeetingConversationFromBackend', () => {
     it('updates the name of an already-loaded meeting conversation', async () => {
       const conversationRepository = requireValueForTest(testFactory.conversation_repository);

@@ -80,8 +80,9 @@ const noop = (): undefined => {
 const getMeetingActionEntries = (
   params: Omit<
     Parameters<typeof getMeetingActionEntriesImpl>[0],
-    'onRotateMeetingLink' | 'canManageMeetings' | 'isMeetingsPremiumEnabled'
+    'onRotateMeetingLink' | 'onOpenChat' | 'canManageMeetings' | 'isMeetingsPremiumEnabled'
   > & {
+    onOpenChat?: () => void;
     onRotateMeetingLink?: () => void;
     canManageMeetings?: boolean;
     isMeetingsPremiumEnabled?: boolean;
@@ -90,6 +91,7 @@ const getMeetingActionEntries = (
   return getMeetingActionEntriesImpl({
     ...params,
     onRotateMeetingLink: params.onRotateMeetingLink ?? noop,
+    onOpenChat: params.onOpenChat ?? noop,
     canManageMeetings: params.canManageMeetings ?? true,
     isMeetingsPremiumEnabled: params.isMeetingsPremiumEnabled ?? true,
   });
@@ -155,6 +157,7 @@ describe('getMeetingActionEntries', () => {
     expect(getEntryLabels(entries)).toEqual([
       MEETING_ACTION_TRANSLATION_KEYS.joinNow,
       MEETING_ACTION_TRANSLATION_KEYS.editMeeting,
+      MEETING_ACTION_TRANSLATION_KEYS.openChat,
       MEETING_ACTION_TRANSLATION_KEYS.rotateMeetingLink,
       MEETING_ACTION_TRANSLATION_KEYS.deleteMeetingForAll,
     ]);
@@ -538,5 +541,50 @@ describe('getMeetingActionEntries', () => {
       }),
     ).toBe(false);
     expect(onRotateMeetingLink).not.toHaveBeenCalled();
+  });
+
+  it('places Open chat directly below Meeting link', () => {
+    const onOpenChat = vi.fn();
+    const entries = getMeetingActionEntries({
+      meetingInstance: createMeetingInstance(),
+      selfUser: createSelfUser(),
+      nowMilliseconds: futureNowMilliseconds,
+      translate,
+      onJoin: noop,
+      onEdit: noop,
+      onShowMeetingLink: noop,
+      meetingLink: 'https://example.com/meeting',
+      onOpenChat,
+      onDeleteForAll: noop,
+      onDeleteForMe: noop,
+    });
+    const labels = getEntryLabels(entries);
+    const chatIndex = labels.indexOf(MEETING_ACTION_TRANSLATION_KEYS.openChat);
+
+    expect(labels[chatIndex - 1]).toBe(MEETING_ACTION_TRANSLATION_KEYS.showMeetingLink);
+    entries[chatIndex].click?.();
+    expect(onOpenChat).toHaveBeenCalledTimes(1);
+  });
+
+  it('offers Open chat to temporary guests', () => {
+    const guest = createSelfUser();
+    guest.isTemporaryGuest(true);
+    const entries = getMeetingActionEntries({
+      meetingInstance: createMeetingInstance(),
+      selfUser: guest,
+      canManageMeetings: false,
+      nowMilliseconds: futureNowMilliseconds,
+      translate,
+      onJoin: noop,
+      onEdit: noop,
+      onShowMeetingLink: noop,
+      onDeleteForAll: noop,
+      onDeleteForMe: noop,
+    });
+
+    expect(getEntryLabels(entries)).toEqual([
+      MEETING_ACTION_TRANSLATION_KEYS.joinNow,
+      MEETING_ACTION_TRANSLATION_KEYS.openChat,
+    ]);
   });
 });

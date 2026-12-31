@@ -55,9 +55,12 @@ export function isGroupMLSConversation(conversation: Conversation): conversation
   return isMLSConversation(conversation) && conversation.isGroupOrChannel();
 }
 
-/** Keep MLS group and channel read receipts disabled until targeted MLS messages are supported. */
+/** Keep MLS group, channel and meeting read receipts disabled until targeted MLS messages are supported. */
 export function supportsReadReceipts(conversation: Conversation): boolean {
-  return conversation.protocol !== CONVERSATION_PROTOCOL.MLS || !conversation.isGroupOrChannel();
+  return (
+    conversation.protocol !== CONVERSATION_PROTOCOL.MLS ||
+    !(conversation.isGroupOrChannel() || conversation.isMeeting())
+  );
 }
 
 export function isSelfConversation(conversation: Conversation): boolean {

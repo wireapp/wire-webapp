@@ -28,7 +28,7 @@ import {useKoSubscribableChildren} from '../../../util/componentUtil';
 import {CallingViewModel} from '../../../viewModel/callingViewModel';
 import {ListViewModel} from '../../../viewModel/listViewModel';
 import {useApplicationContext} from '../../rootProvider';
-import {ContentState, useAppState} from '../../useAppState';
+import {useAppState, isMeetingsContentState} from '../../useAppState';
 
 type TemporaryGuestConversations = {
   callingViewModel: CallingViewModel;
@@ -49,7 +49,7 @@ const TemporaryGuestConversations: FunctionComponent<TemporaryGuestConversations
 
   const {activeCalls} = useKoSubscribableChildren(callingViewModel, ['activeCalls']);
   const isMeetingsView = useAppState(state => {
-    return state.contentState === ContentState.MEETINGS;
+    return isMeetingsContentState(state.contentState);
   });
   const isAccountCreationEnabled = Config.getConfig().FEATURE.ENABLE_ACCOUNT_REGISTRATION;
   const openPreferences = (): void => {

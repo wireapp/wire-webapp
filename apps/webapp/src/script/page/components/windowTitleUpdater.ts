@@ -119,7 +119,7 @@ const useWindowTitle = (translate: Translate): void => {
         return requestsString;
       })
 
-      .with(ContentState.CONVERSATION, () => {
+      .with(ContentState.CONVERSATION, ContentState.MEETING_CONVERSATION, () => {
         if (!isNullOrUndefined(activeConversation)) {
           return activeConversation.display_name();
         }

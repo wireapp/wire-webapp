@@ -40,7 +40,7 @@ import {MessageRepository} from '../../../../repositories/conversation/messageRe
 import {Conversation} from '../../../../repositories/entity/conversation';
 import {ContentMessage} from '../../../../repositories/entity/message/contentMessage';
 import {User} from '../../../../repositories/entity/user/user';
-import {generateConversationUrl} from '../../../../router/routeGenerator';
+import {generateConversationUrl, generateMeetingConversationUrl} from '../../../../router/routeGenerator';
 import {createNavigate} from '../../../../router/routerBindings';
 import {ChevronIcon} from '../../../../uiKit/dataDisplay/icon/chevronIcon';
 import {SecondaryButton} from '../../../../uiKit/inputs/secondaryButton/secondaryButton';
@@ -225,7 +225,11 @@ function Collection(props: CollectionProps): JSX.Element {
           <button
             className="content-titlebar-icon"
             data-uie-name="do-close-collection"
-            onClick={createNavigate(generateConversationUrl(conversation))}
+            onClick={createNavigate(
+              conversation.isMeeting()
+                ? generateMeetingConversationUrl(conversation.qualifiedId)
+                : generateConversationUrl(conversation),
+            )}
             aria-label={translate('fullsearchCancelLabel')}
           >
             <Icon.CloseIcon />
