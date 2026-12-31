@@ -50,6 +50,10 @@ Prerequisites:
      - `.env.defaults` into repository root
    - Runtime priority is: process environment (for example AWS) > `.env` > `.env.defaults` > code fallback.
 
+### Live captions
+
+Live captions transcribe remote participants on the device with [tinyasr](https://github.com/dkaraush/tinyasr) (Apache-2.0). Run `npx just fetch-live-captions-engine` once to download the pinned engine and models, then set `FEATURE_ENABLE_LIVE_CAPTIONS="true"` in `.env`. The files are not part of the repository; a build contains them only when they were fetched before building.
+
 ### TypeScript compilers
 
 A clean npm install exposes TypeScript 7 as the `tsc` command. Just recipes invoke `@typescript/native-compiler/bin/tsc` directly so rebuilding the TypeScript 6 compatibility package cannot redirect repository builds or watches. `tsc6` and the `typescript` package provide TypeScript 6 for tooling that still uses its compiler API, including typescript-eslint. The native compiler uses the `@typescript/native-compiler` alias because `@typescript/native` is reserved for a TypeScript 7.1 prerelease peer.

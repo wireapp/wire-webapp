@@ -17,3 +17,6 @@ yalc.lock
 
 # Generated files
 src/script/components/icon.tsx
+
+# Live captions engine, see `just fetch-live-captions-engine`
+assets/liveCaptions/engine/

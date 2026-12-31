@@ -32,6 +32,7 @@ import {User} from '../entity/user/user';
 import {MediaDevicesHandler} from '../media/mediaDevicesHandler';
 import {generateConversation} from '../../../../test/helper/conversationGenerator';
 
+import {AudioSpeakerFactory} from './audioSpeakerFactory';
 import {Call} from './call';
 import {CallingRepository} from './callingRepository';
 import {Participant} from './participant';
@@ -271,6 +272,46 @@ describe('Call', () => {
         firstParticipant.user.name(),
         secondParticipant.user.name(),
       ]);
+    });
+  });
+
+  describe('remote audio', () => {
+    const createAudioStream = (): MediaStream => {
+      return {
+        active: true,
+        getTracks: () => {
+          return [];
+        },
+      } as unknown as MediaStream;
+    };
+
+    it('does not play a stream twice when only its speaker changes', () => {
+      const createSpeaker = vi.spyOn(AudioSpeakerFactory, 'createNewCallingAudioSpeaker').mockImplementation(stream => {
+        return {srcObject: stream, paused: false, remove: vi.fn()} as unknown as HTMLAudioElement;
+      });
+      const stream = createAudioStream();
+      const source = {userId: {domain: '', id: 'alice'}, clientId: 'client'};
+
+      call.addAudio('audio', stream);
+      call.playAudioStreams();
+      call.addAudio('audio', stream, source);
+      call.playAudioStreams();
+
+      expect(createSpeaker).toHaveBeenCalledTimes(1);
+      const knownAudios = call.remoteAudios();
+      expect(knownAudios).toEqual([{id: 'audio', stream, source}]);
+
+      call.addAudio('audio', stream);
+      call.addAudio('audio', stream, {...source});
+      expect(call.remoteAudios()).toBe(knownAudios);
+
+      call.addAudio('audio', createAudioStream());
+      call.playAudioStreams();
+      expect(createSpeaker).toHaveBeenCalledTimes(2);
+
+      call.removeAudio('audio');
+      expect(call.remoteAudios()).toEqual([]);
+      createSpeaker.mockRestore();
     });
   });
 });

@@ -59,6 +59,7 @@ import {CallingViewMode, CallState, MuteState} from './callState';
 import {CALL_MESSAGE_TYPE} from './enum/callMessageType';
 import {LEAVE_CALL_REASON} from './enum/leaveCallReason';
 import {isIncomingSetupOffer, shouldRejectStaleIncomingRing} from './incomingCallInvite';
+import {createLiveCaptionsController, type LiveCaptionsController} from './liveCaptions/liveCaptionsController';
 import {
   readStoredNetworkQualityInterval,
   saveNetworkQualityInterval,
@@ -295,6 +296,7 @@ export class CallingRepository {
   private readonly pendingCallSetups = new WeakSet<Call>();
   private readonly acceptVersionWarning: (conversationId: QualifiedId) => void;
   private readonly callLog: string[];
+  public readonly liveCaptions: LiveCaptionsController;
   private readonly logger: Logger;
   private readonly avsLogger = avsLogger;
   private avsVersion: number = 0;
@@ -395,6 +397,7 @@ export class CallingRepository {
     private readonly clock: Clock = apiClient.clock ?? createClock(),
   ) {
     this.logger = getLogger('CallingRepository');
+    this.liveCaptions = createLiveCaptionsController({fireAndForgetInvoker});
     this.incomingCallCallback = noop;
     this.callLog = [];
 
@@ -725,7 +728,7 @@ export class CallingRepository {
     const avsEnv = Runtime.isFirefox() || Runtime.isSafari() ? AVS_ENV.FIREFOX : AVS_ENV.DEFAULT;
     wCall.init(avsEnv);
     wCall.setUserMediaHandler(this.getCallMediaStream);
-    wCall.setAudioStreamHandler(this.updateCallAudioStreams);
+    wCall.setAudioStreamHandler(this.updateCallAudioStreams, Config.getConfig().FEATURE.ENABLE_LIVE_CAPTIONS);
     wCall.setVideoStreamHandler(this.updateParticipantVideoStream);
     this.isConferenceCallingSupported = wCall.isConferenceCallingSupported();
     let last = Date.now();
@@ -1028,6 +1031,7 @@ export class CallingRepository {
     });
     call.getSelfParticipant().releaseMediaStream(true);
     call.participants.removeAll();
+    this.liveCaptions.stopForCall(call);
     call.removeAllAudio();
     if (index !== -1) {
       this.callState.calls(this.callState.calls().toSpliced(index, 1));
@@ -3023,6 +3027,7 @@ export class CallingRepository {
     call.participants().forEach(participant => {
       participant.clearNetworkStats();
     });
+    this.liveCaptions.stopForCall(call);
     call.removeAllAudio();
     selfParticipant.videoState(VIDEO_STATE.STOPPED);
     const isGroupCall = call.conversation.isGroupOrChannel() || call.conversation.isMeeting();
@@ -3432,6 +3437,7 @@ export class CallingRepository {
     convId: SerializedConversationId,
     streamId: string,
     streams: readonly MediaStream[] | null,
+    source?: {userId: string; clientId: string},
   ): void => {
     const call = this.findCall(this.parseQualifiedId(convId));
     if (isUndefined(call)) {
@@ -3445,7 +3451,11 @@ export class CallingRepository {
 
     const [stream] = streams;
     if (stream.getAudioTracks().length > 0) {
-      call.addAudio(streamId, stream);
+      call.addAudio(
+        streamId,
+        stream,
+        isUndefined(source) ? undefined : {userId: this.parseQualifiedId(source.userId), clientId: source.clientId},
+      );
     }
 
     call.playAudioStreams();

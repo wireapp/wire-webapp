@@ -187,6 +187,9 @@ export type Env = {
   /** Feature to enable in call hand raise */
   FEATURE_ENABLE_IN_CALL_HAND_RAISE: string;
 
+  /** Feature to enable live captions in calls, requires the live captions engine files */
+  FEATURE_ENABLE_LIVE_CAPTIONS: string;
+
   /** Feature to enable remove conversation locally */
   FEATURE_ENABLE_REMOVE_GROUP_CONVERSATION: string;
 

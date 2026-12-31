@@ -173,6 +173,11 @@ configure-webapp:
     cd apps/webapp && node ./bin/generateReactIcons.ts
     cd apps/webapp && node "{{native_typescript_compiler_path}}" --project ./tsconfig.generated-icons.json --noEmit
 
+# Download the pinned speech recognition engine and models used by live captions.
+[group('setup')]
+fetch-live-captions-engine:
+    node tools/liveCaptions/fetchEngine.ts
+
 # Build and publish a Docker image after packaging the application.
 [group('release')]
 docker *dockerArguments:
